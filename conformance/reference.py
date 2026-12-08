@@ -359,9 +359,11 @@ CHECKS = {
                                         "client_id or act",
     "api.registration_free_no_client": "a registration-free evaluation request names no "
                                        "client; neither the agent nor the issuer stands in",
-    "api.registration_free_client": "a token recognized as registration-free that carries "
-                                    "client_id, in its claims or introspection response, is "
-                                    "rejected",
+    "api.registration_free_client": "a registration-free token whose introspection response "
+                                    "carries client_id is rejected",
+    "api.registration_free_introspected": "the API accepts a registration-free token only "
+                                          "through introspection: a JWT access token for the "
+                                          "population is rejected",
 }
 
 
@@ -2876,14 +2878,18 @@ class API(Server):
         elif population in ("self-acting", "registration-free"):
             if act is not None:   # a governed self-acting token has no act
                 raise invalid
-            # A registration-free token names no client. One recognized by
-            # the dedicated audience that carries client_id, in its claims or
-            # its introspection response, such as a token issued for the
-            # audience before it was dedicated, is rejected (core: Profile
+            # A registration-free token is opaque and names no client. A JWT
+            # access token recognized by the dedicated audience, with or
+            # without client_id, and an introspection response there that
+            # carries client_id, such as one for a token issued before the
+            # audience was dedicated, are rejected (core: Profile
             # Applicability).
-            if population == "registration-free" and "client_id" in claims and \
-                    self.on("api.registration_free_client"):
-                raise invalid
+            if population == "registration-free":
+                if not introspected and self.on("api.registration_free_introspected"):
+                    raise invalid
+                if introspected and "client_id" in claims and \
+                        self.on("api.registration_free_client"):
+                    raise invalid
         else:
             raise invalid
         # Access-token status, for a resource configured for it: after the

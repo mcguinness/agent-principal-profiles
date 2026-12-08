@@ -2975,14 +2975,17 @@ def n79(ctx):
 
 @case("N80", "API", "Rejects a token that names no client and carries no act for an audience other "
       "than the registration-free one: the population is never inferred. For that audience, "
-      "rejects one that carries act or client_id",
+      "rejects a JWT access token, and an opaque token whose introspection response carries act "
+      "or client_id",
       "core: Optional Registration-Free Redemption; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
-      defeats=("api.registration_free_population", "api.registration_free_client"))
+      defeats=("api.registration_free_population", "api.registration_free_client",
+               "api.registration_free_introspected"))
 def n80(ctx):
-    # The same members with the dedicated audience are served, and with act
-    # there they are not; nor with client_id, whether introspection returns
-    # it or the JWT carries it.
+    # The same members with the dedicated audience are served as an opaque
+    # token, and not as a JWT access token, which a registration-free
+    # redemption never issues; with act there they are not served, nor
+    # with client_id, whether introspection returns it or a JWT carries it.
     cfg = registration_free(ctx)
     members = {"sub": cfg.self_acting_sub, "aud": cfg.resource, "scope": cfg.scope,
                "cnf": {"jkt": key_jkt(ctx)}}
@@ -2991,6 +2994,8 @@ def n80(ctx):
     dedicated = dict(members, aud=cfg.registration_free_resource)
     resp = ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(dedicated))
     check(resp.status == 200, f"setup: the dedicated audience's token was refused: {resp}")
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_access_token(dedicated)),
+                     401, "invalid_token")
     with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
     expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
                      401, "invalid_token")
@@ -3025,7 +3030,7 @@ def n81(ctx):
       needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
              "set:ras.registration_free_audience"),
       defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
-               "api.registration_free_client"))
+               "api.registration_free_introspected"))
 def n82(ctx):
     # The API recognizes the registration-free population by the dedicated
     # audience, so no other token may carry it. Before the audience is
