@@ -4902,9 +4902,11 @@ client. The API <span class="bcp14">MUST</span> recognize them from trusted conf
 an audience dedicated to them, or from authenticated introspection
 context; the absence of <code>client_id</code> or <code>act</code> alone does not establish
 them. An audience identifies them only where the RAS issues no other
-access token for it, whether or not a route for it is enabled. The API
-<span class="bcp14">MUST</span> reject a token it recognizes as one of them that carries
-<code>client_id</code>, in its claims or its introspection response, such as a
+access token for it, under any grant type, refresh and the completion
+of a pending redemption included, whether or not a route for it is
+enabled. The API
+<span class="bcp14">MUST</span> reject a token it recognizes as one of them that is a JWT access
+token, or whose introspection response carries <code>client_id</code>, such as a
 token issued for the audience before it was dedicated.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
 <p id="section-7.1-6">Conformance does not by itself provide a portable discriminator for
 every mixed-token deployment (<a href="#implementation-resource" class="auto internal xref">Section 10.2</a>).<a href="#section-7.1-6" class="pilcrow">¶</a></p>
@@ -6848,9 +6850,14 @@ last column is the required result. Token endpoint errors follow
                 <td class="text-left" rowspan="1" colspan="1">HTTP 400 or 401, <code>invalid_client</code>; presented credentials are validated, and the WAG stays redeemable (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>)</td>
               </tr>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">A JWT access token naming <code>analysis-agent-client</code>, for an audience dedicated to registration-free tokens and issued before it was dedicated</td>
+                <td class="text-left" rowspan="1" colspan="1">A JWT access token for an audience dedicated to registration-free tokens, naming <code>analysis-agent-client</code> (issued before the audience was dedicated) or no client</td>
                 <td class="text-left" rowspan="1" colspan="1">API</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 401, <code>invalid_token</code>; a registration-free token names no client (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>)</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 401, <code>invalid_token</code>; registration-free tokens are opaque and name no client (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>)</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens</td>
+                <td class="text-left" rowspan="1" colspan="1">RAS</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>invalid_grant</code> for the refresh and <code>access_denied</code> for the poll; the RAS issues no other access token for the audience (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent</td>

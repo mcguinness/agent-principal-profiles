@@ -2680,10 +2680,12 @@ Table of Contents
    audience dedicated to them, or from authenticated introspection
    context; the absence of client_id or act alone does not establish
    them.  An audience identifies them only where the RAS issues no other
-   access token for it, whether or not a route for it is enabled.  The
-   API MUST reject a token it recognizes as one of them that carries
-   client_id, in its claims or its introspection response, such as a
-   token issued for the audience before it was dedicated.
+   access token for it, under any grant type, refresh and the completion
+   of a pending redemption included, whether or not a route for it is
+   enabled.  The API MUST reject a token it recognizes as one of them
+   that is a JWT access token, or whose introspection response carries
+   client_id, such as a token issued for the audience before it was
+   dedicated.
 
    Conformance does not by itself provide a portable discriminator for
    every mixed-token deployment (Section 10.2).
@@ -4287,236 +4289,254 @@ A.1.5.  Renewal and Negative Tests
    The last column is the required result.  Token endpoint errors follow
    Section 4.7; API errors follow Section 7.6.
 
-   +===============================+=========+========================+
-   | Changed condition             | Checked | Required result        |
-   |                               | by      |                        |
-   +===============================+=========+========================+
-   | Nonce retry with a fresh DPoP | IdP     | HTTP 400,              |
-   | proof reuses the consumed     |         | invalid_client;        |
-   | analysis-auth-1 assertion     |         | regenerate             |
-   |                               |         | client_assertion       |
-   +-------------------------------+---------+------------------------+
-   | Identity Binding disabled     | IdP     | HTTP 400,              |
-   |                               |         | invalid_grant;         |
-   |                               |         | successful             |
-   |                               |         | authentication does    |
-   |                               |         | not resolve the agent  |
-   +-------------------------------+---------+------------------------+
-   | Client Association for        | IdP     | HTTP 400,              |
-   | analysis-client disabled      |         | actor_unauthorized; no |
-   |                               |         | ID-JAG                 |
-   +-------------------------------+---------+------------------------+
-   | Alice's Delegation            | IdP     | HTTP 400,              |
-   | Authorization for agent-42    |         | invalid_scope; the     |
-   | permits files.read, and the   |         | authorization applies, |
-   | client requests files.write   |         | and its scope ceiling  |
-   |                               |         | excludes the request   |
-   +-------------------------------+---------+------------------------+
-   | The Delegation Authorization  | IdP     | HTTP 400,              |
-   | permits files.read            |         | actor_unauthorized     |
-   | files.write, policy           |         | (Section 5.4)          |
-   | categorically prohibits       |         |                        |
-   | agent-42 from files.write,    |         |                        |
-   | and the client requests       |         |                        |
-   | files.write                   |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The grant's scope claim is    | RAS     | HTTP 400,              |
-   | missing, empty, or not a      |         | invalid_grant          |
-   | string                        |         | (Section 6.2)          |
-   +-------------------------------+---------+------------------------+
-   | The RAS has no authorized     | RAS     | HTTP 400,              |
-   | correlation for agent-42, or  |         | invalid_grant, not     |
-   | agent-42 is disabled there    |         | actor_unauthorized     |
-   |                               |         | (Section 6.9)          |
-   +-------------------------------+---------+------------------------+
-   | Bound governed agent access   | RAS     | HTTP 400,              |
-   | required; grant has no cnf    |         | invalid_grant; no      |
-   |                               |         | fallback to governed   |
-   |                               |         | agent access           |
-   +-------------------------------+---------+------------------------+
-   | Grant has cnf.jkt; redemption | RAS     | HTTP 400,              |
-   | omits the proof               |         | invalid_grant or       |
-   |                               |         | invalid_dpop_proof;    |
-   |                               |         | grant binding enforced |
-   +-------------------------------+---------+------------------------+
-   | Governed agent access: the    | RAS     | HTTP 400,              |
-   | grant has no cnf, the         |         | invalid_grant; no      |
-   | resource requires DPoP-bound  |         | bearer token, and the  |
-   | access tokens, and redemption |         | same grant with a      |
-   | omits the proof               |         | proof can still be     |
-   |                               |         | redeemed (Section 6.7) |
-   +-------------------------------+---------+------------------------+
-   | Access token used in another  | API     | HTTP 401,              |
-   | tenant where Alice and the    |         | invalid_token; no      |
-   | agent also have permissions,  |         | operation performed    |
-   | with a fresh valid proof      |         |                        |
-   +-------------------------------+---------+------------------------+
-   | Governed agent access: the    | RAS     | HTTP 400,              |
-   | grant has no cnf, was         |         | invalid_grant; an      |
-   | redeemed once with a DPoP     |         | access-token proof     |
-   | proof, and is presented again |         | does not make an       |
-   | with a fresh proof by another |         | unbound grant reusable |
-   | key                           |         | (Section 6.2)          |
-   +-------------------------------+---------+------------------------+
-   | Self-acting variant           | RAS     | HTTP 400,              |
-   | (Appendix A.1.6) under        |         | invalid_grant; an      |
-   | governed agent access: the    |         | unbound WAG is single- |
-   | WAG has no cnf, was redeemed  |         | use (Section 6.2)      |
-   | once, and is presented again  |         |                        |
-   +-------------------------------+---------+------------------------+
-   | Self-acting variant           | RAS     | HTTP 400 or 401,       |
-   | (Appendix A.1.6) with a       |         | invalid_client; only a |
-   | registration-free route at    |         | WAG that names no      |
-   | the RAS (Section 6.5.1): the  |         | client is redeemed     |
-   | WAG names analysis-agent-     |         | without client         |
-   | client, and the redemption    |         | authentication         |
-   | carries no client credentials |         |                        |
-   +-------------------------------+---------+------------------------+
-   | A registration-free WAG whose | RAS     | HTTP 400 or 401,       |
-   | signed resource has no        |         | invalid_client; the    |
-   | registration-free route,      |         | unverified iss only    |
-   | redeemed without client       |         | selects verification   |
-   | credentials                   |         | keys (Section 6.5.1)   |
-   +-------------------------------+---------+------------------------+
-   | A registration-free WAG       | RAS     | HTTP 400,              |
-   | redeemed with a valid client  |         | invalid_grant; the     |
-   | assertion for analysis-agent- |         | grant names no client  |
-   | client                        |         | (Section 6.5.1)        |
-   +-------------------------------+---------+------------------------+
-   | A registration-free WAG,      | RAS     | HTTP 400,              |
-   | already redeemed, presented   |         | invalid_grant; a       |
-   | again with a fresh proof      |         | registration-free WAG  |
-   | under a policy that accepts   |         | is accepted once       |
-   | bound grants again            |         | (Section 6.2)          |
-   +-------------------------------+---------+------------------------+
-   | A registration-free WAG       | RAS     | HTTP 400 or 401,       |
-   | redeemed with client_id       |         | invalid_client;        |
-   | analysis-agent-client and a   |         | presented credentials  |
-   | client_secret that does not   |         | are validated, and the |
-   | authenticate it               |         | WAG stays redeemable   |
-   |                               |         | (Section 6.5.1)        |
-   +-------------------------------+---------+------------------------+
-   | A JWT access token naming     | API     | HTTP 401,              |
-   | analysis-agent-client, for an |         | invalid_token; a       |
-   | audience dedicated to         |         | registration-free      |
-   | registration-free tokens and  |         | token names no client  |
-   | issued before it was          |         | (Section 7.1)          |
-   | dedicated                     |         |                        |
-   +-------------------------------+---------+------------------------+
-   | Introspection of a            | RAS     | active false both      |
-   | registration-free access      |         | times; reactivation    |
-   | token after the RAS applies   |         | permits new decisions  |
-   | the agent's disablement, and  |         | only (Section 8.3)     |
-   | again after it re-enables the |         |                        |
-   | agent                         |         |                        |
-   +-------------------------------+---------+------------------------+
-   | Delegated access token        | API     | HTTP 401,              |
-   | without act, presented to an  |         | invalid_token; a       |
-   | API configured for the        |         | missing act does not   |
-   | governed delegated population |         | make the token self-   |
-   |                               |         | acting (Section 7.1)   |
-   +-------------------------------+---------+------------------------+
-   | Platform JWT variant          | Client  | Obtains a grant for    |
-   | (Appendix A.2.1): the shared  |         | that agent; a matching |
-   | client platform-sso holds a   |         | client_id and scope do |
-   | token for agent-42 and starts |         | not permit reuse       |
-   | an operation for another      |         | (Section 8.1)          |
-   | agent with the same scope     |         |                        |
-   +-------------------------------+---------+------------------------+
-   | Platform JWT variant          | IdP     | HTTP 400,              |
-   | (Appendix A.2.1): the         |         | invalid_request; no    |
-   | platform JWT fails validation |         | retry from             |
-   |                               |         | authentication context |
-   |                               |         | or under another       |
-   |                               |         | credential class       |
-   |                               |         | (Section 5.3.5)        |
-   +-------------------------------+---------+------------------------+
-   | The API delegates evaluation  | API     | HTTP 403,              |
-   | to a policy service; an       |         | actor_unauthorized;    |
-   | attribute derived from the    |         | the evaluation uses    |
-   | request names agent-77 as the |         | agent-42 from the      |
-   | agent, and policy permits     |         | validated act          |
-   | agent-77 but not agent-42     |         | (Section 7.5)          |
-   +-------------------------------+---------+------------------------+
-   | The API's policy does not     | API     | HTTP 403,              |
-   | permit agent-42 to act for    |         | actor_unauthorized,    |
-   | Alice, and the operation also |         | not                    |
-   | needs files.write, which the  |         | insufficient_scope;    |
-   | access token lacks            |         | the actor gate comes   |
-   |                               |         | first (Section 7.6)    |
-   +-------------------------------+---------+------------------------+
-   | The actor gate permits agent- | API     | HTTP 403,              |
-   | 42, and the operation needs   |         | insufficient_scope     |
-   | files.write, which the access |         |                        |
-   | token lacks                   |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The actor gate permits agent- | API     | HTTP 403 with a        |
-   | 42, the token's scope covers  |         | challenge that carries |
-   | the read, and Alice has no    |         | no error attribute     |
-   | permission on report-7        |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The read carries an argument  | API     | The rejection of the   |
-   | outside the operation's       |         | invalid argument, such |
-   | declared contract, and the    |         | as HTTP 400            |
-   | API's policy does not permit  |         | invalid_request, not   |
-   | agent-42 to act for Alice     |         | actor_unauthorized;    |
-   |                               |         | invalid arguments come |
-   |                               |         | before the actor gate  |
-   +-------------------------------+---------+------------------------+
-   | The API delegates evaluation  | API     | HTTP 503; no operation |
-   | to a policy service, which    |         | performed and no       |
-   | cannot be reached             |         | denial reported        |
-   +-------------------------------+---------+------------------------+
-   | The read carries an argument  | API     | The rejection of the   |
-   | outside the operation's       |         | invalid argument, not  |
-   | declared contract, and the    |         | HTTP 503; no           |
-   | policy service cannot be      |         | unfinished check comes |
-   | reached                       |         | earlier (Section 7.6)  |
-   +-------------------------------+---------+------------------------+
-   | The access token is opaque,   | API     | HTTP 503; no operation |
-   | the API holds no usable       |         | performed, and not     |
-   | cached introspection response |         | invalid_token          |
-   | for it, and the introspection |         | (Section 6.8)          |
-   | endpoint cannot be reached or |         |                        |
-   | returns a response without a  |         |                        |
-   | boolean active                |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The introspection endpoint    | API     | HTTP 401 for the       |
-   | cannot be reached, and the    |         | proof; the unfinished  |
-   | DPoP proof's ath does not     |         | token validation is in |
-   | match the access token        |         | the same row, not      |
-   |                               |         | earlier (Section 7.6)  |
-   +-------------------------------+---------+------------------------+
-   | The access token is opaque,   | API     | HTTP 503; the          |
-   | the API holds no usable       |         | unfinished token       |
-   | cached introspection response |         | validation comes       |
-   | for it, the introspection     |         | earlier than the       |
-   | endpoint cannot be reached,   |         | invalid argument       |
-   | and the read carries an       |         |                        |
-   | argument outside the          |         |                        |
-   | operation's declared contract |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The policy service denies     | API     | HTTP 403,              |
-   | agent-42 under the actor      |         | actor_unauthorized; no |
-   | gate, and its evaluation of   |         | unfinished check comes |
-   | Alice's own permissions       |         | earlier                |
-   | cannot complete               |         |                        |
-   +-------------------------------+---------+------------------------+
-   | The policy service cannot     | API     | HTTP 503; the          |
-   | complete the actor gate, and  |         | unfinished actor gate  |
-   | Alice has no permission on    |         | could come earlier     |
-   | report-7                      |         | than the user's denial |
-   +-------------------------------+---------+------------------------+
-   | Platform JWT variant          | API     | HTTP 403,              |
-   | (Appendix A.2.1): Alice's     |         | actor_unauthorized for |
-   | access tokens for agent-42    |         | the other agent; the   |
-   | and for another agent carry   |         | client identifier does |
-   | the same client_id, and the   |         | not stand in for the   |
-   | API's policy permits only     |         | agent (Section 3.6.4)  |
-   | agent-42                      |         |                        |
-   +-------------------------------+---------+------------------------+
+   +===============================+=========+=========================+
+   | Changed condition             | Checked | Required result         |
+   |                               | by      |                         |
+   +===============================+=========+=========================+
+   | Nonce retry with a fresh DPoP | IdP     | HTTP 400,               |
+   | proof reuses the consumed     |         | invalid_client;         |
+   | analysis-auth-1 assertion     |         | regenerate              |
+   |                               |         | client_assertion        |
+   +-------------------------------+---------+-------------------------+
+   | Identity Binding disabled     | IdP     | HTTP 400,               |
+   |                               |         | invalid_grant;          |
+   |                               |         | successful              |
+   |                               |         | authentication does     |
+   |                               |         | not resolve the agent   |
+   +-------------------------------+---------+-------------------------+
+   | Client Association for        | IdP     | HTTP 400,               |
+   | analysis-client disabled      |         | actor_unauthorized;     |
+   |                               |         | no ID-JAG               |
+   +-------------------------------+---------+-------------------------+
+   | Alice's Delegation            | IdP     | HTTP 400,               |
+   | Authorization for agent-42    |         | invalid_scope; the      |
+   | permits files.read, and the   |         | authorization           |
+   | client requests files.write   |         | applies, and its        |
+   |                               |         | scope ceiling           |
+   |                               |         | excludes the request    |
+   +-------------------------------+---------+-------------------------+
+   | The Delegation Authorization  | IdP     | HTTP 400,               |
+   | permits files.read            |         | actor_unauthorized      |
+   | files.write, policy           |         | (Section 5.4)           |
+   | categorically prohibits       |         |                         |
+   | agent-42 from files.write,    |         |                         |
+   | and the client requests       |         |                         |
+   | files.write                   |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | The grant's scope claim is    | RAS     | HTTP 400,               |
+   | missing, empty, or not a      |         | invalid_grant           |
+   | string                        |         | (Section 6.2)           |
+   +-------------------------------+---------+-------------------------+
+   | The RAS has no authorized     | RAS     | HTTP 400,               |
+   | correlation for agent-42, or  |         | invalid_grant, not      |
+   | agent-42 is disabled there    |         | actor_unauthorized      |
+   |                               |         | (Section 6.9)           |
+   +-------------------------------+---------+-------------------------+
+   | Bound governed agent access   | RAS     | HTTP 400,               |
+   | required; grant has no cnf    |         | invalid_grant; no       |
+   |                               |         | fallback to governed    |
+   |                               |         | agent access            |
+   +-------------------------------+---------+-------------------------+
+   | Grant has cnf.jkt; redemption | RAS     | HTTP 400,               |
+   | omits the proof               |         | invalid_grant or        |
+   |                               |         | invalid_dpop_proof;     |
+   |                               |         | grant binding           |
+   |                               |         | enforced                |
+   +-------------------------------+---------+-------------------------+
+   | Governed agent access: the    | RAS     | HTTP 400,               |
+   | grant has no cnf, the         |         | invalid_grant; no       |
+   | resource requires DPoP-bound  |         | bearer token, and the   |
+   | access tokens, and redemption |         | same grant with a       |
+   | omits the proof               |         | proof can still be      |
+   |                               |         | redeemed                |
+   |                               |         | (Section 6.7)           |
+   +-------------------------------+---------+-------------------------+
+   | Access token used in another  | API     | HTTP 401,               |
+   | tenant where Alice and the    |         | invalid_token; no       |
+   | agent also have permissions,  |         | operation performed     |
+   | with a fresh valid proof      |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | Governed agent access: the    | RAS     | HTTP 400,               |
+   | grant has no cnf, was         |         | invalid_grant; an       |
+   | redeemed once with a DPoP     |         | access-token proof      |
+   | proof, and is presented again |         | does not make an        |
+   | with a fresh proof by another |         | unbound grant           |
+   | key                           |         | reusable                |
+   |                               |         | (Section 6.2)           |
+   +-------------------------------+---------+-------------------------+
+   | Self-acting variant           | RAS     | HTTP 400,               |
+   | (Appendix A.1.6) under        |         | invalid_grant; an       |
+   | governed agent access: the    |         | unbound WAG is          |
+   | WAG has no cnf, was redeemed  |         | single-use              |
+   | once, and is presented again  |         | (Section 6.2)           |
+   +-------------------------------+---------+-------------------------+
+   | Self-acting variant           | RAS     | HTTP 400 or 401,        |
+   | (Appendix A.1.6) with a       |         | invalid_client; only    |
+   | registration-free route at    |         | a WAG that names no     |
+   | the RAS (Section 6.5.1): the  |         | client is redeemed      |
+   | WAG names analysis-agent-     |         | without client          |
+   | client, and the redemption    |         | authentication          |
+   | carries no client credentials |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | A registration-free WAG whose | RAS     | HTTP 400 or 401,        |
+   | signed resource has no        |         | invalid_client; the     |
+   | registration-free route,      |         | unverified iss only     |
+   | redeemed without client       |         | selects verification    |
+   | credentials                   |         | keys (Section 6.5.1)    |
+   +-------------------------------+---------+-------------------------+
+   | A registration-free WAG       | RAS     | HTTP 400,               |
+   | redeemed with a valid client  |         | invalid_grant; the      |
+   | assertion for analysis-agent- |         | grant names no client   |
+   | client                        |         | (Section 6.5.1)         |
+   +-------------------------------+---------+-------------------------+
+   | A registration-free WAG,      | RAS     | HTTP 400,               |
+   | already redeemed, presented   |         | invalid_grant; a        |
+   | again with a fresh proof      |         | registration-free WAG   |
+   | under a policy that accepts   |         | is accepted once        |
+   | bound grants again            |         | (Section 6.2)           |
+   +-------------------------------+---------+-------------------------+
+   | A registration-free WAG       | RAS     | HTTP 400 or 401,        |
+   | redeemed with client_id       |         | invalid_client;         |
+   | analysis-agent-client and a   |         | presented credentials   |
+   | client_secret that does not   |         | are validated, and      |
+   | authenticate it               |         | the WAG stays           |
+   |                               |         | redeemable              |
+   |                               |         | (Section 6.5.1)         |
+   +-------------------------------+---------+-------------------------+
+   | A JWT access token for an     | API     | HTTP 401,               |
+   | audience dedicated to         |         | invalid_token;          |
+   | registration-free tokens,     |         | registration-free       |
+   | naming analysis-agent-client  |         | tokens are opaque and   |
+   | (issued before the audience   |         | name no client          |
+   | was dedicated) or no client   |         | (Section 7.1)           |
+   +-------------------------------+---------+-------------------------+
+   | A refresh, or the poll of an  | RAS     | HTTP 400,               |
+   | approved pending redemption,  |         | invalid_grant for the   |
+   | for an authorization that     |         | refresh and             |
+   | began before its audience was |         | access_denied for the   |
+   | dedicated to registration-    |         | poll; the RAS issues    |
+   | free tokens                   |         | no other access token   |
+   |                               |         | for the audience        |
+   |                               |         | (Section 7.1)           |
+   +-------------------------------+---------+-------------------------+
+   | Introspection of a            | RAS     | active false both       |
+   | registration-free access      |         | times; reactivation     |
+   | token after the RAS applies   |         | permits new decisions   |
+   | the agent's disablement, and  |         | only (Section 8.3)      |
+   | again after it re-enables the |         |                         |
+   | agent                         |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | Delegated access token        | API     | HTTP 401,               |
+   | without act, presented to an  |         | invalid_token; a        |
+   | API configured for the        |         | missing act does not    |
+   | governed delegated population |         | make the token self-    |
+   |                               |         | acting (Section 7.1)    |
+   +-------------------------------+---------+-------------------------+
+   | Platform JWT variant          | Client  | Obtains a grant for     |
+   | (Appendix A.2.1): the shared  |         | that agent; a           |
+   | client platform-sso holds a   |         | matching client_id      |
+   | token for agent-42 and starts |         | and scope do not        |
+   | an operation for another      |         | permit reuse            |
+   | agent with the same scope     |         | (Section 8.1)           |
+   +-------------------------------+---------+-------------------------+
+   | Platform JWT variant          | IdP     | HTTP 400,               |
+   | (Appendix A.2.1): the         |         | invalid_request; no     |
+   | platform JWT fails validation |         | retry from              |
+   |                               |         | authentication          |
+   |                               |         | context or under        |
+   |                               |         | another credential      |
+   |                               |         | class (Section 5.3.5)   |
+   +-------------------------------+---------+-------------------------+
+   | The API delegates evaluation  | API     | HTTP 403,               |
+   | to a policy service; an       |         | actor_unauthorized;     |
+   | attribute derived from the    |         | the evaluation uses     |
+   | request names agent-77 as the |         | agent-42 from the       |
+   | agent, and policy permits     |         | validated act           |
+   | agent-77 but not agent-42     |         | (Section 7.5)           |
+   +-------------------------------+---------+-------------------------+
+   | The API's policy does not     | API     | HTTP 403,               |
+   | permit agent-42 to act for    |         | actor_unauthorized,     |
+   | Alice, and the operation also |         | not                     |
+   | needs files.write, which the  |         | insufficient_scope;     |
+   | access token lacks            |         | the actor gate comes    |
+   |                               |         | first (Section 7.6)     |
+   +-------------------------------+---------+-------------------------+
+   | The actor gate permits agent- | API     | HTTP 403,               |
+   | 42, and the operation needs   |         | insufficient_scope      |
+   | files.write, which the access |         |                         |
+   | token lacks                   |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | The actor gate permits agent- | API     | HTTP 403 with a         |
+   | 42, the token's scope covers  |         | challenge that          |
+   | the read, and Alice has no    |         | carries no error        |
+   | permission on report-7        |         | attribute               |
+   +-------------------------------+---------+-------------------------+
+   | The read carries an argument  | API     | The rejection of the    |
+   | outside the operation's       |         | invalid argument,       |
+   | declared contract, and the    |         | such as HTTP 400        |
+   | API's policy does not permit  |         | invalid_request, not    |
+   | agent-42 to act for Alice     |         | actor_unauthorized;     |
+   |                               |         | invalid arguments       |
+   |                               |         | come before the actor   |
+   |                               |         | gate                    |
+   +-------------------------------+---------+-------------------------+
+   | The API delegates evaluation  | API     | HTTP 503; no            |
+   | to a policy service, which    |         | operation performed     |
+   | cannot be reached             |         | and no denial           |
+   |                               |         | reported                |
+   +-------------------------------+---------+-------------------------+
+   | The read carries an argument  | API     | The rejection of the    |
+   | outside the operation's       |         | invalid argument, not   |
+   | declared contract, and the    |         | HTTP 503; no            |
+   | policy service cannot be      |         | unfinished check        |
+   | reached                       |         | comes earlier           |
+   |                               |         | (Section 7.6)           |
+   +-------------------------------+---------+-------------------------+
+   | The access token is opaque,   | API     | HTTP 503; no            |
+   | the API holds no usable       |         | operation performed,    |
+   | cached introspection response |         | and not invalid_token   |
+   | for it, and the introspection |         | (Section 6.8)           |
+   | endpoint cannot be reached or |         |                         |
+   | returns a response without a  |         |                         |
+   | boolean active                |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | The introspection endpoint    | API     | HTTP 401 for the        |
+   | cannot be reached, and the    |         | proof; the unfinished   |
+   | DPoP proof's ath does not     |         | token validation is     |
+   | match the access token        |         | in the same row, not    |
+   |                               |         | earlier (Section 7.6)   |
+   +-------------------------------+---------+-------------------------+
+   | The access token is opaque,   | API     | HTTP 503; the           |
+   | the API holds no usable       |         | unfinished token        |
+   | cached introspection response |         | validation comes        |
+   | for it, the introspection     |         | earlier than the        |
+   | endpoint cannot be reached,   |         | invalid argument        |
+   | and the read carries an       |         |                         |
+   | argument outside the          |         |                         |
+   | operation's declared contract |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | The policy service denies     | API     | HTTP 403,               |
+   | agent-42 under the actor      |         | actor_unauthorized;     |
+   | gate, and its evaluation of   |         | no unfinished check     |
+   | Alice's own permissions       |         | comes earlier           |
+   | cannot complete               |         |                         |
+   +-------------------------------+---------+-------------------------+
+   | The policy service cannot     | API     | HTTP 503; the           |
+   | complete the actor gate, and  |         | unfinished actor gate   |
+   | Alice has no permission on    |         | could come earlier      |
+   | report-7                      |         | than the user's         |
+   |                               |         | denial                  |
+   +-------------------------------+---------+-------------------------+
+   | Platform JWT variant          | API     | HTTP 403,               |
+   | (Appendix A.2.1): Alice's     |         | actor_unauthorized      |
+   | access tokens for agent-42    |         | for the other agent;    |
+   | and for another agent carry   |         | the client identifier   |
+   | the same client_id, and the   |         | does not stand in for   |
+   | API's policy permits only     |         | the agent               |
+   | agent-42                      |         | (Section 3.6.4)         |
+   +-------------------------------+---------+-------------------------+
 
-                      Table 23: Negative test cases
+                       Table 23: Negative test cases
 
    The grant binding is enforced regardless of access-token protection,
    even when the resource accepts bearer access tokens or policy permits
