@@ -164,9 +164,9 @@ class Config:
     # Registration-free redemption (P17 to P19, N70 to N81, S40): the
     # dedicated audience the API configures as the registration-free
     # self-acting population for `tenant`, which the IdP and the RAS also
-    # know as a resource. Its tokens name self_acting_sub. Empty leaves
-    # those cases not run.
-    registration_free_resource: str = "https://api.example/registration-free/acme-data/"
+    # know as a resource. Its tokens name self_acting_sub. Empty, the
+    # default, leaves those cases not run.
+    registration_free_resource: str = ""
 
 
 class Response:
@@ -652,9 +652,10 @@ class Adapter:
                                    oldest first: subject {type, id}, action
                                    {name}, resource {type, id}, and context
                                    with agent {iss, sub} (delegated access
-                                   only), client, tenant, constraints
-                                   {scope, aud}, and request (the request's
-                                   own attributes)
+                                   only), client (none for a
+                                   registration-free token), tenant,
+                                   constraints {scope, aud}, and request
+                                   (the request's own attributes)
     """
 
     def reset(self):

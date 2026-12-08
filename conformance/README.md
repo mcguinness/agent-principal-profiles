@@ -858,8 +858,8 @@ another IdP, RAS or API:
    N81 and S40 need `registration_free_resource`, the dedicated
    audience: a resource the IdP and the RAS know for `tenant`, which the
    API configures as the registration-free self-acting population. Its
-   tokens name `self_acting_sub`. An empty value leaves those cases not
-   run. P17 also needs `self_acting_client_id`, the registration the
+   tokens name `self_acting_sub`. Without it, the default, those cases
+   are not run. P17 also needs `self_acting_client_id`, the registration the
    IdP names without the configuration; N71's `beta` WAGs run only where
    `multi_tenant_issuer` is set, with `other_governance_tenant`; N72
    uses `untrusted_agent_iss`; N74 needs a second RAS client, whose key

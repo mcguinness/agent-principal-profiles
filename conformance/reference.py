@@ -1304,8 +1304,9 @@ class RAS(Server):
     refresh tokens issue only from that path.
 
     The RAS also answers RFC 7662 introspection at /introspect for opaque
-    tokens that test control mints, to a caller that authenticates with
-    HTTP Basic (RFC 6749 Section 2.3.1).
+    tokens, which test control mints and registration-free redemption
+    issues, to a caller that authenticates with HTTP Basic (RFC 6749
+    Section 2.3.1).
     """
 
     role = "ras"
