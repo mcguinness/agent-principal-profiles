@@ -486,6 +486,11 @@ Grant proof key:
 : The DPoP key proven when requesting an ID-JAG or WAG and bound into
   that grant for redemption ({{credential-requirements}}).
 
+Registration-free WAG:
+: A WAG that names no client registration at the RAS: it carries no
+  `client_id` and is bound to its grant proof key. A RAS configured for
+  it redeems it without client authentication ({{registration-free}}).
+
 Governance Tenant:
 : The IdP's administrative scope within which an Agent Principal and its
   relationships are managed: a tenant of the IdP's issuer in the sense of
@@ -829,6 +834,9 @@ relies on, so {{WAG}} is an informative reference, and the composition
 remains subject to alignment with the evolving WAG specification
 ({{wag-gaps}}). {{base-differences}} compares this composition with
 WAG-02.
+
+A RAS can also redeem a WAG that names no client, with proof of the
+grant's key and no client authentication ({{registration-free}}).
 
 ## Adoption Profiles {#adoption-profiles}
 
@@ -1670,6 +1678,17 @@ display only; it is not an input to agent correlation or authorization
 **Unambiguous context:** The IdP MUST NOT issue a WAG unless the Agent
 Principal, downstream client, and tenant are unambiguous.
 
+**Registration-free WAG:** Where trusted configuration for the
+authenticated client, target RAS, and resource selects registration-free
+WAGs ({{registration-free}}), the IdP MUST omit `client_id`, and MUST
+require a DPoP proof in either adoption profile, rejecting a request
+without one with `invalid_request`, so that the grant carries `cnf.jkt`
+({{grant-protection}}). No client registration association applies
+({{flow-configuration}}), and nothing in the request selects this
+configuration. Where policy requires approval before issuing such a
+WAG, the IdP MUST NOT defer the request ({{OVERSIGHT}}); it MUST reject
+it with `invalid_target`.
+
 **Lifetime:** The limits of {{grant-common}} apply.
 
 ## Issuance Errors {#issuance-errors}
@@ -1942,6 +1961,79 @@ The RAS:
    {{access-token-protection}}, with the local agent principal as `sub`
    and no `act`. The RAS MUST NOT issue a refresh token for a WAG
    redemption.
+
+### Optional Registration-Free Redemption {#registration-free}
+
+A RAS MAY redeem a registration-free WAG ({{terms}}) without client
+authentication, which {{Section 3.1 of RFC7523}} and
+{{Section 4.1 of JWT-DPOP-GRANT}} leave to the authorization server.
+The signed grant names, in `cnf.jkt`, the key that may redeem it, and
+the DPoP proof establishes possession of that key. The RAS gives up
+independent authentication of the redeeming client and any policy keyed
+on that client ({{security-registration-free}}). The IdP still
+authenticates its own client and applies the Client Association
+({{wag-claims}}).
+
+**Configuration:** Trusted configuration at the RAS enables this mode
+for a route: an issuer and, at a multi-tenant issuer, a Governance
+Tenant, together with a resource. It is off by default. As
+{{discovery}} requires, neither a grant without `client_id`, a request
+parameter, nor a client's choice selects it. A resource whose
+configuration selects mutual-TLS or bearer access tokens, or whose
+policy depends on a particular RAS client, cannot be configured for
+this mode.
+
+**Route:** For a request without client authentication, the RAS MAY use
+the unverified `iss` only to select verification keys. It MUST reject
+the request with `invalid_client`, as for any request that lacks
+required client authentication, unless it has verified the WAG's
+signature, `typ`, and `aud`, that `iss` is trusted, and the `tenant`
+rule of {{canonical-identity}}, found no `client_id` claim, and matched
+the issuer, any Governance Tenant, and the signed `resource` claim to an
+enabled route. A request without exactly one `assertion` establishes no
+route.
+
+**Processing:** Once it has established the route, the RAS processes
+the request under {{wag-redemption}}, reporting failures in the order
+of {{redemption-precedence}} from the DPoP proof onward, with these
+differences:
+
+* **Binding:** The grant MUST contain `cnf.jkt` and is redeemed with
+  the `jwt-dpop` grant type ({{grant-protection}}). The RAS MUST reject
+  a registration-free WAG without `cnf` with `invalid_grant`.
+* **Client:** No client is authenticated. A `client_id` request
+  parameter without client authentication MUST NOT identify a client
+  for the access token or select this mode.
+* **Replay:** The RAS MUST accept the grant only once
+  ({{redemption-common}}); no policy lets it accept a registration-free
+  WAG again.
+* **Policy:** Current RAS policy applies to the agent, tenant, and
+  resource.
+* **Approval:** The RAS MUST NOT defer the redemption ({{OVERSIGHT}}).
+  Where policy requires approval, it MUST reject the request with
+  `invalid_target`.
+* **Access token:** The RAS MUST issue an opaque access token
+  ({{introspection}}), bound to the grant proof key under
+  {{access-token-protection}}, and no refresh token. Its introspection
+  response MUST NOT carry `client_id` and, as for any self-acting
+  token, carries no `act`. The RAS MUST NOT issue a JWT access token:
+  {{Section 2.2 of RFC9068}} requires `client_id`, the client that
+  requested the token ({{Section 4.3 of RFC8693}}), and no value names
+  one here.
+* **Continuation:** The resulting authorization is not eligible for
+  continuation ({{CONTINUATION}}).
+
+**Presented credentials:** The RAS validates client credentials
+presented with a registration-free WAG, as {{Section 3.1 of RFC7523}}
+requires. It MUST reject invalid credentials with `invalid_client` and,
+since the grant names no client, valid ones with `invalid_grant`.
+
+**Redeeming client:** A client learns from the trusted configuration of
+{{capability-discovery}} that its WAGs for a target are
+registration-free. It redeems such a WAG with the `jwt-dpop` grant
+type, a DPoP proof of the grant proof key, and no client credentials.
+
+The API recognizes the resulting tokens under {{api-applicability}}.
 
 ## Access Token Issuance and Response {#access-token-response}
 
@@ -2804,7 +2896,7 @@ grant, bound to a grant proof key of its choice, if it also passes:
 Short evidence lifetimes limit this exposure; sender-constraining the
 output does not prevent it ({{credential-requirements}}).
 
-## Dedicated-Client Key Compromise
+## Dedicated-Client Key Compromise {#security-key-compromise}
 
 In dedicated-client resolution, compromise of the client's
 authentication key permits an attacker to authenticate as the resolution
@@ -2828,6 +2920,24 @@ Dedicated-client resolution alone does not. A normalized Agent Principal
 identity does not imply uniform runtime assurance. Authentication-key
 revocation and binding disablement affect subsequent issuance under
 {{issuance-authorization}} and {{status-changes}}.
+
+## Registration-Free Redemption {#security-registration-free}
+
+A registration-free WAG ({{registration-free}}) leaves its grant proof
+key as the only possession factor at the RAS. Client identifiers and
+keys can differ between the IdP and the RAS ({{algorithms}}). Where the
+two client credentials are held in independent custody, an attacker
+who compromises the IdP credential obtains grants bound to keys of its
+choosing ({{security-key-compromise}}) but cannot redeem them without
+the RAS credential; registration-free redemption removes that barrier.
+Where one party holds both credentials, little is lost. A stolen
+registration-free WAG cannot be redeemed without its key, and the RAS
+accepts it only once.
+
+Without a client, the RAS cannot attribute a token to a client,
+restrict or revoke access by client, or tell clients apart in its
+records. Restrictions follow the agent ({{agent-correlation}}), and the
+RAS can disable the route through which it trusts the issuer.
 
 ## Credential Authority and Key Isolation
 
