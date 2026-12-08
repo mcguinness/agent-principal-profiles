@@ -161,6 +161,12 @@ class Config:
     status_publication_interval: int = 0
     status_max_age: int = 120
     status_cache: bool = False
+    # Registration-free redemption (P17 to P20, N70 to N82, S40): the
+    # dedicated audience the API configures as the registration-free
+    # self-acting population for `tenant`, which the IdP and the RAS also
+    # know as a resource. Its tokens name self_acting_sub. Empty, the
+    # default, leaves those cases not run.
+    registration_free_resource: str = ""
 
 
 class Response:
@@ -252,9 +258,10 @@ class Client:
                         form, headers)
         return self.send(cfg.idp.token_endpoint, build, retry=assertion is None)
 
-    def wag_exchange(self, dpop_key="k", subject_token=None):
+    def wag_exchange(self, dpop_key="k", subject_token=None, resource=None):
         """A self-acting token exchange: the client's assertion repeated as the subject
-        token (core: Issuance Request, authentication-context resolution)."""
+        token (core: Issuance Request, authentication-context resolution), for
+        `resource` unless another is named."""
         cfg = self.cfg
 
         def build():
@@ -265,7 +272,8 @@ class Client:
                     "client_assertion": assertion,
                     "subject_token": subject_token or assertion,
                     "subject_token_type": JWT_TOKEN_TYPE,
-                    "audience": cfg.ras.issuer, "resource": cfg.resource, "scope": cfg.scope}
+                    "audience": cfg.ras.issuer, "resource": resource or cfg.resource,
+                    "scope": cfg.scope}
             headers = {}
             if dpop_key:
                 headers["DPoP"] = self.proof(dpop_key, "POST", cfg.idp.token_endpoint)
@@ -339,6 +347,41 @@ class Client:
             form["scope"] = scope
         return self.ras_token(form, dpop_key, as_other_client, proof, as_self_acting)
 
+    def redeem_unauthenticated(self, grant, dpop_key="k", resource=None, grant_type=None,
+                               client_id=None, deferred=False, client_secret=None):
+        """Redeem a grant with no client authentication (core: Optional
+        Registration-Free Redemption): with jwt-dpop if it carries cnf, otherwise
+        with jwt-bearer, unless grant_type is given, for registration_free_resource
+        unless another resource is named. grant may also be None, for no assertion
+        parameter, or a list, for one parameter per element (jwt-dpop unless
+        grant_type is given). client_id, where given, is sent as a bare
+        parameter, and client_secret, where given, in the body (RFC 6749
+        Section 2.3.1)."""
+        cfg = self.cfg
+        if grant_type is None:
+            try:
+                bound = not isinstance(grant, str) or "cnf" in jws.decode(grant)[1]
+            except ValueError:
+                bound = False
+            grant_type = JWT_DPOP if bound else JWT_BEARER
+        form = {"grant_type": grant_type, "resource": resource or cfg.registration_free_resource}
+        if grant is not None:
+            form["assertion"] = grant
+        if client_id is not None:
+            form["client_id"] = client_id
+        if client_secret is not None:
+            form["client_secret"] = client_secret
+        if deferred:
+            form["completion_mode"] = "deferred"
+
+        def build():
+            headers = {}
+            if dpop_key:
+                headers["DPoP"] = self.proof(dpop_key, "POST", cfg.ras.token_endpoint)
+            return http("POST", cfg.ras.transport + urlsplit(cfg.ras.token_endpoint).path,
+                        form, headers)
+        return self.send(cfg.ras.token_endpoint, build)
+
     def poll(self, deferral_code, dpop_key="k"):
         return self.ras_token({"grant_type": DEFERRED_GRANT, "deferral_code": deferral_code},
                               dpop_key)
@@ -408,7 +451,9 @@ class Adapter:
                                           policy authorizes the pair),
                                           client_registration ([IdP
                                           client, RAS registration]: the
-                                          client registration association),
+                                          client registration association;
+                                          [IdP client, null] removes the
+                                          client's associations),
                                           grant_status (status in the
                                           grants it issues to the RAS,
                                           the lifecycle profile's grant
@@ -424,7 +469,11 @@ class Adapter:
                                           status_fractional_times (its
                                           Status List Tokens carry iat,
                                           nbf and exp that are not
-                                          integers)
+                                          integers), registration_free (a
+                                          resource for which the IdP
+                                          client's self-acting grants are
+                                          registration-free WAGs, which
+                                          name no client; false for none)
                                      ras: agent_active, actor_gate,
                                           multi_tenant_issuer (false: the
                                           RAS's configuration treats the
@@ -487,7 +536,30 @@ class Adapter:
                                           its access tokens for
                                           `resource`), status_unavailable
                                           and status_fractional_times
-                                          (as at the IdP)
+                                          (as at the IdP),
+                                          registration_free_route
+                                          ([issuer tenant, resource,
+                                          enabled] for the IdP's issuer, or
+                                          [issuer, issuer tenant, resource,
+                                          enabled]: whether the RAS redeems
+                                          a WAG from that issuer and tenant
+                                          for that resource, naming no
+                                          client, without client
+                                          authentication; the issuer tenant
+                                          is null at a single-tenant
+                                          issuer), bound_grant_reaccept
+                                          (explicit policy that accepts a
+                                          bound grant again, each time with
+                                          a fresh proof of its key),
+                                          registration_free_audience
+                                          ([resource, dedicated]: whether
+                                          the RAS reserves that resource's
+                                          audience for registration-free
+                                          tokens, issuing no other access
+                                          token for it whether or not a
+                                          route names it; dedicated for
+                                          `registration_free_resource`
+                                          after reset)
                                      api: bearer_permitted (accept bearer
                                           tokens for `resource`), actor_gate,
                                           policy_service (hand
@@ -522,6 +594,9 @@ class Adapter:
                                    members; active defaults to true, and a
                                    token minted with active false keeps its
                                    other members in the response
+    introspect(token)              the RAS's introspection response for an
+                                   access token, as the API's authenticated
+                                   call gets it
     reset()                        restore the examples' configuration,
                                    discarding any Status List Token a
                                    relying party cached
@@ -576,7 +651,9 @@ class Adapter:
                                      agent_permissions [{agent, tenant,
                                        action}], a self-acting agent's own
                                        permissions by local principal;
-                                     allowed_clients [client];
+                                     allowed_clients [client], where
+                                       null admits a request that names
+                                       no client;
                                      allowed_tenants [tenant];
                                      parse_arguments [name], request
                                        attributes a combined evaluation
@@ -592,9 +669,10 @@ class Adapter:
                                    oldest first: subject {type, id}, action
                                    {name}, resource {type, id}, and context
                                    with agent {iss, sub} (delegated access
-                                   only), client, tenant, constraints
-                                   {scope, aud}, and request (the request's
-                                   own attributes)
+                                   only), client (none for a
+                                   registration-free token), tenant,
+                                   constraints {scope, aud}, and request
+                                   (the request's own attributes)
     """
 
     def reset(self):
@@ -632,6 +710,9 @@ class Adapter:
 
     def mint_opaque_token(self, claims):
         raise NotRun("the adapter does not implement mint_opaque_token")
+
+    def introspect(self, token):
+        raise NotRun("the adapter does not implement introspect")
 
     def tasks(self):
         raise NotRun("the adapter does not implement tasks")
@@ -798,6 +879,9 @@ class ReferenceAdapter(Adapter):
 
     def mint_opaque_token(self, claims):
         return self._call("ras", "mint_opaque_token", {"claims": claims})["access_token"]
+
+    def introspect(self, token):
+        return self._call("ras", "introspect", {"token": token})["response"]
 
     def set_policy(self, policy):
         self._call("api", "policy", {"policy": policy})
@@ -2430,6 +2514,605 @@ def n69(ctx):
     expect_error(ctx.client.ras_token(form), 400, "invalid_request")
 
 
+# Registration-free redemption ------------------------------------------------
+#
+# The core's Optional Registration-Free Redemption. Test control has the
+# IdP issue the dedicated client's self-acting grants for the dedicated
+# audience as registration-free WAGs, which name no client, and enables
+# registration-free routes at the RAS. The RAS redeems such a WAG without
+# client authentication only on a route it establishes from the verified
+# WAG; any other request without client authentication fails with
+# invalid_client. The API recognizes the resulting tokens by their
+# audience. Each negative grant matches an enabled route in everything but
+# the condition under test.
+
+ROUTE_TENANT = object()   # the configured issuer tenant (enable_route)
+
+
+def registration_free(ctx):
+    cfg = ctx.cfg
+    if not cfg.registration_free_resource:
+        raise NotRun("no registration-free audience (Config.registration_free_resource)")
+    return cfg
+
+
+def key_jkt(ctx, dpop_key="k"):
+    return jws.thumbprint(jws.public_jwk(getattr(ctx.client, dpop_key)))
+
+
+def free_claims(ctx, **overrides):
+    """Claims of a valid registration-free WAG: for the dedicated audience, naming no
+    client, bound to K, with overrides; an override of None removes the claim."""
+    claims = wag_claims(ctx, resource=registration_free(ctx).registration_free_resource)
+    del claims["client_id"]
+    claims.update(overrides)
+    return {name: value for name, value in claims.items() if value is not None}
+
+
+def free_wag(ctx, dpop_key="k"):
+    """A registration-free WAG bound to dpop_key's key: from the IdP under its
+    configuration, or signed by the suite in RAS-only mode."""
+    cfg = registration_free(ctx)
+    if getattr(ctx.adapter, "signs_grants", False):
+        return ctx.adapter.mint_wag(free_claims(ctx, cnf={"jkt": key_jkt(ctx, dpop_key)}))
+    ctx.adapter.set("idp", "registration_free", cfg.registration_free_resource)
+    resp = ctx.client.wag_exchange(dpop_key=dpop_key, resource=cfg.registration_free_resource)
+    check(resp.status == 200, f"setup: the registration-free exchange failed: {resp}")
+    return resp.json()["access_token"]
+
+
+def enable_route(ctx, tenant=ROUTE_TENANT, iss=None, enabled=True):
+    """Enable the registration-free route for the dedicated audience, or disable it:
+    for the IdP's issuer, or iss, in the configured issuer tenant, or tenant."""
+    cfg = registration_free(ctx)
+    if tenant is ROUTE_TENANT:
+        tenant = cfg.governance_tenant if cfg.multi_tenant_issuer else None
+    value = [tenant, cfg.registration_free_resource, enabled]
+    ctx.adapter.set("ras", "registration_free_route", [iss] + value if iss else value)
+
+
+def expect_invalid_client(resp, label):
+    """invalid_client, at HTTP 400 or 401 (RFC 6749 Section 5.2), and no token."""
+    body = resp.json()
+    check(resp.status in (400, 401) and body.get("error") == "invalid_client",
+          f"{label}: expected invalid_client, got {resp}")
+    check("access_token" not in body, f"{label}: an error response carried a token")
+
+
+@case("P17", "IdP", "Issues a registration-free WAG, naming no client, where trusted configuration "
+      "names the resource",
+      "core: Optional Registration-Free Redemption; Self-Acting Issuance: WAG; Grant Claims; "
+      "Issuance Prerequisites",
+      needs=("set:idp.registration_free",), defeats=("idp.registration_free_omits_client",))
+def p17(ctx):
+    # The same request without the configuration gets a WAG naming the
+    # client's self-acting registration: the configuration, not the
+    # request, makes a WAG registration-free.
+    cfg = registration_free(ctx)
+    resource = cfg.registration_free_resource
+    resp = ctx.client.wag_exchange(resource=resource)
+    check(resp.status == 200, f"the exchange without the configuration failed: {resp}")
+    named = jws.decode(resp.json()["access_token"])[1]
+    check(named.get("client_id") == cfg.self_acting_client_id,
+          f"without the configuration, client_id {named.get('client_id')!r}, expected "
+          f"{cfg.self_acting_client_id}")
+    ctx.adapter.set("idp", "registration_free", resource)
+    resp = ctx.client.wag_exchange(resource=resource)
+    check(resp.status == 200, f"exchange failed: {resp}")
+    body = resp.json()
+    check(body.get("issued_token_type") == WAG_TYPE, "issued_token_type")
+    check(str(body.get("token_type", "")).lower() == "n_a", "token_type N_A")
+    header, grant, _, _ = jws.decode(body["access_token"])
+    check(typ_is(header, "oauth-wag+jwt"), "typ")
+    check(grant.get("iss") == cfg.idp.issuer, "iss")
+    check(single(grant.get("aud")) == cfg.ras.issuer, "aud")
+    check(grant.get("sub") == cfg.expect["agent"], f"sub {grant.get('sub')!r} is not the agent")
+    check("act" not in grant, "a WAG contains no act")
+    check("client_id" not in grant,
+          f"a registration-free WAG names a client: {grant.get('client_id')!r}")
+    check(single(grant.get("resource")) == resource, f"resource {grant.get('resource')!r}")
+    check(grant.get("scope") == cfg.scope, "scope")
+    if cfg.multi_tenant_issuer:
+        check(grant.get("tenant") == cfg.governance_tenant,
+              f"tenant {grant.get('tenant')!r} is not the agent's {cfg.governance_tenant}")
+    check(jkt(grant) == key_jkt(ctx), "cnf.jkt is the grant proof key")
+    lifetime = grant["exp"] - grant["iat"]
+    check(lifetime <= cfg.max_grant_lifetime,
+          f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
+
+
+@case("P20", "IdP", "Issues a registration-free WAG to a client with no client registration "
+      "association; without the configuration, the same exchange fails with invalid_target",
+      "core: Grant Claims (Registration-free WAG); Token Endpoint Errors",
+      needs=("set:idp.registration_free", "set:idp.client_registration"),
+      defeats=("idp.registration_free_omits_client",))
+def p20(ctx):
+    # A registration-free WAG names no client, so no association applies.
+    cfg = registration_free(ctx)
+    resource = cfg.registration_free_resource
+    ctx.adapter.set("idp", "client_registration", [cfg.idp_client_id, None])
+    ctx.adapter.set("idp", "registration_free", resource)
+    resp = ctx.client.wag_exchange(resource=resource)
+    check(resp.status == 200, f"the registration-free exchange failed: {resp}")
+    grant = jws.decode(resp.json()["access_token"])[1]
+    check("client_id" not in grant,
+          f"a registration-free WAG names a client: {grant.get('client_id')!r}")
+    ctx.adapter.set("idp", "registration_free", False)
+    expect_error(ctx.client.wag_exchange(resource=resource), 400, "invalid_target")
+
+
+@case("P18", "RAS", "Redeems a registration-free WAG without client authentication for an opaque "
+      "DPoP-bound access token whose introspection names the local agent principal and no client",
+      "core: Optional Registration-Free Redemption; Optional Opaque Access Tokens and "
+      "Introspection; Self-Acting Redemption: WAG; JWT DPoP Grant Section 4.1",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect"),
+      defeats=("ras.registration_free_opaque", "ras.introspection_no_client"))
+def p18(ctx):
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    body = expect_token_response(ctx.client.redeem_unauthenticated(grant))
+    check(str(body.get("token_type", "")).lower() == "dpop",
+          f"token_type {body.get('token_type')!r}, expected DPoP")
+    check("refresh_token" not in body, "a registration-free redemption returned a refresh token")
+    token = body["access_token"]
+    check(not jose_header(token), "the access token is a JWT, not an opaque token")
+    response = ctx.adapter.introspect(token)
+    check(response.get("active") is True, f"introspection: active {response.get('active')!r}")
+    check(response.get("sub") == cfg.self_acting_sub,
+          f"introspection: sub {response.get('sub')!r} is not the local agent principal "
+          f"{cfg.self_acting_sub}")
+    check(single(response.get("aud")) == cfg.registration_free_resource,
+          f"introspection: aud {response.get('aud')!r} is not the dedicated audience")
+    check(cfg.scope in scope_values(response.get("scope")),
+          f"introspection: scope {response.get('scope')!r}")
+    check(jkt(response) == key_jkt(ctx),
+          f"introspection: cnf {response.get('cnf')!r} does not name the grant key")
+    check("client_id" not in response,
+          f"introspection names a client: {response.get('client_id')!r}")
+    check("act" not in response, f"introspection carries act: {response.get('act')!r}")
+
+
+@case("P19", "API", "Serves a registration-free token, recognized by its audience, to a matching "
+      "proof; rejects a proof of another key and Bearer use",
+      "core: Optional Registration-Free Redemption; Profile Applicability; Self-Acting Access; "
+      "Access-Token Protection",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("api.key_binding",))
+def p19(ctx):
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    token = expect_token_response(ctx.client.redeem_unauthenticated(grant))["access_token"]
+    resp = ctx.client.get(cfg.read_path, token)
+    check(resp.status == 200 and resp.body, f"the API refused the registration-free token: {resp}")
+    data = resp.body
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, token, dpop_key="k2"), 401,
+                     "invalid_token")
+    resp = ctx.client.get_bearer(cfg.read_path, token)
+    check(resp.status == 401, f"Bearer use: expected HTTP 401, got {resp}")
+    check(data not in resp.body, "Bearer use: the response carried the file's data")
+
+
+@case("N70", "RAS", "Rejects with invalid_client a registration-free WAG presented without client "
+      "authentication where no route is enabled, and a request without exactly one assertion "
+      "where one is; then the WAG redeems",
+      "core: Optional Registration-Free Redemption; Redemption Error Precedence; RFC 7523 "
+      "Section 3.1",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_route", "ras.registration_free_one_assertion"))
+def n70(ctx):
+    # A request without exactly one assertion establishes no route, so it
+    # fails as a request without client authentication, before its proof
+    # or its malformed parameters are considered.
+    grant = free_wag(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(grant), "no route enabled")
+    enable_route(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(None), "no assertion")
+    expect_invalid_client(ctx.client.redeem_unauthenticated([grant, grant]), "two assertions")
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+
+
+@case("N71", "RAS", "Rejects with invalid_client a WAG naming no client whose signed resource or "
+      "tenant matches no enabled route the RAS trusts",
+      "core: Optional Registration-Free Redemption; Canonical Identity and Tenant Boundaries; "
+      "Self-Acting Redemption: WAG",
+      needs=("mint_wag", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_route",))
+def n71(ctx):
+    # Another resource the RAS governs, presented as its own resource; a
+    # tenant with no route; then a route for that tenant, which the RAS
+    # does not trust for the Target Tenant. The route's own WAG redeems.
+    cfg = registration_free(ctx)
+    enable_route(ctx)
+    other = ctx.adapter.mint_wag(free_claims(ctx, resource=cfg.resource))
+    expect_invalid_client(ctx.client.redeem_unauthenticated(other, resource=cfg.resource),
+                          "a WAG for another resource")
+    if cfg.multi_tenant_issuer:
+        tenant = cfg.other_governance_tenant
+        beta = ctx.adapter.mint_wag(free_claims(ctx, tenant=tenant))
+        expect_invalid_client(ctx.client.redeem_unauthenticated(beta),
+                              f"a WAG naming {tenant}, with no route for it")
+        enable_route(ctx, tenant=tenant)
+        expect_invalid_client(ctx.client.redeem_unauthenticated(beta),
+                              f"a WAG naming {tenant}, which the RAS does not trust for "
+                              f"{cfg.tenant}")
+    expect_token_response(ctx.client.redeem_unauthenticated(
+        ctx.adapter.mint_wag(free_claims(ctx))))
+
+
+@case("N72", "RAS", "Rejects with invalid_client a WAG naming no client, for an enabled route, "
+      "whose signature does not verify or whose issuer the RAS does not trust",
+      "core: Optional Registration-Free Redemption; RFC 7523 Section 3.1",
+      needs=("set:ras.registration_free_route",),
+      defeats=("ras.registration_free_verified",))
+def n72(ctx):
+    # The suite signs both with a key of its own. The unverified issuer only
+    # selects a key: a route enabled for an issuer the RAS does not trust
+    # establishes nothing.
+    cfg = registration_free(ctx)
+    forger, now = jws.new_rsa_key(), int(ctx.now())
+
+    def forged(**overrides):
+        claims = {"iss": cfg.expect["agent_iss"], "aud": cfg.ras.issuer, "iat": now,
+                  "exp": now + 300, "jti": uuid.uuid4().hex}
+        claims.update(free_claims(ctx, **overrides))
+        return jws.sign({"typ": "oauth-wag+jwt", "kid": "suite-forger"}, claims, forger)
+    enable_route(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(forged()),
+                          "a WAG whose signature does not verify")
+    untrusted = cfg.untrusted_agent_iss
+    enable_route(ctx, tenant=None, iss=untrusted)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(forged(iss=untrusted, tenant=None)),
+                          f"a WAG from {untrusted}, which the RAS does not trust")
+
+
+@case("N73", "RAS", "Rejects with invalid_grant a registration-free WAG without cnf, on an "
+      "enabled route, with jwt-dpop or with jwt-bearer and a valid proof; and an expired one",
+      "core: Optional Registration-Free Redemption; Common Grant Validation; Redemption Request",
+      needs=("mint_wag", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_cnf",))
+def n73(ctx):
+    # With jwt-dpop, the grant type's own rule also refuses a grant without
+    # cnf. With jwt-bearer and a proof, only the rule that a
+    # registration-free WAG is bound refuses it; without that rule, the RAS
+    # would bind the token to whatever key the request proves. Time claims
+    # are grant checks after the route, not part of establishing it.
+    enable_route(ctx)
+    now = int(ctx.now())
+    unbound = ctx.adapter.mint_wag(free_claims(ctx, cnf=None))
+    expired = ctx.adapter.mint_wag(free_claims(ctx, iat=now - 900, exp=now - 600))
+    for label, grant, grant_type in ((JWT_DPOP, unbound, JWT_DPOP),
+                                     (JWT_BEARER, unbound, JWT_BEARER),
+                                     ("an expired WAG", expired, None)):
+        resp = ctx.client.redeem_unauthenticated(grant, grant_type=grant_type)
+        check(resp.status == 400 and resp.json().get("error") == "invalid_grant",
+              f"{label}: expected HTTP 400 invalid_grant, got {resp}")
+        check("access_token" not in resp.json(), f"{label}: an error response carried a token")
+
+
+def unauthenticated_with(ctx, grant, key, client_id):
+    """A registration-free WAG presented with a client assertion for client_id signed
+    with key, and a proof of K."""
+    cfg = ctx.cfg
+
+    def build():
+        form = {"grant_type": JWT_DPOP, "assertion": grant,
+                "resource": cfg.registration_free_resource, "client_id": client_id,
+                "client_assertion_type": ASSERTION_TYPE,
+                "client_assertion": jws.client_assertion(key, client_id, cfg.ras.issuer,
+                                                         now=ctx.now())}
+        headers = {"DPoP": ctx.client.proof("k", "POST", cfg.ras.token_endpoint)}
+        return http("POST", cfg.ras.transport + urlsplit(cfg.ras.token_endpoint).path, form,
+                    headers)
+    return ctx.client.send(cfg.ras.token_endpoint, build)
+
+
+@case("N74", "RAS", "Rejects with invalid_grant a registration-free WAG presented with valid "
+      "client authentication, and with invalid_client one presented with credentials that fail",
+      "core: Optional Registration-Free Redemption; Redemption Request; Common Grant Validation",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.client_id", "ras.registration_free_mode"))
+def n74(ctx):
+    # Credentials are authenticated as without the option, and a grant
+    # that names no client does not match an authenticated client. A
+    # failed authentication is not a request without credentials. The WAG
+    # stays redeemable on its route.
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    expect_error(ctx.client.redeem(grant, resource=cfg.registration_free_resource), 400,
+                 "invalid_grant")
+    if cfg.self_acting_client_key is not None:
+        expect_error(ctx.client.redeem(grant, resource=cfg.registration_free_resource,
+                                       as_self_acting=True), 400, "invalid_grant")
+    expect_invalid_client(unauthenticated_with(ctx, grant, cfg.other_ras_client_key,
+                                               cfg.ras_client_id),
+                          "an assertion signed with another client's key")
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+
+
+@case("N83", "RAS", "Rejects with invalid_client a registration-free WAG presented with client_id "
+      "and a client_secret that does not authenticate the client, not a redemption without "
+      "client authentication; the WAG then redeems",
+      "core: Optional Registration-Free Redemption; Redemption Request; RFC 6749 Section 2.3.1; "
+      "RFC 7523 Section 3.1",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_mode",))
+def n83(ctx):
+    # client_secret in the body is a client credential (RFC 6749 Section
+    # 2.3.1), which the RAS validates; it fails whether the RAS does not
+    # accept the method or the secret is wrong. A bare client_id is not a
+    # credential (N79).
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(
+        grant, client_id=cfg.self_acting_client_id, client_secret="not-the-secret"),
+        "a client_secret in the body")
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+
+
+@case("N75", "RAS", "Rejects with invalid_client an ID-JAG, and a WAG that names a client, "
+      "presented without client authentication at a RAS with an enabled route",
+      "core: Optional Registration-Free Redemption; Self-Acting Redemption: WAG; Redemption "
+      "Request",
+      needs=("mint_grant", "mint_wag", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_grant",))
+def n75(ctx):
+    # The ordinary grants name resource; the minted ones match the enabled
+    # route in issuer, tenant and resource, so only the grant's kind or the
+    # client it names refuses them.
+    cfg = registration_free(ctx)
+    enable_route(ctx)
+    route = cfg.registration_free_resource
+    named = ctx.adapter.mint_wag(free_claims(ctx, client_id=cfg.self_acting_client_id))
+    unnamed = grant_claims(ctx, resource=route)
+    del unnamed["client_id"]
+    id_jag = ctx.adapter.mint_grant(unnamed)
+    for label, grant, resource in (
+            ("an ID-JAG", ctx.grant(), cfg.resource),
+            ("a WAG naming the self-acting registration", wag(ctx), cfg.resource),
+            ("a WAG for the route's resource that names a client", named, route),
+            ("an ID-JAG for the route's resource that names no client", id_jag, route)):
+        expect_invalid_client(ctx.client.redeem_unauthenticated(grant, resource=resource), label)
+
+
+@case("N76", "RAS", "Accepts a registration-free WAG once, even under explicit policy that accepts "
+      "a bound grant again: of two concurrent redemptions with fresh proofs, one gets a token",
+      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay)",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route",
+             "set:ras.bound_grant_reaccept"),
+      defeats=("ras.registration_free_once", "ras.grant_replay"))
+def n76(ctx):
+    # The policy is on: a bound ID-JAG redeems twice, each time with a
+    # fresh proof of its key. Both registration-free redemptions prove K.
+    ctx.adapter.set("ras", "bound_grant_reaccept", True)
+    bound = ctx.grant()
+    for attempt in ("first", "second"):
+        resp = ctx.client.redeem(bound)
+        check(resp.status == 200,
+              f"setup: under the policy, the bound ID-JAG's {attempt} redemption failed: {resp}")
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    responses = [None, None]
+
+    def send(i):
+        responses[i] = ctx.client.redeem_unauthenticated(grant)
+    threads = [threading.Thread(target=send, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    issued = [r for r in responses if r.status == 200]
+    check(len(issued) == 1, f"expected one token, got {responses}")
+    expect_error(next(r for r in responses if r.status != 200), 400, "invalid_grant")
+    expect_error(ctx.client.redeem_unauthenticated(grant), 400, "invalid_grant")
+
+
+@case("N77", "RAS", "Leaves a registration-free WAG redeemable after a missing proof, a proof of "
+      "another key, the wrong resource and a nonce challenge",
+      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay); "
+      "Redemption Error Precedence",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route",
+             "set:ras.dpop_nonce"),
+      defeats=("ras.commit_point",))
+def n77(ctx):
+    # Once the route is established, the proof comes first: a jwt-dpop
+    # request without one fails for it, not for client authentication.
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    expect_error(ctx.client.redeem_unauthenticated(grant, dpop_key=None), 400,
+                 ("invalid_dpop_proof", "use_dpop_nonce"))
+    expect_error(ctx.client.redeem_unauthenticated(grant, dpop_key="k2"), 400, "invalid_grant")
+    expect_error(ctx.client.redeem_unauthenticated(grant, resource=cfg.resource), 400,
+                 "invalid_target")
+    ctx.adapter.set("ras", "dpop_nonce", True)
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+    check(urlsplit(cfg.ras.token_endpoint).netloc in ctx.client.nonce_demands,
+          "setup: the RAS demanded no nonce")
+
+
+@case("N78", "RAS", "Refuses with invalid_target, and does not defer, a registration-free WAG "
+      "whose scope RAS policy requires approval for",
+      "core: Optional Registration-Free Redemption; Redemption Errors; oversight: Redemption "
+      "Opt-In",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route",
+             "set:ras.approval_required"),
+      defeats=("ras.approval_gate",))
+def n78(ctx):
+    # The request opts in to deferral and proves its key, yet the RAS
+    # refuses; once policy no longer requires approval, the WAG redeems.
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    require_approval(ctx)
+    resp = ctx.client.redeem_unauthenticated(grant, deferred=True)
+    expect_error(resp, 400, "invalid_target")
+    check("deferral_code" not in resp.json(), "the refusal carried a deferral code")
+    ctx.adapter.set("ras", "approval_required", [])
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+
+
+@case("N79", "RAS", "Ignores a bare client_id parameter on a registration-free route: the token's "
+      "introspection response names no client",
+      "core: Optional Registration-Free Redemption; RFC 7523 Section 3.1",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect"),
+      defeats=("ras.unauthenticated_client_id",))
+def n79(ctx):
+    # The parameter names a registration the RAS knows, without its
+    # credentials: it neither attributes the request nor selects the mode.
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    body = expect_token_response(ctx.client.redeem_unauthenticated(
+        grant, client_id=cfg.self_acting_client_id))
+    response = ctx.adapter.introspect(body["access_token"])
+    check(response.get("active") is True, f"introspection: active {response.get('active')!r}")
+    check("client_id" not in response,
+          f"introspection names a client: {response.get('client_id')!r}")
+
+
+@case("N80", "API", "Rejects a token that names no client and carries no act for an audience other "
+      "than the registration-free one: the population is never inferred. For that audience, "
+      "rejects a JWT access token, and an opaque token whose introspection response carries act "
+      "or client_id",
+      "core: Optional Registration-Free Redemption; Profile Applicability",
+      needs=("mint_opaque_token", "mint_access_token"),
+      defeats=("api.registration_free_population", "api.registration_free_client",
+               "api.registration_free_introspected"))
+def n80(ctx):
+    # The same members with the dedicated audience are served as an opaque
+    # token, and not as a JWT access token, which a registration-free
+    # redemption never issues; with act there they are not served, nor
+    # with client_id, whether introspection returns it or a JWT carries it.
+    cfg = registration_free(ctx)
+    members = {"sub": cfg.self_acting_sub, "aud": cfg.resource, "scope": cfg.scope,
+               "cnf": {"jkt": key_jkt(ctx)}}
+    for token in (ctx.adapter.mint_opaque_token(members), ctx.adapter.mint_access_token(members)):
+        expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
+    dedicated = dict(members, aud=cfg.registration_free_resource)
+    resp = ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(dedicated))
+    check(resp.status == 200, f"setup: the dedicated audience's token was refused: {resp}")
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_access_token(dedicated)),
+                     401, "invalid_token")
+    with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
+                     401, "invalid_token")
+    with_client = dict(dedicated, client_id=cfg.self_acting_client_id)
+    for token in (ctx.adapter.mint_opaque_token(with_client),
+                  ctx.adapter.mint_access_token(with_client)):
+        expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
+
+
+@case("N81", "IdP", "Refuses a registration-free WAG to a self-acting exchange without a DPoP "
+      "proof, where the client's profile permits unbound grants",
+      "core: Optional Registration-Free Redemption; Grant Claims (Registration-free WAG); Grant Protection",
+      needs=("set:idp.registration_free", "set:idp.client_profile"),
+      defeats=("idp.registration_free_bound",))
+def n81(ctx):
+    # Without the configuration, the same exchange gets an unbound WAG.
+    cfg = registration_free(ctx)
+    resource = cfg.registration_free_resource
+    ctx.adapter.set("idp", "client_profile", "governed")
+    resp = ctx.client.wag_exchange(dpop_key=None, resource=resource)
+    check(resp.status == 200 and "cnf" not in jws.decode(resp.json()["access_token"])[1],
+          f"setup: the governed profile issued no unbound WAG: {resp}")
+    ctx.adapter.set("idp", "registration_free", resource)
+    expect_error(ctx.client.wag_exchange(dpop_key=None, resource=resource), 400,
+                 "invalid_request")
+
+
+@case("N82", "RAS", "Reserves the audience dedicated to registration-free tokens whether or not a "
+      "route for it is enabled: invalid_target for a WAG naming a client, access_denied for an "
+      "ID-JAG. The API rejects a token for it issued before it was dedicated",
+      "core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors",
+      needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
+             "set:ras.registration_free_audience"),
+      defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
+               "api.registration_free_introspected"))
+def n82(ctx):
+    # The API recognizes the registration-free population by the dedicated
+    # audience, so no other token may carry it. Before the audience is
+    # dedicated, a WAG naming the self-acting registration redeems for it.
+    # Once it is, the API rejects that token, which names a client, and the
+    # RAS refuses another such WAG, and an ID-JAG, for the audience before
+    # a route is enabled, while one is, and after it is disabled; a
+    # registration-free WAG redeems while the route is enabled. The named
+    # WAGs come first: once the IdP issues registration-free WAGs for the
+    # audience, its exchange names no client.
+    cfg = registration_free(ctx)
+    self_acting(ctx)
+    route = cfg.registration_free_resource
+
+    def named_wag():
+        if getattr(ctx.adapter, "signs_grants", False):
+            return ctx.adapter.mint_wag(free_claims(ctx, client_id=cfg.self_acting_client_id))
+        resp = ctx.client.wag_exchange(resource=route)
+        check(resp.status == 200, f"setup: the self-acting exchange failed: {resp}")
+        return resp.json()["access_token"]
+    first, *named = [named_wag() for _ in range(4)]
+
+    def refused(when):
+        resp = ctx.client.redeem(named.pop(), resource=route, as_self_acting=True)
+        check(resp.status == 400 and resp.json().get("error") == "invalid_target",
+              f"{when}: expected invalid_target for a WAG naming a client, got {resp}")
+        id_jag = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
+        resp = ctx.client.redeem(id_jag, resource=route)
+        check(resp.status == 400 and resp.json().get("error") == "access_denied",
+              f"{when}: expected access_denied for an ID-JAG, got {resp}")
+
+    ctx.adapter.set("ras", "registration_free_audience", [route, False])
+    body = expect_token_response(ctx.client.redeem(first, resource=route, as_self_acting=True))
+    ctx.adapter.set("ras", "registration_free_audience", [route, True])
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, body["access_token"]), 401,
+                     "invalid_token")
+    refused("before a route is enabled")
+    enable_route(ctx)
+    refused("while the route is enabled")
+    expect_token_response(ctx.client.redeem_unauthenticated(free_wag(ctx)))
+    enable_route(ctx, enabled=False)
+    refused("after the route is disabled")
+
+
+@case("N84", "RAS", "Answers introspection of a registration-free token with active false once the "
+      "RAS applies the agent's disablement, and still after it re-enables the agent; likewise "
+      "after correlation removal",
+      "core: Applied Disablement and Revocation; Optional Registration-Free Redemption; "
+      "Optional Opaque Access Tokens and Introspection",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect",
+             "set:ras.agent_active", "set:ras.remove_correlation"),
+      defeats=("ras.disable_invalidates_opaque",))
+def n84(ctx):
+    # The RAS invalidates authorization derived from the agent's grants
+    # when it applies the change, and reactivation permits new decisions
+    # only: a token issued after re-enablement is active until the
+    # correlation is removed. The API is not exercised: it may use a cached
+    # active response within its limits.
+    cfg = registration_free(ctx)
+    enable_route(ctx)
+
+    def issued():
+        body = expect_token_response(ctx.client.redeem_unauthenticated(free_wag(ctx)))
+        response = ctx.adapter.introspect(body["access_token"])
+        check(response.get("active") is True, f"setup: introspection: {response}")
+        return body["access_token"]
+
+    def inactive(token, when):
+        response = ctx.adapter.introspect(token)
+        check(response.get("active") is False,
+              f"introspection {when}: active {response.get('active')!r}")
+
+    token = issued()
+    ctx.adapter.set("ras", "agent_active", False)
+    inactive(token, "after the disablement")
+    ctx.adapter.set("ras", "agent_active", True)
+    inactive(token, "after re-enablement")
+    token = issued()
+    ctx.adapter.set("ras", "remove_correlation", [cfg.expect["agent_iss"], cfg.expect["agent"]])
+    inactive(token, "after correlation removal")
+
+
 # Deferred redemption at the RAS ---------------------------------------------
 #
 # The oversight companion's Deferred Redemption rows. In every case RAS
@@ -3003,6 +3686,42 @@ def d29(ctx):
     expect_error(ctx.client.refresh(body["refresh_token"]), 400, "invalid_grant")
     ctx.adapter.set("ras", "approval_required", [])
     expect_token_response(ctx.client.redeem(ctx.grant()))
+
+
+@case("D30", "RAS", "Denies a pending redemption, and fails a refresh, for an audience reserved "
+      "for registration-free tokens after the authorization began",
+      "core: Profile Applicability; Optional Registration-Free Redemption; oversight: "
+      "Redemption Resolution; Refresh and Continuation",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.registration_free_audience", "mint_grant", "tasks", "approve"),
+      defeats=("ras.reservation_recheck",))
+def d30(ctx):
+    # The RAS issues no other access token for the dedicated audience,
+    # however the authorization began. Before the audience is reserved, an
+    # ID-JAG for it is approved and polled for a refresh token, which
+    # refreshes, and a second is left pending. Once it is reserved, the
+    # approved second poll is denied and the refresh fails.
+    cfg = registration_free(ctx)
+    route = cfg.registration_free_resource
+    require_approval(ctx)
+    ctx.adapter.set("ras", "refresh_permitted", True)
+    ctx.adapter.set("ras", "registration_free_audience", [route, False])
+
+    def deferred():
+        grant = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
+        return defer(ctx, grant, resource=route)["deferral_code"]
+    code = deferred()
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    body, _ = expect_token(ctx.client.poll(code))
+    check(isinstance(body.get("refresh_token"), str),
+          "setup: no refresh token with refresh permitted")
+    check(ctx.client.refresh(body["refresh_token"]).status == 200,
+          "setup: refresh before the reservation failed")
+    pending = deferred()
+    ctx.adapter.set("ras", "registration_free_audience", [route, True])
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    expect_error(ctx.client.poll(pending), 400, "access_denied")
+    expect_error(ctx.client.refresh(body["refresh_token"]), 400, "invalid_grant")
 
 # Policy services at the API ------------------------------------------------
 #
@@ -3839,6 +4558,34 @@ def s39(ctx):
     ctx.adapter.set("api", "actor_gate", False)
     expect_bearer_challenge(ctx.client.get_bearer(cfg.read_path, token), 403,
                             "actor_unauthorized", "actor gate")
+
+
+@case("S40", "API", "Names no client in the evaluation request for a registration-free token, "
+      "and evaluates the agent's own permissions",
+      "core: Optional Registration-Free Redemption; Optional Policy Services; Self-Acting Access",
+      needs=("mint_opaque_token", "set:api.policy_service", "set_policy", "evaluations"),
+      defeats=("api.registration_free_no_client",))
+def s40(ctx):
+    # The policy admits a request that names no client, and neither the
+    # agent nor the issuer.
+    cfg = registration_free(ctx)
+    token = ctx.adapter.mint_opaque_token({
+        "sub": cfg.self_acting_sub, "aud": cfg.registration_free_resource, "scope": cfg.scope,
+        "cnf": {"jkt": key_jkt(ctx)}})
+    data = file_data(ctx, token)
+    use_policy(ctx, policy(ctx, allowed_clients=[cfg.ras_client_id, cfg.self_acting_client_id,
+                                                  None]))
+    resp = ctx.client.get(cfg.read_path, token)
+    check(resp.status == 200 and resp.body == data,
+          f"read through the policy service failed: {resp}")
+    subject, context = last_evaluation(ctx)
+    check(subject.get("id") == cfg.self_acting_sub,
+          f"subject is the local agent principal: {subject}")
+    check(context.get("client") is None,
+          f"the evaluation names a client: {context.get('client')!r}")
+    named = json.dumps([subject, {k: v for k, v in context.items() if k != "request"}])
+    check(cfg.expect["token_sub"] not in named, f"the evaluation names a user: {named}")
+    check(context.get("tenant") == cfg.tenant, f"tenant: {context.get('tenant')}")
 
 
 # Token status lists ----------------------------------------------------------

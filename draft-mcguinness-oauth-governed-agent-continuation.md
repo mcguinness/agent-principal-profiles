@@ -446,7 +446,10 @@ as governed agent access permits. A hop therefore remains
 sender-constrained from the RAS to the continuing client unless policy
 accepts the exposure that {{Section 9.1 of ICA}} describes. An
 authorization from a deferred redemption is not eligible under any
-policy ("Refresh and Continuation" in {{OVERSIGHT}}).
+policy ("Refresh and Continuation" in {{OVERSIGHT}}). Nor is an
+authorization from the redemption of a registration-free WAG ("Optional
+Registration-Free Redemption" in {{FEDERATION}}), from which this
+document defines no continuation.
 
 The CAI's attestation establishes that the RAS accepted the hop, not
 that the gateway authorized the request, which the gateway does as the
@@ -1767,7 +1770,8 @@ Each case changes the stated conditions; all other checks succeed.
 | The continuation used the chain's last permitted hop, its response was lost, and the gateway repeats the request with the same assertion | IdP | Where the IdP offers idempotent retry, HTTP 200 with the same onward grant; limits do not apply to recovery |
 | Governed agent access: the root ID-JAG has no `cnf`, the agent's client redeems it without a DPoP proof, GatewayRAS issues a bearer access token, and no policy permits continuation from it | CAI | HTTP 400, `invalid_request`; the authorization is not eligible for continuation |
 | GatewayRAS deferred the root redemption until an approver decided ({{OVERSIGHT}}), and the gateway presents the resulting access token, or one refreshed from it | CAI | HTTP 400, `invalid_request`; the authorization is not eligible for continuation |
-| The CAI refuses the assertion for either reason above, and the gateway holds client credentials of its own that the tool accepts | Gateway | The gateway fails the agent's request; it does not call the tool with its own authority ({{gateway-reuse}}) |
+| GatewayRAS redeemed the agent's registration-free WAG ("Optional Registration-Free Redemption" in {{FEDERATION}}), and the gateway presents the resulting access token | CAI | HTTP 400, `invalid_request`; the authorization is not eligible for continuation |
+| The CAI refuses the assertion for any reason above, and the gateway holds client credentials of its own that the tool accepts | Gateway | The gateway fails the agent's request; it does not call the tool with its own authority ({{gateway-reuse}}) |
 | The gateway redeems the onward ID-JAG without a proof of G | Target RAS | HTTP 400, `invalid_grant` or `invalid_dpop_proof` |
 | The gateway's source hop has passed its continuation window while the agent's access token at the gateway is still accepted | IdP, then gateway | HTTP 400, `invalid_grant`; the gateway fails the agent's request with an error of its own API, not with HTTP 401 `invalid_token` |
 | Tenant policy lengthens the continuation window after the gateway's source hop was issued, and the gateway requests a continuation after the hop's original deadline | IdP | HTTP 400, `invalid_grant`; lengthening the window does not extend a hop's deadline |

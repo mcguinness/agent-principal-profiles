@@ -233,6 +233,11 @@ and oversight of individual actions at an API. It does not cover:
 * multi-party approval or the provenance of an approver's authority;
 * the approval channel or its user interface;
 * the format or transport of notices to overseers;
+* deferral of a registration-free WAG's issuance or redemption, which
+  {{FEDERATION}} refuses where policy requires approval ("Optional
+  Registration-Free Redemption" in {{FEDERATION}}): deferred issuance
+  records the target RAS registration, and a deferral code is bound to
+  the authenticated client;
 * completion of an approved access request as a token under {{AROP}}
   at the IdP ({{open-items}}); or
 * continuation from an authorization whose redemption was deferred,
