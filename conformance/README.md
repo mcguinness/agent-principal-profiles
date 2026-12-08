@@ -15,7 +15,7 @@ transaction](../EXAMPLES.md#first-delegated-transaction) traces it:
 
 Beyond that path, it tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
-name no client (P17 to P20, N70 to N84, S40), the existing platform JWT
+name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
 missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's
@@ -209,6 +209,7 @@ single-tenant issuer omits.
 | D27 | RAS | After approval, while the lookups that resolution re-checks cannot be completed, a poll stays pending rather than denied; once they can, the poll issues the token, and a further poll fails with `invalid_grant` | oversight: Redemption Resolution (a check that cannot be completed) | Require approval; make resolution's lookups unavailable; list and approve tasks |
 | D28 | RAS | A redemption pending through such an outage still expires: after the maximum pending lifetime the poll fails with `expired_token`, and again once the outage ends | oversight: Redemption Resolution; Deferring a Redemption | As D27; set the maximum pending lifetime; advance the clock |
 | D29 | RAS | After a refresh token is issued, disabling and re-enabling the agent with no refresh in between makes the next refresh fail with `invalid_grant`; a new grant then redeems | core: Applied Disablement and Revocation; oversight: Refresh and Continuation | Require approval; permit refresh tokens; disable and re-enable the agent; approve |
+| D30 | RAS | With the dedicated audience not yet reserved at the RAS and approval required, an ID-JAG for it is deferred, approved and polled for a token and a refresh token, which refreshes, and a second is deferred. Once the audience is reserved, the second, approved, fails at its poll with `access_denied`, and the refresh fails with `invalid_grant`: the RAS issues no other token for the audience, by any grant type | core: Profile Applicability; Optional Registration-Free Redemption; oversight: Redemption Resolution; Refresh and Continuation | Require approval; permit refresh tokens; lift and restore the audience's reservation at the RAS; mint an ID-JAG; read and approve tasks |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; negative-test row for a policy service; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; negative-test row for the platform JWT variant's policy | Turn on the policy service; set its policy; mint an access token |
@@ -334,8 +335,9 @@ RAS then admits a WAG that its policy does not permit.
 The D cases fail without their check in these ways:
 
 * the RAS issues a token it must not: D01, D02 (a second token), D05,
-  D11, D14, D20, D21, D22 (after the actor gate reopens), D25, D26 and
-  D29 (a refresh after the agent is re-enabled);
+  D11, D14, D20, D21, D22 (after the actor gate reopens), D25, D26, D29
+  (a refresh after the agent is re-enabled) and D30 (a poll and a
+  refresh after the audience is reserved);
 * it returns or keeps a deferral where an error is required: D03, D06
   (a new deferral after the denial), D08, D18, D19 and D23;
 * it returns another error: D07 (`access_denied`), and D27 and D28
@@ -862,7 +864,7 @@ another IdP, RAS or API:
    clock skew, which the IdP and the RAS configure. L09 runs only where
    `status_cache` is set. L02 to L05 and L10 are not run in RAS-only
    mode, which has no IdP to publish grant status. P17 to P20, N70 to
-   N84 and S40 need `registration_free_resource`, the dedicated
+   N84, S40 and D30 need `registration_free_resource`, the dedicated
    audience: a resource the IdP and the RAS know for `tenant`, which the
    API configures as the registration-free self-acting population. Its
    tokens name `self_acting_sub`. Without it, the default, those cases

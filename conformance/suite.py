@@ -3687,6 +3687,42 @@ def d29(ctx):
     ctx.adapter.set("ras", "approval_required", [])
     expect_token_response(ctx.client.redeem(ctx.grant()))
 
+
+@case("D30", "RAS", "Denies a pending redemption, and fails a refresh, for an audience reserved "
+      "for registration-free tokens after the authorization began",
+      "core: Profile Applicability; Optional Registration-Free Redemption; oversight: "
+      "Redemption Resolution; Refresh and Continuation",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.registration_free_audience", "mint_grant", "tasks", "approve"),
+      defeats=("ras.reservation_recheck",))
+def d30(ctx):
+    # The RAS issues no other access token for the dedicated audience,
+    # however the authorization began. Before the audience is reserved, an
+    # ID-JAG for it is approved and polled for a refresh token, which
+    # refreshes, and a second is left pending. Once it is reserved, the
+    # approved second poll is denied and the refresh fails.
+    cfg = registration_free(ctx)
+    route = cfg.registration_free_resource
+    require_approval(ctx)
+    ctx.adapter.set("ras", "refresh_permitted", True)
+    ctx.adapter.set("ras", "registration_free_audience", [route, False])
+
+    def deferred():
+        grant = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
+        return defer(ctx, grant, resource=route)["deferral_code"]
+    code = deferred()
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    body, _ = expect_token(ctx.client.poll(code))
+    check(isinstance(body.get("refresh_token"), str),
+          "setup: no refresh token with refresh permitted")
+    check(ctx.client.refresh(body["refresh_token"]).status == 200,
+          "setup: refresh before the reservation failed")
+    pending = deferred()
+    ctx.adapter.set("ras", "registration_free_audience", [route, True])
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    expect_error(ctx.client.poll(pending), 400, "access_denied")
+    expect_error(ctx.client.refresh(body["refresh_token"]), 400, "invalid_grant")
+
 # Policy services at the API ------------------------------------------------
 #
 # The core's Optional Policy Services and Error Responses. Test control

@@ -224,6 +224,9 @@ CHECKS = {
                       "Target Tenant",
     "ras.tenant_recheck": "resolution and refresh re-check that the RAS still trusts the "
                           "grant's issuer tenant for the Target Tenant",
+    "ras.reservation_recheck": "resolution and refresh issue no access token for an audience "
+                               "dedicated to registration-free tokens since the "
+                               "authorization began",
     "ras.restriction_follows_agent": "an agent disabled at the RAS is refused through every "
                                      "client, not only those the RAS knows it through",
     "ras.jit_correlation_only": "a just-in-time correlation record carries no authorization",
@@ -2328,6 +2331,14 @@ class RAS(Server):
         if not self.tenant_trusted(auth["grant_key"][0], auth["issuer_tenant"], auth["tenant"]) \
                 and self.on("ras.tenant_recheck"):
             return "issuer tenant no longer trusted", enforcement
+        # The RAS issues no other access token for an audience dedicated to
+        # registration-free tokens, by any grant type, refresh included
+        # (core: Profile Applicability). The audience may have been reserved
+        # after this authorization began: its pending redemption then
+        # resolves as denied, and its refresh fails. A pending or refreshed
+        # authorization is never registration-free.
+        if self.dedicated(auth["resource"]) and self.on("ras.reservation_recheck"):
+            return "the resource's audience identifies registration-free access", enforcement
         if self.on("ras.resolution_recheck"):
             agent = self.agents.get(auth["agent"])
             if agent is None or not agent["active"]:
