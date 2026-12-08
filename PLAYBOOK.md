@@ -1284,7 +1284,8 @@ ended.
   RAS; the credential authorities it operates (platform JWT issuer,
   SPIFFE trust domain, or attester) and the Identity Bindings that rely
   on them; its connector's management authority; its Continuation
-  Associations.
+  Associations; and the registration-free routes that serve its
+  clients, with the other clients and platforms that use each.
 * **Owner:** identity team at the IdP; each resource owner for its RAS;
   platform engineering on the platform side.
 * **Action:**
@@ -1299,8 +1300,12 @@ ended.
   5. Ask each resource owner to disable the platform's client
      registrations at their RAS, which stops redemption and refresh
      through them. A RAS that redeems registration-free WAGs for the
-     platform's clients has no registration to disable: ask its owner to
-     disable the route, or let those grants expire.
+     platform's clients has no registration to disable. Step 1 already
+     stops new WAGs, and those already issued stop redeeming when they
+     expire, which keeps a shared route working. A route is keyed by
+     issuer, any Governance Tenant, and resource, not by platform, so
+     disable one only after identifying every client and platform that
+     uses it, and record the population the disablement interrupts.
   6. If the agents themselves may be compromised, [disable each one
      everywhere](#disable-an-agent-everywhere).
 * **Verification:** a token request through each disabled client is
@@ -1312,7 +1317,7 @@ ended.
   platform, until revoked or expired; each RAS documents how it treats
   outstanding authorization when a client is disabled rather than
   deleted. The agents' access through other platforms continues by
-  design.
+  design, except through a registration-free route that was disabled.
 * **Recovery:** for a compromised platform, replace its keys first.
   Then re-enable each client and binding explicitly, since re-enabling
   needs separate administrative authorization, and restore the
