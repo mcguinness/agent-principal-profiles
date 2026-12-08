@@ -2257,6 +2257,13 @@ grants ({{flow-configuration}}). The absence of `act`
 alone does not: a delegated token lacking `act` would otherwise be
 accepted as self-acting.
 
+Tokens from registration-free WAGs ({{registration-free}}) name no
+client. The API MUST recognize them from trusted configuration, such as
+an audience dedicated to them, or from authenticated introspection
+context; the absence of `client_id` or `act` alone does not establish
+them. An audience identifies them only where the RAS issues no other
+access token for it.
+
 Conformance does not by itself provide a portable discriminator for
 every mixed-token deployment ({{implementation-resource}}).
 
@@ -2327,7 +2334,10 @@ a policy decision service, it MUST:
   from a tool call's arguments, never supply or override them.
 
 For a self-acting token, the local principal stands for the Agent
-Principal. An API that relies on the policy service for the actor gate
+Principal. A token from a registration-free WAG ({{registration-free}})
+names no OAuth client, and the API MUST NOT supply the agent, its
+issuer, or another value as one. An API that relies on the policy
+service for the actor gate
 MUST obtain from the decision whether the actor gate denied the
 request, or evaluate the gate itself, so that it can report the failure
 that {{resource-errors}} selects. {{AUTHZEN}} is one optional
