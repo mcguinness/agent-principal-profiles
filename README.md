@@ -85,8 +85,9 @@ Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]
 working group). A client, IdP, RAS, and API can implement
 dedicated-client federation, one OAuth client per agent, from it alone.
 The core also supports shared clients that present an existing platform
-JWT identifying the agent. Add a companion when you need what it
-addresses:
+JWT identifying the agent and, optionally, self-acting access at a RAS
+where the agent's client has no registration. Add a companion when you
+need what it addresses:
 
 | When you need | Add | Working group |
 |---|---|---|
@@ -109,10 +110,10 @@ reference each other normatively and are published together.
 | Evaluating the approach | The [architecture overview](ARCHITECTURE.md) | The [first transaction](EXAMPLES.md#first-delegated-transaction) of the end-to-end examples |
 | An enterprise identity team | The [playbook for identity teams](PLAYBOOK.md): owners, exit checks, recipes, and runbooks | The architecture overview |
 | Building an IdP, RAS, API, or client | The [implementer's guide](IMPLEMENTERS-GUIDE.md): what each role builds and configures, and the errors it returns | The core, and the [end-to-end examples](EXAMPLES.md) for the messages |
-| Adding an optional capability | The guide's chapter for it: continuation, for gateways and scheduled work; human oversight, for approval at the IdP, the RAS, or an action; AuthZEN, for policy services | The companion profile that defines it |
+| Adding an optional capability | The guide's chapter for it: continuation, for gateways and scheduled work; human oversight, for approval at the IdP, the RAS, or an action; AuthZEN, for policy services; registration-free redemption, for self-acting access without a client registration at the RAS | The companion profile that defines it, or the core |
 | Building an agent platform | The guide, then [SCIM management][management] to register agents | [Lifecycle][lifecycle] for agents the platform hosts |
 | Building a SCIM service for OAuth clients | [SCIM OAuth client management][oauth-client] | |
-| Testing an implementation | The [conformance suite](conformance/README.md): cases for the delegated path, self-acting issuance and redemption, the shared-client input, deferred redemption at the RAS, and an API's policy service, each listing the control of the implementation it needs, with a test-only reference IdP, RAS, and API | |
+| Testing an implementation | The [conformance suite](conformance/README.md): cases for the delegated path, self-acting issuance and redemption, registration-free redemption, the shared-client input, deferred redemption at the RAS, and an API's policy service, each listing the control of the implementation it needs, with a test-only reference IdP, RAS, and API | |
 | Tracking dependencies | The [coordination notes](COORDINATION.md): what the drafts need from the specifications they depend on | |
 
 ## Contributing

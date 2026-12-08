@@ -61,6 +61,7 @@ that the later steps test:
 | Acting relationship | Delegated (ID-JAG), self-acting (WAG), or both | Which authorization the IdP checks, and whether the RAS and API apply the actor gate. With both, also how the API tells the two token populations apart: separate client registrations, audiences, or issuers. One registration and one audience for both needs an additional bilateral contract, such as an introspection member the RAS and API agree on. The absence of `act` never does, since a malformed delegated token would then pass as self-acting |
 | Resolution input | A dedicated client authenticating with `private_key_jwt`, or a shared client presenting its existing platform JWT | Whether the client's own authentication identifies the agent, or a platform JWT does |
 | Grant protection | Bound governed agent access, with DPoP at grant issuance and redemption; or governed agent access, with unbound grants only where policy explicitly permits them | Whether a stolen grant can be redeemed |
+| RAS client registration for self-acting access | A registration at each RAS, the client's own or a shared one; or none, with registration-free redemption where the IdP, client, RAS, and API are configured for it | Whether the RAS can attribute, restrict, or revoke self-acting access by client, and whether a compromised IdP credential still also needs a RAS credential there ([variation](#without-a-ras-client-registration)) |
 | Access-token protection, per resource | DPoP, mutual TLS, or bearer where the resource explicitly permits it | What a stolen access token allows |
 | Token validation at the API | Introspection on each request, cached introspection, or offline JWT validation, with or without access-token status | How soon a revocation at the RAS reaches the API: at the next check, when the cache entry ends, within the RAS's publication interval and the API's maximum status age, or at token expiry ("Resource Enforcement and Delay" in the [lifecycle profile][lifecycle]) |
 | Creating agent records at the RAS | Provisioned in advance, or created just in time from a validated grant where resource policy enables it | Whether the first redemption needs provisioning to have run; without a record, the RAS denies it |
@@ -745,6 +746,51 @@ core's [AWS example][core-aws-example] shows the input.
   or another credential class; and a token the client holds for
   `agent-42` is not reused for another agent with the same scope.
 
+#### Without a RAS client registration
+
+`agent-42`'s nightly job reaches `acme-data` with no registration of
+`analysis-client` at the RAS for self-acting access. The core's
+[registration-free redemption][core-registration-free] defines the
+mode; the implementer's guide [describes each role's
+part](IMPLEMENTERS-GUIDE.md#self-acting-access-without-a-ras-client-registration).
+Change the self-acting recipe as follows:
+
+* **Configuration:** the API serves `acme-data` under a second resource,
+  `https://api.example/registration-free/acme-data/`, which the IdP and
+  the RAS know with Target Tenant `acme-data`. At the IdP, make
+  `analysis-client`'s self-acting grants for it registration-free, and
+  extend the Agent Authorization to it. At the RAS, enable a route for
+  `https://idp.example/` and that resource, and issue no other access
+  token for it. At the API, configure that audience as the
+  registration-free population, validated through introspection. These
+  tokens need no introspection member for the acting relationship.
+  Configure the client to redeem these WAGs with only a DPoP proof; it
+  needs no RAS registration for this path.
+* **Transaction:** the exchange carries a DPoP proof; the WAG names no
+  client; the client redeems it with only a proof of K; and the access
+  token is opaque and DPoP-bound, its introspection naming
+  `service-principal-42` and no client.
+* **Extra tests:**
+
+  | Change | Expected result |
+  |---|---|
+  | The redemption also carries `analysis-api`'s client credentials | HTTP 400 `invalid_grant`: the grant names no client |
+  | A WAG naming `analysis-api`, or an ID-JAG, presented without client credentials | HTTP 400 or 401 `invalid_client` |
+  | The same WAG presented again with a fresh proof after it was redeemed | HTTP 400 `invalid_grant` |
+  | A JWT access token for the dedicated audience reaches the API | HTTP 401 `invalid_token` |
+  | The RAS applies the agent's disablement, then its re-enablement | Introspection of the token answers `"active": false` both times |
+
+* **Containment:** disabling the agent at the RAS invalidates its
+  registration-free tokens. There is no client to disable at the RAS.
+  Disabling the route stops new registration-free redemptions at that
+  resource for every agent of the issuer; tokens already issued last
+  until they expire or the agent is disabled. The client's other access
+  is unaffected.
+* **Evidence to retain:** as in the recipe, except that the RAS's
+  records name the agent and the route, and no client.
+* **Limitations:** no refresh token, approval, or continuation; the
+  RAS cannot attribute or restrict access by client.
+
 #### Approval before granting write access
 
 `agent-42` may read Alice's files without asking, but policy requires
@@ -833,6 +879,7 @@ are for the evaluator.
 | RAS: redemption for each realization served, with correlation by the exact (issuer, agent identifier) pair | Always | The recipes' redemption steps; the self-acting correlation test | | | |
 | API: resource processing, including tenant checks, the actor gate, and the agent's own authority | Always | Step 3's other-tenant test; the delegated recipe's missing-`act` test | | | |
 | RAS and API: telling the delegated and self-acting populations apart | Both acting relationships | The self-acting recipe's combined-deployment test | | | |
+| IdP, client, RAS, and API: registration-free redemption of self-acting grants | Self-acting access without a RAS client registration | The registration-free variation's tests; the conformance suite's P17 to P20 and N70 to N84, and D30 against the reference | | | |
 | Client: one grant or token per authorized context (agent, user, tenants, client registration and RAS, resource and authority, profile, and proof binding; for a gateway, also the source hop) | Always | The shared-client variation's token reuse test | | | |
 | Client: DPoP | Bound grant protection, or DPoP access tokens | The delegated recipe's redemption and API call with proofs | | | |
 | IdP: SCIM management Service Provider; platform: Provisioning Client | Platforms register agents | Step 2's exit checks | | | |
@@ -1095,9 +1142,11 @@ ended.
 * **Scope:** resolution through that credential, for every agent bound
   to it; continuation chains rooted through it.
 * **Prerequisites:** a replacement key; the bindings and clients that
-  depend on the compromised one.
+  depend on the compromised one; and the registration-free routes that
+  serve the client, with the other clients that use each.
 * **Owner:** platform engineering for the key; identity team for the
-  IdP configuration.
+  IdP configuration; each resource owner for a registration-free route
+  at its RAS.
 * **Action:**
   * **A dedicated client's key:**
     1. Disable the OAuthClient. This blocks resolution through it and
@@ -1114,6 +1163,19 @@ ended.
        that rely on it.
     2. Configure the replacement key, and restore any bindings disabled
        in step 1.
+  * **Where a RAS redeems registration-free WAGs for a compromised
+    dedicated client:** the client's key alone yielded self-acting
+    access there wherever its Client Association and Agent Authorization
+    permitted it. The resource owner disables the client's agent at the
+    RAS, which invalidates the tokens already issued to it, and disables
+    the route, which stops new registration-free redemptions
+    there for every agent of the issuer. Disabling the client at the IdP
+    already stops new WAGs; the route covers the WAGs issued before
+    that. The core lets the RAS disable a route; the playbook requires
+    it for a route only this client uses. Where other clients or
+    platforms share the route, the identity team either disables it and
+    records the population interrupted, or keeps it and lets the
+    outstanding WAGs expire.
 * **Verification:** authentication with the retired client key fails
   with `invalid_client`, and a platform JWT signed with the retired key
   fails with `invalid_request`; the new key resolves the agent again.
@@ -1125,10 +1187,17 @@ ended.
   as well.
 * **Recovery:** the replacement key is the recovery. Chains rooted
   through the revoked credential stay ended; clients obtain new grants
-  with the new key.
+  with the new key. Where a registration-free route was disabled, the
+  resource owner re-enables it, and the agent disabled at the RAS, once
+  every WAG issued before the key was retired has passed its `exp`
+  plus the RAS's permitted clock skew. Then a fresh WAG issued with the
+  new key redeems there, and a token invalidated during containment
+  stays inactive.
 * **Completion evidence:** the key retirement and replacement records;
   the failed attempt with the old key and the successful one with the
-  new key.
+  new key; for a registration-free route, its disablement and
+  re-enablement, the redemption of a fresh WAG, and the inactive
+  introspection of an invalidated token.
 
 ### Stop one instance
 
@@ -1215,7 +1284,8 @@ ended.
   RAS; the credential authorities it operates (platform JWT issuer,
   SPIFFE trust domain, or attester) and the Identity Bindings that rely
   on them; its connector's management authority; its Continuation
-  Associations.
+  Associations; and the registration-free routes that serve its
+  clients, with the other clients and platforms that use each.
 * **Owner:** identity team at the IdP; each resource owner for its RAS;
   platform engineering on the platform side.
 * **Action:**
@@ -1229,7 +1299,13 @@ ended.
      gateway.
   5. Ask each resource owner to disable the platform's client
      registrations at their RAS, which stops redemption and refresh
-     through them.
+     through them. A RAS that redeems registration-free WAGs for the
+     platform's clients has no registration to disable. Step 1 already
+     stops new WAGs, and those already issued stop redeeming when they
+     expire, which keeps a shared route working. A route is keyed by
+     issuer, any Governance Tenant, and resource, not by platform, so
+     disable one only after identifying every client and platform that
+     uses it, and record the population the disablement interrupts.
   6. If the agents themselves may be compromised, [disable each one
      everywhere](#disable-an-agent-everywhere).
 * **Verification:** a token request through each disabled client is
@@ -1241,7 +1317,7 @@ ended.
   platform, until revoked or expired; each RAS documents how it treats
   outstanding authorization when a client is disabled rather than
   deleted. The agents' access through other platforms continues by
-  design.
+  design, except through a registration-free route that was disabled.
 * **Recovery:** for a compromised platform, replace its keys first.
   Then re-enable each client and binding explicitly, since re-enabling
   needs separate administrative authorization, and restore the
@@ -1469,6 +1545,8 @@ Each action an API performs for an agent can be traced to:
 * **The agent,** as the issuer-qualified Agent Principal in `act`, or as
   the correlated subject for self-acting access.
 * **The client,** as `client_id`, which never stands in for the agent.
+  A registration-free token names none; the IdP's issuance record names
+  the client.
 * **The path,** as `continuation_via`, where a gateway continued the
   request and the resource domain supports path disclosure; the IdP's
   hop records hold the complete path.
@@ -1556,6 +1634,7 @@ tooling can rely on.
 [core-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
 [core-aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
+[core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
 [continuation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
