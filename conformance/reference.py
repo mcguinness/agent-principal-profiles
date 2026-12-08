@@ -293,6 +293,10 @@ CHECKS = {
                                     "token",
     "ras.introspection_no_client": "a registration-free token's introspection response "
                                    "carries no client_id and no act",
+    "ras.registration_free_dedicated": "the RAS issues no other access token for a resource a "
+                                       "registration-free route names: a WAG redeemed with "
+                                       "client authentication gets invalid_target, an ID-JAG "
+                                       "access_denied",
     "api.key_binding": "the DPoP proof key matches the token's cnf.jkt",
     "api.nonce_match": "a DPoP proof carries the nonce the API provided",
     "api.bound_token_scheme": "a DPoP-bound access token presented with the Bearer scheme is "
@@ -1809,6 +1813,14 @@ class RAS(Server):
         if not self.gate_permits(user, act["iss"], act["sub"], config["tenant"]) and \
                 self.on("ras.actor_gate"):
             raise OAuthError("actor_unauthorized")
+        # The API recognizes the registration-free population by its
+        # dedicated audience, so the RAS issues no other access token for a
+        # resource a registration-free route names (core: Profile
+        # Applicability; Optional Registration-Free Redemption): a policy
+        # refusal, access_denied for an ID-JAG (core: Redemption Errors).
+        if route is None and self.dedicated(resource):
+            raise OAuthError("access_denied", description="the resource's audience identifies "
+                             "registration-free access")
         # Approval required by RAS policy (oversight: Redemption Opt-In). The
         # RAS defers only with the opt-in, a DPoP proof, and DPoP access-token
         # protection; otherwise it refuses with its refusal error (core:
@@ -1857,6 +1869,12 @@ class RAS(Server):
             self.self_acting_rules.get((claims["iss"], config["tenant"]), set())
         if not set(scope.split()) <= permitted and self.on("ras.wag_policy"):
             raise OAuthError("invalid_target", description="RAS policy refuses the WAG")
+        # A WAG redeemed with client authentication gets no token for a
+        # resource whose audience identifies registration-free access: the
+        # WAG policy refusal (see redeem).
+        if registration_free is None and self.dedicated(resource):
+            raise OAuthError("invalid_target", description="the resource's audience identifies "
+                             "registration-free access")
         # A RAS that does not defer refuses with its refusal error, which for
         # a WAG is invalid_target (core: Redemption Errors; oversight:
         # Redemption Opt-In). This RAS's policy defers no WAG, and a
@@ -1912,6 +1930,12 @@ class RAS(Server):
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         return {"access_token": token, "token_type": record["token_type"],
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+
+    def dedicated(self, resource):
+        """Whether a registration-free route names this resource, whose audience then
+        identifies the registration-free population at the API."""
+        return self.on("ras.registration_free_dedicated") and \
+            any(route[2] == resource for route in self.registration_free_routes)
 
     def client_credentials(self, environ, form):
         """Whether the request carries client credentials: either parameter of

@@ -2970,6 +2970,37 @@ def n81(ctx):
                  "invalid_request")
 
 
+@case("N82", "RAS", "Refuses every other redemption for a resource a registration-free route "
+      "names: invalid_target for a WAG naming a client, access_denied for an ID-JAG",
+      "core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors",
+      needs=("self_acting", "mint_grant", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_dedicated",))
+def n82(ctx):
+    # The API recognizes the registration-free population by the dedicated
+    # audience, so no other token may carry it. Before the route is
+    # enabled, a WAG naming the self-acting registration redeems for it;
+    # afterwards a second one, and an ID-JAG for it, are refused, while a
+    # registration-free WAG still redeems.
+    cfg = registration_free(ctx)
+    self_acting(ctx)
+    route = cfg.registration_free_resource
+
+    def named_wag():
+        if getattr(ctx.adapter, "signs_grants", False):
+            return ctx.adapter.mint_wag(free_claims(ctx, client_id=cfg.self_acting_client_id))
+        resp = ctx.client.wag_exchange(resource=route)
+        check(resp.status == 200, f"setup: the self-acting exchange failed: {resp}")
+        return resp.json()["access_token"]
+    first, second = named_wag(), named_wag()
+    expect_token_response(ctx.client.redeem(first, resource=route, as_self_acting=True))
+    enable_route(ctx)
+    expect_error(ctx.client.redeem(second, resource=route, as_self_acting=True), 400,
+                 "invalid_target")
+    id_jag = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
+    expect_error(ctx.client.redeem(id_jag, resource=route), 400, "access_denied")
+    expect_token_response(ctx.client.redeem_unauthenticated(free_wag(ctx)))
+
+
 # Deferred redemption at the RAS ---------------------------------------------
 #
 # The oversight companion's Deferred Redemption rows. In every case RAS
