@@ -114,7 +114,8 @@ Every deployment using governed federation needs:
   through a Client Association;
 * a Delegation or Agent Authorization at the IdP;
 * a client registration association, which supplies the grant's
-  `client_id` at the RAS;
+  `client_id` at the RAS, except for a self-acting grant redeemed
+  [without a client registration](#self-acting-access-without-a-ras-client-registration);
 * the grant, and its redemption at the resource domain's RAS, which
   correlates the agent with a local principal; and
 * resource authorization at the RAS and the API, including the actor
@@ -123,8 +124,9 @@ Every deployment using governed federation needs:
 The rest are optional mechanisms, adopted as needed: inputs other than
 the dedicated client (the core's existing platform JWT input, which an
 implementation needs only to claim generic shared-client
-interoperability; a shared client can also use the input profiles), SCIM
-administration of the relationships, lifecycle propagation into resource
+interoperability; a shared client can also use the input profiles),
+registration-free redemption of self-acting grants, SCIM administration
+of the relationships, lifecycle propagation into resource
 domains, gateway continuation, human oversight of grants and actions, an
 external policy decision point, and Transaction Tokens inside a resource
 domain.
@@ -286,11 +288,13 @@ recovery](IMPLEMENTERS-GUIDE.md#errors-and-recovery)).
   Both hold the minimum profile for each client, trust relationship, and
   resource.
 * **Validate:** the IdP derives each grant's `client_id` from the
-  association, never from the request. The RAS validates the grant, its
+  association, never from the request; a registration-free WAG names
+  none. The RAS validates the grant, its
   issuer and namespace, the client, and the proof, and correlates the
   agent by the exact pair in the Target Tenant.
 * **On failure:** with no client registration association, the IdP
-  issues nothing for that target. A grant from an untrusted issuer or
+  issues nothing for that target, unless its configuration makes the
+  client's self-acting grants there registration-free. A grant from an untrusted issuer or
   namespace, or a bound grant without its proof, is rejected at the
   RAS. Each server enforces its own minimum profile, and nothing is
   retried at a lower one.
@@ -462,6 +466,37 @@ tests the flow.
   rejected and is not retried under another credential class. The core's
   [AWS example][core-aws-example] shows the input.
 
+### Self-acting access without a RAS client registration
+
+* **When to use:** the agent, named in the WAG's `sub`, should be the
+  only principal a resource domain knows for self-acting access, with
+  no registration of its client at each RAS.
+* **Prerequisites:** trusted configuration at every party
+  ([core][core-registration-free]). The IdP makes the client's
+  self-acting grants for that target and resource registration-free, and
+  the client knows to redeem them without credentials. The RAS enables a
+  route for the issuer, any Governance Tenant, and the resource, which
+  must use DPoP access tokens and no client-dependent policy. The API
+  recognizes the tokens by an audience dedicated to them, or by
+  authenticated introspection context.
+* **What changes:** the IdP still authenticates its client and checks
+  the Client Association, but the WAG names no client and is always
+  bound to the grant proof key. The client redeems it with a proof of
+  that key and no client credentials. The RAS verifies the WAG against
+  the route, accepts it once, and issues an opaque, DPoP-bound access
+  token whose introspection names the local agent principal and no
+  client. The API accepts these tokens only through introspection.
+* **Limitations:** the grant proof key becomes the only possession
+  factor at the RAS, so where the client's credentials at the IdP and
+  the RAS were held in independent custody, the IdP credential alone
+  now yields access. The RAS cannot attribute, restrict, or revoke
+  access by client; restrictions follow the agent, and the RAS can
+  disable the route. There is no refresh token, approval, or
+  continuation, and delegated access is unchanged. The implementer's
+  guide [covers each role](IMPLEMENTERS-GUIDE.md#self-acting-access-without-a-ras-client-registration),
+  and the examples [show the
+  messages](EXAMPLES.md#self-acting-access-without-a-ras-client-registration).
+
 ### Continuation through gateways
 
 * **When to use:** an agent reaches tools through a gateway, such as a
@@ -610,6 +645,7 @@ them are in the core's [Security Considerations][core-security].
 | Sender-constrained access tokens by default | Token theft is contained | Resources without DPoP or mutual TLS need explicit configuration for bearer use |
 | Optional SCIM management and lifecycle ([SCIM management][management], [lifecycle][lifecycle]) | Agents, bindings, and delegated client associations registered by the platform; disablement reaches resource domains without a stream to each | Tenant-scoped SCIM authorization and provisioning configuration for each Governance Tenant the platform serves, since a Provisioning Domain lies within one (one connector can hold several); the IdP's SCIM service also exposes the OAuth clients it references; with grant-derived revocation, the IdP keeps the ID-JAG identifiers issued under each relationship, and each participating RAS keeps the revocation key with what it issued; for hosted agents, the platform retrieves status or receives change notices |
 | Optional token status lists ([lifecycle][lifecycle-token-status]) | Without SCIM, an API that validates JWT access tokens offline rejects one whose session the RAS revoked or whose agent it placed under a Local Suspension, and a RAS rejects at redemption a grant whose authority the IdP withdrew in one of the ways [listed below](#changes-failures-and-recovery), even across a disablement and re-enablement the resource domain never observed | Each Status Issuer, the RAS for access tokens and the IdP for grants, reflects a change within an agreed publication interval; the IdP keeps each grant's entry, and the relationships it was issued under, until the grant's acceptance period ends; relying parties retrieve, validate, and cache Status List Tokens, so status takes effect only within the publication interval and maximum status age; while none can be relied on, the RAS accepts no grant and the API performs no operation for tokens that carry status; nothing already derived from a grant is revoked |
+| Optional registration-free redemption of self-acting grants ([variant](#self-acting-access-without-a-ras-client-registration)) | No client registration at each RAS for self-acting access; the agent is the only principal there | The IdP client credential alone yields access where the RAS credential was held separately; no attribution, restriction, or revocation by client at the RAS; opaque tokens and introspection, with an audience or introspection context dedicated to them; DPoP only; no refresh, approval, or continuation |
 
 Bound grants also need one key holder for issuance and redemption, and
 opaque access tokens add an introspection round trip and a freshness
@@ -1023,6 +1059,7 @@ What each draft needs from the specifications it depends on is in
 | Onward grant | An ID-JAG or WAG issued on a continuation exchange | Continuation |
 | Provisioning Domain | In a resource domain, configuration naming one governing IdP issuer, its tenant at a multi-tenant issuer, one Target Tenant, and the connectors authorized to manage them. At the IdP, one connector's management authority within one Governance Tenant | Lifecycle; SCIM management |
 | RAS | The resource domain's authorization server, which redeems grants and issues access tokens | The core |
+| Registration-free WAG | A WAG that names no client, bound to its grant proof key, which a RAS configured for it redeems without client authentication | The core ("Optional Registration-Free Redemption") |
 | Resource domain | A RAS and the APIs it issues access tokens for | This overview |
 | Target Tenant | The tenant at the RAS in which the agent or user exercises authority | The core |
 | Transaction Token | A short-lived token carrying identity and context through a call chain inside one trust domain | OAuth Transaction Tokens |
@@ -1038,6 +1075,7 @@ What each draft needs from the specifications it depends on is in
 [arop]: https://github.com/openid/authzen/blob/main/profiles/authzen-access-request-oauth/authzen-access-request-oauth-profile-1_0.md
 [coaz-mcp]: https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html
 [core-wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
+[core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [core-aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
 [inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html
 [continuation-scheduled]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough-scheduled
