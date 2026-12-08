@@ -1844,9 +1844,10 @@ class RAS(Server):
             raise OAuthError("actor_unauthorized")
         # The API recognizes the registration-free population by its
         # dedicated audience, so the RAS issues no other access token for a
-        # resource a registration-free route names (core: Profile
-        # Applicability; Optional Registration-Free Redemption): a policy
-        # refusal, access_denied for an ID-JAG (core: Redemption Errors).
+        # resource whose audience is dedicated to it, whether or not a route
+        # for it is enabled (core: Profile Applicability; Optional
+        # Registration-Free Redemption): a policy refusal, access_denied for
+        # an ID-JAG (core: Redemption Errors).
         if route is None and self.dedicated(resource):
             raise OAuthError("access_denied", description="the resource's audience identifies "
                              "registration-free access")
