@@ -43,6 +43,7 @@ implementation](README.md#running-against-another-implementation)).
 | Bearer access tokens | P5 to P7, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |
+| Registration-free redemption | P17, P20, N81 (IdP); P18, N70 to N79, N82 (RAS); P19, N80 (API); reference-implementation test: S40 (API) |
 | Opaque access tokens and introspection | Reference-implementation tests: S10 to S13, S20, S21, S31, S34, S38 |
 | Policy services | Reference-implementation tests: S01 to S11, S14 to S19, S26, S27, S29, S30, S37 |
 | The API's error selection order | N20, N53; reference-implementation tests: S14 to S31 |
@@ -65,6 +66,7 @@ implementation](README.md#running-against-another-implementation)).
 | Mutual-TLS-bound access tokens | | core: Access-Token Protection |
 | Clients whose metadata is a Client ID Metadata Document | | core: Client Metadata |
 | Re-redemption of a bound grant under explicit policy | | core: Common Grant Validation |
+| Registration-free redemption | | core: Optional Registration-Free Redemption; Conformance Claims |
 | Just-in-time correlation | | core: Optional Just-in-Time Correlation |
 | RAS refresh tokens | | core: Optional RAS Refresh Tokens |
 | Opaque access tokens and introspection | | core: Optional Opaque Access Tokens and Introspection |

@@ -2611,7 +2611,7 @@ def p17(ctx):
 
 @case("P20", "IdP", "Issues a registration-free WAG to a client with no client registration "
       "association; without the configuration, the same exchange fails with invalid_target",
-      "core: Self-Acting Issuance: WAG (Registration-free WAG); Token Endpoint Errors",
+      "core: Grant Claims (Registration-free WAG); Token Endpoint Errors",
       needs=("set:idp.registration_free", "set:idp.client_registration"),
       defeats=("idp.registration_free_omits_client",))
 def p20(ctx):
@@ -2963,7 +2963,7 @@ def n80(ctx):
 
 @case("N81", "IdP", "Refuses a registration-free WAG to a self-acting exchange without a DPoP "
       "proof, where the client's profile permits unbound grants",
-      "core: Optional Registration-Free Redemption; Self-Acting Issuance: WAG; Grant Protection",
+      "core: Optional Registration-Free Redemption; Grant Claims (Registration-free WAG); Grant Protection",
       needs=("set:idp.registration_free", "set:idp.client_profile"),
       defeats=("idp.registration_free_bound",))
 def n81(ctx):
