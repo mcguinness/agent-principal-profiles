@@ -283,19 +283,21 @@ recovery](IMPLEMENTERS-GUIDE.md#errors-and-recovery)).
 
 * **Configure:** the RAS trusts the IdP as issuer of its ID-JAGs or
   WAGs and of the agent namespace. The IdP holds a client registration
-  association for each client at that RAS, the Target Tenant for each
-  resource, and whether it may assert local account identifiers there.
+  association for each client at that RAS, except for self-acting grants
+  it makes registration-free, the Target Tenant for each resource, and
+  whether it may assert local account identifiers there.
   Both hold the minimum profile for each client, trust relationship, and
   resource.
 * **Validate:** the IdP derives each grant's `client_id` from the
   association, never from the request; a registration-free WAG names
-  none. The RAS validates the grant, its
-  issuer and namespace, the client, and the proof, and correlates the
+  none. The RAS validates the grant, its issuer and namespace, the
+  client where the grant names one, and the proof, and correlates the
   agent by the exact pair in the Target Tenant.
 * **On failure:** with no client registration association, the IdP
   issues nothing for that target, unless its configuration makes the
-  client's self-acting grants there registration-free. A grant from an untrusted issuer or
-  namespace, or a bound grant without its proof, is rejected at the
+  client's self-acting grants there registration-free. A grant from an
+  untrusted issuer or namespace, or a bound grant without its proof, is
+  rejected at the
   RAS. Each server enforces its own minimum profile, and nothing is
   retried at a lower one.
 
@@ -792,16 +794,17 @@ recovery](IMPLEMENTERS-GUIDE.md#errors-and-recovery)).
 
 **The IdP is unavailable.** Grants already issued stay redeemable under
 their own rules: an unbound grant once, and a bound grant again only
-where RAS policy permits. Where a RAS issued a refresh token under
-explicit policy, delegated access can refresh within its absolute
-expiration; self-acting access ends only when the client has neither an
-acceptable access token nor a redeemable WAG. Platform-hosted agents
-keep authorizing on applied state until any stale-state bound expires.
-An IdP that is reachable but cannot confirm shared state a continuation
-depends on answers HTTP 503, a temporary refusal that is not an error
-response: the chain does not end, and the gateway can retry the same
-request with the same assertion while it is unexpired, after any
-`Retry-After` interval, with a fresh client assertion and DPoP proof.
+where RAS policy permits, never a registration-free WAG. Where a RAS
+issued a refresh token under explicit policy, delegated access can
+refresh within its absolute expiration; self-acting access ends only
+when the client has neither an acceptable access token nor a redeemable
+WAG. Platform-hosted agents keep authorizing on applied state until any
+stale-state bound expires. An IdP that is reachable but cannot confirm
+shared state a continuation depends on answers HTTP 503, a temporary
+refusal that is not an error response: the chain does not end, and the
+gateway can retry the same request with the same assertion while it is
+unexpired, after any `Retry-After` interval, with a fresh client
+assertion and DPoP proof.
 
 **Lifecycle delivery is delayed or lost.** A disablement not yet
 applied in a resource domain stops neither redemption, refresh, nor

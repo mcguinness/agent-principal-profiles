@@ -1280,7 +1280,8 @@ Revoking the refresh-token grant that anchors the chain also ends it.
 * **Adds:** the API serves `acme-data` under a second resource,
   `https://api.example/registration-free/acme-data/`, which the IdP and
   the RAS know with Target Tenant `acme-data`, and which the API
-  configures as the audience of registration-free tokens. The Agent
+  configures as the audience of registration-free tokens; the RAS
+  issues no other access token for it. The Agent
   Authorization of `agent-42` also covers it. Trusted configuration at
   the IdP makes `analysis-client`'s self-acting grants for that resource
   registration-free, and the RAS enables registration-free redemption
@@ -1328,9 +1329,10 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-dpop
 The RAS finds no client credentials and uses `iss` only to select the
 IdP's keys. It verifies the WAG, finds no `client_id`, and matches the
 issuer and the signed `resource` to the enabled route. It then checks
-the proof against `cnf.jkt`, records `wag-2` as accepted, correlates
-`agent-42` to `service-principal-42`, and issues an opaque access token,
-`access-4`, with no refresh token (new):
+the proof against `cnf.jkt`, correlates `agent-42` to
+`service-principal-42`, and issues an opaque access token, `access-4`,
+with no refresh token, recording `wag-2` as accepted as it does so
+(new):
 
 <!-- new: draft-mcguinness-oauth-governed-agent-federation.md#registration-free -->
 ```http

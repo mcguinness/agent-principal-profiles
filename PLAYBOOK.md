@@ -61,7 +61,7 @@ that the later steps test:
 | Acting relationship | Delegated (ID-JAG), self-acting (WAG), or both | Which authorization the IdP checks, and whether the RAS and API apply the actor gate. With both, also how the API tells the two token populations apart: separate client registrations, audiences, or issuers. One registration and one audience for both needs an additional bilateral contract, such as an introspection member the RAS and API agree on. The absence of `act` never does, since a malformed delegated token would then pass as self-acting |
 | Resolution input | A dedicated client authenticating with `private_key_jwt`, or a shared client presenting its existing platform JWT | Whether the client's own authentication identifies the agent, or a platform JWT does |
 | Grant protection | Bound governed agent access, with DPoP at grant issuance and redemption; or governed agent access, with unbound grants only where policy explicitly permits them | Whether a stolen grant can be redeemed |
-| RAS client registration for self-acting access | A registration at each RAS, the client's own or a shared one; or none, with registration-free redemption where the IdP, RAS, and API are configured for it | Whether the RAS can attribute, restrict, or revoke self-acting access by client, and whether the client's IdP credential alone yields access there ([variation](#without-a-ras-client-registration)) |
+| RAS client registration for self-acting access | A registration at each RAS, the client's own or a shared one; or none, with registration-free redemption where the IdP, client, RAS, and API are configured for it | Whether the RAS can attribute, restrict, or revoke self-acting access by client, and whether the client's IdP credential alone yields access there ([variation](#without-a-ras-client-registration)) |
 | Access-token protection, per resource | DPoP, mutual TLS, or bearer where the resource explicitly permits it | What a stolen access token allows |
 | Token validation at the API | Introspection on each request, cached introspection, or offline JWT validation, with or without access-token status | How soon a revocation at the RAS reaches the API: at the next check, when the cache entry ends, within the RAS's publication interval and the API's maximum status age, or at token expiry ("Resource Enforcement and Delay" in the [lifecycle profile][lifecycle]) |
 | Creating agent records at the RAS | Provisioned in advance, or created just in time from a validated grant where resource policy enables it | Whether the first redemption needs provisioning to have run; without a record, the RAS denies it |
@@ -764,6 +764,8 @@ Change the self-acting recipe as follows:
   token for it. At the API, configure that audience as the
   registration-free population, validated through introspection. These
   tokens need no introspection member for the acting relationship.
+  Configure the client to redeem these WAGs with only a DPoP proof; it
+  needs no RAS registration for this path.
 * **Transaction:** the exchange carries a DPoP proof; the WAG names no
   client; the client redeems it with only a proof of K; and the access
   token is opaque and DPoP-bound, its introspection naming
@@ -779,9 +781,11 @@ Change the self-acting recipe as follows:
   | The RAS applies the agent's disablement, then its re-enablement | Introspection of the token answers `"active": false` both times |
 
 * **Containment:** disabling the agent at the RAS invalidates its
-  registration-free tokens. There is no client to disable at the RAS;
-  to stop this path alone, disable the route. The client's other
-  access is unaffected.
+  registration-free tokens. There is no client to disable at the RAS.
+  Disabling the route stops new registration-free redemptions at that
+  resource for every agent of the issuer; tokens already issued last
+  until they expire or the agent is disabled. The client's other access
+  is unaffected.
 * **Evidence to retain:** as in the recipe, except that the RAS's
   records name the agent and the route, and no client.
 * **Limitations:** no refresh token, approval, or continuation; the
@@ -1167,7 +1171,8 @@ ended.
   If the exposure is broad, disable the affected agents or associations
   as well. Where a RAS redeems registration-free WAGs for the client,
   the IdP credential alone was enough to obtain access there: disable
-  that route until the key is retired, and disable the affected agents
+  that route until the key is retired and the grants issued before then
+  have expired, and disable the affected agents
   at the RAS to invalidate the tokens already issued through it. The
   core lets the RAS disable the route; the playbook requires it.
 * **Recovery:** the replacement key is the recovery. Chains rooted
@@ -1276,7 +1281,9 @@ ended.
      gateway.
   5. Ask each resource owner to disable the platform's client
      registrations at their RAS, which stops redemption and refresh
-     through them.
+     through them. A RAS that redeems registration-free WAGs for the
+     platform's clients has no registration to disable: ask its owner to
+     disable the route, or let those grants expire.
   6. If the agents themselves may be compromised, [disable each one
      everywhere](#disable-an-agent-everywhere).
 * **Verification:** a token request through each disabled client is
@@ -1516,6 +1523,8 @@ Each action an API performs for an agent can be traced to:
 * **The agent,** as the issuer-qualified Agent Principal in `act`, or as
   the correlated subject for self-acting access.
 * **The client,** as `client_id`, which never stands in for the agent.
+  A registration-free token names none; the IdP's issuance record names
+  the client.
 * **The path,** as `continuation_via`, where a gateway continued the
   request and the resource domain supports path disclosure; the IdP's
   hop records hold the complete path.

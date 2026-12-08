@@ -86,8 +86,8 @@ working group). A client, IdP, RAS, and API can implement
 dedicated-client federation, one OAuth client per agent, from it alone.
 The core also supports shared clients that present an existing platform
 JWT identifying the agent and, optionally, self-acting access at a RAS
-where the agent's client has no registration. Add a companion when you need what it
-addresses:
+where the agent's client has no registration. Add a companion when you
+need what it addresses:
 
 | When you need | Add | Working group |
 |---|---|---|

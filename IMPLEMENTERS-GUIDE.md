@@ -475,7 +475,7 @@ selects the mode:
 | IdP | Which authenticated client's self-acting grants, for which target RAS and resource, are registration-free. Such a WAG omits `client_id`, needs no client registration association, and requires a DPoP proof under either adoption profile. Where policy requires approval, the IdP refuses instead of deferring |
 | Client | Learns from the same configuration that its WAGs for the target are registration-free, and redeems one with the `jwt-dpop` grant type, a DPoP proof of the grant key, and no client credentials |
 | RAS | A route for each issuer, Governance Tenant at a multi-tenant issuer, and resource, off by default, only for a resource with DPoP access tokens and no client-dependent policy. Without client credentials, it uses the unverified `iss` only to select keys, and waives client authentication only after verifying the WAG and matching it to an enabled route. It accepts each such WAG once, never defers, and issues only opaque access tokens, which an applied disablement or correlation removal invalidates as it does any authorization derived from the agent's grants |
-| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection, and its policy evaluations for them name no client ([Profile Applicability][api-applicability]) |
+| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection ([Profile Applicability][api-applicability]), and its policy evaluations for them name no client ([Optional Policy Services][policy-services]) |
 
 Against the core's [self-acting variant][wag-example], the messages
 change only as follows:
@@ -538,8 +538,9 @@ N44, and N45.
   Target Tenant; or, at a multi-tenant issuer, the agent is governed in
   a tenant other than the user's.
 * `invalid_scope`: beyond an applicable authorization's scope ceiling.
-* `invalid_target`: the target, its Target Tenant, or the client
-  registration association cannot be resolved.
+* `invalid_target`: the target or its Target Tenant cannot be resolved,
+  or the client registration association cannot be, unless the client's
+  self-acting grants there are registration-free.
 * Self-acting issuance answers `unauthorized_client` when no Client
   Association permits it, and `invalid_target` when the agent is not
   authorized for the target, where delegated issuance answers
@@ -568,8 +569,9 @@ N30, N34, N40, N42, N43, N46 to N52, and N54 to N69.
     that the RAS already accepted. The RAS accepts a grant only when it
     issues a token or defers the redemption, so a request it rejects
     leaves the grant redeemable once the client corrects it. A bound
-    grant can be accepted again under explicit policy, each time with a
-    fresh proof that matches its `cnf.jkt`;
+    grant other than a registration-free WAG can be accepted again under
+    explicit policy, each time with a fresh proof that matches its
+    `cnf.jkt`;
   * an `act` agent, or a WAG's subject, that is uncorrelated, disabled,
     or restricted;
   * a grant whose resource has no Target Tenant that the RAS can
@@ -590,9 +592,10 @@ order, whatever order it evaluates its checks in. Recovery of a
 deferred redemption and its polls follow the oversight companion
 instead.
 
-1. Client authentication, then the DPoP proof, whether one presented is
-   invalid or one the `jwt-dpop` grant type requires is missing, then a
-   malformed request (`invalid_request`).
+1. Client authentication, which an established registration-free route
+   waives, then the DPoP proof, whether one presented is invalid or one
+   the `jwt-dpop` grant type requires is missing, then a malformed
+   request (`invalid_request`).
 2. The grant: its validation, claims, binding, and a proof that its
    binding or its resource's protection requires.
 3. Replay.
@@ -669,9 +672,10 @@ applies.
     WAG establishes a route, so for a WAG that names a client, an
     ID-JAG, an untrusted key or issuer, another tenant or resource, or
     other than one `assertion`. Then, as for any bound grant,
-    `invalid_dpop_proof` without a proof, and `invalid_grant` for a
-    proof of another key, a WAG without `cnf`, or a second presentation;
-    and `invalid_target` where policy requires approval.
+    `invalid_dpop_proof` or `invalid_grant` without a proof, and
+    `invalid_grant` for a proof of another key, a WAG without `cnf`, or
+    a second presentation; and `invalid_target` where policy requires
+    approval.
   * At the RAS, with client credentials: `invalid_client` when they
     fail, including a `client_secret` the RAS does not accept, and
     `invalid_grant` when they succeed, since the grant names no client.
@@ -681,7 +685,7 @@ applies.
     fails with `invalid_grant`.
   * At the API: HTTP 401 `invalid_token` for a JWT access token for the
     dedicated audience, or an introspection response there that carries
-    `client_id` or `act`.
+    `client_id`.
 * **Oversight, at the IdP and the RAS** ([Client Opt-In][ov-opt-in];
   [Redemption Opt-In][ov-redemption-opt-in]; [Recovery][ov-recovery];
   [Redemption Resolution][ov-redemption-resolution]; [Refresh and
