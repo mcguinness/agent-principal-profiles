@@ -352,17 +352,20 @@ class Client:
         """Redeem a grant with no client authentication (core: Optional
         Registration-Free Redemption): with jwt-dpop if it carries cnf, otherwise
         with jwt-bearer, unless grant_type is given, for registration_free_resource
-        unless another resource is named. client_id, where given, is sent as a bare
+        unless another resource is named. grant may also be None, for no assertion
+        parameter, or a list, for one parameter per element (jwt-dpop unless
+        grant_type is given). client_id, where given, is sent as a bare
         parameter."""
         cfg = self.cfg
         if grant_type is None:
             try:
-                bound = "cnf" in jws.decode(grant)[1]
+                bound = not isinstance(grant, str) or "cnf" in jws.decode(grant)[1]
             except ValueError:
                 bound = False
             grant_type = JWT_DPOP if bound else JWT_BEARER
-        form = {"grant_type": grant_type, "assertion": grant,
-                "resource": resource or cfg.registration_free_resource}
+        form = {"grant_type": grant_type, "resource": resource or cfg.registration_free_resource}
+        if grant is not None:
+            form["assertion"] = grant
         if client_id is not None:
             form["client_id"] = client_id
         if deferred:
@@ -2680,15 +2683,21 @@ def p19(ctx):
 
 
 @case("N70", "RAS", "Rejects with invalid_client a registration-free WAG presented without client "
-      "authentication where no route is enabled; once one is, the same WAG redeems",
+      "authentication where no route is enabled, and a request without exactly one assertion "
+      "where one is; then the WAG redeems",
       "core: Optional Registration-Free Redemption; Redemption Error Precedence; RFC 7523 "
       "Section 3.1",
       needs=("set:idp.registration_free", "set:ras.registration_free_route"),
-      defeats=("ras.registration_free_route",))
+      defeats=("ras.registration_free_route", "ras.registration_free_one_assertion"))
 def n70(ctx):
+    # A request without exactly one assertion establishes no route, so it
+    # fails as a request without client authentication, before its proof
+    # or its malformed parameters are considered.
     grant = free_wag(ctx)
     expect_invalid_client(ctx.client.redeem_unauthenticated(grant), "no route enabled")
     enable_route(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(None), "no assertion")
+    expect_invalid_client(ctx.client.redeem_unauthenticated([grant, grant]), "two assertions")
     expect_token_response(ctx.client.redeem_unauthenticated(grant))
 
 

@@ -293,6 +293,8 @@ CHECKS = {
                                     "token",
     "ras.introspection_no_client": "a registration-free token's introspection response "
                                    "carries no client_id and no act",
+    "ras.registration_free_one_assertion": "a request without client credentials and without "
+                                           "exactly one assertion establishes no route",
     "ras.registration_free_dedicated": "the RAS issues no other access token for a resource a "
                                        "registration-free route names: a WAG redeemed with "
                                        "client authentication gets invalid_target, an ID-JAG "
@@ -1959,8 +1961,12 @@ class RAS(Server):
         """
         fail = OAuthError("invalid_client", description="no client authentication")
         assertions = form.get("assertion", [])
-        if len(assertions) != 1:
+        if len(assertions) != 1 and self.on("ras.registration_free_one_assertion"):
             raise fail
+        if not assertions:
+            # Non-conforming: the missing client is waived, and the missing
+            # assertion reported later as a malformed request.
+            return None, None, None
         try:
             header, unverified, _, _ = jws.decode(assertions[0])
         except ValueError:
