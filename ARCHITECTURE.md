@@ -489,9 +489,12 @@ tests the flow.
   token whose introspection names the local agent principal and no
   client. The API accepts these tokens only through introspection.
 * **Limitations:** the grant proof key becomes the only possession
-  factor at the RAS, so where the client's credentials at the IdP and
-  the RAS were held in independent custody, the IdP credential alone
-  now yields access. The RAS cannot attribute, restrict, or revoke
+  factor at the RAS. Where the client's credentials at the IdP and the
+  RAS were held in independent custody, a compromised IdP credential no
+  longer also needs the RAS credential: a dedicated client's key alone
+  then yields self-acting access wherever its Client Association and
+  Agent Authorization permit it, while a shared client also needs a
+  workload credential for the agent. The RAS cannot attribute, restrict, or revoke
   access by client; restrictions follow the agent, and the RAS can
   disable the route. There is no refresh token, approval, or
   continuation, and delegated access is unchanged. The implementer's
@@ -647,7 +650,7 @@ them are in the core's [Security Considerations][core-security].
 | Sender-constrained access tokens by default | Token theft is contained | Resources without DPoP or mutual TLS need explicit configuration for bearer use |
 | Optional SCIM management and lifecycle ([SCIM management][management], [lifecycle][lifecycle]) | Agents, bindings, and delegated client associations registered by the platform; disablement reaches resource domains without a stream to each | Tenant-scoped SCIM authorization and provisioning configuration for each Governance Tenant the platform serves, since a Provisioning Domain lies within one (one connector can hold several); the IdP's SCIM service also exposes the OAuth clients it references; with grant-derived revocation, the IdP keeps the ID-JAG identifiers issued under each relationship, and each participating RAS keeps the revocation key with what it issued; for hosted agents, the platform retrieves status or receives change notices |
 | Optional token status lists ([lifecycle][lifecycle-token-status]) | Without SCIM, an API that validates JWT access tokens offline rejects one whose session the RAS revoked or whose agent it placed under a Local Suspension, and a RAS rejects at redemption a grant whose authority the IdP withdrew in one of the ways [listed below](#changes-failures-and-recovery), even across a disablement and re-enablement the resource domain never observed | Each Status Issuer, the RAS for access tokens and the IdP for grants, reflects a change within an agreed publication interval; the IdP keeps each grant's entry, and the relationships it was issued under, until the grant's acceptance period ends; relying parties retrieve, validate, and cache Status List Tokens, so status takes effect only within the publication interval and maximum status age; while none can be relied on, the RAS accepts no grant and the API performs no operation for tokens that carry status; nothing already derived from a grant is revoked |
-| Optional registration-free redemption of self-acting grants ([variant](#self-acting-access-without-a-ras-client-registration)) | No client registration at each RAS for self-acting access; the agent is the only principal there | The IdP client credential alone yields access where the RAS credential was held separately; no attribution, restriction, or revocation by client at the RAS; opaque tokens and introspection, with an audience or introspection context dedicated to them; DPoP only; no refresh, approval, or continuation |
+| Optional registration-free redemption of self-acting grants ([variant](#self-acting-access-without-a-ras-client-registration)) | No client registration at each RAS for self-acting access; the agent is the only principal there A compromised IdP client credential no longer also needs a separately held RAS credential, so a dedicated client's key alone yields self-acting access where policy permits issuance; no attribution, restriction, or revocation by client at the RAS; opaque tokens and introspection, with an audience or introspection context dedicated to them; DPoP only; no refresh, approval, or continuation |
 
 Bound grants also need one key holder for issuance and redemption, and
 opaque access tokens add an introspection round trip and a freshness

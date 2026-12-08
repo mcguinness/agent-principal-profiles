@@ -494,8 +494,15 @@ show each message.
 
 **What the RAS gives up.** The grant proof key becomes the only
 possession factor at the RAS. Where the client's credentials at the IdP
-and the RAS are held in independent custody, the IdP credential alone
-now yields access; where one party holds both, little changes. The RAS
+and the RAS are held in independent custody, a separately held RAS
+credential no longer stands between a compromised IdP credential and
+access; where one party holds both, little changes. How far the IdP
+credential then reaches depends on resolution: a dedicated client's key
+alone yields self-acting access wherever its Client Association and
+Agent Authorization permit it, and policy does not constrain the grant
+proof key ([Dedicated-Client Key
+Compromise][security-key-compromise]), while a shared client also needs
+an acceptable workload credential for the agent. The RAS
 cannot attribute a token to a client, restrict or revoke access by
 client, or tell clients apart in its records. Restrictions follow the
 agent, and the RAS can disable the route ([Registration-Free
@@ -1825,6 +1832,7 @@ agent cannot use the token directly.
 [wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [external-approval]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#external-approval
 [identity-binding]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity-binding
+[security-key-compromise]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-key-compromise
 [imported-jwt-input]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#imported-jwt-input
 [inputs-jwt-svid]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#jwt-svid-input
 [lc-grant-revocation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#grant-revocation
