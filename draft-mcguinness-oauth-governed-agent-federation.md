@@ -2520,8 +2520,9 @@ Unless explicitly limited to bound grants or a named profile, the
 requirements of this document apply to both governed adoption profiles.
 Conformance claims MUST identify the supported profile by its URI
 ({{metadata}}), the realization, the implemented role, supported inputs,
-and any claim of generic shared-client interoperability. An
-implementation supports delegated access, self-acting access, or both.
+any claim of generic shared-client interoperability, and any claim of
+registration-free redemption ({{registration-free}}). An implementation
+supports delegated access, self-acting access, or both.
 
 The IdP, RAS, and client MUST implement their respective
 requirements in:
@@ -2548,7 +2549,9 @@ Each realization has this mandatory interoperability path:
 
 Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
 the inputs of other input profiles, such as {{INPUTS}}, are OPTIONAL
-capabilities.
+capabilities. Registration-free redemption is an OPTIONAL capability of
+the IdP, client, RAS, and API; it does not change the mandatory
+interoperability path.
 Claiming an input requires that input's rules, not support for another
 input. An implementation that claims generic shared-client
 interoperability MUST support the existing platform JWT input
