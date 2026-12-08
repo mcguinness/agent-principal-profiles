@@ -1388,8 +1388,10 @@ The API checks the proof against `cnf.jkt`, maps the audience to
 `acme-data`, and enforces `service-principal-42`'s own permissions. A
 JWT access token for this audience, or an introspection response there
 that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Profile
-Applicability][core-api-applicability]). Presented again, `wag-2` fails
-with `invalid_grant`, since the RAS accepts it only once; presented with
+Applicability][core-api-applicability]). Presented again after this
+redemption, `wag-2` fails with `invalid_grant`, since the RAS accepts it
+only once; a request the RAS rejects before accepting it, such as one
+without a proof, leaves it redeemable. Presented with
 `analysis-api`'s client credentials, it also fails with `invalid_grant`,
 since it names no client ([core, Redemption
 Errors][core-redemption-errors]). Once the RAS applies a disablement of

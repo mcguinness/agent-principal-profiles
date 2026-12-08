@@ -776,7 +776,7 @@ Change the self-acting recipe as follows:
   |---|---|
   | The redemption also carries `analysis-api`'s client credentials | HTTP 400 `invalid_grant`: the grant names no client |
   | A WAG naming `analysis-api`, or an ID-JAG, presented without client credentials | HTTP 400 or 401 `invalid_client` |
-  | The same WAG presented again with a fresh proof | HTTP 400 `invalid_grant` |
+  | The same WAG presented again with a fresh proof after it was redeemed | HTTP 400 `invalid_grant` |
   | A JWT access token for the dedicated audience reaches the API | HTTP 401 `invalid_token` |
   | The RAS applies the agent's disablement, then its re-enablement | Introspection of the token answers `"active": false` both times |
 

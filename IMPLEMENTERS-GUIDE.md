@@ -677,12 +677,15 @@ applies.
     and `invalid_target` where policy requires approval.
   * At the RAS, without client credentials: `invalid_client` unless the
     WAG establishes a route, so for a WAG that names a client, an
-    ID-JAG, an untrusted key or issuer, another tenant or resource, or
-    other than one `assertion`. Then, as for any bound grant,
-    `invalid_dpop_proof` or `invalid_grant` without a proof, and
-    `invalid_grant` for a proof of another key, a WAG without `cnf`, or
-    a second presentation; and `invalid_target` where policy requires
-    approval.
+    ID-JAG, an untrusted key or issuer, a signed `tenant` or `resource`
+    that no enabled route names, or other than one `assertion`. Then,
+    as for any bound grant, `invalid_dpop_proof` or `invalid_grant`
+    without a proof, `use_dpop_nonce` for a nonce challenge,
+    `invalid_grant` for a proof of another key or a WAG without `cnf`,
+    and `invalid_target` for a request `resource` that differs from the
+    signed one, or where policy requires approval. Each of these leaves
+    the WAG redeemable. Once the RAS has accepted the WAG and issued a
+    token, presenting it again fails with `invalid_grant`.
   * At the RAS, with client credentials: `invalid_client` when they
     fail, including a `client_secret` the RAS does not accept, and
     `invalid_grant` when they succeed, since the grant names no client.
