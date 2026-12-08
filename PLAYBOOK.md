@@ -61,6 +61,7 @@ that the later steps test:
 | Acting relationship | Delegated (ID-JAG), self-acting (WAG), or both | Which authorization the IdP checks, and whether the RAS and API apply the actor gate. With both, also how the API tells the two token populations apart: separate client registrations, audiences, or issuers. One registration and one audience for both needs an additional bilateral contract, such as an introspection member the RAS and API agree on. The absence of `act` never does, since a malformed delegated token would then pass as self-acting |
 | Resolution input | A dedicated client authenticating with `private_key_jwt`, or a shared client presenting its existing platform JWT | Whether the client's own authentication identifies the agent, or a platform JWT does |
 | Grant protection | Bound governed agent access, with DPoP at grant issuance and redemption; or governed agent access, with unbound grants only where policy explicitly permits them | Whether a stolen grant can be redeemed |
+| RAS client registration for self-acting access | A registration at each RAS, the client's own or a shared one; or none, with registration-free redemption where the IdP, RAS, and API are configured for it | Whether the RAS can attribute, restrict, or revoke self-acting access by client, and whether the client's IdP credential alone yields access there ([variation](#without-a-ras-client-registration)) |
 | Access-token protection, per resource | DPoP, mutual TLS, or bearer where the resource explicitly permits it | What a stolen access token allows |
 | Token validation at the API | Introspection on each request, cached introspection, or offline JWT validation, with or without access-token status | How soon a revocation at the RAS reaches the API: at the next check, when the cache entry ends, within the RAS's publication interval and the API's maximum status age, or at token expiry ("Resource Enforcement and Delay" in the [lifecycle profile][lifecycle]) |
 | Creating agent records at the RAS | Provisioned in advance, or created just in time from a validated grant where resource policy enables it | Whether the first redemption needs provisioning to have run; without a record, the RAS denies it |
@@ -745,6 +746,47 @@ core's [AWS example][core-aws-example] shows the input.
   or another credential class; and a token the client holds for
   `agent-42` is not reused for another agent with the same scope.
 
+#### Without a RAS client registration
+
+`agent-42`'s nightly job reaches `acme-data` with no registration of
+`analysis-client` at the RAS for self-acting access. The core's
+[registration-free redemption][core-registration-free] defines the
+mode; the implementer's guide [describes each role's
+part](IMPLEMENTERS-GUIDE.md#self-acting-access-without-a-ras-client-registration).
+Change the self-acting recipe as follows:
+
+* **Configuration:** the API serves `acme-data` under a second resource,
+  `https://api.example/registration-free/acme-data/`, which the IdP and
+  the RAS know with Target Tenant `acme-data`. At the IdP, make
+  `analysis-client`'s self-acting grants for it registration-free, and
+  extend the Agent Authorization to it. At the RAS, enable a route for
+  `https://idp.example/` and that resource, and issue no other access
+  token for it. At the API, configure that audience as the
+  registration-free population, validated through introspection. These
+  tokens need no introspection member for the acting relationship.
+* **Transaction:** the exchange carries a DPoP proof; the WAG names no
+  client; the client redeems it with only a proof of K; and the access
+  token is opaque and DPoP-bound, its introspection naming
+  `service-principal-42` and no client.
+* **Extra tests:**
+
+  | Change | Expected result |
+  |---|---|
+  | The redemption also carries `analysis-api`'s client credentials | HTTP 400 `invalid_grant`: the grant names no client |
+  | A WAG naming `analysis-api`, or an ID-JAG, presented without client credentials | HTTP 400 or 401 `invalid_client` |
+  | The same WAG presented again with a fresh proof | HTTP 400 `invalid_grant` |
+  | A JWT access token for the dedicated audience reaches the API | HTTP 401 `invalid_token` |
+  | The RAS applies the agent's disablement, then its re-enablement | Introspection of the token answers `"active": false` both times |
+
+* **Containment:** disabling the agent at the RAS invalidates its
+  registration-free tokens. There is no client to disable at the RAS;
+  to stop this path alone, disable the route. The client's other
+  access is unaffected.
+* **Evidence to retain:** as in the recipe, except that the RAS's
+  records name the agent and the route, and no client.
+* **Limitations:** no refresh token, approval, or continuation; the
+  RAS cannot attribute or restrict access by client.
+
 #### Approval before granting write access
 
 `agent-42` may read Alice's files without asking, but policy requires
@@ -833,6 +875,7 @@ are for the evaluator.
 | RAS: redemption for each realization served, with correlation by the exact (issuer, agent identifier) pair | Always | The recipes' redemption steps; the self-acting correlation test | | | |
 | API: resource processing, including tenant checks, the actor gate, and the agent's own authority | Always | Step 3's other-tenant test; the delegated recipe's missing-`act` test | | | |
 | RAS and API: telling the delegated and self-acting populations apart | Both acting relationships | The self-acting recipe's combined-deployment test | | | |
+| IdP, client, RAS, and API: registration-free redemption of self-acting grants | Self-acting access without a RAS client registration | The registration-free variation's tests; the conformance suite's P17 to P20 and N70 to N84, and D30 against the reference | | | |
 | Client: one grant or token per authorized context (agent, user, tenants, client registration and RAS, resource and authority, profile, and proof binding; for a gateway, also the source hop) | Always | The shared-client variation's token reuse test | | | |
 | Client: DPoP | Bound grant protection, or DPoP access tokens | The delegated recipe's redemption and API call with proofs | | | |
 | IdP: SCIM management Service Provider; platform: Provisioning Client | Platforms register agents | Step 2's exit checks | | | |
@@ -1122,7 +1165,11 @@ ended.
 * **Residual access:** grants already issued, until they expire, and
   resource-domain tokens, until revoked or expired.
   If the exposure is broad, disable the affected agents or associations
-  as well.
+  as well. Where a RAS redeems registration-free WAGs for the client,
+  the IdP credential alone was enough to obtain access there: disable
+  that route until the key is retired, and disable the affected agents
+  at the RAS to invalidate the tokens already issued through it. The
+  core lets the RAS disable the route; the playbook requires it.
 * **Recovery:** the replacement key is the recovery. Chains rooted
   through the revoked credential stay ended; clients obtain new grants
   with the new key.
@@ -1556,6 +1603,7 @@ tooling can rely on.
 [core-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
 [core-aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
+[core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
 [continuation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
