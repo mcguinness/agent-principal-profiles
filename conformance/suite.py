@@ -161,7 +161,7 @@ class Config:
     status_publication_interval: int = 0
     status_max_age: int = 120
     status_cache: bool = False
-    # Registration-free redemption (P17 to P19, N70 to N81, S40): the
+    # Registration-free redemption (P17 to P20, N70 to N82, S40): the
     # dedicated audience the API configures as the registration-free
     # self-acting population for `tenant`, which the IdP and the RAS also
     # know as a resource. Its tokens name self_acting_sub. Empty, the

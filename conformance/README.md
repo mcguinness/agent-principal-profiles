@@ -15,7 +15,7 @@ transaction](../EXAMPLES.md#first-delegated-transaction) traces it:
 
 Beyond that path, it tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
-name no client (P17 to P19, N70 to N81, S40), the existing platform JWT
+name no client (P17 to P20, N70 to N82, S40), the existing platform JWT
 input for a shared client (P11 to P13, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
 missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's
@@ -730,7 +730,7 @@ The suite tests nothing outside the path above, including:
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
 * WAG issuance and redemption beyond P14, P15, N44 to N49, N51, N52,
-  N54, and the registration-free cases P17 to P19 and N70 to N81:
+  N54, and the registration-free cases P17 to P20 and N70 to N82:
   presented evidence, the byte-identical subject token, the Agent
   Authorization's scope ceiling, deferred WAG redemption, and the other
   WAG rows of Redemption Errors; S08 and S09 use minted self-acting
@@ -741,12 +741,14 @@ The suite tests nothing outside the path above, including:
   `authorization_details`, certificate-bound tokens, and opaque tokens
   issued by a redemption other than a registration-free one, for which
   a case that reads the access token's claims is reported as not run;
-* in registration-free redemption: grant status and access-token status
-  for registration-free WAGs and tokens, the effect of an agent's
-  disablement on a registration-free token's introspection response
-  (the reference leaves it active), client authentication methods
-  other than `private_key_jwt`, and issuers other than the IdP's, apart
-  from N72's untrusted one;
+* applied disablement in introspection: the reference's introspection
+  responses do not reflect an applied disablement for any opaque token,
+  registration-free or minted through test control;
+* grant status and access-token status for registration-free WAGs and
+  their access tokens;
+* in registration-free redemption, client authentication methods other
+  than `private_key_jwt`, and issuers other than the IdP's, apart from
+  N72's untrusted one;
 * a real policy decision point, and policy services at the IdP or the
   RAS;
 * the error selection order under the API's own evaluation, except the
@@ -856,8 +858,8 @@ another IdP, RAS or API:
    `status_cache`. L04 also needs `clock_skew`, the RAS's permitted
    clock skew, which the IdP and the RAS configure. L09 runs only where
    `status_cache` is set. L02 to L05 and L10 are not run in RAS-only
-   mode, which has no IdP to publish grant status. P17 to P19, N70 to
-   N81 and S40 need `registration_free_resource`, the dedicated
+   mode, which has no IdP to publish grant status. P17 to P20, N70 to
+   N82 and S40 need `registration_free_resource`, the dedicated
    audience: a resource the IdP and the RAS know for `tenant`, which the
    API configures as the registration-free self-acting population. Its
    tokens name `self_acting_sub`. Without it, the default, those cases
@@ -945,7 +947,7 @@ any case that needs an ID Token, are reported as not run; `mint_grant`
 needs no IdP test control. The suite signs WAGs the same way, including
 N49's WAGs for `partner_agent_iss` with the same key, so the adapter's
 `trusted_issuer` control must trust that key for the partner issuer,
-and the registration-free WAGs of P18, P19, N70, N74 and N76 to N79,
+and the registration-free WAGs of P18, P19, N70, N74, N76 to N79 and N82,
 which name no client.
 With the reference, `run.py --ras-only` has
 the reference RAS trust a key the suite generates for
