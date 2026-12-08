@@ -411,6 +411,7 @@ They are alternatives, not a sequence:
 | [Gateway continuation](#gateway-continuation) | Alice signed in; a second root grant, 12:01:03 | An onward grant, and the read at the file service |
 | [Approved continuation](#approved-continuation) | The gateway continuation's first hop, 12:05:30 | An onward grant for `files.write`, and the write |
 | [Scheduled work](#scheduled-work) | Alice's refresh token, September 17 | A run each morning until its first hop's deadline; then a new chain |
+| [Self-acting access without a RAS client registration](#self-acting-access-without-a-ras-client-registration) | The self-acting transaction, 12:03, in its place | An opaque access token for `service-principal-42`, and the job's read |
 
 Approval at redemption replaces the first transaction's redemption.
 Because its authorization cannot be continued, the gateway variations
@@ -1272,6 +1273,127 @@ Authorization for `agent-42`, the next run fails with
 `invalid_continuation`, and her delegations to other agents continue.
 Revoking the refresh-token grant that anchors the chain also ends it.
 
+### Self-acting access without a RAS client registration
+
+* **Starts from:** the [self-acting transaction](#self-acting-transaction)
+  at 12:03, in its place.
+* **Adds:** the API serves `acme-data` under a second resource,
+  `https://api.example/registration-free/acme-data/`, which the IdP and
+  the RAS know with Target Tenant `acme-data`, and which the API
+  configures as the audience of registration-free tokens. The Agent
+  Authorization of `agent-42` also covers it. Trusted configuration at
+  the IdP makes `analysis-client`'s self-acting grants for that resource
+  registration-free, and the RAS enables registration-free redemption
+  for `https://idp.example/` and that resource ([core, Optional
+  Registration-Free Redemption][core-registration-free]). The issuer is
+  single-tenant, so the route names no Governance Tenant.
+
+The exchange is the self-acting transaction's, with `resource` set to
+the new resource; its DPoP proof is now required under either adoption
+profile. The IdP authenticates `analysis-client`, checks the self-acting
+Client Association and the Agent Authorization as before, and issues
+WAG `wag-2`, which names no client (new):
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#wag-claims -->
+```json
+{
+  "iss": "https://idp.example/",
+  "sub": "agent-42",
+  "aud": "https://ras.example/",
+  "iat": 1789646580,
+  "exp": 1789646880,
+  "jti": "wag-2",
+  "resource": "https://api.example/registration-free/acme-data/",
+  "scope": "files.read",
+  "cnf": {"jkt":"JKT_K"}
+}
+```
+
+The same client's WAGs for `https://api.example/tenants/acme-data/`
+still name `analysis-api`. The client redeems `wag-2` with a fresh proof
+of K and no client credentials (new):
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#registration-free -->
+```http
+POST /token HTTP/1.1
+Host: ras.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: RAS_DPOP_PROOF
+
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-dpop
+&assertion=WAG
+&resource=https%3A%2F%2Fapi.example%2Fregistration-free%2Facme-data%2F
+```
+
+The RAS finds no client credentials and uses `iss` only to select the
+IdP's keys. It verifies the WAG, finds no `client_id`, and matches the
+issuer and the signed `resource` to the enabled route. It then checks
+the proof against `cnf.jkt`, records `wag-2` as accepted, correlates
+`agent-42` to `service-principal-42`, and issues an opaque access token,
+`access-4`, with no refresh token (new):
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#registration-free -->
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+Pragma: no-cache
+
+{
+  "access_token": "OPAQUE_ACCESS_TOKEN",
+  "token_type": "DPoP",
+  "expires_in": 600,
+  "scope": "files.read"
+}
+```
+
+The client reads `report-7` at
+`https://api.example/registration-free/acme-data/files/report-7`,
+presenting `access-4` with a new proof of K. The API recognizes the
+token by its audience and introspects it (new):
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#introspection -->
+```http
+POST /introspect HTTP/1.1
+Host: ras.example
+Authorization: Bearer API_INTROSPECTION_TOKEN
+Content-Type: application/x-www-form-urlencoded
+
+token=OPAQUE_ACCESS_TOKEN
+```
+
+The response names the local agent principal, the audience, and the
+grant key, with no `client_id` and no `act` (new):
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#introspection -->
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "active": true,
+  "iss": "https://ras.example/",
+  "sub": "service-principal-42",
+  "aud": "https://api.example/registration-free/acme-data/",
+  "iat": 1789646581,
+  "exp": 1789647181,
+  "scope": "files.read",
+  "cnf": {"jkt":"JKT_K"}
+}
+```
+
+The API checks the proof against `cnf.jkt`, maps the audience to
+`acme-data`, and enforces `service-principal-42`'s own permissions. A
+JWT access token for this audience, or an introspection response there
+that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Profile
+Applicability][core-api-applicability]). Presented again, `wag-2` fails
+with `invalid_grant`, since the RAS accepts it only once; presented with
+`analysis-api`'s client credentials, it also fails with `invalid_grant`,
+since it names no client ([core, Redemption
+Errors][core-redemption-errors]). Once the RAS applies a disablement of
+`agent-42`, introspection of `access-4` answers `"active": false`, and
+re-enabling the agent does not change that.
+
 ## Incident and recovery
 
 * **Starts from:** the first read, at 12:02:
@@ -1785,6 +1907,8 @@ invent one:
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
 [core-wag]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
+[core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
+[core-api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
 [core-inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
 [inputs-examples]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#input-variants
 [cont-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough
