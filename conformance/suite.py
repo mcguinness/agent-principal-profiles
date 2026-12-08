@@ -547,7 +547,16 @@ class Adapter:
                                           issuer), bound_grant_reaccept
                                           (explicit policy that accepts a
                                           bound grant again, each time with
-                                          a fresh proof of its key)
+                                          a fresh proof of its key),
+                                          registration_free_audience
+                                          ([resource, dedicated]: whether
+                                          the RAS reserves that resource's
+                                          audience for registration-free
+                                          tokens, issuing no other access
+                                          token for it whether or not a
+                                          route names it; dedicated for
+                                          `registration_free_resource`
+                                          after reset)
                                      api: bearer_permitted (accept bearer
                                           tokens for `resource`), actor_gate,
                                           policy_service (hand
@@ -2549,13 +2558,13 @@ def free_wag(ctx, dpop_key="k"):
     return resp.json()["access_token"]
 
 
-def enable_route(ctx, tenant=ROUTE_TENANT, iss=None):
-    """Enable the registration-free route for the dedicated audience: for the IdP's
-    issuer, or iss, in the configured issuer tenant, or tenant."""
+def enable_route(ctx, tenant=ROUTE_TENANT, iss=None, enabled=True):
+    """Enable the registration-free route for the dedicated audience, or disable it:
+    for the IdP's issuer, or iss, in the configured issuer tenant, or tenant."""
     cfg = registration_free(ctx)
     if tenant is ROUTE_TENANT:
         tenant = cfg.governance_tenant if cfg.multi_tenant_issuer else None
-    value = [tenant, cfg.registration_free_resource, True]
+    value = [tenant, cfg.registration_free_resource, enabled]
     ctx.adapter.set("ras", "registration_free_route", [iss] + value if iss else value)
 
 
@@ -2941,13 +2950,15 @@ def n79(ctx):
 
 
 @case("N80", "API", "Rejects a token that names no client and carries no act for an audience other "
-      "than the registration-free one: the population is never inferred",
+      "than the registration-free one: the population is never inferred. For that audience, "
+      "rejects one that carries act or client_id",
       "core: Optional Registration-Free Redemption; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
-      defeats=("api.registration_free_population",))
+      defeats=("api.registration_free_population", "api.registration_free_client"))
 def n80(ctx):
     # The same members with the dedicated audience are served, and with act
-    # there they are not.
+    # there they are not; nor with client_id, whether introspection returns
+    # it or the JWT carries it.
     cfg = registration_free(ctx)
     members = {"sub": cfg.self_acting_sub, "aud": cfg.resource, "scope": cfg.scope,
                "cnf": {"jkt": key_jkt(ctx)}}
@@ -2959,6 +2970,10 @@ def n80(ctx):
     with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
     expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
                      401, "invalid_token")
+    with_client = dict(dedicated, client_id=cfg.self_acting_client_id)
+    for token in (ctx.adapter.mint_opaque_token(with_client),
+                  ctx.adapter.mint_access_token(with_client)):
+        expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
 
 
 @case("N81", "IdP", "Refuses a registration-free WAG to a self-acting exchange without a DPoP "
@@ -2979,17 +2994,24 @@ def n81(ctx):
                  "invalid_request")
 
 
-@case("N82", "RAS", "Refuses every other redemption for a resource a registration-free route "
-      "names: invalid_target for a WAG naming a client, access_denied for an ID-JAG",
+@case("N82", "RAS", "Reserves the audience dedicated to registration-free tokens whether or not a "
+      "route for it is enabled: invalid_target for a WAG naming a client, access_denied for an "
+      "ID-JAG. The API rejects a token for it issued before it was dedicated",
       "core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors",
-      needs=("self_acting", "mint_grant", "set:ras.registration_free_route"),
-      defeats=("ras.registration_free_dedicated",))
+      needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
+             "set:ras.registration_free_audience"),
+      defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
+               "api.registration_free_client"))
 def n82(ctx):
     # The API recognizes the registration-free population by the dedicated
-    # audience, so no other token may carry it. Before the route is
-    # enabled, a WAG naming the self-acting registration redeems for it;
-    # afterwards a second one, and an ID-JAG for it, are refused, while a
-    # registration-free WAG still redeems.
+    # audience, so no other token may carry it. Before the audience is
+    # dedicated, a WAG naming the self-acting registration redeems for it.
+    # Once it is, the API rejects that token, which names a client, and the
+    # RAS refuses another such WAG, and an ID-JAG, for the audience before
+    # a route is enabled, while one is, and after it is disabled; a
+    # registration-free WAG redeems while the route is enabled. The named
+    # WAGs come first: once the IdP issues registration-free WAGs for the
+    # audience, its exchange names no client.
     cfg = registration_free(ctx)
     self_acting(ctx)
     route = cfg.registration_free_resource
@@ -3000,14 +3022,28 @@ def n82(ctx):
         resp = ctx.client.wag_exchange(resource=route)
         check(resp.status == 200, f"setup: the self-acting exchange failed: {resp}")
         return resp.json()["access_token"]
-    first, second = named_wag(), named_wag()
-    expect_token_response(ctx.client.redeem(first, resource=route, as_self_acting=True))
+    first, *named = [named_wag() for _ in range(4)]
+
+    def refused(when):
+        resp = ctx.client.redeem(named.pop(), resource=route, as_self_acting=True)
+        check(resp.status == 400 and resp.json().get("error") == "invalid_target",
+              f"{when}: expected invalid_target for a WAG naming a client, got {resp}")
+        id_jag = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
+        resp = ctx.client.redeem(id_jag, resource=route)
+        check(resp.status == 400 and resp.json().get("error") == "access_denied",
+              f"{when}: expected access_denied for an ID-JAG, got {resp}")
+
+    ctx.adapter.set("ras", "registration_free_audience", [route, False])
+    body = expect_token_response(ctx.client.redeem(first, resource=route, as_self_acting=True))
+    ctx.adapter.set("ras", "registration_free_audience", [route, True])
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, body["access_token"]), 401,
+                     "invalid_token")
+    refused("before a route is enabled")
     enable_route(ctx)
-    expect_error(ctx.client.redeem(second, resource=route, as_self_acting=True), 400,
-                 "invalid_target")
-    id_jag = ctx.adapter.mint_grant(grant_claims(ctx, resource=route))
-    expect_error(ctx.client.redeem(id_jag, resource=route), 400, "access_denied")
+    refused("while the route is enabled")
     expect_token_response(ctx.client.redeem_unauthenticated(free_wag(ctx)))
+    enable_route(ctx, enabled=False)
+    refused("after the route is disabled")
 
 
 # Deferred redemption at the RAS ---------------------------------------------

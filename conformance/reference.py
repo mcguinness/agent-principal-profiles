@@ -295,10 +295,12 @@ CHECKS = {
                                    "carries no client_id and no act",
     "ras.registration_free_one_assertion": "a request without client credentials and without "
                                            "exactly one assertion establishes no route",
-    "ras.registration_free_dedicated": "the RAS issues no other access token for a resource a "
-                                       "registration-free route names: a WAG redeemed with "
-                                       "client authentication gets invalid_target, an ID-JAG "
-                                       "access_denied",
+    "ras.registration_free_dedicated": "the RAS issues no other access token for a resource "
+                                       "whose audience is dedicated to registration-free "
+                                       "tokens: a WAG redeemed with client authentication gets "
+                                       "invalid_target, an ID-JAG access_denied",
+    "ras.registration_free_reserved": "the dedicated audience stays reserved whether or not a "
+                                      "registration-free route for it is enabled",
     "api.key_binding": "the DPoP proof key matches the token's cnf.jkt",
     "api.nonce_match": "a DPoP proof carries the nonce the API provided",
     "api.bound_token_scheme": "a DPoP-bound access token presented with the Bearer scheme is "
@@ -354,6 +356,9 @@ CHECKS = {
                                         "client_id or act",
     "api.registration_free_no_client": "a registration-free evaluation request names no "
                                        "client; neither the agent nor the issuer stands in",
+    "api.registration_free_client": "a token recognized as registration-free that carries "
+                                    "client_id, in its claims or introspection response, is "
+                                    "rejected",
 }
 
 
@@ -1356,6 +1361,12 @@ class RAS(Server):
         # the RAS redeems a WAG that names no client without client
         # authentication. None until test control enables one.
         self.registration_free_routes = set()
+        # Resources whose audience is dedicated to registration-free tokens,
+        # which the API recognizes them by (core: Profile Applicability).
+        # The reservation is configuration of its own, held whether or not
+        # a route for the resource is enabled; test control can lift it to
+        # stand for the time before the audience was dedicated.
+        self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
         # Explicit policy that accepts a bound grant again, each time with a
         # fresh proof that matches its cnf.jkt (core: Common Grant
         # Validation, Grant replay); off unless test control sets it. It
@@ -1544,6 +1555,11 @@ class RAS(Server):
                 route = (value[0], value[1], value[2])
                 (self.registration_free_routes.add if value[3] else
                  self.registration_free_routes.discard)(route)
+            elif what == "registration_free_audience":
+                # value: [resource, dedicated]: whether the resource's
+                # audience is reserved for registration-free tokens.
+                (self.registration_free_audiences.add if value[1] else
+                 self.registration_free_audiences.discard)(value[0])
             elif what == "bound_grant_reaccept":
                 self.bound_grant_reaccept = bool(value)
             elif what == "introspection_unavailable":
@@ -1934,10 +1950,18 @@ class RAS(Server):
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
 
     def dedicated(self, resource):
-        """Whether a registration-free route names this resource, whose audience then
-        identifies the registration-free population at the API."""
-        return self.on("ras.registration_free_dedicated") and \
-            any(route[2] == resource for route in self.registration_free_routes)
+        """Whether the resource's audience is dedicated to registration-free tokens,
+        which the API recognizes them by (core: Profile Applicability). The
+        reservation holds whether or not a route for the resource is
+        enabled, so the RAS issues no other access token for the audience
+        before a route is enabled or after one is disabled."""
+        if not self.on("ras.registration_free_dedicated"):
+            return False
+        if not self.on("ras.registration_free_reserved"):
+            # Non-conforming: the audience is reserved only while an enabled
+            # route names it.
+            return any(route[2] == resource for route in self.registration_free_routes)
+        return resource in self.registration_free_audiences
 
     def client_credentials(self, environ, form):
         """Whether the request carries client credentials: either parameter of
@@ -2816,6 +2840,14 @@ class API(Server):
                 raise invalid
         elif population in ("self-acting", "registration-free"):
             if act is not None:   # a governed self-acting token has no act
+                raise invalid
+            # A registration-free token names no client. One recognized by
+            # the dedicated audience that carries client_id, in its claims or
+            # its introspection response, such as a token issued for the
+            # audience before it was dedicated, is rejected (core: Profile
+            # Applicability).
+            if population == "registration-free" and "client_id" in claims and \
+                    self.on("api.registration_free_client"):
                 raise invalid
         else:
             raise invalid

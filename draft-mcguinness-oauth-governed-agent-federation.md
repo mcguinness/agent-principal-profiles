@@ -2264,7 +2264,10 @@ client. The API MUST recognize them from trusted configuration, such as
 an audience dedicated to them, or from authenticated introspection
 context; the absence of `client_id` or `act` alone does not establish
 them. An audience identifies them only where the RAS issues no other
-access token for it.
+access token for it, whether or not a route for it is enabled. The API
+MUST reject a token it recognizes as one of them that carries
+`client_id`, in its claims or its introspection response, such as a
+token issued for the audience before it was dedicated.
 
 Conformance does not by itself provide a portable discriminator for
 every mixed-token deployment ({{implementation-resource}}).
@@ -3428,6 +3431,7 @@ last column is the required result. Token endpoint errors follow
 | A registration-free WAG whose signed `resource` has no registration-free route, redeemed without client credentials | RAS | HTTP 400 or 401, `invalid_client`; the unverified `iss` only selects verification keys ({{registration-free}}) |
 | A registration-free WAG redeemed with a valid client assertion for `analysis-agent-client` | RAS | HTTP 400, `invalid_grant`; the grant names no client ({{registration-free}}) |
 | A registration-free WAG, already redeemed, presented again with a fresh proof under a policy that accepts bound grants again | RAS | HTTP 400, `invalid_grant`; a registration-free WAG is accepted once ({{redemption-common}}) |
+| A JWT access token naming `analysis-agent-client`, for an audience dedicated to registration-free tokens and issued before it was dedicated | API | HTTP 401, `invalid_token`; a registration-free token names no client ({{api-applicability}}) |
 | Delegated access token without `act`, presented to an API configured for the governed delegated population | API | HTTP 401, `invalid_token`; a missing `act` does not make the token self-acting ({{api-applicability}}) |
 | Platform JWT variant ({{aws-example}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |
 | Platform JWT variant ({{aws-example}}): the platform JWT fails validation | IdP | HTTP 400, `invalid_request`; no retry from authentication context or under another credential class ({{actor-inputs}}) |
