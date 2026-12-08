@@ -51,27 +51,30 @@ flowchart TB
   client -->|"call"| api
 ```
 
-Around that path, SCIM keeps the IdP, the platform, and the resource
-domains in step, and optional Shared Signals Framework (SSF) streams
-carry events between them:
+Around that path, optional connections keep the parties in step: SCIM
+registers agents at the IdP and provisions them into resource domains,
+and Shared Signals Framework (SSF) streams carry events between them.
+Without SCIM, administrators configure the same records, and a resource
+domain can create an agent's record just in time from its first
+validated grant:
 
 ```mermaid
 flowchart LR
   platform["Agent platform<br/>SCIM connector"]
   idp["Governing IdP"]
-  domain["Resource domain<br/>RAS and API"]
-  platform -->|"SCIM: register agents,<br/>bindings, client associations"| idp
-  idp -->|"SCIM: status of the<br/>agents it hosts"| platform
+  domain["Resource domain<br/>RAS and API; agent records<br/>provisioned or created just in time"]
+  platform -.->|"SCIM: register agents,<br/>bindings, client associations"| idp
+  idp -.->|"SCIM: status of the<br/>agents it hosts"| platform
   platform <-.->|"SSF: WISE and CAEP events, SCIM<br/>change notices, about the agents it hosts"| idp
-  idp -->|"SCIM: provision agents<br/>and their status"| domain
+  idp -.->|"SCIM: provision agents<br/>and their status"| domain
   idp -.->|"SSF: SCIM events,<br/>CAEP session revocation"| domain
 ```
 
 | Connection | What happens | Defined in |
 |---|---|---|
 | Token exchange (OAuth) | The platform's OAuth client presents the agent's identity: its own client authentication when it serves one agent, the platform's JWT for the agent when it is shared, or a SPIFFE Verifiable Identity Document (SVID) or Client Attestation. The IdP trusts only issuers and key sources configured in advance, and resolves the identity to the Agent Principal through an enabled Identity Binding | [Core][core]; [input profiles][inputs] for SVIDs and Client Attestation |
-| Registration (SCIM, platform to IdP) | The platform's SCIM connector registers each agent at the IdP. For an agent that obtains grants, the connector also binds the agent's identity to the agent and, for delegated access, associates the OAuth clients that may use the agent; client use for self-acting access is configured at the IdP. Each is a separate permission the IdP grants the connector | [SCIM management][management]; [SCIM OAuth client management][oauth-client] for the clients themselves |
-| Provisioning (SCIM, from the IdP) | Agents and their status are provisioned to each resource domain, and a platform obtains the status of the agents it hosts, pushed or retrieved on a change notice. Each applies a disablement to the authorization it issued | [Lifecycle][lifecycle] |
+| Registration (SCIM, platform to IdP, optional) | The platform's SCIM connector registers each agent at the IdP. For an agent that obtains grants, the connector also binds the agent's identity to the agent and, for delegated access, associates the OAuth clients that may use the agent; client use for self-acting access is configured at the IdP. Each is a separate permission the IdP grants the connector. Without the connector, an administrator configures the same records at the IdP | [SCIM management][management]; [SCIM OAuth client management][oauth-client] for the clients themselves |
+| Provisioning (SCIM, from the IdP, optional) | Agents and their status are provisioned to each resource domain, and a platform obtains the status of the agents it hosts, pushed or retrieved on a change notice. Each applies a disablement to the authorization it issued. Without provisioning, a RAS administers its agent records locally, or creates one just in time from a validated grant where resource policy permits. A grant does not carry the IdP's administrative status, so that RAS learns of a disablement only through local action or another signal | [Lifecycle][lifecycle]; [core][core] for just-in-time correlation |
 | Signals (SSF, optional) | Resource domains receive SCIM change notices and Continuous Access Evaluation Profile (CAEP) session revocation. A platform can send credential and posture events of the OpenID WISE profile and CAEP session revocation about the agents it hosts, and receive SCIM change notices and CAEP risk changes. No event activates an agent: a SCIM change notice triggers retrieval of the current state | [Lifecycle][lifecycle] |
 
 Companion profiles also add gateways that call further resource domains,
