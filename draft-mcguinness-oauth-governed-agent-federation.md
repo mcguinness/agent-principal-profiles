@@ -530,7 +530,8 @@ agent authenticated with. From a validated grant it receives:
   a WAG;
 * the acting relationship: delegated, with the user as subject, or
   self-acting;
-* the client's registration at the RAS, in `client_id`; and
+* the client's registration at the RAS, in `client_id`, unless the grant
+  is a registration-free WAG ({{registration-free}}); and
 * the authority the IdP approved (scope and any authorization details),
   as a ceiling for the RAS decision.
 
@@ -1678,7 +1679,8 @@ display only; it is not an input to agent correlation or authorization
 ({{Section 10 of WAG}}).
 
 **Unambiguous context:** The IdP MUST NOT issue a WAG unless the Agent
-Principal, downstream client, and tenant are unambiguous.
+Principal, the tenant, and, except for a registration-free WAG, the
+downstream client are unambiguous.
 
 **Registration-free WAG:** Where trusted configuration for the
 authenticated client, target RAS, and resource selects registration-free
