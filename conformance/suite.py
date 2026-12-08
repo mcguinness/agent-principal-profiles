@@ -348,14 +348,15 @@ class Client:
         return self.ras_token(form, dpop_key, as_other_client, proof, as_self_acting)
 
     def redeem_unauthenticated(self, grant, dpop_key="k", resource=None, grant_type=None,
-                               client_id=None, deferred=False):
+                               client_id=None, deferred=False, client_secret=None):
         """Redeem a grant with no client authentication (core: Optional
         Registration-Free Redemption): with jwt-dpop if it carries cnf, otherwise
         with jwt-bearer, unless grant_type is given, for registration_free_resource
         unless another resource is named. grant may also be None, for no assertion
         parameter, or a list, for one parameter per element (jwt-dpop unless
         grant_type is given). client_id, where given, is sent as a bare
-        parameter."""
+        parameter, and client_secret, where given, in the body (RFC 6749
+        Section 2.3.1)."""
         cfg = self.cfg
         if grant_type is None:
             try:
@@ -368,6 +369,8 @@ class Client:
             form["assertion"] = grant
         if client_id is not None:
             form["client_id"] = client_id
+        if client_secret is not None:
+            form["client_secret"] = client_secret
         if deferred:
             form["completion_mode"] = "deferred"
 
@@ -2826,6 +2829,27 @@ def n74(ctx):
     expect_invalid_client(unauthenticated_with(ctx, grant, cfg.other_ras_client_key,
                                                cfg.ras_client_id),
                           "an assertion signed with another client's key")
+    expect_token_response(ctx.client.redeem_unauthenticated(grant))
+
+
+@case("N83", "RAS", "Rejects with invalid_client a registration-free WAG presented with client_id "
+      "and a client_secret that does not authenticate the client, not a redemption without "
+      "client authentication; the WAG then redeems",
+      "core: Optional Registration-Free Redemption; Redemption Request; RFC 6749 Section 2.3.1; "
+      "RFC 7523 Section 3.1",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.registration_free_mode",))
+def n83(ctx):
+    # client_secret in the body is a client credential (RFC 6749 Section
+    # 2.3.1), which the RAS validates; it fails whether the RAS does not
+    # accept the method or the secret is wrong. A bare client_id is not a
+    # credential (N79).
+    cfg = registration_free(ctx)
+    grant = free_wag(ctx)
+    enable_route(ctx)
+    expect_invalid_client(ctx.client.redeem_unauthenticated(
+        grant, client_id=cfg.self_acting_client_id, client_secret="not-the-secret"),
+        "a client_secret in the body")
     expect_token_response(ctx.client.redeem_unauthenticated(grant))
 
 

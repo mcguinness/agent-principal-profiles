@@ -1965,11 +1965,13 @@ class RAS(Server):
 
     def client_credentials(self, environ, form):
         """Whether the request carries client credentials: either parameter of
-        RFC 7523 client authentication, or an Authorization header. Credentials
-        are authenticated as without the registration-free option; a bare
-        client_id is not a credential."""
+        RFC 7523 client authentication, client_secret in the body (RFC 6749
+        Section 2.3.1), or an Authorization header. Credentials are
+        authenticated as without the registration-free option, so a method
+        this RAS does not accept gets invalid_client; a bare client_id is not
+        a credential."""
         return "client_assertion_type" in form or "client_assertion" in form or \
-            bool(environ.get("HTTP_AUTHORIZATION"))
+            "client_secret" in form or bool(environ.get("HTTP_AUTHORIZATION"))
 
     def registration_free_route(self, form):
         """Establish a registration-free route for a request that carries no client

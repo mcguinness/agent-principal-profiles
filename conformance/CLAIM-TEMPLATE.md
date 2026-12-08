@@ -43,7 +43,7 @@ implementation](README.md#running-against-another-implementation)).
 | Bearer access tokens | P5 to P7, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |
-| Registration-free redemption | P17, P20, N81 (IdP); P18, N70 to N79, N82 (RAS); P19, N80 (API); reference-implementation test: S40 (API) |
+| Registration-free redemption | P17, P20, N81 (IdP); P18, N70 to N79, N82, N83 (RAS); P19, N80 (API); reference-implementation test: S40 (API) |
 | Opaque access tokens and introspection | Reference-implementation tests: S10 to S13, S20, S21, S31, S34, S38 |
 | Policy services | Reference-implementation tests: S01 to S11, S14 to S19, S26, S27, S29, S30, S37 |
 | The API's error selection order | N20, N53; reference-implementation tests: S14 to S31 |
