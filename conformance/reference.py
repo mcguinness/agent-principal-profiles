@@ -178,7 +178,8 @@ CHECKS = {
     "idp.grant_status_skew": "withdrawal sets INVALID every grant the RAS can still accept, "
                              "including within its permitted clock skew after exp",
     "idp.registration_free_omits_client": "a self-acting grant for a resource configured as "
-                                          "registration-free names no client",
+                                          "registration-free names no client, and needs no "
+                                          "client registration association",
     "idp.registration_free_bound": "a registration-free WAG is issued only with a DPoP proof, "
                                    "whatever the client's profile",
     "ras.client_id": "grant client_id matches the authenticated client",
@@ -909,8 +910,14 @@ class IdP(Server):
             elif what == "user_tenant":
                 self.users["alice"]["tenant"] = value
             elif what == "client_registration":
-                # value: [IdP client, its registration at the RAS]
-                self.targets[RAS_ISSUER]["registrations"][value[0]] = value[1]
+                # value: [IdP client, its registration at the RAS], or
+                # [IdP client, null] to remove the client's registration
+                # associations, delegated and self-acting.
+                if value[1] is None:
+                    self.targets[RAS_ISSUER]["registrations"].pop(value[0], None)
+                    self.targets[RAS_ISSUER]["self_acting_registrations"].pop(value[0], None)
+                else:
+                    self.targets[RAS_ISSUER]["registrations"][value[0]] = value[1]
             elif what == "tenant_pair":
                 # value: [Governance Tenant, Target Tenant, authorized]
                 pair = (value[0], value[1])
@@ -1072,12 +1079,17 @@ class IdP(Server):
         target = self.targets.get(audience)
         if target is None or resource not in target["resources"]:
             raise OAuthError("invalid_target")
-        downstream_client = target["self_acting_registrations"].get(
-            client_id, target["registrations"].get(client_id))
-        if downstream_client is None:
-            raise OAuthError("invalid_target")
+        # A registration-free WAG names no client, so no client registration
+        # association applies (core: Self-Acting Issuance: WAG). Any other
+        # WAG names the registration the association gives the client's
+        # self-acting grants, and without one the target is refused.
         if registration_free and self.on("idp.registration_free_omits_client"):
             downstream_client = None
+        else:
+            downstream_client = target["self_acting_registrations"].get(
+                client_id, target["registrations"].get(client_id))
+            if downstream_client is None:
+                raise OAuthError("invalid_target")
         # The Client Association for self-acting issuance, then Issuance
         # Authorization: the tenant pair and the Agent Authorization (core:
         # Self-Acting Issuance; Issuance Errors).

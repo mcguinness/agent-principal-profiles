@@ -445,7 +445,9 @@ class Adapter:
                                           policy authorizes the pair),
                                           client_registration ([IdP
                                           client, RAS registration]: the
-                                          client registration association),
+                                          client registration association;
+                                          [IdP client, null] removes the
+                                          client's associations),
                                           grant_status (status in the
                                           grants it issues to the RAS,
                                           the lifecycle profile's grant
@@ -2602,6 +2604,26 @@ def p17(ctx):
     lifetime = grant["exp"] - grant["iat"]
     check(lifetime <= cfg.max_grant_lifetime,
           f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
+
+
+@case("P20", "IdP", "Issues a registration-free WAG to a client with no client registration "
+      "association; without the configuration, the same exchange fails with invalid_target",
+      "core: Self-Acting Issuance: WAG (Registration-free WAG); Token Endpoint Errors",
+      needs=("set:idp.registration_free", "set:idp.client_registration"),
+      defeats=("idp.registration_free_omits_client",))
+def p20(ctx):
+    # A registration-free WAG names no client, so no association applies.
+    cfg = registration_free(ctx)
+    resource = cfg.registration_free_resource
+    ctx.adapter.set("idp", "client_registration", [cfg.idp_client_id, None])
+    ctx.adapter.set("idp", "registration_free", resource)
+    resp = ctx.client.wag_exchange(resource=resource)
+    check(resp.status == 200, f"the registration-free exchange failed: {resp}")
+    grant = jws.decode(resp.json()["access_token"])[1]
+    check("client_id" not in grant,
+          f"a registration-free WAG names a client: {grant.get('client_id')!r}")
+    ctx.adapter.set("idp", "registration_free", False)
+    expect_error(ctx.client.wag_exchange(resource=resource), 400, "invalid_target")
 
 
 @case("P18", "RAS", "Redeems a registration-free WAG without client authentication for an opaque "
