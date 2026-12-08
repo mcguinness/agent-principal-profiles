@@ -301,6 +301,9 @@ CHECKS = {
                                        "invalid_target, an ID-JAG access_denied",
     "ras.registration_free_reserved": "the dedicated audience stays reserved whether or not a "
                                       "registration-free route for it is enabled",
+    "ras.disable_invalidates_opaque": "disabling an agent or removing its correlation makes "
+                                      "its registration-free access tokens inactive at "
+                                      "introspection, and re-enabling does not restore them",
     "api.key_binding": "the DPoP proof key matches the token's cnf.jkt",
     "api.nonce_match": "a DPoP proof carries the nonce the API provided",
     "api.bound_token_scheme": "a DPoP-bound access token presented with the Bearer scheme is "
@@ -1434,6 +1437,12 @@ class RAS(Server):
         self.ars = AccessRequestService()
         # Introspection: opaque token -> the stored response members.
         self.opaque_tokens = {}
+        # Registration-free token -> the qualified agent and Target Tenant
+        # its authorization derives from, retained from issuance so that an
+        # applied disablement or correlation removal can invalidate it (core:
+        # Applied Disablement and Revocation). Kept apart from the stored
+        # members, which introspection returns.
+        self.opaque_authorizations = {}
         self.introspection_omit_act = False   # test control: leave act out of every response
         # Test control: make the endpoint fail ("error": HTTP 503), answer
         # with a body that is not a JSON object ("malformed"), or close the
@@ -1456,6 +1465,7 @@ class RAS(Server):
                 if not value:
                     self.invalidate_refresh((IDP_ISSUER, "agent-42"))
                     self.invalidate_access_tokens((IDP_ISSUER, "agent-42"))
+                    self.invalidate_opaque_tokens((IDP_ISSUER, "agent-42"))
             elif what == "agent_local":
                 self.agents[(IDP_ISSUER, "agent-42")]["local"] = value
             elif what == "actor_gate":
@@ -1497,6 +1507,7 @@ class RAS(Server):
                 self.removed_correlations.add(pair)
                 self.invalidate_refresh(pair)
                 self.invalidate_access_tokens(pair)
+                self.invalidate_opaque_tokens(pair)
             elif what == "multi_tenant_issuer":
                 # value: false has the RAS treat the IdP's issuer as
                 # single-tenant, trusting it without tenant configuration
@@ -1904,7 +1915,8 @@ class RAS(Server):
                                     self.on("ras.bind_when_proven"))
         if registration_free is not None and self.on("ras.registration_free_opaque"):
             return self.registration_free_token(claims, agent, jkt if bind else None, resource,
-                                                scope, grant_key, now, registration_free)
+                                                scope, grant_key, now, registration_free,
+                                                config["tenant"])
         if registration_free is not None:
             # Non-conforming: a JWT access token, which names no client.
             client_id = None
@@ -1924,13 +1936,15 @@ class RAS(Server):
         return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
 
-    def registration_free_token(self, claims, agent, jkt, resource, scope, grant_key, now, form):
+    def registration_free_token(self, claims, agent, jkt, resource, scope, grant_key, now, form,
+                                target):
         """The access token of a registration-free redemption (core: Optional
         Registration-Free Redemption): opaque, DPoP-bound to the grant's key,
         with no refresh token. Its introspection response names the local
         agent principal as sub, the tenant-specific resource as aud, and no
-        client and no act. The grant's acceptance is recorded with it, in
-        the critical section Server.__call__ holds."""
+        client and no act. The qualified agent and the Target Tenant are
+        retained with it for invalidation. The grant's acceptance is
+        recorded with it, in the critical section Server.__call__ holds."""
         record = {"active": True, "iss": self.issuer,
                   "sub": agent["local"] if agent else claims["sub"], "aud": resource,
                   "iat": int(now), "exp": int(now) + ACCESS_TOKEN_LIFETIME, "scope": scope,
@@ -1945,6 +1959,8 @@ class RAS(Server):
             record.setdefault("client_id", claims["sub"])
         token = secrets.token_urlsafe(32)
         self.opaque_tokens[token] = record
+        self.opaque_authorizations[token] = {"agent": (claims["iss"], claims["sub"]),
+                                             "target": target}
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         return {"access_token": token, "token_type": record["token_type"],
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
@@ -2064,6 +2080,22 @@ class RAS(Server):
             for token in [t for t, auth in self.refresh_tokens.items()
                           if auth["agent"] == agent_key]:
                 del self.refresh_tokens[token]
+
+    def invalidate_opaque_tokens(self, agent_key):
+        """Applied disablement or correlation removal invalidates the agent's
+        registration-free access tokens, found from the association retained
+        at issuance; introspection then answers active false, and
+        reactivation does not restore them (core: Applied Disablement and
+        Revocation). Each reference agent record serves the RAS's one Target
+        Tenant, so a change to it applies to the tokens of every Target
+        Tenant retained. Opaque tokens minted through test control carry no
+        association and are not affected."""
+        if not self.on("ras.disable_invalidates_opaque"):
+            return
+        for token in [t for t, auth in self.opaque_authorizations.items()
+                      if auth["agent"] == agent_key]:
+            self.opaque_tokens.pop(token, None)
+            del self.opaque_authorizations[token]
 
     def token_status(self, resource, agent_key, exp):
         """The status claim of an access token for a resource configured for

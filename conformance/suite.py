@@ -3070,6 +3070,44 @@ def n82(ctx):
     refused("after the route is disabled")
 
 
+@case("N84", "RAS", "Answers introspection of a registration-free token with active false once the "
+      "RAS applies the agent's disablement, and still after it re-enables the agent; likewise "
+      "after correlation removal",
+      "core: Applied Disablement and Revocation; Optional Registration-Free Redemption; "
+      "Optional Opaque Access Tokens and Introspection",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect",
+             "set:ras.agent_active", "set:ras.remove_correlation"),
+      defeats=("ras.disable_invalidates_opaque",))
+def n84(ctx):
+    # The RAS invalidates authorization derived from the agent's grants
+    # when it applies the change, and reactivation permits new decisions
+    # only: a token issued after re-enablement is active until the
+    # correlation is removed. The API is not exercised: it may use a cached
+    # active response within its limits.
+    cfg = registration_free(ctx)
+    enable_route(ctx)
+
+    def issued():
+        body = expect_token_response(ctx.client.redeem_unauthenticated(free_wag(ctx)))
+        response = ctx.adapter.introspect(body["access_token"])
+        check(response.get("active") is True, f"setup: introspection: {response}")
+        return body["access_token"]
+
+    def inactive(token, when):
+        response = ctx.adapter.introspect(token)
+        check(response.get("active") is False,
+              f"introspection {when}: active {response.get('active')!r}")
+
+    token = issued()
+    ctx.adapter.set("ras", "agent_active", False)
+    inactive(token, "after the disablement")
+    ctx.adapter.set("ras", "agent_active", True)
+    inactive(token, "after re-enablement")
+    token = issued()
+    ctx.adapter.set("ras", "remove_correlation", [cfg.expect["agent_iss"], cfg.expect["agent"]])
+    inactive(token, "after correlation removal")
+
+
 # Deferred redemption at the RAS ---------------------------------------------
 #
 # The oversight companion's Deferred Redemption rows. In every case RAS
