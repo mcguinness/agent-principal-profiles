@@ -2076,7 +2076,8 @@ a WAG;<a href="#section-3.1-2.1.1" class="pilcrow">¶</a></p>
 self-acting;<a href="#section-3.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-2.3">
-            <p id="section-3.1-2.3.1">the client's registration at the RAS, in <code>client_id</code>; and<a href="#section-3.1-2.3.1" class="pilcrow">¶</a></p>
+            <p id="section-3.1-2.3.1">the client's registration at the RAS, in <code>client_id</code>, unless the grant
+is a registration-free WAG (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>); and<a href="#section-3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-2.4">
             <p id="section-3.1-2.4.1">the authority the IdP approved (scope and any authorization details),
@@ -3894,7 +3895,8 @@ with the claim set of that section: the common claims of
 display only; it is not an input to agent correlation or authorization
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-10" class="relref">Section 10</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>).<a href="#section-5.7.2-3" class="pilcrow">¶</a></p>
 <p id="section-5.7.2-4"><strong>Unambiguous context:</strong> The IdP <span class="bcp14">MUST NOT</span> issue a WAG unless the Agent
-Principal, downstream client, and tenant are unambiguous.<a href="#section-5.7.2-4" class="pilcrow">¶</a></p>
+Principal, the tenant, and, except for a registration-free WAG, the
+downstream client are unambiguous.<a href="#section-5.7.2-4" class="pilcrow">¶</a></p>
 <p id="section-5.7.2-5"><strong>Registration-free WAG:</strong> Where trusted configuration for the
 authenticated client, target RAS, and resource selects registration-free
 WAGs (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>), the IdP <span class="bcp14">MUST</span> omit <code>client_id</code>, and <span class="bcp14">MUST</span>
@@ -4900,7 +4902,10 @@ client. The API <span class="bcp14">MUST</span> recognize them from trusted conf
 an audience dedicated to them, or from authenticated introspection
 context; the absence of <code>client_id</code> or <code>act</code> alone does not establish
 them. An audience identifies them only where the RAS issues no other
-access token for it.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
+access token for it, whether or not a route for it is enabled. The API
+<span class="bcp14">MUST</span> reject a token it recognizes as one of them that carries
+<code>client_id</code>, in its claims or its introspection response, such as a
+token issued for the audience before it was dedicated.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
 <p id="section-7.1-6">Conformance does not by itself provide a portable discriminator for
 every mixed-token deployment (<a href="#implementation-resource" class="auto internal xref">Section 10.2</a>).<a href="#section-7.1-6" class="pilcrow">¶</a></p>
 </section>
@@ -6836,6 +6841,22 @@ last column is the required result. Token endpoint errors follow
                 <td class="text-left" rowspan="1" colspan="1">A registration-free WAG, already redeemed, presented again with a fresh proof under a policy that accepts bound grants again</td>
                 <td class="text-left" rowspan="1" colspan="1">RAS</td>
                 <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>invalid_grant</code>; a registration-free WAG is accepted once (<a href="#redemption-common" class="auto internal xref">Section 6.2</a>)</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">A registration-free WAG redeemed with <code>client_id</code> <code>analysis-agent-client</code> and a <code>client_secret</code> that does not authenticate it</td>
+                <td class="text-left" rowspan="1" colspan="1">RAS</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 400 or 401, <code>invalid_client</code>; presented credentials are validated, and the WAG stays redeemable (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>)</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">A JWT access token naming <code>analysis-agent-client</code>, for an audience dedicated to registration-free tokens and issued before it was dedicated</td>
+                <td class="text-left" rowspan="1" colspan="1">API</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 401, <code>invalid_token</code>; a registration-free token names no client (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>)</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent</td>
+                <td class="text-left" rowspan="1" colspan="1">RAS</td>
+                <td class="text-left" rowspan="1" colspan="1">
+                  <code>active</code> false both times; reactivation permits new decisions only (<a href="#applied-changes" class="auto internal xref">Section 8.3</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">Delegated access token without <code>act</code>, presented to an API configured for the governed delegated population</td>

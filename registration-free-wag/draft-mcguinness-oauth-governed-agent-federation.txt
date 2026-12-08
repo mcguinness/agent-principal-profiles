@@ -567,7 +567,8 @@ Table of Contents
    *  the acting relationship: delegated, with the user as subject, or
       self-acting;
 
-   *  the client's registration at the RAS, in client_id; and
+   *  the client's registration at the RAS, in client_id, unless the
+      grant is a registration-free WAG (Section 6.5.1); and
 
    *  the authority the IdP approved (scope and any authorization
       details), as a ceiling for the RAS decision.
@@ -1937,7 +1938,8 @@ Table of Contents
    authorization (Section 10 of [WAG]).
 
    *Unambiguous context:* The IdP MUST NOT issue a WAG unless the Agent
-   Principal, downstream client, and tenant are unambiguous.
+   Principal, the tenant, and, except for a registration-free WAG, the
+   downstream client are unambiguous.
 
    *Registration-free WAG:* Where trusted configuration for the
    authenticated client, target RAS, and resource selects registration-
@@ -2678,7 +2680,10 @@ Table of Contents
    audience dedicated to them, or from authenticated introspection
    context; the absence of client_id or act alone does not establish
    them.  An audience identifies them only where the RAS issues no other
-   access token for it.
+   access token for it, whether or not a route for it is enabled.  The
+   API MUST reject a token it recognizes as one of them that carries
+   client_id, in its claims or its introspection response, such as a
+   token issued for the audience before it was dedicated.
 
    Conformance does not by itself provide a portable discriminator for
    every mixed-token deployment (Section 10.2).
@@ -4383,6 +4388,27 @@ A.1.5.  Renewal and Negative Tests
    | again with a fresh proof      |         | registration-free WAG  |
    | under a policy that accepts   |         | is accepted once       |
    | bound grants again            |         | (Section 6.2)          |
+   +-------------------------------+---------+------------------------+
+   | A registration-free WAG       | RAS     | HTTP 400 or 401,       |
+   | redeemed with client_id       |         | invalid_client;        |
+   | analysis-agent-client and a   |         | presented credentials  |
+   | client_secret that does not   |         | are validated, and the |
+   | authenticate it               |         | WAG stays redeemable   |
+   |                               |         | (Section 6.5.1)        |
+   +-------------------------------+---------+------------------------+
+   | A JWT access token naming     | API     | HTTP 401,              |
+   | analysis-agent-client, for an |         | invalid_token; a       |
+   | audience dedicated to         |         | registration-free      |
+   | registration-free tokens and  |         | token names no client  |
+   | issued before it was          |         | (Section 7.1)          |
+   | dedicated                     |         |                        |
+   +-------------------------------+---------+------------------------+
+   | Introspection of a            | RAS     | active false both      |
+   | registration-free access      |         | times; reactivation    |
+   | token after the RAS applies   |         | permits new decisions  |
+   | the agent's disablement, and  |         | only (Section 8.3)     |
+   | again after it re-enables the |         |                        |
+   | agent                         |         |                        |
    +-------------------------------+---------+------------------------+
    | Delegated access token        | API     | HTTP 401,              |
    | without act, presented to an  |         | invalid_token; a       |
