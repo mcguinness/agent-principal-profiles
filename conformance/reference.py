@@ -32,8 +32,18 @@ evaluation that could not complete. It also accepts
 self-acting tokens for a separate client registration, which the RAS
 mints only through test control, and opaque tokens, which it introspects
 at the RAS over HTTP with its own credential. The RAS mints opaque
-tokens only through test control. Nothing caches an introspection
-response.
+tokens through test control, and issues one for each registration-free
+redemption. Nothing caches an introspection response.
+
+Registration-free redemption (core: Optional Registration-Free
+Redemption) is off until test control turns it on. The IdP then issues
+the dedicated client's self-acting grants for a configured resource as
+registration-free WAGs, which name no client and are bound to the
+client's DPoP key. The RAS redeems such a WAG without client
+authentication only on a configured route, an (issuer, issuer tenant,
+resource) entry it establishes from the verified WAG, accepts it once,
+and issues an opaque DPoP-bound access token that names no client. The
+API recognizes those tokens by their dedicated audience.
 
 The lifecycle profile's token status capabilities are off until test
 control turns them on at both ends. The IdP then publishes the status of
@@ -118,6 +128,11 @@ PLATFORM_ISSUER = "https://platform.example/"
 API_BASE = "https://api.example"
 RESOURCE = "https://api.example/tenants/acme-data/"
 OTHER_RESOURCE = "https://api.example/tenants/beta-data/"
+# The dedicated audience of registration-free self-acting access tokens in
+# acme-data: a resource the IdP, the RAS and the API all know, which the
+# API configures as the registration-free population (core: Optional
+# Registration-Free Redemption; Profile Applicability).
+REGISTRATION_FREE_RESOURCE = "https://api.example/registration-free/acme-data/"
 SELF_ACTING_CLIENT = "analysis-agent-client"   # the self-acting population's registration
 INTROSPECTION_CLIENT = "api-introspector"      # the API's credential at the RAS
 
@@ -162,6 +177,10 @@ CHECKS = {
     "idp.grant_status_final": "a grant set to INVALID stays INVALID when the agent is re-enabled",
     "idp.grant_status_skew": "withdrawal sets INVALID every grant the RAS can still accept, "
                              "including within its permitted clock skew after exp",
+    "idp.registration_free_omits_client": "a self-acting grant for a resource configured as "
+                                          "registration-free names no client",
+    "idp.registration_free_bound": "a registration-free WAG is issued only with a DPoP proof, "
+                                   "whatever the client's profile",
     "ras.client_id": "grant client_id matches the authenticated client",
     "ras.grant_replay": "a grant the RAS has accepted is refused when presented again",
     "ras.commit_point": "a grant is accepted when the RAS issues a token or defers, so a "
@@ -251,6 +270,28 @@ CHECKS = {
     "ras.status_nbf": "a Status List Token whose nbf is after now plus skew is not relied on",
     "ras.access_token_status_revoke": "applying a disablement sets the agent's access tokens "
                                       "to INVALID",
+    "ras.registration_free_route": "a request without client credentials fails with "
+                                   "invalid_client unless the WAG's issuer, tenant and signed "
+                                   "resource match a configured route the RAS trusts the tenant "
+                                   "for",
+    "ras.registration_free_verified": "the RAS waives the missing client only after verifying "
+                                      "the WAG's signature with a trusted issuer's key; the "
+                                      "unverified iss only selects the key",
+    "ras.registration_free_grant": "only a WAG, by typ, that names no client is redeemed "
+                                   "without client authentication",
+    "ras.registration_free_mode": "only a request without client credentials is a "
+                                  "registration-free redemption; credentials that fail "
+                                  "authentication get invalid_client",
+    "ras.unauthenticated_client_id": "a client_id parameter without client authentication "
+                                     "attributes nothing: the token names no client",
+    "ras.registration_free_cnf": "a registration-free WAG without cnf.jkt is rejected with "
+                                 "invalid_grant",
+    "ras.registration_free_once": "a registration-free WAG is accepted once, even where "
+                                  "explicit policy accepts a bound grant again",
+    "ras.registration_free_opaque": "a registration-free redemption issues an opaque access "
+                                    "token",
+    "ras.introspection_no_client": "a registration-free token's introspection response "
+                                   "carries no client_id and no act",
     "api.key_binding": "the DPoP proof key matches the token's cnf.jkt",
     "api.nonce_match": "a DPoP proof carries the nonce the API provided",
     "api.bound_token_scheme": "a DPoP-bound access token presented with the Bearer scheme is "
@@ -301,6 +342,11 @@ CHECKS = {
     "api.status_time": "a Status List Token's iat is not after now plus skew, and any "
                        "NumericDate, integer or not, is accepted in its time claims",
     "api.status_nbf": "a Status List Token whose nbf is after now plus skew is not relied on",
+    "api.registration_free_population": "the API recognizes the registration-free population "
+                                        "by its dedicated audience, never by a missing "
+                                        "client_id or act",
+    "api.registration_free_no_client": "a registration-free evaluation request names no "
+                                       "client; neither the agent nor the issuer stands in",
 }
 
 
@@ -772,7 +818,13 @@ class IdP(Server):
                                     ("platform-client", "b43", "delegated")}
         # Agent Authorization: the agent's own access, (agent, resource) ->
         # the scopes it may be issued for itself.
-        self.agent_authorizations = {("agent-42", RESOURCE): {"files.read"}}
+        self.agent_authorizations = {("agent-42", RESOURCE): {"files.read"},
+                                     ("agent-42", REGISTRATION_FREE_RESOURCE): {"files.read"}}
+        # Trusted configuration: (IdP client, resource) pairs whose self-acting
+        # grants are registration-free WAGs, which name no client (core:
+        # Optional Registration-Free Redemption). None until test control
+        # sets one; nothing the client sends selects it.
+        self.registration_free = set()
         # A Delegation Authorization's scope set is its scope ceiling.
         self.delegations = {("agent-42", "alice", "analysis-client", RESOURCE): {"files.read"},
                             ("agent-43", "alice", "platform-client", RESOURCE): {"files.read"}}
@@ -782,7 +834,8 @@ class IdP(Server):
         # The client registration association. analysis-client's self-acting
         # grants name a separate registration, which is how the API tells the
         # two token populations apart (core: Issuance Prerequisites).
-        self.targets = {RAS_ISSUER: {"resources": {RESOURCE: "acme-data"},
+        self.targets = {RAS_ISSUER: {"resources": {RESOURCE: "acme-data",
+                                                   REGISTRATION_FREE_RESOURCE: "acme-data"},
                                      "registrations": {"analysis-client": "analysis-api",
                                                        "platform-client": "platform-api"},
                                      "self_acting_registrations": {
@@ -864,6 +917,10 @@ class IdP(Server):
                 (self.tenant_pairs.add if value[2] else self.tenant_pairs.discard)(pair)
             elif what == "client_profile":
                 self.clients["analysis-client"]["profile"] = value
+            elif what == "registration_free":
+                # value: a resource for which analysis-client's self-acting
+                # grants are registration-free WAGs, or false for none.
+                self.registration_free = {("analysis-client", value)} if value else set()
             else:
                 raise OAuthError("invalid_request", 404, "unknown setting")
             return {}
@@ -1002,6 +1059,15 @@ class IdP(Server):
         if len(resources) != 1:
             raise OAuthError("invalid_request" if not resources else "invalid_target")
         resource, scope = resources[0], _one(form, "scope")
+        # Trusted configuration for this client and resource, never the
+        # request, makes the WAG registration-free (core: Optional
+        # Registration-Free Redemption). Such a WAG is always bound: a
+        # proof is required whatever the client's profile.
+        registration_free = audience == RAS_ISSUER and \
+            (client_id, resource) in self.registration_free
+        if registration_free and jkt is None and self.on("idp.registration_free_bound"):
+            raise OAuthError("invalid_request",
+                             description="a registration-free WAG requires a DPoP proof")
         binding_id, agent = self.resolve_agent(client_id)
         target = self.targets.get(audience)
         if target is None or resource not in target["resources"]:
@@ -1010,6 +1076,8 @@ class IdP(Server):
             client_id, target["registrations"].get(client_id))
         if downstream_client is None:
             raise OAuthError("invalid_target")
+        if registration_free and self.on("idp.registration_free_omits_client"):
+            downstream_client = None
         # The Client Association for self-acting issuance, then Issuance
         # Authorization: the tenant pair and the Agent Authorization (core:
         # Self-Acting Issuance; Issuance Errors).
@@ -1033,6 +1101,8 @@ class IdP(Server):
                   "exp": now + GRANT_LIFETIME, "jti": uuid.uuid4().hex,
                   "client_id": downstream_client, "resource": resource,
                   "scope": " ".join(granted), "tenant": tenant}
+        if downstream_client is None:
+            del claims["client_id"]   # a registration-free WAG names no client
         if jkt is not None:
             claims["cnf"] = {"jkt": jkt}
         if self.grant_status and audience == RAS_ISSUER:
@@ -1259,7 +1329,19 @@ class RAS(Server):
         self.trusted_tenants = {(IDP_ISSUER, "acme-data"): {"acme"}}
         # default_scope is used only by a RAS with ras.scope_claim switched off.
         self.resources = {RESOURCE: {"tenant": "acme-data", "protection": "dpop",
-                                     "default_scope": "files.read"}}
+                                     "default_scope": "files.read"},
+                          REGISTRATION_FREE_RESOURCE: {"tenant": "acme-data", "protection": "dpop",
+                                                       "default_scope": "files.read"}}
+        # Registration-free routes (core: Optional Registration-Free
+        # Redemption): (issuer, issuer tenant, resource) entries for which
+        # the RAS redeems a WAG that names no client without client
+        # authentication. None until test control enables one.
+        self.registration_free_routes = set()
+        # Explicit policy that accepts a bound grant again, each time with a
+        # fresh proof that matches its cnf.jkt (core: Common Grant
+        # Validation, Grant replay); off unless test control sets it. It
+        # never applies to a registration-free WAG.
+        self.bound_grant_reaccept = False
         # (issuer, issuer tenant, Target Tenant, sub) -> local user. At a
         # multi-tenant issuer, a subject is unique only within its tenant
         # (ID-JAG Section 6.3); the issuer tenant is None at a single-tenant
@@ -1434,6 +1516,17 @@ class RAS(Server):
                 (self.grant_status.add if value else self.grant_status.discard)(issuer)
             elif what == "access_token_status":
                 self.access_token_status = bool(value)
+            elif what == "registration_free_route":
+                # value: [issuer tenant, resource, enabled] for the IdP's
+                # issuer, or [issuer, issuer tenant, resource, enabled]; the
+                # issuer tenant is null at a single-tenant issuer.
+                if len(value) == 3:
+                    value = [IDP_ISSUER] + list(value)
+                route = (value[0], value[1], value[2])
+                (self.registration_free_routes.add if value[3] else
+                 self.registration_free_routes.discard)(route)
+            elif what == "bound_grant_reaccept":
+                self.bound_grant_reaccept = bool(value)
             elif what == "introspection_unavailable":
                 if value not in (False, None, "error", "malformed", "truncated"):
                     raise OAuthError("invalid_request", 400,
@@ -1459,6 +1552,9 @@ class RAS(Server):
             token = secrets.token_urlsafe(32)
             self.opaque_tokens[token] = record
             return {"access_token": token}
+        if op == "introspect":
+            # The response the API's authenticated introspection call gets.
+            return {"response": self.introspection_response(body["token"])}
         if op == "mint_access_token":
             now = int(self.now())
             claims = {"iss": self.issuer, "iat": now, "exp": now + ACCESS_TOKEN_LIFETIME,
@@ -1503,7 +1599,23 @@ class RAS(Server):
         return _respond(start_response, 200, body)
 
     def redeem(self, environ, form, grant_type=JWT_BEARER):
-        client_id = self.authenticate_client(form, self.clients, self.issuer, "ras")
+        # Client authentication, or for a request that carries no client
+        # credentials, a registration-free route established from the
+        # verified WAG (core: Optional Registration-Free Redemption). Both
+        # come before the proof, and a request with neither fails with
+        # invalid_client, as without the option.
+        route = None
+        if self.client_credentials(environ, form):
+            try:
+                client_id = self.authenticate_client(form, self.clients, self.issuer, "ras")
+            except OAuthError:
+                if self.on("ras.registration_free_mode"):
+                    raise
+                # Non-conforming: a failed client authentication falls back
+                # to a registration-free route.
+                client_id, route = None, self.registration_free_route(form)
+        else:
+            client_id, route = None, self.registration_free_route(form)
         if not self.on("ras.proof_before_request"):
             # Non-conforming: a malformed request is reported before the proof.
             _one(form, "assertion")
@@ -1542,9 +1654,13 @@ class RAS(Server):
         else:
             act = self.validate_act(claims)
         # Proof and client (core, Grant Protection; Common Grant Validation step 1).
+        # A registration-free WAG is bound to a key whatever any profile
+        # permits (core: Optional Registration-Free Redemption).
         cnf = claims.get("cnf")
-        if cnf is None and self.clients[client_id]["profile"] == "bound" and \
-                self.on("ras.require_cnf"):
+        if cnf is None and route is not None and self.on("ras.registration_free_cnf"):
+            raise OAuthError("invalid_grant", description="a registration-free WAG requires cnf")
+        profile = self.clients[client_id]["profile"] if client_id is not None else None
+        if cnf is None and profile == "bound" and self.on("ras.require_cnf"):
             raise OAuthError("invalid_grant", description="bound profile requires cnf")
         if cnf is not None:
             if not isinstance(cnf, dict) or not isinstance(cnf.get("jkt"), str) or len(cnf) != 1:
@@ -1616,9 +1732,13 @@ class RAS(Server):
         # Replay. A grant is accepted when the RAS issues a token or defers
         # the redemption (core: Common Grant Validation, Grant replay); a
         # request rejected before then records nothing. This reference
-        # accepts each grant once, bound or not.
+        # accepts each grant once, bound or not, unless test control sets
+        # the explicit policy that accepts a bound grant again with a fresh
+        # matching proof; a registration-free WAG is accepted once even then.
         grant_key, now = (claims["iss"], claims["jti"]), self.now()
-        if self.accepted_grants.get(grant_key, 0) > now and self.replay_refused(grant_key):
+        enforced = cnf is not None and jkt == cnf["jkt"]
+        if self.accepted_grants.get(grant_key, 0) > now and \
+                self.replay_refused(grant_key, enforced, route is not None):
             raise OAuthError("invalid_grant", description="grant already redeemed")
         if not self.on("ras.commit_point"):
             # Non-conforming: passing validation consumes the grant.
@@ -1658,7 +1778,8 @@ class RAS(Server):
             # Non-conforming: an unfinished lookup is taken as finding no record.
             raise OAuthError("invalid_grant", description="agent not eligible")
         if wag:
-            return self.redeem_wag(claims, client_id, jkt, config, resource, scope, grant_key, now)
+            return self.redeem_wag(claims, client_id, jkt, config, resource, scope, grant_key, now,
+                                   form if route is not None else None)
         # Local authorization: user, agent correlation, actor gate.
         user = self.resolve_user(claims["iss"], issuer_tenant, config["tenant"], claims["sub"])
         if user is None:
@@ -1706,10 +1827,15 @@ class RAS(Server):
         return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
 
-    def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now):
+    def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
+                   registration_free=None):
         """Self-Acting Redemption: WAG, steps 5 to 7 (core): the correlated
         agent's own access, with the local agent principal as sub, no act and
-        no refresh token. The reference does not defer a WAG."""
+        no refresh token. The reference does not defer a WAG.
+
+        registration_free is the request's form on a registration-free route,
+        and None otherwise.
+        """
         agent_key = (claims["iss"], claims["sub"])
         agent = self.correlate(agent_key, config["tenant"], scope=scope)
         if (agent is None or not agent["active"]) and self.on("ras.agent_eligibility"):
@@ -1720,15 +1846,25 @@ class RAS(Server):
             raise OAuthError("invalid_target", description="RAS policy refuses the WAG")
         # A RAS that does not defer refuses with its refusal error, which for
         # a WAG is invalid_target (core: Redemption Errors; oversight:
-        # Redemption Opt-In). This RAS's policy defers no WAG.
-        if set(scope.split()) & self.approval_required:
+        # Redemption Opt-In). This RAS's policy defers no WAG, and a
+        # registration-free WAG is never deferred (core: Optional
+        # Registration-Free Redemption).
+        if set(scope.split()) & self.approval_required and self.on("ras.approval_gate"):
             raise OAuthError("invalid_target", description="RAS policy requires approval")
         bind = jkt is not None and (config["protection"] == "dpop" or
                                     self.on("ras.bind_when_proven"))
+        if registration_free is not None and self.on("ras.registration_free_opaque"):
+            return self.registration_free_token(claims, agent, jkt if bind else None, resource,
+                                                scope, grant_key, now, registration_free)
+        if registration_free is not None:
+            # Non-conforming: a JWT access token, which names no client.
+            client_id = None
         token_claims = {"iss": self.issuer, "sub": agent["local"] if agent else claims["sub"],
                         "aud": resource, "iat": int(now),
                         "exp": int(now) + ACCESS_TOKEN_LIFETIME, "jti": uuid.uuid4().hex,
                         "client_id": client_id, "scope": scope}
+        if client_id is None:
+            del token_claims["client_id"]
         if bind:
             token_claims["cnf"] = {"jkt": jkt}
         status = self.token_status(resource, agent_key, token_claims["exp"])
@@ -1738,6 +1874,90 @@ class RAS(Server):
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+
+    def registration_free_token(self, claims, agent, jkt, resource, scope, grant_key, now, form):
+        """The access token of a registration-free redemption (core: Optional
+        Registration-Free Redemption): opaque, DPoP-bound to the grant's key,
+        with no refresh token. Its introspection response names the local
+        agent principal as sub, the tenant-specific resource as aud, and no
+        client and no act. The grant's acceptance is recorded with it, in
+        the critical section Server.__call__ holds."""
+        record = {"active": True, "iss": self.issuer,
+                  "sub": agent["local"] if agent else claims["sub"], "aud": resource,
+                  "iat": int(now), "exp": int(now) + ACCESS_TOKEN_LIFETIME, "scope": scope,
+                  "token_type": "DPoP" if jkt else "Bearer"}
+        if jkt is not None:
+            record["cnf"] = {"jkt": jkt}
+        if not self.on("ras.unauthenticated_client_id") and form.get("client_id"):
+            # Non-conforming: a bare client_id parameter attributes the token.
+            record["client_id"] = form["client_id"][0]
+        if not self.on("ras.introspection_no_client"):
+            # Non-conforming: the agent stands in as the client.
+            record.setdefault("client_id", claims["sub"])
+        token = secrets.token_urlsafe(32)
+        self.opaque_tokens[token] = record
+        self.accepted_grants[grant_key] = claims["exp"] + SKEW
+        return {"access_token": token, "token_type": record["token_type"],
+                "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+
+    def client_credentials(self, environ, form):
+        """Whether the request carries client credentials: either parameter of
+        RFC 7523 client authentication, or an Authorization header. Credentials
+        are authenticated as without the registration-free option; a bare
+        client_id is not a credential."""
+        return "client_assertion_type" in form or "client_assertion" in form or \
+            bool(environ.get("HTTP_AUTHORIZATION"))
+
+    def registration_free_route(self, form):
+        """Establish a registration-free route for a request that carries no client
+        credentials (core: Optional Registration-Free Redemption); returns the
+        (issuer, issuer tenant, resource) route.
+
+        The unverified iss only selects the key. The RAS verifies the WAG's
+        signature, typ, aud, trusted issuer, issuer tenant and signed resource,
+        matches them to a configured route, and finds no client_id claim. Any
+        failure is invalid_client, as for a request without client
+        authentication. Time claims, the proof and the request's own
+        parameters are not part of the route: they are checked afterwards.
+        """
+        fail = OAuthError("invalid_client", description="no client authentication")
+        assertions = form.get("assertion", [])
+        if len(assertions) != 1:
+            raise fail
+        try:
+            header, unverified, _, _ = jws.decode(assertions[0])
+        except ValueError:
+            raise fail
+        if not isinstance(unverified, dict) or not isinstance(unverified.get("iss"), str):
+            raise fail
+        if self.on("ras.registration_free_verified"):
+            key = self.trusted_idps.get(unverified["iss"])
+            if key is None:
+                raise fail
+            try:
+                _, claims = jws.verify(assertions[0], key, "RS256")
+            except ValueError:
+                raise fail
+        else:
+            # Non-conforming: the route is matched on unverified claims, and
+            # the missing client waived before the signature is checked.
+            claims = unverified
+        if self.on("ras.registration_free_grant") and \
+                (not _typ_is(header, "oauth-wag+jwt") or "client_id" in claims):
+            raise fail
+        if not _single_audience(claims.get("aud"), self.issuer):
+            raise fail
+        resource = claims.get("resource")
+        if isinstance(resource, list) and len(resource) == 1:
+            resource = resource[0]
+        config = self.resources.get(resource) if isinstance(resource, str) else None
+        tenant = self.issuer_tenant(claims)
+        if self.on("ras.registration_free_route") and (
+                config is None or
+                (claims["iss"], tenant, resource) not in self.registration_free_routes or
+                not self.tenant_trusted(claims["iss"], tenant, config["tenant"])):
+            raise fail
+        return claims["iss"], tenant, resource
 
     def introspect(self, environ):
         """RFC 7662 introspection for an authenticated caller; no caching or freshness."""
@@ -1752,8 +1972,12 @@ class RAS(Server):
         if scheme.lower() != "basic" or expected is None or \
                 not secrets.compare_digest(secret.encode(), expected.encode()):
             raise OAuthError("invalid_client", 401, challenge='Basic realm="introspection"')
-        form = _form(environ)
-        record = self.opaque_tokens.get(_one(form, "token"))
+        return self.introspection_response(_one(_form(environ), "token"))
+
+    def introspection_response(self, token):
+        """The introspection response for a token, as stored (see mint_opaque_token and
+        registration_free_token)."""
+        record = self.opaque_tokens.get(token)
         if record is None or record.get("exp", 0) + SKEW < self.now():
             # Unknown or expired: no other members (RFC 7662 Section 2.2).
             return {"active": False}
@@ -1799,10 +2023,19 @@ class RAS(Server):
         just in time must not undo; with ras.removal_retained off, it would."""
         return agent_key in self.removed_correlations and self.on("ras.removal_retained")
 
-    def replay_refused(self, grant_key):
-        """Whether an accepted grant is refused; a deferral-consumed one through switchable checks."""
+    def replay_refused(self, grant_key, enforced=False, registration_free=False):
+        """Whether an accepted grant is refused; a deferral-consumed one through switchable checks.
+
+        enforced: the grant's cnf.jkt matches this request's proof. Under the
+        explicit policy that accepts a bound grant again, such a grant is not
+        refused, unless it is registration-free (core: Optional
+        Registration-Free Redemption).
+        """
         if grant_key in self.deferred_grants:
             return self.on("ras.grant_consumed") and self.on("ras.single_pending")
+        if enforced and self.bound_grant_reaccept and \
+                not (registration_free and self.on("ras.registration_free_once")):
+            return False
         return self.on("ras.grant_replay")
 
     @staticmethod
@@ -2184,7 +2417,7 @@ def _positive_integer(value):
 def default_policy():
     """The policy service's policy when test control enables it, as the API's own
     configuration has it: the positive path in both tenants, and its self-acting
-    equivalent."""
+    equivalents, with and without a client registration."""
     agent = {"iss": IDP_ISSUER, "sub": "agent-42"}
     tenants = ("acme-data", "beta-data")
     return {
@@ -2195,7 +2428,7 @@ def default_policy():
                              for t in tenants],
         "agent_permissions": [{"agent": "service-principal-42", "tenant": "acme-data",
                                "action": "read"}],
-        "allowed_clients": ["analysis-api", SELF_ACTING_CLIENT],
+        "allowed_clients": ["analysis-api", SELF_ACTING_CLIENT, None],
         "allowed_tenants": list(tenants),
     }
 
@@ -2222,7 +2455,8 @@ class PolicyService:
          "action": {"name": "read"},
          "resource": {"type": "file", "id": ...},
          "context": {"agent": {"iss": ..., "sub": ...},   delegated access only
-                     "client": ..., "tenant": ...,
+                     "client": ..., "tenant": ...,         no client for registration-free
+                                                           access
                      "constraints": {"scope": ..., "aud": ...},
                      "request": {...}}}                    request attributes, verbatim
 
@@ -2239,7 +2473,8 @@ class PolicyService:
         agent_permissions  [{agent, tenant, action}]            a self-acting agent's own
                                                                 permissions, by local
                                                                 principal
-        allowed_clients    [client]
+        allowed_clients    [client]                             null admits a request that
+                                                                names no client
         allowed_tenants    [tenant]
         parse_arguments    [name]                               request attributes a combined
                                                                 evaluation parses as positive
@@ -2359,7 +2594,8 @@ class API(Server):
     introspected at the RAS (RFC 7662) with the API's own credential, and
     the response is treated as validated claims. Applicability comes from
     trusted client and resource configuration: a delegated population and,
-    for a separate registration, a self-acting one.
+    for a separate registration, a self-acting one; and, for a dedicated
+    audience, the registration-free self-acting population.
     """
 
     role = "api"
@@ -2374,7 +2610,8 @@ class API(Server):
         super().reset()
         self.trusted_ras = {RAS_ISSUER: {"key": self.ras_public_key,
                                          "namespaces": {IDP_ISSUER, PARTNER_IDP_ISSUER}}}
-        self.resource_tenants = {RESOURCE: "acme-data", OTHER_RESOURCE: "beta-data"}
+        self.resource_tenants = {RESOURCE: "acme-data", OTHER_RESOURCE: "beta-data",
+                                 REGISTRATION_FREE_RESOURCE: "acme-data"}
         # Resources whose access tokens may be bearer tokens; none unless
         # test control permits it (core: Access-Token Protection).
         self.bearer_permitted = set()
@@ -2383,6 +2620,10 @@ class API(Server):
         self.populations = {("analysis-api", RESOURCE): "delegated",
                             ("analysis-api", OTHER_RESOURCE): "delegated",
                             (SELF_ACTING_CLIENT, RESOURCE): "self-acting"}
+        # A dedicated audience identifies the registration-free self-acting
+        # population, whose tokens name no client (core: Optional
+        # Registration-Free Redemption; Profile Applicability).
+        self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
         self.permissions = {("user-108", "acme-data"): {"read"},
                             ("user-108", "beta-data"): {"read"}}
         self.actor_gate = {(IDP_ISSUER, "agent-42", "user-108", "acme-data"),
@@ -2511,16 +2752,26 @@ class API(Server):
             if jkt is None or (cnf.get("jkt") != jkt and self.on("api.key_binding")):
                 raise invalid
         # Applicability: the configured population for this client and
-        # audience, never the presence or absence of act.
+        # audience, or the registration-free population for its dedicated
+        # audience; never the presence or absence of act or client_id.
         aud = claims.get("aud")
         aud = aud[0] if isinstance(aud, list) and len(aud) == 1 else aud
-        population = self.populations.get((claims.get("client_id"), aud))
         act = claims.get("act")
+        if aud in self.registration_free_audiences and \
+                self.on("api.registration_free_population"):
+            population = "registration-free"
+        else:
+            population = self.populations.get((claims.get("client_id"), aud))
+            if population is None and not self.on("api.registration_free_population") and \
+                    "client_id" not in claims and act is None:
+                # Non-conforming: the population inferred from a token that
+                # names no client and carries no act.
+                population = "registration-free"
         if population == "delegated":
             if self.on("api.introspection_act" if introspected else "api.require_act") and \
                     not _valid_act(act, ras["namespaces"]):
                 raise invalid
-        elif population == "self-acting":
+        elif population in ("self-acting", "registration-free"):
             if act is not None:   # a governed self-acting token has no act
                 raise invalid
         else:
@@ -2712,6 +2963,14 @@ class API(Server):
                    "request": copy.deepcopy(attributes)}
         if population == "delegated":
             context["agent"] = copy.deepcopy(agent)
+        elif population == "registration-free":
+            # A registration-free token names no client, and the request
+            # names none (core: Optional Registration-Free Redemption).
+            if self.on("api.registration_free_no_client"):
+                del context["client"]
+            else:
+                # Non-conforming: the agent stands in as the client.
+                context["client"] = claims.get("sub")
         request = {"subject": subject, "action": {"name": "read"},
                    "resource": {"type": "file", "id": name}, "context": context}
         if not self.on("api.policy_source"):
