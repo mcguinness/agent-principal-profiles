@@ -1351,8 +1351,8 @@ Pragma: no-cache
 
 The client reads `report-7` at
 `https://api.example/registration-free/acme-data/files/report-7`,
-presenting `access-4` with a new proof of K. The API recognizes the
-token by its audience and introspects it (new):
+presenting `access-4` with a new proof of K. The token is opaque, so
+the API introspects it at the RAS configured for that resource (new):
 
 <!-- new: draft-mcguinness-oauth-governed-agent-federation.md#introspection -->
 ```http
@@ -1384,9 +1384,12 @@ Content-Type: application/json
 }
 ```
 
-The API checks the proof against `cnf.jkt`, maps the audience to
-`acme-data`, and enforces `service-principal-42`'s own permissions. A
-JWT access token for this audience, or an introspection response there
+Only now does the API know the token's audience. It finds `aud` to be
+the audience configured for registration-free tokens, so it applies
+that population: the response carries no `client_id`, as it must
+there. The API then checks the proof against `cnf.jkt`, maps the
+audience to `acme-data`, and enforces `service-principal-42`'s own
+permissions. A JWT access token for this audience, or an introspection response there
 that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Profile
 Applicability][core-api-applicability]). Presented again after this
 redemption, `wag-2` fails with `invalid_grant`, since the RAS accepts it
