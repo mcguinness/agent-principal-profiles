@@ -2821,7 +2821,8 @@ fit".
   the existing platform JWT input for a shared client, with a
   dedicated-issuer credential class and exact issuer-and-`sub`
   bindings; WAG issuance from client authentication and WAG redemption,
-  with a separate self-acting registration; and the deferred redemption
+  with a separate self-acting registration; registration-free WAG
+  redemption, with a dedicated audience; and the deferred redemption
   of {{OVERSIGHT}} at the RAS, for an ID-JAG. It does not implement
   presented-evidence WAG issuance, deferred WAG redemption, platform JWT
   selectors, the binding of key-bound platform JWTs (it refuses them),
@@ -2836,7 +2837,7 @@ fit".
   suite can test a RAS and API without a governed IdP, signing grants
   itself.
 * **Contact:** the document author.
-* **Last update:** November 2026.
+* **Last update:** December 2026.
 
 # Security Considerations {#security}
 
