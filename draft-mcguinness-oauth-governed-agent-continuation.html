@@ -35,17 +35,17 @@ the governance events that end it.
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
-    ConfigArgParse 1.9.0
+    ConfigArgParse 1.10.2
     google-i18n-address 3.1.1
     intervaltree 3.2.1
     Jinja2 3.1.6
-    lxml 6.1.1
+    lxml 6.2.1
     natsort 8.4.0
-    platformdirs 4.14.3
+    platformdirs 4.14.9
     pycountry 24.6.1
-    PyYAML 6.0.3
-    requests 2.33.1
-    wcwidth 0.9.4
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
 -->
 <link href="draft-mcguinness-oauth-governed-agent-continuation.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
@@ -1061,11 +1061,11 @@ svg {
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">Agent Principal Continuation</td>
-<td class="right">November 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 May 2027</td>
+<td class="center">Expires 11 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1078,12 +1078,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-continuation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-11-16" class="published">16 November 2026</time>
+<time datetime="2026-12-08" class="published">8 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-05-20">20 May 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-11">11 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1149,7 +1149,7 @@ the governance events that end it.<a href="#section-abstract-2" class="pilcrow">
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 May 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 11 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1854,7 +1854,10 @@ as governed agent access permits. A hop therefore remains
 sender-constrained from the RAS to the continuing client unless policy
 accepts the exposure that <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.1" class="relref">Section 9.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> describes. An
 authorization from a deferred redemption is not eligible under any
-policy ("Refresh and Continuation" in <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>).<a href="#section-4-3" class="pilcrow">¶</a></p>
+policy ("Refresh and Continuation" in <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). Nor is an
+authorization from the redemption of a registration-free WAG ("Optional
+Registration-Free Redemption" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), from which this
+document defines no continuation.<a href="#section-4-3" class="pilcrow">¶</a></p>
 <p id="section-4-4">The CAI's attestation establishes that the RAS accepted the hop, not
 that the gateway authorized the request, which the gateway does as the
 API under "Access at the Resource Server" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-4-4" class="pilcrow">¶</a></p>
@@ -3906,7 +3909,12 @@ that anchors the chain also ends it (<span><a href="https://datatracker.ietf.org
               <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>invalid_request</code>; the authorization is not eligible for continuation</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">The CAI refuses the assertion for either reason above, and the gateway holds client credentials of its own that the tool accepts</td>
+              <td class="text-left" rowspan="1" colspan="1">GatewayRAS redeemed the agent's registration-free WAG ("Optional Registration-Free Redemption" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and the gateway presents the resulting access token</td>
+              <td class="text-left" rowspan="1" colspan="1">CAI</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>invalid_request</code>; the authorization is not eligible for continuation</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">The CAI refuses the assertion for any reason above, and the gateway holds client credentials of its own that the tool accepts</td>
               <td class="text-left" rowspan="1" colspan="1">Gateway</td>
               <td class="text-left" rowspan="1" colspan="1">The gateway fails the agent's request; it does not call the tool with its own authority (<a href="#gateway-reuse" class="auto internal xref">Section 8</a>)</td>
             </tr>
