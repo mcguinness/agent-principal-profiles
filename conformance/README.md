@@ -16,7 +16,7 @@ transaction](../EXAMPLES.md#first-delegated-transaction) traces it:
 Beyond that path, it tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
-input for a shared client (P11 to P13, N36 to N39), and just-in-time
+input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
 missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's
 deferred redemption at the reference RAS ([Deferred redemption at the
@@ -90,10 +90,11 @@ single-tenant issuer omits.
 | P11 | IdP | The shared client `platform-client` presents a platform JWT for `workload-43` as `actor_token`; the grant names `agent-43` in `act` and the shared client's RAS registration, `platform-api`, as `client_id` | core: Conformance Claims (generic shared-client interoperability); Existing Platform JWT | A shared client configured |
 | P12 | IdP | With a platform JWT that expires in 90 s, the grant expires no later than that evidence deadline | core: Existing Platform JWT (Validation); Common Grant Claims | A shared client configured |
 | P13 | IdP | With `platform-client` mapped to the dedicated client's registration `analysis-api`, grants for `agent-42` and `agent-43` both name `analysis-api` and redeem with its credential; after `agent-42` is disabled at the RAS, its grant fails with `invalid_grant` and `agent-43`'s is still redeemed | core: Issuance Prerequisites (Downstream client); Agent Principal Correlation | A shared client configured; set the client registration association; disable the agent at the RAS |
+| P21 | IdP | The one shared client `platform-client` presents platform JWTs for `workload-43` and `workload-44`; both grants name its RAS registration, `platform-api`, as `client_id`, and name `agent-43` and `agent-44` in `act`. After `agent-43` is disabled at the RAS, its grant fails with `invalid_grant`, while `agent-44`'s, redeemed with the same registration's credential, yields an access token the API serves; once `agent-43` is re-enabled, its next grant is redeemed | core: Introduction; Existing Platform JWT; Agent Principal Correlation; Applied Disablement and Revocation | A shared client with a second workload configured; disable and re-enable an agent at the RAS; a reset that clears which clients the agent arrived through |
 | P14 | IdP | `analysis-client`'s self-acting exchange, its assertion repeated as the subject token, returns a WAG with `typ` `oauth-wag+jwt` naming `agent-42` as `sub`, with no `act`, the self-acting registration `analysis-agent-client` as `client_id`, `tenant` `acme`, and the grant key in `cnf.jkt` | core: Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites | The self-acting registration's key |
 | P15 | RAS | Redeemed under `analysis-agent-client`, the WAG yields an access token naming `service-principal-42` as `sub`, with no `act` and no refresh token, and the API serves the read | core: Self-Acting Redemption: WAG; Self-Acting Access | The self-acting registration's key |
 | P17 | IdP | With trusted configuration making `analysis-client`'s self-acting grants for the dedicated audience `https://api.example/registration-free/acme-data/` registration-free, its self-acting exchange for that resource returns a WAG with `typ` `oauth-wag+jwt` naming `agent-42` as `sub`, with no `act`, no `client_id`, `tenant` `acme`, and the grant key in `cnf.jkt`; the same exchange without the configuration gets a WAG naming `analysis-agent-client` | core: Optional Registration-Free Redemption; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites | Configure registration-free WAGs at the IdP |
-| P20 | IdP | With `analysis-client`'s client registration associations removed, its self-acting exchange for the dedicated audience still returns a WAG with no `client_id` under P17's configuration, and fails with `invalid_target` without it | core: Grant Claims (Registration-free WAG); Token Endpoint Errors | Configure registration-free WAGs at the IdP; remove the client registration association |
+| P20 | IdP | With `analysis-client`'s client registration associations removed, its self-acting exchange for the dedicated audience still returns a WAG with no `client_id` under P17's configuration, and fails with `invalid_target` without it | core: Optional Registration-Free Redemption (Issuance at the IdP); Token Endpoint Errors | Configure registration-free WAGs at the IdP; remove the client registration association |
 | P18 | RAS | With registration-free redemption enabled at the RAS for (`https://idp.example/`, `acme`, the dedicated audience), that WAG redeemed with `jwt-dpop`, a fresh proof and no client authentication yields `token_type` DPoP, no refresh token, and an opaque access token whose introspection response is active, names `service-principal-42` as `sub`, the dedicated audience as `aud` and the grant key in `cnf.jkt`, and carries no `client_id` and no `act` | core: Optional Registration-Free Redemption; Optional Opaque Access Tokens and Introspection; Self-Acting Redemption: WAG; JWT DPoP Grant Section 4.1 | As P17; enable registration-free redemption at the RAS; introspect a token |
 | P19 | API | The API recognizes that token by its audience and serves the read with a matching proof; a proof of another key, and `Bearer` use, get HTTP 401 | core: Optional Registration-Free Redemption; Profile Applicability; Self-Acting Access; Access-Token Protection | As P17; enable registration-free redemption at the RAS |
 | N01 | IdP | A reused client assertion fails with `invalid_client` | core: Dedicated Client Identity (Replay); negative-test row for the nonce retry | None |
@@ -171,15 +172,16 @@ single-tenant issuer omits.
 | N73 | RAS | With registration-free redemption enabled, a WAG naming no client and without `cnf`, presented without client authentication with `jwt-dpop` and with `jwt-bearer`, each with a valid proof, fails with `invalid_grant`, and so does an expired one: these are grant checks, made after the RAS waives client authentication | core: Optional Registration-Free Redemption; Common Grant Validation; Redemption Request | Mint WAGs; enable registration-free redemption at the RAS |
 | N74 | RAS | P18's WAG presented with valid client authentication, as `analysis-api` and as `analysis-agent-client`, fails with `invalid_grant`; with an assertion for `analysis-api` signed with another client's key, it fails with `invalid_client`, not a redemption without client authentication; the WAG then redeems without client authentication | core: Optional Registration-Free Redemption; Redemption Request; Common Grant Validation | As P19; needs a second RAS client |
 | N75 | RAS | With registration-free redemption enabled, an ID-JAG and a WAG naming `analysis-agent-client`, presented without client authentication, fail with `invalid_client`, and so do a WAG naming a client and an ID-JAG naming none, each for the dedicated audience | core: Optional Registration-Free Redemption; Self-Acting Redemption: WAG; Redemption Request | Mint an ID-JAG and a WAG; enable registration-free redemption at the RAS |
-| N76 | RAS | Under explicit policy that accepts a bound grant again, a bound ID-JAG redeems twice; two concurrent redemptions of P18's WAG, each with a fresh proof of its key, yield one token, and the other fails with `invalid_grant`, as does a third presentation | core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay) | As P19; set the re-acceptance policy at the RAS |
+| N76 | RAS | Two concurrent redemptions of P18's WAG, each with a fresh proof of its key, yield one token, and the other fails with `invalid_grant`, as does a third presentation | core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay) | As P19 |
 | N77 | RAS | P18's WAG fails with `invalid_dpop_proof` (or `use_dpop_nonce`) without a proof, `invalid_grant` with a proof of another key, and `invalid_target` with the wrong `resource`; with the RAS requiring nonces, it then gets `use_dpop_nonce`, and the retry with the nonce redeems it | core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay); Redemption Error Precedence | As P19; require nonces at the RAS |
 | N78 | RAS | With approval required, P18's WAG presented with `completion_mode=deferred` and a proof fails with `invalid_target` and no deferral code; once approval is no longer required, it redeems | core: Optional Registration-Free Redemption; Redemption Errors; oversight: Redemption Opt-In | As P19; require approval |
 | N79 | RAS | P18's WAG presented with a bare `client_id` of `analysis-agent-client` and no client authentication redeems, and the token's introspection response carries no `client_id` | core: Optional Registration-Free Redemption; RFC 7523 Section 3.1 | As P18 |
 | N80 | API | An opaque token and a JWT access token naming `service-principal-42` for `https://api.example/tenants/acme-data/`, with no `client_id` and no `act`, fail with 401 `invalid_token`: the API never infers the registration-free population. The same members for the dedicated audience are served in an opaque token, and fail with 401 `invalid_token` in a JWT access token; with `act`, or with `client_id` `analysis-agent-client` in an opaque token's introspection response or in a JWT access token, they fail there with 401 `invalid_token` | core: Optional Registration-Free Redemption; Profile Applicability | Mint an opaque token and an access token |
-| N81 | IdP | Under the governed profile, `analysis-client`'s self-acting exchange without a DPoP proof for the dedicated audience gets an unbound WAG without the configuration of P17, and fails with `invalid_request` with it | core: Optional Registration-Free Redemption; Grant Claims (Registration-free WAG); Grant Protection | Let the IdP issue unbound grants; configure registration-free WAGs at the IdP |
+| N81 | IdP | Under the governed profile, `analysis-client`'s self-acting exchange without a DPoP proof for the dedicated audience gets an unbound WAG without the configuration of P17, and fails with `invalid_request` with it | core: Optional Registration-Free Redemption (Issuance at the IdP); Grant Protection | Let the IdP issue unbound grants; configure registration-free WAGs at the IdP |
 | N82 | RAS | With the dedicated audience not yet reserved at the RAS, a WAG for it naming `analysis-agent-client` redeems with that registration's credentials. Once the audience is reserved, the API rejects that token with 401 `invalid_token`, since it names a client; and before registration-free redemption is enabled for the audience, while it is, and after it is disabled again, another such WAG fails with `invalid_target` and an ID-JAG for it with `access_denied`. A registration-free WAG redeems while redemption is enabled. The API recognizes the population by that audience, so the RAS issues no other token for it | core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors | The self-acting registration's key; mint an ID-JAG; lift and restore the audience's reservation at the RAS; enable and disable registration-free redemption at the RAS |
 | N83 | RAS | P18's WAG presented without client authentication but with `client_id` `analysis-agent-client` and a `client_secret` that does not authenticate it fails with `invalid_client`, not a redemption without client authentication; the WAG then redeems without client authentication | core: Optional Registration-Free Redemption; Redemption Request; RFC 6749 Section 2.3.1; RFC 7523 Section 3.1 | As P19 |
 | N84 | RAS | After the RAS applies `agent-42`'s disablement, introspection of P18's token answers `active` false, and still does after the agent is re-enabled; a token from a new registration-free WAG is then active until the RAS removes the agent's correlation, after which introspection answers `active` false | core: Applied Disablement and Revocation; Optional Registration-Free Redemption; Optional Opaque Access Tokens and Introspection | As P18; disable and re-enable the agent at the RAS; remove a correlation |
+| N85 | RAS | A bound ID-JAG redeems once; presented again with a fresh proof of its key, it fails with `invalid_grant`: every grant is accepted once | core: Common Grant Validation (Grant replay) | None |
 | D01 | RAS | Without `completion_mode=deferred`, a redemption that needs approval fails with `access_denied` and carries no deferral code | oversight: Redemption Opt-In; core: Redemption Errors | Require approval |
 | D02 | RAS | A deferred redemption stays pending until approved, then issues an access token like P2's, expiring within `approved_until`, that the API accepts; a second poll fails with `invalid_grant` | oversight: Deferring a Redemption; Redemption Resolution | Require approval; approve |
 | D03 | RAS | A poll proven with another key fails with `invalid_dpop_proof` | oversight: Deferring a Redemption | Require approval |
@@ -292,12 +294,11 @@ Another implementation's notes are reported and fail nothing. S32 to
 S34 fail only if a path is served; their other checks are notes, since
 validating the token before saying whether a path exists is a SHOULD.
 
-Every negative case but N32, and P2, P7 to P10, P12, P13, P16, D02,
-D09 and D24, name the reference checks they exercise (`CHECKS` in
-[reference.py](reference.py)). With `--vacuity`, each of these 141
-cases runs once for each check it names, with that check switched off;
-eight S cases, N40, N47 and N49 name two checks, so there are 152 runs,
-and every run fails. Fifty N cases, N11 among them, fail because the
+Every negative case but N32, and P2, P7 to P10, P12, P13, P16, P21,
+D02, D09 and D24, name the reference checks they exercise (`CHECKS` in
+[reference.py](reference.py)). With `--vacuity`, each of these cases
+runs once for each check it names, with that check switched off, and
+every run fails; the run reports the totals. Fifty N cases, N11 among them, fail because the
 server then accepts the request, and N53 because the API then reports
 `insufficient_scope` first. N57 and N58 fail because the RAS then
 refuses as already redeemed a grant it rejected before accepting. N60
@@ -311,8 +312,10 @@ that could not complete. P2 fails because the access token
 then carries a rewritten `act`, P7 because it is then a bearer
 token, P8 to P10 because the server then accepts a nonce it never
 provided, P12 and P16 because the grant then outlives the platform JWT
-or the ID Token, and P13 because the disabled agent's grant is then
-redeemed. N36
+or the ID Token, and P13 and P21 because the disabled agent's grant is
+then redeemed: P21's also without `ras.restriction_follows_agent`,
+since the agent had not arrived through the shared client's
+registration before. N36
 fails because the IdP then falls back to the shared client's own
 authentication, which resolves no agent (`invalid_grant`). N11
 requires `invalid_grant` or `invalid_dpop_proof`, the two codes Grant
@@ -729,7 +732,7 @@ The suite tests nothing outside the path above, including:
 * the RAS's error precedence beyond the pairs N62 to N69 test, and
   N73 and N77 for registration-free WAGs, including client
   authentication against an invalid DPoP proof;
-* the existing platform JWT input beyond P11, P12 and N36 to N39: JSON
+* the existing platform JWT input beyond P11 to P13, P21 and N36 to N39: JSON
   Pointer selectors, the binding of key-bound platform JWTs (which the
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
@@ -774,11 +777,13 @@ The suite tests nothing outside the path above, including:
   that lists no authentication method, other than `none`, that a server
   accepts (core: Client Metadata);
 * mutual TLS, including the refusal to defer for a resource configured
-  for mutual-TLS access tokens, and the refresh of a DPoP-bound grant
+  for mutual-TLS access tokens or permitting only bearer tokens, and the refresh of a DPoP-bound grant
   whose access tokens are certificate-bound, which keeps the grant's
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
   in the core; bearer access tokens only as P5 to P7,
-  N35, S38 and S39 test them, and DPoP nonces only as P8 to P10 do;
+  N35, S38 and S39 test them, so not a resource configured to permit
+  only bearer tokens (core: Access-Token Protection), for which the
+  reference has no configuration; and DPoP nonces only as P8 to P10 do;
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
 * in deferred redemption: grant-derived revocation while pending,
@@ -849,14 +854,25 @@ another IdP, RAS or API:
    `untrusted_agent_iss`, an issuer the API does not trust for agents.
    They assume the API's actor gate, and the policy S37 sets, permit the
    user's `agent-42` only under `expect["agent_iss"]`, with no entry for
-   the partner issuer's. P11 to P13 and N36 to N39 need `shared_client`,
-   P13 as a second IdP client, a
+   the partner issuer's. P11 to P13, P21 and N36 to N39 need
+   `shared_client`, P13 as a second IdP client, a
    `suite.SharedClient`: a shared client at the IdP and its RAS
    registration, a platform issuer whose JWTs the suite signs with a key
    the IdP approves, the workload `sub` the IdP binds exactly to an agent,
    and an audience the IdP accepts; the IdP also holds the Client
    Association and the user's Delegation Authorization for that agent
-   through the shared client. Without it, those cases are not run.
+   through the shared client. Without it, those cases are not run. P21
+   also needs `second_shared_workload`, a `suite.SharedWorkload`: a
+   second workload `sub` the IdP binds exactly to another agent, with
+   that agent's Client Association and the user's Delegation
+   Authorization through the same shared client; the RAS correlates that
+   agent to a local principal of its own, the RAS and the API let it act
+   for the user, and the API accepts the shared client's registration as
+   the delegated population for `resource`. P21 also needs
+   `SharedClient.ras_client_key`, the key of the shared client's RAS
+   registration, to redeem its grants, and `set:ras.agent_active` with
+   `[agent, active]` for the shared client's agent. Without either
+   field, P21 is not run.
    The L cases need `status_list_locations`, where the suite retrieves
    each issuer's Status List Token by its `uri`, and the configured
    timing: `status_publication_interval`, `status_max_age` and
@@ -919,8 +935,7 @@ another IdP, RAS or API:
    client's self-acting grants name no client; N81 also
    `client_profile`) and on the RAS (`registration_free_route`, an
    issuer, issuer tenant and resource for which the RAS redeems such a
-   WAG without client authentication; N76 `bound_grant_reaccept`, the
-   explicit policy that accepts a bound grant again; N77 `dpop_nonce`;
+   WAG without client authentication; N77 `dpop_nonce`;
    N78 `approval_required`), `mint_wag`, `mint_grant`,
    `mint_opaque_token` and `mint_access_token`, and `introspect`: the
    RAS's introspection response for a token, as the API's authenticated
@@ -972,18 +987,18 @@ implementations](../IMPLEMENTERS-GUIDE.md#configuration-exchanged-between-implem
 
 | Choice | The reference's choice | Drafts' text |
 |---|---|---|
-| How the API tells the governed delegated population apart | Trusted configuration keyed by the access token's `client_id` and audience | core: Profile Applicability ("no in-band discriminator") |
+| How the API tells the governed delegated population apart | Trusted configuration keyed by the access token's `client_id` and audience: `analysis-api` for both tenants' resources, and the shared client's `platform-api` for `acme-data`'s | core: Profile Applicability ("no in-band discriminator") |
 | How the API tells the self-acting population apart | A separate client identifier, `analysis-agent-client`, configured at the API as the self-acting population for the `acme-data` resource; P15 redeems a WAG the IdP issues for it, and S08 and S09 mint its tokens through test control | core: Profile Applicability (separate client registrations) |
 | How the API tells the registration-free population apart | A dedicated audience, `https://api.example/registration-free/acme-data/`, configured at the API as the registration-free self-acting population for `acme-data`; never a token's missing `client_id` or `act`. Its tokens name the local agent principal and no client, and a policy evaluation request for one names no client | core: Optional Registration-Free Redemption; Profile Applicability |
 | Registration-free WAGs | Off unless test control turns them on: at the IdP, for `analysis-client`'s self-acting grants for the dedicated audience, issued only with a DPoP proof; at the RAS, for an issuer, issuer tenant and resource. A request carries client credentials when it has `client_assertion_type`, `client_assertion`, `client_secret` or an `Authorization` header; the RAS authenticates those as without the option, and accepts only `private_key_jwt`. The dedicated audience is reserved whether or not registration-free redemption is enabled for it: the RAS issues no other access token for it, `invalid_target` for a WAG and `access_denied` for an ID-JAG (N82), and the API accepts a token for it only through introspection, rejecting a JWT access token and an introspection response that carries `client_id`. The access token is opaque, 600 s and DPoP-bound, with no refresh token; the RAS retains its agent and Target Tenant, and an applied disablement or correlation removal makes it inactive (N84) | core: Optional Registration-Free Redemption |
 | Where the tenant is carried | The tenant-specific resource URI, as the access token's audience | core: Access Token Issuance and Response (the default) |
 | Client registration association | One RAS registration for each IdP client and acting relationship: `analysis-api` for the dedicated client `analysis-client`'s delegated grants and `analysis-agent-client` for its self-acting grants, and `platform-api` for the shared client `platform-client`; none for a registration-free WAG, which names no client (P20) | core: Issuance Prerequisites; Self-Acting Issuance: WAG |
-| Platform JWT credential class | A dedicated issuer, `https://platform.example/`, configured with `platform-client`; `ES256`; accepted audience `https://idp.example/`; evidence deadline from `exp`, with no maximum age; `workload-43` bound exactly to `agent-43` | core: Existing Platform JWT (Configuration) |
+| Platform JWT credential class | A dedicated issuer, `https://platform.example/`, configured with `platform-client`; `ES256`; accepted audience `https://idp.example/`; evidence deadline from `exp`, with no maximum age; `workload-43` and `workload-44` bound exactly to `agent-43` and `agent-44` | core: Existing Platform JWT (Configuration) |
 | Actor gate | An explicit entry of user, agent issuer, agent and tenant, at both the RAS and the API; at the RAS, a rule admitting every agent of an issuer for a tenant only under test control | core: Delegated Actor Authorization ("not a protocol object"); RAS and API implementation considerations ("another explicit rule") |
-| Governance Tenants | The IdP's issuer is multi-tenant, with tenants `acme` and `beta`; Alice and both agents are in `acme`, and every grant names `acme` in `tenant`. Policy authorizes only (`acme`, `acme-data`) for issuance, and a refused pair gets `actor_unauthorized`. The RAS trusts the issuer's tenant `acme` for `acme-data`, and keys user links by issuer, issuer tenant, Target Tenant and subject | core: Canonical Identity and Tenant Boundaries; Issuance Authorization; Issuance Errors |
+| Governance Tenants | The IdP's issuer is multi-tenant, with tenants `acme` and `beta`; Alice and the three agents are in `acme`, and every grant names `acme` in `tenant`. Policy authorizes only (`acme`, `acme-data`) for issuance, and a refused pair gets `actor_unauthorized`. The RAS trusts the issuer's tenant `acme` for `acme-data`, and keys user links by issuer, issuer tenant, Target Tenant and subject | core: Canonical Identity and Tenant Boundaries; Issuance Authorization; Issuance Errors |
 | Just-in-time correlation | Off unless test control turns it on for the IdP's issuer and `acme-data`, for ID-JAGs and WAGs; a created record is eligible, and the actor gate, or for a WAG the RAS's self-acting policy, still applies | core: Optional Just-in-Time Correlation |
 | Delegation Authorization | Agent, user, client and resource, with a scope set; a request is narrowed to that set and away from scopes policy categorically prohibits for the agent there; if nothing remains, a requested scope that is prohibited gives `actor_unauthorized`, and otherwise the result is `invalid_scope` | core: Delegation Authorization; Issuance Authorization |
-| Re-redeeming a bound grant | Not accepted unless test control sets the explicit policy that accepts a bound grant again, each time with a fresh proof of its key (N76); a registration-free WAG is accepted once even then | core: Common Grant Validation (MAY accept again under explicit policy) |
+| Re-redeeming a grant | Never: every grant, bound or not, is accepted once; a request rejected before acceptance leaves it redeemable | core: Common Grant Validation (Grant replay) |
 | Access tokens | JWT access tokens validated at the API, 600 s, no refresh token except after a deferred redemption; opaque tokens through test control and from registration-free redemption; bearer tokens only for a resource test control configures to permit them | core: Token Validation; Optional RAS Refresh Tokens; Access-Token Protection |
 | Introspection | RFC 7662 at the RAS, for opaque tokens; the API authenticates with HTTP Basic, calls over HTTP, and caches nothing | core: Optional Opaque Access Tokens and Introspection |
 | Agent namespaces | The API trusts the RAS to assert agents of `https://idp.example/` and `https://partner-idp.example/`; the RAS itself trusts only the first, so tokens naming the partner's agents come from test control. The API's actor gate and the policy service compare the issuer and the `sub` together | core: Delegated Access (Identity); Delegated Actor Authorization |

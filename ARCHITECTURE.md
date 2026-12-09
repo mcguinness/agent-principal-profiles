@@ -439,7 +439,9 @@ leaves the agent's own access unchanged, and withdrawing the Agent
 Authorization leaves Alice's delegation in place. Where both flows
 reach one API, the API tells their tokens apart from trusted
 configuration, such as a separate client registration or audience, or
-from authenticated issuance context. It never relies on the absence of
+from authenticated issuance context. The core's self-acting variant
+gives the client's self-acting grants their own registration,
+`analysis-agent-client`. It never relies on the absence of
 `act`, which would let a malformed delegated token pass as self-acting.
 The core's [self-acting variant][core-wag-example] shows the messages,
 and the playbook's
@@ -796,8 +798,7 @@ recovery](IMPLEMENTERS-GUIDE.md#errors-and-recovery)).
 | A continuation is refused | That continuation; once the chain has ended, every continuation of it | Tokens already issued, for their lifetimes | A new root grant once the chain has ended; otherwise a different request, or a retry under a rate limit's policy |
 
 **The IdP is unavailable.** Grants already issued stay redeemable under
-their own rules: an unbound grant once, and a bound grant again only
-where RAS policy permits, never a registration-free WAG. Where a RAS
+their own rules, each accepted once. Where a RAS
 issued a refresh token under explicit policy, delegated access can
 refresh within its absolute expiration; self-acting access ends only
 when the client has neither an acceptable access token nor a redeemable

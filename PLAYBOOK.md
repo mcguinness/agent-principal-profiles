@@ -599,36 +599,34 @@ identity team records the Agent Authorization; the application owner
 decides what the local principal `service-principal-42` may do.
 
 **Operating model.** Self-acting, alongside the delegated recipe, with
-the same dedicated client, client registration, resource, and
-protection choices. One client for both acting relationships is the
-configuration the core's Misuse by an Authorized Agent names as the
-exposure for an agent refused for a user; a deployment that needs the
-separation uses another IdP client for self-acting work. Because both token populations share a client
-registration and an audience, the RAS and API need the additional
-bilateral contract the core's implementation considerations describe
-for that case. Here, the RAS records which acting relationship
-authorized each access token and returns it in its authenticated
-introspection response, under a member the two agree on; the drafts
-define none. A deployment that wants no such contract, or whose API
-validates access tokens offline, gives self-acting tokens a separate
-client registration or audience instead, and configures the API with
-that mapping. The client registration association can name a separate
-registration for the client's self-acting grants.
+the same dedicated client at the IdP, resource, and protection choices,
+and a separate registration at the RAS, `analysis-agent-client`, for
+the client's self-acting grants. The API maps each registration, with
+the audience, to its token population, so it tells the two apart from
+configuration before it considers `act`. One IdP client for both
+acting relationships is the configuration the core's Misuse by an
+Authorized Agent names as the exposure for an agent refused for a user;
+the separate RAS registration does not change that, and a deployment
+that needs the separation uses another IdP client for self-acting work.
+The [one-registration
+variation](#one-registration-for-both-acting-relationships) keeps
+`analysis-api` for both.
 
 **Configuration.**
 
 * At the IdP: the same Identity Binding; a Client Association that
   permits `analysis-client` to use it for self-acting issuance,
   configured at the IdP directly; an Agent Authorization for `agent-42`
-  with `files.read` at `https://api.example/tenants/acme-data/`; and
-  the same client registration association.
-* At the RAS: the local principal `service-principal-42`, correlated
-  with (`https://idp.example/`, `agent-42`), and its permissions in
-  `acme-data`; and the acting relationship recorded with each access
-  token and returned on introspection.
-* At the API: the acting relationship taken from the introspection
-  response, then the agent's own permissions and tenant checks; no
-  actor gate.
+  with `files.read` at `https://api.example/tenants/acme-data/`; and a
+  client registration association that names `analysis-agent-client`
+  for the client's self-acting grants at the RAS.
+* At the RAS: the registration `analysis-agent-client`; and the local
+  principal `service-principal-42`, correlated with
+  (`https://idp.example/`, `agent-42`), and its permissions in
+  `acme-data`.
+* At the API: `analysis-agent-client` with the audience mapped to the
+  self-acting population, then the agent's own permissions and tenant
+  checks; no actor gate.
 
 **One successful transaction.**
 
@@ -638,7 +636,8 @@ registration for the client's self-acting grants.
    no actor token.
 2. The IdP resolves `agent-42`, checks the self-acting Client
    Association and the Agent Authorization, and issues WAG `wag-1`.
-3. The client redeems `wag-1` at the RAS. The RAS checks the grant's
+3. The client redeems `wag-1` at the RAS as `analysis-agent-client`.
+   The RAS checks the grant's
    type, correlates `agent-42` to `service-principal-42`, and issues an
    access token with `sub` `service-principal-42`, no `act`, and no
    refresh token.
@@ -680,9 +679,8 @@ to (`https://idp.example/`, `agent-42`).
 
 **Limitations.**
 
-* A WAG yields no refresh token. Once the access token expires, the
-  agent needs a WAG the RAS still accepts, under its validity, replay,
-  and proof rules, or a new one from the IdP.
+* A WAG yields no refresh token, and the RAS accepts each WAG once, so
+  once the access token expires the agent needs a new WAG from the IdP.
 * The resource domain sees only the agent: no user is attributed, so
   review the Agent Authorization by agent.
 
@@ -746,6 +744,22 @@ core's [AWS example][core-aws-example] shows the input.
   or another credential class; and a token the client holds for
   `agent-42` is not reused for another agent with the same scope.
 
+#### One registration for both acting relationships
+
+The client's self-acting grants name `analysis-api`, as its delegated
+ones do, and both token populations share the audience. The RAS and
+API then need the additional bilateral contract the core's
+implementation considerations describe for that case: here, the RAS
+records which acting relationship authorized each access token and
+returns it in its authenticated introspection response, under a member
+the two agree on; the drafts define none. An API that validates access
+tokens offline cannot use that contract, and keeps the separate
+registration or uses a separate audience.
+
+* **Extra tests:** a self-acting token's introspection response carries
+  the agreed member; a delegated token without `act` is still rejected
+  with HTTP 401 `invalid_token`.
+
 #### Without a RAS client registration
 
 `agent-42`'s nightly job reaches `acme-data` with no registration of
@@ -762,8 +776,7 @@ Change the self-acting recipe as follows:
   extend the Agent Authorization to it. At the RAS, enable a route for
   `https://idp.example/` and that resource, and issue no other access
   token for it. At the API, configure that audience as the
-  registration-free population, validated through introspection. These
-  tokens need no introspection member for the acting relationship.
+  registration-free population, validated through introspection.
   Configure the client to redeem these WAGs with only a DPoP proof; it
   needs no RAS registration for this path.
 * **Transaction:** the exchange carries a DPoP proof; the WAG names no
@@ -774,8 +787,8 @@ Change the self-acting recipe as follows:
 
   | Change | Expected result |
   |---|---|
-  | The redemption also carries `analysis-api`'s client credentials | HTTP 400 `invalid_grant`: the grant names no client |
-  | A WAG naming `analysis-api`, or an ID-JAG, presented without client credentials | HTTP 400 or 401 `invalid_client` |
+  | The redemption also carries `analysis-agent-client`'s client credentials | HTTP 400 `invalid_grant`: the grant names no client |
+  | A WAG naming `analysis-agent-client`, or an ID-JAG, presented without client credentials | HTTP 400 or 401 `invalid_client` |
   | The same WAG presented again with a fresh proof after it was redeemed | HTTP 400 `invalid_grant` |
   | A JWT access token for the dedicated audience reaches the API | HTTP 401 `invalid_token` |
   | The RAS applies the agent's disablement, then its re-enablement | Introspection of the token answers `"active": false` both times |

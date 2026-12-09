@@ -864,8 +864,8 @@ issuance and redemption. It does not imply sender constraint on the
 agent-resolution credential or the resulting access token. Grant
 protection, workload-evidence protection, and access-token protection
 are separate choices. Even bound governed agent access can use bearer
-workload evidence and, under explicit resource policy, bearer access
-tokens.
+workload evidence and, for a resource configured to permit only bearer
+tokens, bearer access tokens ({{access-token-protection}}).
 
 ## Grant Protection {#grant-protection}
 
@@ -985,7 +985,7 @@ the applicable input profile. {{issuance-errors}} and
 | Unacceptable `resource` parameter at exchange, redemption, or refresh, including multiple values or a target outside the grant or retained authorization | `invalid_target` under RFC 8707 |
 | At the IdP, Target Tenant cannot be resolved for the requested resource | `invalid_target` |
 | At the RAS, the grant's resource has no Target Tenant that can be determined unambiguously, or is not a resource governed for it | `invalid_grant` ({{Section 4.4.1 of ID-JAG}}) |
-| No client registration association exists for the requested RAS ({{flow-configuration}}), and no registration-free configuration applies to a self-acting request ({{wag-claims}}) | `invalid_target` |
+| No client registration association exists for the requested RAS ({{flow-configuration}}), and no registration-free configuration applies to a self-acting request ({{registration-free-idp}}) | `invalid_target` |
 | Unacceptable requested scope, invalid scope reduction, or no non-empty scope can be issued, except where {{issuance-authorization}} assigns `actor_unauthorized` | `invalid_scope` |
 | User cannot be resolved, user or required link is disabled, or subject identifiers conflict | `invalid_grant`; no token or automatic linking fallback |
 {: title="Target, authority, and user-resolution errors"}
@@ -1050,7 +1050,7 @@ a Client Association. If the client uses one identifier at both servers,
 such as a Client ID Metadata Document (CIMD) Client Identifier URL
 {{CIMD}}, the association is the identity mapping. A client-supplied downstream client identifier MUST NOT
 select or override that association. A registration-free WAG carries no
-`client_id` ({{wag-claims}}).
+`client_id` ({{registration-free-idp}}).
 
 Several IdP clients MAY map to one registration at a RAS, such as the
 dedicated clients of one platform's agents, or one client registered at
@@ -1431,7 +1431,7 @@ Each grant carries these claims in addition to those of its own section
 
 | Claim | Required result |
 |---|---|
-| `client_id` | The client's registration identifier at the RAS, derived under {{flow-configuration}}; absent from a registration-free WAG ({{wag-claims}}) |
+| `client_id` | The client's registration identifier at the RAS, derived under {{flow-configuration}}; absent from a registration-free WAG ({{registration-free-idp}}) |
 | `resource` | The authorized resource URI, issued as a JSON string |
 | `scope` | Non-empty authorized scope string, no broader than the approved request |
 | `cnf.jkt` | Thumbprint of the grant proof key when DPoP is used at issuance; REQUIRED for bound governed agent access ({{grant-protection}}) |
@@ -1682,16 +1682,8 @@ display only; it is not an input to agent correlation or authorization
 Principal, the tenant, and, except for a registration-free WAG, the
 downstream client are unambiguous.
 
-**Registration-free WAG:** Where trusted configuration for the
-authenticated client, target RAS, and resource selects registration-free
-WAGs ({{registration-free}}), the IdP MUST omit `client_id`, and MUST
-require a DPoP proof in either adoption profile, rejecting a request
-without one with `invalid_request`, so that the grant carries `cnf.jkt`
-({{grant-protection}}). No client registration association applies
-({{flow-configuration}}), and nothing in the request selects this
-configuration. Where policy requires approval before issuing such a
-WAG, the IdP MUST NOT defer the request ({{OVERSIGHT}}); it MUST reject
-it with `invalid_target`.
+**Registration-free WAG:** Where trusted configuration selects
+registration-free WAGs, the IdP issues them under {{registration-free}}.
 
 **Lifetime:** The limits of {{grant-common}} apply.
 
@@ -1791,28 +1783,23 @@ Both grants use these checks. {{redemption-validation}} and
 **Grant replay:** The RAS accepts a grant when every check required for
 issuance has passed and it issues an access token, or when every check
 required for admission to deferral has passed and it records a pending
-governed redemption ({{OVERSIGHT}}). A grant is accepted only once when
-it has no enforced grant-level sender constraint, when the RAS admits it
-to deferral, when it is a registration-free WAG ({{registration-free}}),
-or when it is bound and no explicit policy lets the RAS accept it again.
-For such a grant, the RAS MUST record its (`iss`,
-`jti`) as accepted atomically with that commitment, so that of
-concurrent presentations at most one is accepted. A request rejected
-before acceptance MUST NOT record the grant as accepted or change an
-existing record, so a client can correct the request, such as a missing
-proof or a wrong `resource`, and present the same grant again. For a
-grant without an enforced grant-level sender constraint, the RAS MUST
-reject a grant whose validated (`iss`, `jti`) it has already accepted
-while that grant remains acceptable. A proof
-used only for client authentication or access-token binding is not such
-a constraint. The RAS MAY accept a bound grant other than a
-registration-free WAG again under explicit policy, each time with a
-fresh proof that matches its `cnf.jkt`
-({{grant-protection}}). This applies to unbound ID-JAGs the single-use
-option of {{Section 4.4.4 of ID-JAG}} in place of re-submission, and
-settles for the WAG the replay question that {{Section 9 of WAG}}
-leaves open. The retention rule of {{time-validation}} applies to
-accepted identifiers.
+governed redemption ({{OVERSIGHT}}). Every grant, bound or not, is
+accepted only once. The RAS MUST record a grant's (`iss`, `jti`) as
+accepted atomically with that commitment, so that of concurrent
+presentations at most one is accepted, and MUST reject a grant whose
+validated (`iss`, `jti`) it has already accepted while that grant
+remains acceptable. A request rejected before acceptance MUST NOT record
+the grant as accepted or change an existing record, so a client can
+correct the request, such as a missing proof or a wrong `resource`, and
+present the same grant again. A request that {{OVERSIGHT}} treats as
+recovery of a pending governed redemption is not a presentation for
+acceptance and follows that document. This applies to every ID-JAG the
+single-use option of {{Section 4.4.4 of ID-JAG}} in place of
+re-submission, and settles for the WAG the replay question that
+{{Section 9 of WAG}} leaves open. A client that needs another access
+token obtains a new grant, or refreshes where {{ras-refresh}} permits.
+The retention rule of {{time-validation}} applies to accepted
+identifiers.
 
 ## Agent Principal Correlation {#agent-correlation}
 
@@ -1979,7 +1966,29 @@ the DPoP proof establishes possession of that key. The RAS gives up
 independent authentication of the redeeming client and any policy keyed
 on that client ({{security-registration-free}}). The IdP still
 authenticates its own client and applies the Client Association
-({{wag-claims}}).
+({{wag-issuance}}). The subsections below give the mode's rules for
+each role in turn, and each stage the mode changes points here.
+
+#### Issuance at the IdP {#registration-free-idp}
+
+Where trusted configuration for the authenticated client, target RAS,
+and resource selects registration-free WAGs, the IdP MUST omit
+`client_id`, and MUST require a DPoP proof in either adoption profile,
+rejecting a request without one with `invalid_request`, so that the
+grant carries `cnf.jkt` ({{grant-protection}}). No client registration
+association applies ({{flow-configuration}}), and nothing in the
+request selects this configuration. Where policy requires approval
+before issuing such a WAG, the IdP MUST NOT defer the request
+({{OVERSIGHT}}); it MUST reject it with `invalid_target`.
+
+#### Redemption by the Client {#registration-free-client}
+
+A client learns from the trusted configuration of
+{{capability-discovery}} that its WAGs for a target are
+registration-free. It redeems such a WAG with the `jwt-dpop` grant
+type, a DPoP proof of the grant proof key, and no client credentials.
+
+#### Redemption at the RAS {#registration-free-ras}
 
 **Configuration:** Trusted configuration at the RAS enables this mode
 for a route: an issuer and, at a multi-tenant issuer, a Governance
@@ -2011,9 +2020,6 @@ differences:
 * **Client:** No client is authenticated. A `client_id` request
   parameter without client authentication MUST NOT identify a client
   for the access token or select this mode.
-* **Replay:** The RAS MUST accept the grant only once
-  ({{redemption-common}}); no policy lets it accept a registration-free
-  WAG again.
 * **Policy:** Current RAS policy applies to the agent, tenant, and
   resource.
 * **Approval:** The RAS MUST NOT defer the redemption ({{OVERSIGHT}}).
@@ -2035,12 +2041,22 @@ presented with a registration-free WAG, as {{Section 3.1 of RFC7523}}
 requires. It MUST reject invalid credentials with `invalid_client` and,
 since the grant names no client, valid ones with `invalid_grant`.
 
-**Redeeming client:** A client learns from the trusted configuration of
-{{capability-discovery}} that its WAGs for a target are
-registration-free. It redeems such a WAG with the `jwt-dpop` grant
-type, a DPoP proof of the grant proof key, and no client credentials.
+#### Access at the API {#registration-free-api}
 
-The API recognizes the resulting tokens under {{api-applicability}}.
+Tokens from registration-free WAGs name no client. The API MUST
+recognize them from trusted configuration, such as an audience
+dedicated to them, or from authenticated introspection context; the
+absence of `client_id` or `act` alone does not establish them. An
+audience identifies them only where the RAS issues no other access
+token for it, under any grant type, refresh and the completion of a
+pending redemption included, whether or not a route for it is enabled.
+The API MUST reject a token it recognizes as one of them that is a JWT
+access token, or whose introspection response carries `client_id`, such
+as a token issued for the audience before it was dedicated.
+
+In an evaluation request to a policy service ({{policy-services}}), a
+token from a registration-free WAG names no OAuth client, and the API
+MUST NOT supply the agent, its issuer, or another value as one.
 
 ## Access Token Issuance and Response {#access-token-response}
 
@@ -2114,6 +2130,22 @@ only after the proof checks succeed, so a bound grant redeemed without
 its proof fails as {{grant-protection}} specifies, with `invalid_grant`
 or `invalid_dpop_proof`, whatever protection the resource requires.
 
+The configurations are therefore DPoP, DPoP or bearer, bearer only, and
+mutual TLS. For a grant that passes the other checks, these rules give
+the following results; a request that lacks what the third column
+requires fails as described above.
+
+| Grant | Configuration | Required at redemption | Access token |
+|---|---|---|---|
+| Bound | DPoP, or DPoP or bearer | A DPoP proof of the grant key | DPoP-bound to the grant key |
+| Bound | Bearer only | A DPoP proof of the grant key | Bearer ({{Section 6 of JWT-DPOP-GRANT}}) |
+| Bound | Mutual TLS | A DPoP proof of the grant key and the client certificate | Bound to the certificate |
+| Unbound | DPoP | A DPoP proof | DPoP-bound to the proof key |
+| Unbound | DPoP or bearer | Nothing | DPoP-bound to a presented proof's key; otherwise bearer |
+| Unbound | Bearer only | Nothing; a proof selects nothing | Bearer |
+| Unbound | Mutual TLS | The client certificate | Bound to the certificate |
+{: title="Access-token protection by grant and configuration"}
+
 | Selected protection | Access token |
 |---|---|
 | DPoP | `cnf.jkt` identifies the validated redemption proof key, which also matches the grant binding when present |
@@ -2171,7 +2203,7 @@ RAS uses these errors:
 | Failure | Error |
 |---|---|
 | Invalid ID-JAG | `invalid_grant` |
-| Unbound grant whose (`iss`, `jti`) the RAS already accepted | `invalid_grant` |
+| Grant whose (`iss`, `jti`) the RAS already accepted | `invalid_grant` |
 | Grant without `cnf`, redeemed without the proof that its resource's access-token protection requires ({{access-token-protection}}) | `invalid_grant` |
 | ID-JAG whose `act` agent has no authorized correlation at the RAS, or is subject to an applied disablement, correlation removal, or local restriction ({{applied-changes}}) | `invalid_grant` |
 | WAG whose `sub` has no authorized correlation at the RAS, or is subject to an applied disablement, correlation removal, or local restriction | `invalid_grant` |
@@ -2259,17 +2291,8 @@ grants ({{flow-configuration}}). The absence of `act`
 alone does not: a delegated token lacking `act` would otherwise be
 accepted as self-acting.
 
-Tokens from registration-free WAGs ({{registration-free}}) name no
-client. The API MUST recognize them from trusted configuration, such as
-an audience dedicated to them, or from authenticated introspection
-context; the absence of `client_id` or `act` alone does not establish
-them. An audience identifies them only where the RAS issues no other
-access token for it, under any grant type, refresh and the completion
-of a pending redemption included, whether or not a route for it is
-enabled. The API
-MUST reject a token it recognizes as one of them that is a JWT access
-token, or whose introspection response carries `client_id`, such as a
-token issued for the audience before it was dedicated.
+Tokens from registration-free WAGs name no client; the API recognizes
+them under {{registration-free-api}}.
 
 Conformance does not by itself provide a portable discriminator for
 every mixed-token deployment ({{implementation-resource}}).
@@ -2341,9 +2364,8 @@ a policy decision service, it MUST:
   from a tool call's arguments, never supply or override them.
 
 For a self-acting token, the local principal stands for the Agent
-Principal. A token from a registration-free WAG ({{registration-free}})
-names no OAuth client, and the API MUST NOT supply the agent, its
-issuer, or another value as one. An API that relies on the policy
+Principal. For a token from a registration-free WAG, the evaluation
+request names no client ({{registration-free-api}}). An API that relies on the policy
 service for the actor gate
 MUST obtain from the decision whether the actor gate denied the
 request, or evaluate the gate itself, so that it can report the failure
@@ -2414,7 +2436,6 @@ Deployments select a renewal model before scheduling unattended work:
 
 | Mechanism | Conditions |
 |---|---|
-| Redeem an existing ID-JAG | Grant remains valid, and is bound with RAS policy permitting reuse; an unbound grant is single-use ({{redemption-common}}) |
 | Obtain a new ID-JAG | Valid subject credential, current agent-resolution input, and a fresh IdP authorization decision ({{exchange-request}}) |
 | RAS refresh (delegated access) | Preserves authorization at the same RAS within its lifetime and policy limits ({{ras-refresh}}) |
 | Continue a grant-anchored chain (delegated access) | The IdP supports grant anchors, the Delegation Authorization permits continuation, a refresh-token subject roots the chain at a continuation-aware RAS, and each run obtains a new ID-JAG without a user credential ({{CONTINUATION}}) |
@@ -3432,10 +3453,10 @@ last column is the required result. Token endpoint errors follow
 | Self-acting variant ({{wag-example}}) with a registration-free route at the RAS ({{registration-free}}): the WAG names `analysis-agent-client`, and the redemption carries no client credentials | RAS | HTTP 400 or 401, `invalid_client`; only a WAG that names no client is redeemed without client authentication |
 | A registration-free WAG whose signed `resource` has no registration-free route, redeemed without client credentials | RAS | HTTP 400 or 401, `invalid_client`; the unverified `iss` only selects verification keys ({{registration-free}}) |
 | A registration-free WAG redeemed with a valid client assertion for `analysis-agent-client` | RAS | HTTP 400, `invalid_grant`; the grant names no client ({{registration-free}}) |
-| A registration-free WAG, already redeemed, presented again with a fresh proof under a policy that accepts bound grants again | RAS | HTTP 400, `invalid_grant`; a registration-free WAG is accepted once ({{redemption-common}}) |
+| A bound ID-JAG or WAG, already redeemed, presented again with a fresh proof of its key | RAS | HTTP 400, `invalid_grant`; every grant is accepted once ({{redemption-common}}) |
 | A registration-free WAG redeemed with `client_id` `analysis-agent-client` and a `client_secret` that does not authenticate it | RAS | HTTP 400 or 401, `invalid_client`; presented credentials are validated, and the WAG stays redeemable ({{registration-free}}) |
-| A JWT access token for an audience dedicated to registration-free tokens, naming `analysis-agent-client` (issued before the audience was dedicated) or no client | API | HTTP 401, `invalid_token`; registration-free tokens are opaque and name no client ({{api-applicability}}) |
-| A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens | RAS | HTTP 400, `invalid_grant` for the refresh and `access_denied` for the poll; the RAS issues no other access token for the audience ({{api-applicability}}) |
+| A JWT access token for an audience dedicated to registration-free tokens, naming `analysis-agent-client` (issued before the audience was dedicated) or no client | API | HTTP 401, `invalid_token`; registration-free tokens are opaque and name no client ({{registration-free-api}}) |
+| A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens | RAS | HTTP 400, `invalid_grant` for the refresh and `access_denied` for the poll; the RAS issues no other access token for the audience ({{registration-free-api}}) |
 | Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent | RAS | `active` false both times; reactivation permits new decisions only ({{applied-changes}}) |
 | Delegated access token without `act`, presented to an API configured for the governed delegated population | API | HTTP 401, `invalid_token`; a missing `act` does not make the token self-acting ({{api-applicability}}) |
 | Platform JWT variant ({{aws-example}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |
@@ -3465,7 +3486,15 @@ This non-normative variant issues a WAG to the same dedicated client
 under {{wag-issuance}}, which then holds both kinds of Client
 Association; a deployment that wants the separation of
 {{security-authorized-misuse}} issues self-acting grants to another IdP
-client. The client authenticates with a fresh assertion,
+client. The client registration association names a separate
+registration at the RAS for the client's self-acting grants,
+`analysis-agent-client` ({{flow-configuration}}). The API's trusted
+configuration maps each registration, with the audience, to its token
+population: `analysis-api` to delegated access and
+`analysis-agent-client` to self-acting access ({{api-applicability}}).
+The separate registration tells the populations apart; it does not
+provide the separation of {{security-authorized-misuse}}. The client
+authenticates with a fresh assertion,
 `analysis-auth-3`, and repeats the same compact JWT as the subject token
 as {{wag-request}} defines:
 
@@ -3502,27 +3531,31 @@ decoded WAG uses `typ=oauth-wag+jwt` and this payload:
   "iat": 1789646580,
   "exp": 1789646880,
   "jti": "wag-1",
-  "client_id": "analysis-api",
+  "client_id": "analysis-agent-client",
   "resource": "https://api.example/tenants/acme-data/",
   "scope": "files.read",
   "cnf": {"jkt":"JKT_K"}
 }
 ~~~
 
-Redemption follows {{redemption-example}}, with a fresh client assertion
-and DPoP proof and the WAG as the `assertion`. The RAS correlates
-(`https://idp.example/`, `agent-42`) to `service-principal-42` and
-applies its own policy for that principal. It issues an access token
-with `sub` `service-principal-42`, no `act`, the same audience, scope,
-and `cnf`, and no refresh token. The API enforces the agent's own
-permissions and the tenant; it applies no actor gate.
+Redemption follows {{redemption-example}}, with the client
+authenticating as `analysis-agent-client` with a fresh client
+assertion, a fresh DPoP proof, and the WAG as the `assertion`. The RAS
+correlates (`https://idp.example/`, `agent-42`) to
+`service-principal-42` and applies its own policy for that principal.
+It issues an access token with `sub` `service-principal-42`,
+`client_id` `analysis-agent-client`, no `act`, the same audience,
+scope, and `cnf`, and no refresh token. The API selects the self-acting
+population from `analysis-agent-client` and the audience before it
+considers `act`, enforces the agent's own permissions and the tenant,
+and applies no actor gate. A token that names `analysis-api` and lacks
+`act` stays in the delegated population, where it is rejected.
 
-Because this access token shares the walkthrough's client registration
-and audience, the RAS and API need the additional bilateral contract of
-{{implementation-resource}} to tell the two populations apart, such as
-authenticated introspection context; the absence of `act` alone does
-not ({{api-applicability}}). A separate client registration or audience
-for self-acting tokens avoids that contract.
+A deployment whose two populations share one client registration and
+audience needs the additional bilateral contract of
+{{implementation-resource}} to tell them apart, such as authenticated
+introspection context; the absence of `act` alone does not
+({{api-applicability}}).
 
 ## Input Variants {#input-variants}
 
@@ -3620,9 +3653,9 @@ referenced sections define each requirement.
 | Request narrowing | Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode and rejected otherwise; no incoming actor chain | {{issuance-request}}, {{root-request}}, {{actor-inputs}} |
 | Identity and client binding | Users and agents resolved separately; downstream `client_id` from an authoritative client-registration association | {{idp-subject-resolution}}, {{subject-resolution}}, {{agent-correlation}}, {{flow-configuration}} |
 | Multi-tenant issuers | `tenant` also names the agent's Governance Tenant: no ID-JAG for an agent of a tenant other than the user's, `tenant` in every WAG, and the RAS's tenant rule of {{Section 4.4.1 of ID-JAG}} applied to a WAG. A grant carrying `tenant` is from a multi-tenant issuer whatever the RAS's configuration says, where {{Section 4.4.1 of ID-JAG}} conditions its rule on the RAS knowing that | {{canonical-identity}} |
-| Grant narrowing | One resource URI (a string; singleton arrays accepted), scope constraints, input-specific expiration limits; single use unless bound; DPoP and `cnf.jkt` in the bound profile | {{grant-common}}, {{grant-issuance}}, {{redemption-common}}, {{grant-protection}} |
+| Grant narrowing | One resource URI (a string; singleton arrays accepted), scope constraints, input-specific expiration limits; single use; DPoP and `cnf.jkt` in the bound profile | {{grant-common}}, {{grant-issuance}}, {{redemption-common}}, {{grant-protection}} |
 | Grant binding | `cnf.jkt` from a DPoP proof, redeemed with `jwt-dpop`; no `x5t#S256` certificate binding ({{Section 9.11.2 of ID-JAG}}) | {{grant-protection}}, {{redemption-request}} |
-| Redemption client authentication | Required for every grant, including a bound grant; {{Section 4.4 of ID-JAG}} lets a bound ID-JAG stand in for it, and {{Section 4.1 of JWT-DPOP-GRANT}} makes it optional | {{redemption-common}} |
+| Redemption client authentication | Required for every grant, including a bound grant, except a registration-free WAG redeemed on a configured route ({{registration-free}}); {{Section 4.4 of ID-JAG}} lets a bound ID-JAG stand in for it, and {{Section 4.1 of JWT-DPOP-GRANT}} makes it optional | {{redemption-common}} |
 | Resource processing | Actor and tenant context preserved; user authority and actor gate enforced with the selected token protection | {{access-token-response}}, {{api-processing}} |
 | Refresh narrowing | Explicit policy, client binding, preserved proof binding and profile, finite absolute authorization expiration | {{ras-refresh}} |
 | Error processing | `invalid_grant`, not RFC 8693's `invalid_request`, for a valid subject or actor credential that resolves no user or no active binding, agent, or tenant; `actor_unauthorized` for a denied resolved actor, where {{Section 4.3.4.3 of ID-JAG}} profiles `access_denied` for a client or user that is not authorized | {{issuance-errors}} |
@@ -3646,7 +3679,7 @@ For self-acting access, this profile composes {{WAG}} as follows
 | Client authentication | Not required; `client_id` carries no meaning | Required at issuance. Required at redemption, where `client_id` is the client's registration at the RAS ({{redemption-common}}), except for a registration-free WAG, which carries no `client_id` and is redeemed with proof of its key ({{registration-free}}) |
 | Client registration | Never required per Agent | Required for the redeeming client ({{redemption-common}}), except for a registration-free WAG ({{registration-free}}). Shared clients can redeem grants for multiple agents, and several dedicated clients can map to one registration ({{flow-configuration}}), but a RAS can still give each agent's client its own. WAG's prohibition is not adopted |
 | Grant binding | Bearer; proof of possession open | DPoP under {{grant-protection}}, required for the bound profile; a bound WAG is redeemed with `jwt-dpop`, where {{Section 5 of WAG}} uses `jwt-bearer` ({{redemption-request}}) |
-| Replay | Open | Unbound grants and registration-free WAGs are single-use ({{redemption-common}}) |
+| Replay | Open | Every WAG is single-use ({{redemption-common}}) |
 | `resource` | Recommended, not required | Exactly one ({{issuance-request}}) |
 | Previously unseen agents | Accepted on first assertion | Accepted where resource policy permits just-in-time correlation, off by default; the created record is keyed by the exact pair, has a local principal of its own, and authorizes nothing ({{jit-correlation}}) |
 | Shared issuers | A claim registered for each Workload Identity Provider tells providers sharing one issuer apart; dedicated issuers, or else the ID-JAG `tenant` claim, are RECOMMENDED ({{Section 6.3 of WAG}}) | `tenant`, set to the agent's Governance Tenant, required in a WAG from a multi-tenant issuer; the RAS trusts `iss` and `tenant` together ({{canonical-identity}}) |
@@ -3701,7 +3734,7 @@ This document does not define the following compositions:
 | Approval before issuance or redemption | Defined for governed issuance, including continuation, and for governed redemption at the RAS, in {{OVERSIGHT}} |
 | Asynchronous approval with {{AROP}} | At the RAS, defined for deferred redemption in {{OVERSIGHT}}, without continuation from the resulting authorization; at the IdP, external approval follows {{external-approval}}, {{authorization-lifetime}}, and {{issuance-authorization}} |
 | Continuation with {{ICA}} | Defined for governed grants, including through gateways, in {{CONTINUATION}}; renewal without continuation follows {{continuing-access}} |
-| Continuation or approval for a registration-free WAG | Its authorization is not eligible for continuation ({{CONTINUATION}}), and the IdP and RAS refuse where policy requires approval ({{wag-claims}}, {{registration-free}}), since {{OVERSIGHT}} records the target registration for deferred issuance and binds a deferral code to the authenticated client |
+| Continuation or approval for a registration-free WAG | Its authorization is not eligible for continuation ({{CONTINUATION}}), and the IdP and RAS refuse where policy requires approval ({{registration-free}}), since {{OVERSIGHT}} records the target registration for deferred issuance and binds a deferral code to the authenticated client |
 | General WIMSE WIT/WIC inputs | Only the SPIFFE forms in {{INPUTS}} are defined |
 | Instance context in an ID-JAG or WAG, or preserved across domains, under {{INSTANCE}} | The RAS conveys only an instance it validated ({{access-token-response}}); workload evidence resolves the agent, and a shared workload identity does not distinguish replicas {{SPIFFE-CONCEPTS}} |
 | Mutual-TLS-bound ID-JAG | Bound grants use DPoP; mutual TLS can protect access tokens ({{access-token-protection}}), except after a deferred redemption, which {{OVERSIGHT}} requires to be DPoP-bound |

@@ -396,9 +396,8 @@ names neither choice:
 
 | Choice | What the drafts allow | The example and the reference |
 |---|---|---|
-| Telling token populations apart | Separate client registrations, audiences, or issuers, or a bilateral contract such as an introspection member | The example: one registration and audience for both, so the RAS and API need a bilateral contract (the playbook's self-acting recipe uses an introspection member). The reference: a separate registration, `analysis-agent-client`, for `analysis-client`'s self-acting grants |
+| Telling token populations apart | Separate client registrations, audiences, or issuers, or a bilateral contract such as an introspection member | The examples and the reference: a separate registration, `analysis-agent-client`, for `analysis-client`'s self-acting grants. The playbook's [one-registration variation](PLAYBOOK.md#one-registration-for-both-acting-relationships) uses an introspection member instead |
 | Carrying the tenant | The tenant-specific resource as audience, a configured tenant claim, or authoritative token context | The resource as audience |
-| Re-redeeming a bound grant | Once, or again under explicit policy with a fresh proof | Once |
 | Clock skew and DPoP proof age | A few minutes; DPoP server nonces optional | 60 s each; nonces only under test control (P8 to P10) |
 | Grant lifetime | The configured limit, recommended at most five minutes | 300 s |
 
@@ -475,7 +474,7 @@ selects the mode:
 | IdP | Which authenticated client's self-acting grants, for which target RAS and resource, are registration-free. Such a WAG omits `client_id`, needs no client registration association, and requires a DPoP proof under either adoption profile. Where policy requires approval, the IdP refuses instead of deferring |
 | Client | Learns from the same configuration that its WAGs for the target are registration-free, and redeems one with the `jwt-dpop` grant type, a DPoP proof of the grant key, and no client credentials |
 | RAS | A route for each issuer, Governance Tenant at a multi-tenant issuer, and resource, off by default, only for a resource with DPoP access tokens and no client-dependent policy. Without client credentials, it uses the unverified `iss` only to select keys, and waives client authentication only after verifying the WAG and matching it to an enabled route. It accepts each such WAG once, never defers, and issues only opaque access tokens, which an applied disablement or correlation removal invalidates as it does any authorization derived from the agent's grants |
-| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection ([Profile Applicability][api-applicability]), and its policy evaluations for them name no client ([Optional Policy Services][policy-services]) |
+| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection ([Access at the API][registration-free-api]), and its policy evaluations for them name no client ([Optional Policy Services][policy-services]) |
 
 Against the core's [self-acting variant][wag-example], the messages
 change only as follows:
@@ -558,7 +557,7 @@ N44, and N45.
 [Redemption Errors][redemption-errors], [Redemption Error
 Precedence][redemption-precedence] and [Common Grant
 Validation][redemption-common]; cases N10 to N16, N23, N26, N27, N29,
-N30, N34, N40, N42, N43, N46 to N52, and N54 to N69.
+N30, N34, N40, N42, N43, N46 to N52, N54 to N69, and N85.
 
 * `invalid_grant`:
   * an invalid grant, including one with a missing, empty, or
@@ -572,13 +571,10 @@ N30, N34, N40, N42, N43, N46 to N52, and N54 to N69.
     resource's access-token protection requires, such as a DPoP proof
     for a resource that permits only DPoP-bound tokens ([Access-Token
     Protection][access-token-protection]);
-  * a prohibited replay: a grant without an enforced sender constraint
-    that the RAS already accepted. The RAS accepts a grant only when it
-    issues a token or defers the redemption, so a request it rejects
-    leaves the grant redeemable once the client corrects it. A bound
-    grant other than a registration-free WAG can be accepted again under
-    explicit policy, each time with a fresh proof that matches its
-    `cnf.jkt`;
+  * a replay: a grant, bound or not, that the RAS already accepted. The
+    RAS accepts a grant only when it issues a token or defers the
+    redemption, so a request it rejects leaves the grant redeemable once
+    the client corrects it;
   * an `act` agent, or a WAG's subject, that is uncorrelated, disabled,
     or restricted;
   * a grant whose resource has no Target Tenant that the RAS can
@@ -1831,6 +1827,7 @@ agent cannot use the token directly.
 [actor-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
 [api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
 [registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
+[registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
 [security-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-registration-free
 [wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [external-approval]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#external-approval

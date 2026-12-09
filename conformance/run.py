@@ -58,7 +58,9 @@ def reference_config(ras_only=False):
             idp_client_id="platform-client", idp_client_key=keys["platform-client"],
             ras_client_id="platform-api", platform_issuer=reference.PLATFORM_ISSUER,
             platform_key=platform, platform_sub="workload-43", agent="agent-43",
-            audience=reference.IDP_ISSUER))
+            audience=reference.IDP_ISSUER, ras_client_key=keys["platform-api"]),
+        second_shared_workload=suite.SharedWorkload(platform_sub="workload-44",
+                                                    agent="agent-44"))
     adapter = suite.ReferenceAdapter(transports)
     if signer:
         adapter = suite.SigningAdapter(adapter, reference.IDP_ISSUER, signer,

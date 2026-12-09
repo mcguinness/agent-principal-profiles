@@ -36,9 +36,9 @@ implementation](README.md#running-against-another-implementation)).
 | Claim | Cases |
 |---|---|
 | IdP: delegated access, dedicated client, ID Token subjects | P1, P16, N01 to N09, N21, N22, N25, N28, N31 to N33, N41 |
-| RAS: delegated access | P2, P5, P7, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69 |
+| RAS: delegated access | P2, P5, P7, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36 |
-| Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), N36 to N39 |
+| Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
 | Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); reference-implementation tests with minted tokens: S08 and S09 (API) |
 | Bearer access tokens | P5 to P7, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
@@ -54,7 +54,7 @@ implementation](README.md#running-against-another-implementation)).
 | Lifecycle grant status (RAS) | L02 to L05, L08, L10 |
 | RAS refresh tokens | Reference-implementation tests, within a deferred redemption only: D13 to D15, D21, D22, D26 |
 | Client ID Metadata Documents | None |
-| Mutual-TLS access tokens; re-redemption under policy | None |
+| Mutual-TLS access tokens | None |
 
 ## Part 2. Optional capabilities
 
@@ -65,7 +65,6 @@ implementation](README.md#running-against-another-implementation)).
 | Bearer access tokens for resources configured to permit them | | core: Access-Token Protection |
 | Mutual-TLS-bound access tokens | | core: Access-Token Protection |
 | Clients whose metadata is a Client ID Metadata Document | | core: Client Metadata |
-| Re-redemption of a bound grant under explicit policy | | core: Common Grant Validation |
 | Registration-free redemption | | core: Optional Registration-Free Redemption; Conformance Claims |
 | Just-in-time correlation | | core: Optional Just-in-Time Correlation |
 | RAS refresh tokens | | core: Optional RAS Refresh Tokens |
