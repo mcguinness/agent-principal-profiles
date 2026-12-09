@@ -2529,8 +2529,8 @@ multiple values or a different resource with `invalid_target`.
    upgrade that authorization.
 4. **Lifetime:** Enforce a finite absolute authorization expiration set
    at issuance under local policy and an inactivity limit under
-   {{RFC9700}}. Rotation, refresh, or repeated redemption of the same
-   ID-JAG MUST NOT reset the absolute expiration. Access beyond it
+   {{RFC9700}}. Rotation or refresh MUST NOT reset the absolute
+   expiration. Access beyond it
    requires a new ID-JAG and therefore a fresh IdP decision. That new
    ID-JAG starts a new authorization period and leaves the previous
    expiration unchanged.

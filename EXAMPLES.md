@@ -734,9 +734,11 @@ Mcp-Name: read_file
 
 MCP clients send access tokens with the `Bearer` scheme, and MCP
 defines no DPoP usage; these examples, like the continuation
-walkthrough, assume DPoP for this hop. A bearer-only MCP client sends
-the same request with `Authorization: Bearer GW_BEARER_ACCESS_TOKEN` and
-no `DPoP` header. Its bearer token is eligible for continuation only
+walkthrough, assume DPoP for this hop. For a bearer-only MCP client, the
+gateway's RAS configures the gateway resource to permit only bearer
+tokens, so it issues a bearer token after the client proves K at
+redemption; the client then sends the same request with
+`Authorization: Bearer GW_BEARER_ACCESS_TOKEN` and no `DPoP` header. Its bearer token is eligible for continuation only
 where resource policy explicitly permits continuation from bearer
 access tokens for `analysis-gw` and the gateway resource, accepting
 that a stolen gateway token could induce an honest continuation.

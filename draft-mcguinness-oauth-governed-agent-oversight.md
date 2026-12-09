@@ -716,10 +716,6 @@ later issues a refresh token, and MUST NOT issue a token for the
 redemption that outlives it. That section sets the expiration at
 issuance. Without deferral the two coincide; with deferral, a later
 start would extend reliance on one IdP decision by the pending time.
-Where the RAS already set an absolute authorization expiration for the
-grant, that expiration applies, and deferral does not extend it. If it
-has passed, the RAS does not defer: access beyond it requires a new
-grant, and the RAS rejects the redemption with `invalid_grant`.
 
 The RAS records a pending governed redemption bound to the values that
 the checks established:
@@ -869,8 +865,8 @@ with a pending response until it can complete the check or the pending
 governed redemption expires. A denial resolves to
 `access_denied`, and a pending governed redemption that outlives
 `expires_in` resolves to `expired_token` ({{Section 6.6 of DTR}}).
-Grant-derived revocation of the grant reaches "all redemptions" of it
-({{AGENT-LIFECYCLE}}), so a participating RAS ends the pending governed
+Grant-derived revocation of the grant reaches its redemption, pending
+or complete ({{AGENT-LIFECYCLE}}), so a participating RAS ends the pending governed
 redemption when the event arrives, and the next poll gets
 `access_denied`. Other changes made at the IdP after receipt reach the
 RAS only through such signals or provisioning. The RAS does not check

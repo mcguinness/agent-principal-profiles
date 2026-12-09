@@ -808,14 +808,14 @@ The suite tests nothing outside the path above, including:
   for mutual-TLS access tokens, and the refresh of a DPoP-bound grant
   whose access tokens are certificate-bound, which keeps the grant's
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
-  in the core; bearer access tokens only as P5 to P7, P22, D31, N35,
-  S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
+  in the core; bearer access tokens only as P5 to P7, P22, D31 to D33,
+  N35, S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
 * in deferred redemption: grant-derived revocation while pending,
   cancellation by revoking the deferral code, a change of the user's
-  account link while pending, an absolute expiration set before the
-  deferral, a grant status change while pending, and `slow_down`;
+  account link while pending, a grant status change while pending, and
+  `slow_down`;
 * other oversight, lifecycle propagation (the token status capabilities
   only as L01 to L11 test them), and SCIM management.
 
