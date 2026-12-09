@@ -134,8 +134,8 @@ registration](#self-acting-access-without-a-ras-client-registration)).
 ### What stays the same
 
 In both grants, the IdP never lets a request parameter choose the
-resolution mode, the grant names exactly one resource, an unbound grant
-is single-use, and the RAS correlates agents only by the exact
+resolution mode, the grant names exactly one resource, every grant is
+accepted once, and the RAS correlates agents only by the exact
 (issuer, agent) pair. The two adoption profiles differ only in grant
 protection: bound governed agent access requires DPoP at both token
 endpoints, and governed agent access permits unbound grants only where
@@ -348,7 +348,7 @@ suite](conformance/README.md) and how far they go:
 | The user subject namespace: what the grant's `sub` identifies at this RAS, and whether the IdP may assert `aud_sub` ([Subject Resolution][idp-subject-resolution]) | Agreed, as part of the SSO relationship | `alice-ras` | No | Positive path: P2 |
 | RAS issuer, the grant's `aud`, and token endpoint | RAS | `https://ras.example/`; `https://ras.example/token` | Yes | Positive path: P2 |
 | Resources the RAS serves, and each one's Target Tenant | RAS, to the IdP | `https://api.example/tenants/acme-data/` in `acme-data` | No | Direct for resource matching: N14. Positive path: P1, P2 |
-| Client registration association: each IdP client's registration at the RAS, which several IdP clients can share, and which becomes the grant's `client_id` ([Issuance Prerequisites][flow-configuration]) | RAS, to the IdP | `analysis-client` to `analysis-api`; in the reference, its self-acting grants to `analysis-agent-client` | No | Direct: N13. A shared registration: P13. A separate self-acting registration: P14 |
+| Client registration association: each IdP client's registration at the RAS, which several IdP clients can share, and which becomes the grant's `client_id` ([Issuance Prerequisites][flow-configuration]) | RAS, to the IdP | `analysis-client` to `analysis-api`; in the core's examples and the reference, its self-acting grants to `analysis-agent-client` | No | Direct: N13. A shared registration: P13. A separate self-acting registration: P14 |
 | The minimum profile per client and resource, enforced at redemption | Agreed | `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation` | No; the minimum is configuration | Direct for grant binding: N10, N11, N12 |
 | Agent records: the (IdP issuer, agent identifier) pairs the RAS correlates, provisioned in advance or created just in time ([Agent Principal Correlation][agent-correlation]) | IdP or its connector, to the RAS | (`https://idp.example/`, `agent-42`) to `service-principal-42` | No | Direct: N15 for a disabled agent and N27 for an uncorrelated one, both `invalid_grant` |
 | What opens the actor gate at the RAS for an agent and a user ([Delegated Actor Authorization][actor-authorization]) | RAS policy, agreed with the IdP's operator | An entry for `agent-42` and `user-108` in `acme-data` | No | Direct: N16 |
@@ -615,7 +615,7 @@ and issues nothing.
 ### At the API
 
 [Error Responses][resource-errors] and [Optional Policy
-Services][policy-services]; cases N17 to N20, N24, N35, N53, S02 to S07,
+Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
 S14 to S31, and S35 to S39. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
@@ -623,8 +623,9 @@ evaluates its checks in:
 
 1. A missing or invalid token, proof, or certificate binding: HTTP 401,
    as the token or proof specification requires.
-2. Missing actor claims, or missing or mismatched tenant context: HTTP
-   401 `invalid_token`.
+2. Ambiguous profile applicability, missing actor claims, `act` on a
+   token of a self-acting population, or missing or mismatched tenant
+   context: HTTP 401 `invalid_token`.
 3. A violation of the operation's declared argument contract, including
    a missing required argument or one that cannot be parsed, once the
    operation, its target, and its tenant are known: the rejection the
@@ -691,16 +692,19 @@ applies.
     fails with `invalid_grant`.
   * At the API: HTTP 401 `invalid_token` for a JWT access token for the
     dedicated audience, or an introspection response there that carries
-    `client_id`.
+    `client_id` or lacks `cnf.jkt`.
 * **Oversight, at the IdP and the RAS** ([Client Opt-In][ov-opt-in];
   [Redemption Opt-In][ov-redemption-opt-in]; [Recovery][ov-recovery];
   [Redemption Resolution][ov-redemption-resolution]; [Refresh and
-  Continuation][ov-redemption-refresh]; cases D01 to D33, at the RAS
+  Continuation][ov-redemption-refresh]; cases D01 to D34, at the RAS
   only):
-  * When policy requires approval, a request without the opt-in gets
-    the IdP's ordinary refusal: `actor_unauthorized` for a delegated
-    root grant, and `invalid_target` for a self-acting one or any
-    continuation, which uses ICA's codes. A redemption without
+  * When policy requires approval, a request without the opt-in, or
+    without a DPoP proof, that passes every other check gets the IdP's
+    ordinary refusal: `actor_unauthorized` for a delegated root grant,
+    and `invalid_target` for a self-acting one or any continuation,
+    which uses ICA's codes. Under bound governed agent access, a request
+    without a proof fails Grant Protection first, with `invalid_request`.
+    A redemption without
     the opt-in, or one the RAS cannot defer, gets the RAS's ordinary
     refusal: `access_denied` for an ID-JAG, `invalid_target` for a WAG.
     Without such a policy, a request without the opt-in can succeed at
@@ -833,14 +837,14 @@ A deployment that uses oversight adds this configuration to the
 | Party | Configuration |
 |---|---|
 | IdP | The mode in issuance policy, configured at the IdP directly, since the SCIM management profile has no attribute for it; the approvers each policy designates, and the authentication strength each requires; an approval channel, such as [CIBA] with a `binding_message` that describes the request, or a page at an `interaction_uri` where the approver authenticates at that strength after the request was created, never through an existing session such as one in a browser the agent operates ([Approval][ov-approval]); a maximum pending lifetime for each policy; Deferred Token Response in polling mode, with deferral codes bound to the client and its DPoP key; for supervised issuance, the overseers and the channel that gives them each grant's issuer, `jti`, request context, and issuance time |
-| RAS, for deferred redemption | The mode in RAS policy, and the approvers it designates; `deferred_token_response_supported` in its metadata; an approval channel, such as an access request service under [ARAP], with one access request for each pending redemption and the approval kept unchanged, or a page at an `interaction_uri` under the same limit as at the IdP; a maximum pending lifetime and an absolute authorization expiration that starts when the grant is accepted; no deferral for a resource configured for mutual-TLS access tokens; the accepted grant, or its digest, kept for recovery; the resulting authorization never eligible for continuation |
+| RAS, for deferred redemption | The mode in RAS policy, and the approvers it designates; `deferred_token_response_supported` in its metadata; an approval channel, such as an access request service under [ARAP], with one access request for each pending redemption and the approval kept unchanged, or a page at an `interaction_uri` under the same limit as at the IdP; a maximum pending lifetime and an absolute authorization expiration that starts when the grant is accepted; no deferral for a resource whose configuration cannot yield a DPoP-bound access token (mutual TLS, or bearer only), checked again at resolution; the accepted grant, or its digest, kept for recovery; the resulting authorization never eligible for continuation |
 | Client | `completion_mode=deferred`, with `deferred_interactive` as well when it can present an `interaction_uri` to the user, and a DPoP proof on each request that can wait, whatever its authentication method; polling with the same key, no faster than the returned `interval` and slower after `slow_down`; stopping on `access_denied` or `expired_token`; cancelling by revoking the deferral code; never retrying a denied or expired request as self-acting access, under another client, or under a lower adoption profile; after losing a deferred redemption's response, repeating the redemption with the same grant and grant type, a fresh proof of the same key, and the same parameters ([Recovery][ov-recovery]) |
 | Gateway | The client behavior above for its continuation exchanges; reporting the wait to the agent through its own interface, such as an MCP task |
 | API or MCP server | Per-action policy and its approvers; holding a call, or refusing it in a way the agent can request; an approval page that authenticates the approver and binds the decision to the call, its arguments, and the token's subject, agent, client, and tenant |
 | Overseers | Supervised-issuance notices, and the interventions of the [playbook's kill switch](PLAYBOOK.md#kill-switch), each with a documented intervention bound |
 
 The conformance suite tests deferred redemption against the reference,
-whose Access Request Service it controls: D01 to D33. WAG deferral,
+whose Access Request Service it controls: D01 to D34. WAG deferral,
 mutual-TLS resources, continuation ineligibility, and grant-derived
 revocation while pending are untested.
 

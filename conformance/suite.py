@@ -412,9 +412,11 @@ class Client:
         return self.ras_token({"grant_type": DEFERRED_GRANT, "deferral_code": deferral_code},
                               dpop_key)
 
-    def refresh(self, refresh_token, dpop_key="k"):
-        return self.ras_token({"grant_type": "refresh_token", "refresh_token": refresh_token},
-                              dpop_key)
+    def refresh(self, refresh_token, dpop_key="k", resource=None):
+        form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+        if resource is not None:
+            form["resource"] = resource
+        return self.ras_token(form, dpop_key)
 
     def call(self, method, path, token=None, dpop_key="k", proof_method=None):
         """A request at the API with any method and no body; with a token, a proof
@@ -3109,7 +3111,8 @@ def n79(ctx):
       "core: Optional Registration-Free Redemption; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
       defeats=("api.registration_free_population", "api.registration_free_client",
-               "api.registration_free_introspected"))
+               "api.registration_free_introspected", "api.key_binding",
+               "api.self_acting_no_act"))
 def n80(ctx):
     # The same members with the dedicated audience are served as an opaque
     # token, and not as a JWT access token, which a registration-free
@@ -3125,8 +3128,16 @@ def n80(ctx):
     check(resp.status == 200, f"setup: the dedicated audience's token was refused: {resp}")
     expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_access_token(dedicated)),
                      401, "invalid_token")
-    with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
-    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
+    # act, even null, is a member a registration-free token never carries.
+    for act in ({"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}, None):
+        with_act = dict(dedicated, act=act)
+        expect_challenge(ctx, ctx.client.get(cfg.read_path,
+                                             ctx.adapter.mint_opaque_token(with_act)),
+                         401, "invalid_token")
+    # An introspection response there without cnf.jkt is rejected: the
+    # token cannot be bound to the request's proof.
+    no_cnf = {k: v for k, v in dedicated.items() if k != "cnf"}
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(no_cnf)),
                      401, "invalid_token")
     with_client = dict(dedicated, client_id=cfg.self_acting_client_id)
     for token in (ctx.adapter.mint_opaque_token(with_client),
@@ -3155,7 +3166,8 @@ def n81(ctx):
 @case("N82", "RAS", "Reserves the audience dedicated to registration-free tokens whether or not a "
       "route for it is enabled: invalid_target for a WAG naming a client, access_denied for an "
       "ID-JAG. The API rejects a token for it issued before it was dedicated",
-      "core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors",
+      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated "
+      "audience); Redemption Errors",
       needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
              "set:ras.registration_free_audience"),
       defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
@@ -3406,6 +3418,51 @@ def d33(ctx):
     check(unbound_jwt(refreshed["access_token"]), "the refreshed bearer token carries cnf")
     resp = ctx.client.get_bearer(ctx.cfg.read_path, refreshed["access_token"])
     check(resp.status == 200, f"read with the Bearer scheme failed: {resp}")
+
+
+@case("D34", "RAS", "Keeps the refresh authorization usable after a refresh naming another "
+      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete; "
+      "once the approval expiry or an enforcement deadline has passed, a refresh during the "
+      "outage fails with invalid_grant",
+      "oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; "
+      "a required check that cannot complete)",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.resolution_unavailable", "tasks", "approve", "shorten", "advance_clock"),
+      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first"))
+def d34(ctx):
+    # Only an established failure of authorization state ends the refresh
+    # authorization: a wrong resource and an unfinished check do not. A
+    # passed approval expiry or enforcement deadline needs no lookup, so an
+    # outage does not mask it.
+    approved_until = ctx.now() + 300
+    _, body, _ = approved_refresh(ctx, approved_until)
+    refresh_token = body["refresh_token"]
+    expect_error(ctx.client.refresh(refresh_token, resource="https://api.example/elsewhere/"),
+                 400, "invalid_target")
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    resp = ctx.client.refresh(refresh_token)
+    body = resp.json() or {}
+    check(resp.status == 503, f"expected HTTP 503 while resolution cannot complete, got {resp}")
+    check("error" not in body, f"the 503 response carried error {body.get('error')!r}")
+    check("access_token" not in body, "the 503 carried a token")
+    if not resp.headers.get("Retry-After"):
+        ctx.notes.append("no Retry-After header field (core: Redemption Error Precedence SHOULD)")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
+    expect_token_response(ctx.client.refresh(refresh_token))
+    ctx.advance(400)
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    expect_error(ctx.client.refresh(refresh_token), 400, "invalid_grant")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
+    # A shorter deadline, recorded at a refresh, then passed during an outage.
+    task, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    refresh_token = body["refresh_token"]
+    shorter = ctx.now() + 120
+    ctx.adapter.shorten(task, shorter)
+    expect_token_response(ctx.client.refresh(refresh_token))
+    ctx.advance(200)
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    expect_error(ctx.client.refresh(refresh_token), 400, "invalid_grant")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
@@ -3878,7 +3935,8 @@ def d29(ctx):
 
 @case("D30", "RAS", "Denies a pending redemption, and fails a refresh, for an audience reserved "
       "for registration-free tokens after the authorization began",
-      "core: Profile Applicability; Optional Registration-Free Redemption; oversight: "
+      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated "
+      "audience); oversight: "
       "Redemption Resolution; Refresh and Continuation",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted",
              "set:ras.registration_free_audience", "mint_grant", "tasks", "approve"),
@@ -3985,6 +4043,27 @@ def self_acting_token(ctx):
     return ctx.adapter.mint_access_token({
         "sub": cfg.self_acting_sub, "aud": cfg.resource, "client_id": cfg.self_acting_client_id,
         "scope": cfg.scope, "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}})
+
+
+@case("N86", "API", "Rejects a token that carries act for the self-acting population: one naming "
+      "the self-acting registration, as a delegated grant from another IdP could, and one whose "
+      "act is null",
+      "core: Profile Applicability; Self-Acting Access",
+      needs=("mint_access_token",), defeats=("api.self_acting_no_act",))
+def n86(ctx):
+    # The population follows the registration and audience, so the token
+    # is self-acting there; act shows it is not a governed self-acting
+    # token, whatever its subject. A null act is still a member the token
+    # carries.
+    cfg = ctx.cfg
+    resp = ctx.client.get(cfg.read_path, self_acting_token(ctx))
+    check(resp.status == 200, f"setup: the self-acting token was refused: {resp}")
+    for act in ({"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}, None):
+        token = ctx.adapter.mint_access_token({
+            "sub": cfg.self_acting_sub, "aud": cfg.resource,
+            "client_id": cfg.self_acting_client_id, "scope": cfg.scope,
+            "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}, "act": act})
+        expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
 
 
 def file_data(ctx, token):

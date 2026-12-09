@@ -405,13 +405,17 @@ that local representation, but attaching it requires explicit local
 authorization. The SCIM Agent is then a management view of that same
 principal, not a second authorization identity.
 
-Federation requires no provisioning protocol. This profile adds a
-requirement: the RAS MUST have the authorized local correlation before
-accepting a grant involving the agent. A missing or ambiguous
-correlation fails under Federation's identity-resolution error rules.
-{{FEDERATION}} lets resource policy establish that correlation just in
-time from a validated grant; {{jit}} states what a conforming Receiver
-adds.
+{{FEDERATION}} requires the RAS to correlate the agent to exactly one
+eligible local principal before accepting any grant involving it, and
+to reject the grant with `invalid_grant` when that correlation is
+missing, ambiguous, or ineligible ("Agent Principal Correlation" in
+{{FEDERATION}}). It requires no provisioning protocol, and lets resource
+policy establish the correlation just in time from a validated grant.
+This profile adds a provisioned source for that correlation: the
+Receiver keys the local agent principal by the pair, keeps at most one
+for it, and applies the Governing IdP's administrative status to it
+({{application}}). {{jit}} states what a conforming Receiver adds to
+just-in-time correlation.
 
 ## Just-in-Time Correlation {#jit}
 
@@ -775,8 +779,8 @@ The RAS applies {{status-common}} at each redemption of a grant from a
 configured issuer, as part of the grant's validation, the second step
 of "Redemption Error Precedence" in {{FEDERATION}}, and before it
 records the grant as accepted. A grant that fails it is rejected with
-`invalid_grant`. The RAS checks grant status once for each redemption,
-when it accepts the grant. A status change after that acceptance does
+`invalid_grant`. The RAS checks grant status once, when it accepts the
+grant. A status change after that acceptance does
 not by itself cancel a pending redemption; an applied disablement
 ({{application}}) or grant-derived revocation ({{grant-revocation}})
 can. Nor does the RAS check grant status at
@@ -1176,8 +1180,8 @@ event URI alone does not establish these receiver semantics.
 * On redemption, a participating RAS MUST retain that key with every
   derived authorization session, access token, and refresh authorization.
   The Receiver MUST invalidate all authorization derived from that grant
-  in the tenant, including all redemptions, and reject later redemption
-  of the revoked grant.
+  in the tenant, including its redemption, pending or complete, and
+  reject later redemption of the revoked grant.
 * A valid event received before redemption MUST retain a denial for that
   grant. The Receiver retains it until neither the grant nor derived
   authorization can be accepted. For an unknown grant, this requires a

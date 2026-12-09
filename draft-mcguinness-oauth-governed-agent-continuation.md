@@ -1366,9 +1366,11 @@ Alice, and routes the call to the file service in `acme-data`.
 
 {{MCP}} has MCP clients send access tokens with the `Bearer` scheme and
 defines no DPoP usage, so this walkthrough assumes that the agent's
-client and the gateway also support DPoP for this hop. With a
-bearer-only MCP client, GatewayRAS issues a bearer access token, and
-the hop is eligible for continuation only where resource policy permits
+client and the gateway also support DPoP for this hop. For a
+bearer-only MCP client, GatewayRAS configures the gateway resource to
+permit only bearer tokens, so it issues a bearer access token, the
+client still proving K at redemption for the bound root grant
+("Access-Token Protection" in {{FEDERATION}}); the hop is eligible for continuation only where resource policy permits
 continuation from bearer access tokens for `analysis-gw` and the
 gateway resource ({{root-redemption}}).
 

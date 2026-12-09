@@ -87,6 +87,8 @@ GRANT_LIFETIME = 300
 ACCESS_TOKEN_LIFETIME = 600
 MAX_PENDING_LIFETIME = 3600         # a deferred redemption's longest pending time
 AUTHORIZATION_LIFETIME = 8 * 3600   # absolute authorization expiration, from receipt
+# What re-evaluation returns on reaching a lookup that cannot complete; not a failure.
+UNFINISHED = "a required check could not complete"
 POLL_INTERVAL = 5
 # Token Status Lists (lifecycle: Token Status Lists). Each issuer keeps one
 # list of 2-bit statuses, so that SUSPENDED fits, and signs a fresh Status
@@ -241,6 +243,11 @@ CHECKS = {
                        "access token without cnf, even after a valid DPoP proof",
     "ras.defer_needs_dpop_token": "a redemption is not deferred for a resource that cannot "
                                   "yield a DPoP-bound access token (bearer only)",
+    "ras.refresh_unfinished_503": "a refresh whose lookups cannot complete gets HTTP 503 without "
+                                  "an error and keeps the refresh authorization",
+    "ras.refresh_established_first": "a refresh whose lookups cannot complete reports a failure "
+                                     "established without them, such as a passed approval "
+                                     "expiry or enforcement deadline, not HTTP 503",
     "ras.resolution_protection": "a pending redemption whose resource can no longer yield a "
                                  "DPoP-bound access token is denied at the poll",
     "ras.refresh_protection": "a refresh issues its access token under the resource's current "
@@ -370,6 +377,8 @@ CHECKS = {
                                         "client_id or act",
     "api.registration_free_no_client": "a registration-free evaluation request names no "
                                        "client; neither the agent nor the issuer stands in",
+    "api.self_acting_no_act": "a token that carries act is rejected for a self-acting "
+                              "population, registration-free included",
     "api.registration_free_client": "a registration-free token whose introspection response "
                                     "carries client_id is rejected",
     "api.registration_free_introspected": "the API accepts a registration-free token only "
@@ -1386,8 +1395,8 @@ class RAS(Server):
         # authentication. None until test control enables one.
         self.registration_free_routes = set()
         # Resources whose audience is dedicated to registration-free tokens,
-        # which the API recognizes them by (core: Profile Applicability).
-        # The reservation is configuration of its own, held whether or not
+        # which the API recognizes them by (core: Optional Registration-Free
+        # Redemption, Dedicated audience). The reservation is configuration of its own, held whether or not
         # a route for the resource is enabled; test control can lift it to
         # stand for the time before the audience was dedicated.
         self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
@@ -1879,8 +1888,8 @@ class RAS(Server):
         # The API recognizes the registration-free population by its
         # dedicated audience, so the RAS issues no other access token for a
         # resource whose audience is dedicated to it, whether or not a route
-        # for it is enabled (core: Profile Applicability; Optional
-        # Registration-Free Redemption): a policy refusal, access_denied for
+        # for it is enabled (core: Optional Registration-Free Redemption,
+        # Dedicated audience): a policy refusal, access_denied for
         # an ID-JAG (core: Redemption Errors).
         if route is None and self.dedicated(resource):
             raise OAuthError("access_denied", description="the resource's audience identifies "
@@ -2029,8 +2038,8 @@ class RAS(Server):
 
     def dedicated(self, resource):
         """Whether the resource's audience is dedicated to registration-free tokens,
-        which the API recognizes them by (core: Profile Applicability). The
-        reservation holds whether or not a route for the resource is
+        which the API recognizes them by (core: Optional Registration-Free
+        Redemption, Dedicated audience). The reservation holds whether or not a route for the resource is
         enabled, so the RAS issues no other access token for the audience
         before a route is enabled or after one is disabled."""
         if not self.on("ras.registration_free_dedicated"):
@@ -2396,13 +2405,17 @@ class RAS(Server):
             return "issuer tenant no longer trusted", enforcement
         # The RAS issues no other access token for an audience dedicated to
         # registration-free tokens, by any grant type, refresh included
-        # (core: Profile Applicability). The audience may have been reserved
+        # (core: Dedicated audience). The audience may have been reserved
         # after this authorization began: its pending redemption then
         # resolves as denied, and its refresh fails. A pending or refreshed
         # authorization is never registration-free.
         if self.dedicated(auth["resource"]) and self.on("ras.reservation_recheck"):
             return "the resource's audience identifies registration-free access", enforcement
         if self.on("ras.resolution_recheck"):
+            # Every check above needs no lookup: a refresh reports its failure
+            # before an outage here (core: Optional RAS Refresh Tokens).
+            if self.resolution_unavailable:
+                return UNFINISHED, enforcement
             agent = self.agents.get(auth["agent"])
             if agent is None or not agent["active"]:
                 return "agent not eligible", enforcement
@@ -2462,9 +2475,22 @@ class RAS(Server):
             failure = "minimum profile no longer met"
         elif now >= auth["abs_exp"] and self.on("ras.absolute_expiration"):
             failure = "absolute authorization expiration"
+        elif self.resolution_unavailable and not self.on("ras.refresh_established_first"):
+            # Non-conforming: the outage is answered before failures the RAS
+            # establishes without a lookup, such as a passed approval expiry.
+            failure = UNFINISHED
         else:
             failure, auth["enforcement"] = self.reevaluate(auth, auth["approval"],
                                                            auth["enforcement"], now)
+        if failure == UNFINISHED:
+            # A required check that cannot complete is not a failure: HTTP
+            # 503, and the refresh authorization stays usable (core: Optional
+            # RAS Refresh Tokens; oversight: Refresh and Continuation). An
+            # established failure is reported instead (above).
+            if self.on("ras.refresh_unfinished_503"):
+                raise OAuthError(None, 503, headers=[("Retry-After", str(RETRY_AFTER))])
+            # Non-conforming: the outage read as a denial, which ends it.
+            failure = "resolution unavailable"
         if failure:
             if self.on("ras.refresh_ends"):
                 self.refresh_tokens.pop(_one(form, "refresh_token"), None)
@@ -2963,7 +2989,11 @@ class API(Server):
                     not _valid_act(act, ras["namespaces"]):
                 raise invalid
         elif population in ("self-acting", "registration-free"):
-            if act is not None:   # a governed self-acting token has no act
+            # A governed self-acting token has no act; one that carries it,
+            # such as a delegated token naming the self-acting registration,
+            # is rejected, whatever its value, null included (core: Profile
+            # Applicability).
+            if "act" in claims and self.on("api.self_acting_no_act"):
                 raise invalid
             # A registration-free token is opaque and names no client. A JWT
             # access token recognized by the dedicated audience, with or

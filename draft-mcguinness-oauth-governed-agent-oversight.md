@@ -384,12 +384,18 @@ A client that can wait for an approver includes `deferred` in the
 that request, whatever its client authentication method. This narrows
 {{Section 11.1 of DTR}}, which lets a confidential client using
 `private_key_jwt` omit DPoP: under this document the deferral code and
-the grant it yields are bound to one key.
+the grant it yields are bound to one key, so the client redeems that
+grant with `jwt-dpop` ("Grant Protection" in {{FEDERATION}}).
 
 When policy requires human in the loop and the request does not include
-`deferred`, the IdP MUST NOT return a deferred response
-({{Section 5.3 of DTR}}) and MUST NOT issue the grant. It rejects the
-request ({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
+`deferred` or does not present a DPoP proof, the IdP MUST NOT return a
+deferred response ({{Section 5.3 of DTR}}) and MUST NOT issue the
+grant. A request that fails a check that {{FEDERATION}} requires, or
+that {{CONTINUATION}} requires for a continuation, is rejected as that
+document specifies: under bound governed agent access, for example, a
+request without a DPoP proof fails with `invalid_request` ("Grant
+Protection" in {{FEDERATION}}). Otherwise, the IdP rejects the request
+({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
 delegated root issuance, and with `invalid_target` for self-acting root
 issuance and for any continuation. These are the errors {{FEDERATION}}
 assigns when approval requires a condition the selected composition
@@ -715,10 +721,6 @@ later issues a refresh token, and MUST NOT issue a token for the
 redemption that outlives it. That section sets the expiration at
 issuance. Without deferral the two coincide; with deferral, a later
 start would extend reliance on one IdP decision by the pending time.
-Where the RAS already set an absolute authorization expiration for the
-grant, that expiration applies, and deferral does not extend it. If it
-has passed, the RAS does not defer: access beyond it requires a new
-grant, and the RAS rejects the redemption with `invalid_grant`.
 
 The RAS records a pending governed redemption bound to the values that
 the checks established:
@@ -817,11 +819,13 @@ identifies the same approval request.
 Recovery matches the stored grant and does not validate it again, so it
 succeeds after the grant's `exp`. It is not an acceptance, opens no
 approval request, and changes neither the maximum pending lifetime, the
-absolute authorization expiration, nor the approval expiry. The RAS
-MUST record an acceptance and its pending governed redemption
-atomically, so that identical requests received together create one
-pending governed redemption and one approval request. Recovery issues
-no token, so it cannot yield a second token while a poll succeeds.
+absolute authorization expiration, nor the approval expiry. The RAS MUST
+record an acceptance and its pending governed redemption atomically, so
+that requests received together that present the same grant and
+parameters, each with its own fresh client authentication and proof,
+create one pending governed redemption and one approval request.
+Recovery issues no token, so it cannot yield a second token while a poll
+succeeds.
 
 The RAS rejects any other presentation of an accepted grant under the
 replay rule of {{redemption-deferring}}, with `invalid_grant`. This
@@ -857,8 +861,8 @@ poll, the RAS MUST re-evaluate the redemption under
 * the resource's configuration still yields a DPoP-bound access token,
   as {{redemption-opt-in}} requires at admission ("Access-Token
   Protection" in {{FEDERATION}}); and
-* current RAS policy permits the approved authority for the client,
-  Target Tenant, and resource.
+* current RAS policy permits the approved authority for the agent,
+  client, Target Tenant, and resource.
 
 If any check fails, the RAS returns `access_denied` and issues no
 token, as {{Section 11.7 of DTR}} requires. As at the IdP
@@ -868,8 +872,8 @@ with a pending response until it can complete the check or the pending
 governed redemption expires. A denial resolves to
 `access_denied`, and a pending governed redemption that outlives
 `expires_in` resolves to `expired_token` ({{Section 6.6 of DTR}}).
-Grant-derived revocation of the grant reaches "all redemptions" of it
-({{AGENT-LIFECYCLE}}), so a participating RAS ends the pending governed
+Grant-derived revocation of the grant reaches its redemption, pending
+or complete ({{AGENT-LIFECYCLE}}), so a participating RAS ends the pending governed
 redemption when the event arrives, and the next poll gets
 `access_denied`. Other changes made at the IdP after receipt reach the
 RAS only through such signals or provisioning. The RAS does not check
@@ -918,11 +922,13 @@ evaluation returns becomes the enforcement deadline for every later
 token and for the refresh authorization. An access token issued on
 refresh expires no later than the approval expiry, any enforcement
 deadline, and the absolute authorization expiration. When the RAS
-rejects a refresh after authenticating the client and its proof, under
-this paragraph or under "Optional RAS Refresh Tokens" in
+rejects a refresh for an established failure of authorization state,
+under this paragraph or under "Optional RAS Refresh Tokens" in
 {{FEDERATION}}, it MUST end the refresh authorization, so that a later
 change in policy or approval does not revive it. A request that fails
-client authentication or proof does not end it. Access after an ended
+client authentication or proof, one whose `resource` does not match
+the retained resource (`invalid_target`), and one that a required check
+could not complete (HTTP 503) do not end it. Access after an ended
 refresh authorization needs a new grant, since this one is consumed.
 
 The RAS MUST NOT record an authorization from a deferred redemption as
@@ -1271,6 +1277,8 @@ Each case changes the walkthrough as stated; all other checks succeed.
 | Changed condition | Checked by | Required result |
 |---|---|---|
 | The request omits `completion_mode=deferred` | IdP | HTTP 400, `actor_unauthorized`; no grant and no deferred response |
+| The request includes `completion_mode=deferred` but no DPoP proof, under governed agent access | IdP | HTTP 400, `actor_unauthorized`; no grant and no deferred response |
+| The request includes `completion_mode=deferred` but no DPoP proof, under bound governed agent access | IdP | HTTP 400, `invalid_request` ("Grant Protection" in {{FEDERATION}}); no grant and no deferred response |
 | The poll proves a key other than K | IdP | HTTP 400, `invalid_dpop_proof` |
 | `agent-42` is disabled while the request is pending, and Alice then approves | IdP | HTTP 400, `access_denied` at the next poll; no grant |
 | The request asks for `files.read files.write`, and Alice approves only `files.read` | IdP | A grant with `scope` `files.read` |

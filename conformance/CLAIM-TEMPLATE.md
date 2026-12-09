@@ -4,8 +4,9 @@ A form for stating what an implementation of the Agent Principal Profiles
 claims. It adds no requirement: each line points to the draft text that
 defines the claim. The core's Conformance Claims section requires a
 claim to identify the profile by its URI, the realization, the role,
-the supported inputs, and any claim of generic shared-client
-interoperability (Part 1). The rest records optional capabilities,
+the supported inputs, any claim of generic shared-client
+interoperability, and any claim of registration-free redemption
+(Part 1). The rest records optional capabilities,
 companion claims, the configuration a peer must agree on, and the
 evidence offered.
 
@@ -21,6 +22,7 @@ Copy it, fill in each line, and delete the guidance in italics.
 | Profile URIs | `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`, `...:id-jag-agent-federation`, `...:wag-governed-agent`, `...:wag-agent-federation` (list each) | core: Authorization Server and Client Metadata |
 | Agent-resolution inputs | Dedicated client with `private_key_jwt` (mandatory for the IdP and client); existing platform JWT; inputs of the input profiles companion (name each) | core: Conformance Claims; Agent Resolution |
 | User subject tokens, for delegated access | ID Tokens (mandatory for the IdP and client); SAML subjects; IdP refresh-token subjects | core: Conformance Claims; Subject Token Validation |
+| Registration-free redemption | Claimed / not claimed, for each role. *Optional for the IdP, client, RAS, and API; the mandatory path is unchanged.* | core: Conformance Claims; Optional Registration-Free Redemption |
 | Generic shared-client interoperability | Claimed / not claimed. *A claim requires the existing platform JWT input: an IdP accepts it, a client presents it. For an IdP, the suite's P11, P12 and N36 to N39 test the claim when `Config.shared_client` is set.* | core: Conformance Claims; Existing Platform JWT |
 
 ### Cases that test each claim
@@ -39,7 +41,7 @@ implementation](README.md#running-against-another-implementation)).
 | RAS: delegated access | P2, P5, P7, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
-| Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |
@@ -47,7 +49,7 @@ implementation](README.md#running-against-another-implementation)).
 | Opaque access tokens and introspection | Reference-implementation tests: S10 to S13, S20, S21, S31, S34, S38 |
 | Policy services | Reference-implementation tests: S01 to S11, S14 to S19, S26, S27, S29, S30, S37 |
 | The API's error selection order | N20, N53; reference-implementation tests: S14 to S31 |
-| Deferred redemption (RAS) | D01, D03, D07, D08, D18, D31 (configuration only); reference-implementation tests: D02, D04 to D06, D09 to D17, D19 to D30, D32, D33 |
+| Deferred redemption (RAS) | D01, D03, D07, D08, D18, D31 (configuration only); reference-implementation tests: D02, D04 to D06, D09 to D17, D19 to D30, D32 to D34 |
 | Lifecycle access-token status (RAS) | L01 (the suite reads the RAS's Status List Token), L06 |
 | Lifecycle access-token status (API) | L01, L06, L07, L09 (where the API caches), L11 |
 | Lifecycle grant status (IdP) | L02 to L04 (the suite reads the IdP's Status List Token), L05 |
@@ -98,6 +100,8 @@ the values this deployment uses, or how a peer obtains them.*
 | Maximum disablement delay, including propagation and cache freshness | |
 | Where the Target Tenant is carried | |
 | Client registration association at each RAS | |
+| Access-token protection for each resource: DPoP, DPoP or bearer, bearer only, or mutual TLS | |
+| Registration-free routes at each RAS (issuer, any Governance Tenant, resource), and the audience dedicated to registration-free tokens or the introspection contract the API uses | |
 | How the actor gate is set (per agent, per tenant, consent, other rule) | |
 | Clock skew allowed on time claims and DPoP proofs | |
 

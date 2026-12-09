@@ -81,8 +81,9 @@ Registry, so each needs a call-out in its Last Call (BCP 97):
   cannot become informative while they do. If that draft moves to the
   Standards Track, the downref goes away.
 
-The core cites WAG (Informational) informatively, for the reason under
-WAG below.
+The core cites WAG (Informational) normatively for the identifiers it
+uses, a downref, for the reason under WAG below. If WAG moves to the
+Standards Track, the downref goes away.
 
 ### Upstream Dependencies
 
@@ -112,8 +113,11 @@ for token exchange issuance; Section 8 advertises
 three. The core uses them (`wag-claims`, `wag-redemption`,
 `server-metadata`).
 
-Reference class: the core cites WAG informatively because it restates
-every WAG requirement on the path it defines. Checked line by line
+Reference class: the core cites WAG normatively for the token type,
+media type and grant profile values that Section 11 of WAG registers,
+which the core requires (author ruling of 2026-12-08); before that it
+cited WAG informatively. The core still restates every WAG requirement
+on the path it defines. Checked line by line
 against WAG-02 Sections 5, 5.1 and 6.1 to 6.3: the grant type, the
 access token's audience, `typ`, the claim set, the refresh-token
 prohibition, issuer and key binding, and `sub` and `jti` scoped to the
@@ -199,7 +203,9 @@ Recorded differences, which need no change to WAG:
 * **Client registration:** Section 5 of WAG-02 says an authorization
   server MUST NOT require a client registration per Agent. This
   document does not adopt that prohibition. Client registration is
-  required for the redeeming client. Shared clients can redeem grants
+  required for the redeeming client, except in the optional
+  registration-free mode (`registration-free`), where a RAS configured
+  for it redeems a WAG that names no client. Shared clients can redeem grants
   for multiple agents, and several dedicated clients can map to one
   registration (`flow-configuration`), but a RAS can still give each
   agent's client its own. CIMD can avoid pre-registration where the RAS
@@ -208,6 +214,15 @@ Recorded differences, which need no change to WAG:
   core's composition table states this difference (`base-differences`).
   The agent record that the RAS requires for each agent is a separate
   difference (Linking, above).
+* **Client authentication:** WAG-02 does not require client
+  authentication at redemption, and its `client_id` carries no meaning.
+  This document requires client authentication at issuance and at
+  redemption, where `client_id` names the client's registration at the
+  RAS (`redemption-common`). Its optional registration-free mode is the
+  nearest counterpart to WAG-02's model: the WAG names no client, and
+  the RAS redeems it with proof of its key on a configured route, giving
+  up independent client authentication there
+  (`security-registration-free`).
 
 #### ID-JAG Bound Grants
 
@@ -1291,9 +1306,11 @@ Section 9.3 anticipate for ID-JAG. There it narrows DTR further. A
 deferred grant is accepted once, so the parallel request without
 `completion_mode` that Section 9.3 suggests fails
 (`redemption-deferring`). The RAS does not defer where configuration
-selects mutual-TLS access tokens, since Section 11.1 requires the
-issued token to be DPoP-bound to the request's key
-(`redemption-opt-in`). A lost deferred response is recovered with the
+selects mutual-TLS access tokens or permits only bearer tokens, and
+denies at resolution a redemption whose resource has changed so since,
+because Section 11.1 requires the token issued at the poll to be
+DPoP-bound to the request's key (`redemption-opt-in`,
+`redemption-resolution`). A lost deferred response is recovered with the
 same grant and key (`redemption-recovery`).
 
 DTR-01 adds `interaction_uri`, and its Appendix A.6 describes a deferred
@@ -1454,6 +1471,16 @@ client, so a continuation meets the mode of the same request made
 directly.
 
 ## Family Structure
+
+### Normative Reference to WAG
+
+The core cites WAG normatively for the token type, media type and grant
+profile values it uses (`wag-claims`, `server-metadata`). WAG is an
+individual draft whose intended status is Informational, so the
+reference is a downref, and the core cannot be published as an RFC
+before WAG is. If WAG does not progress, those values stay unregistered
+and the governed WAG path waits on them; the delegated path does not
+depend on WAG.
 
 ### Publication Cluster with the Input Profiles Companion
 

@@ -62,7 +62,7 @@ that the later steps test:
 | Resolution input | A dedicated client authenticating with `private_key_jwt`, or a shared client presenting its existing platform JWT | Whether the client's own authentication identifies the agent, or a platform JWT does |
 | Grant protection | Bound governed agent access, with DPoP at grant issuance and redemption; or governed agent access, with unbound grants only where policy explicitly permits them | Whether a stolen grant can be redeemed |
 | RAS client registration for self-acting access | A registration at each RAS, the client's own or a shared one; or none, with registration-free redemption where the IdP, client, RAS, and API are configured for it | Whether the RAS can attribute, restrict, or revoke self-acting access by client, and whether a compromised IdP credential still also needs a RAS credential there ([variation](#without-a-ras-client-registration)) |
-| Access-token protection, per resource | DPoP, mutual TLS, or bearer where the resource explicitly permits it | What a stolen access token allows |
+| Access-token protection, per resource | DPoP; DPoP or bearer; bearer only; or mutual TLS (core: Access-Token Protection) | What a stolen access token allows. A bound grant yields a bearer token only at a resource that permits only bearer tokens, and still needs its proof |
 | Token validation at the API | Introspection on each request, cached introspection, or offline JWT validation, with or without access-token status | How soon a revocation at the RAS reaches the API: at the next check, when the cache entry ends, within the RAS's publication interval and the API's maximum status age, or at token expiry ("Resource Enforcement and Delay" in the [lifecycle profile][lifecycle]) |
 | Creating agent records at the RAS | Provisioned in advance, or created just in time from a validated grant where resource policy enables it | Whether the first redemption needs provisioning to have run; without a record, the RAS denies it |
 | Keeping agent records current | Lifecycle provisioning and reconciliation, another supported signal, or local administration only | How the RAS learns that the agent was disabled. A grant does not carry the IdP's administrative status, so without lifecycle integration, any record learns of it only through local action or another signal |
@@ -246,8 +246,10 @@ continuation window, which the profile requires to be finite, long
 enough for the tokens each gateway or task continues from (the profile
 does not say where the window is configured); and make sure target
 authorization servers support DPoP at their token endpoints.
-MCP clients send bearer tokens, so an MCP gateway needs that bearer
-policy unless its clients also support DPoP.
+MCP clients send bearer tokens, so unless its clients also support
+DPoP, an MCP gateway's resource is configured to permit only bearer
+tokens and needs that bearer policy; a client still proves the grant
+key at redemption.
 
 *Exit checks:*
 * The onward grant names the same Agent Principal and, for a delegated
