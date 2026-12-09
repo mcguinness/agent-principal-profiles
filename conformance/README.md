@@ -294,46 +294,59 @@ Another implementation's notes are reported and fail nothing. S32 to
 S34 fail only if a path is served; their other checks are notes, since
 validating the token before saying whether a path exists is a SHOULD.
 
-Every negative case but N32, and P2, P7 to P10, P12, P13, P16, P21,
-D02, D09 and D24, name the reference checks they exercise (`CHECKS` in
-[reference.py](reference.py)). With `--vacuity`, each of these cases
-runs once for each check it names, with that check switched off, and
-every run fails; the run reports the totals. Fifty N cases, N11 among them, fail because the
-server then accepts the request, and N53 because the API then reports
-`insufficient_scope` first. N57 and N58 fail because the RAS then
-refuses as already redeemed a grant it rejected before accepting. N60
-to N66 and N69 fail because it then reports another failure first:
-`invalid_target` for N60 and N61, `invalid_grant` for N62 and N63,
-`invalid_target` for N64, `invalid_scope` for N65, `access_denied`
-for N66 and `invalid_request` for N69. N67 fails because
-it then answers HTTP 503 though the expired grant is an earlier
-failure, and N68 because it then reports `invalid_grant` for lookups
-that could not complete. P2 fails because the access token
-then carries a rewritten `act`, P7 because it is then a bearer
-token, P8 to P10 because the server then accepts a nonce it never
-provided, P12 and P16 because the grant then outlives the platform JWT
-or the ID Token, and P13 and P21 because the disabled agent's grant is
-then redeemed: P21's also without `ras.restriction_follows_agent`,
-since the agent had not arrived through the shared client's
-registration before. N36
-fails because the IdP then falls back to the shared client's own
-authentication, which resolves no agent (`invalid_grant`). N11
-requires `invalid_grant` or `invalid_dpop_proof`, the two codes Grant
-Protection permits whatever protection the resource requires. Its
-second step makes the resource permit bearer tokens, so only Grant
-Protection can refuse the bound grant. N27 fails
-because the RAS's actor gate then refuses the uncorrelated agent with
-`actor_unauthorized`, the code Redemption Errors
-keeps for an actor-gate refusal of a valid ID-JAG's agent. N31 fails
-because the IdP then looks the malformed `sub` up as a user and
-reports `invalid_grant`, the code for a valid credential that resolves
-no user. N32 names no check: the reference resolves users in two
-steps, and with both removed the request fails at the Delegation
-Authorization with `actor_unauthorized` instead. N48 fails because the
-RAS then refuses the ineligible record's agent on policy
-(`invalid_target`), and N49 because both issuers' agents then get one
-local principal. Without `ras.wag_policy`, N47 and N49 fail because the
-RAS then admits a WAG that its policy does not permit.
+Every case names the reference checks it exercises (`CHECKS` in
+[reference.py](reference.py)) except N32, P1, P3 to P6, P11, P14, P15,
+S01, S08 and S10. With `--vacuity`, each case that names checks runs
+once for each of them, with that check switched off, and every run
+fails; the run reports the totals. Most N cases, N11 among them, fail
+because the server then accepts the request, and N53 because the API
+then reports `insufficient_scope` first. N57, N58 and N77 fail because
+the RAS then refuses as already redeemed a grant it rejected before
+accepting. N60 to N66 and N69 fail because it then reports another
+failure first: `invalid_target` for N60 and N61, `invalid_grant` for N62
+and N63, `invalid_target` for N64, `invalid_scope` for N65,
+`access_denied` for N66 and `invalid_request` for N69. N67 fails because
+it then answers HTTP 503 though the expired grant is an earlier failure,
+and N68 because it then reports `invalid_grant` for lookups that could
+not complete. N70, N72 and N75 each make a request that establishes no
+registration-free route, which requires `invalid_client`: without
+`ras.registration_free_one_assertion`, N70's request without an
+`assertion` gets `invalid_request`; without
+`ras.registration_free_verified`, N72's unverifiable WAG gets
+`invalid_grant`; and without `ras.registration_free_grant`, N75's WAG
+naming a client is let through client authentication and refused with
+`invalid_grant`. N74 fails without `ras.client_id` because the RAS then
+takes valid client credentials for a WAG that names no client and
+refuses it on the dedicated audience (`invalid_target`), and N79 because
+the introspection response then names the bare `client_id`. P2 fails
+because the access token then carries a rewritten `act`, P7 because it
+is then a bearer token, P8 to P10 because the server then accepts a
+nonce it never provided, P12 and P16 because the grant then outlives the
+platform JWT or the ID Token, and P13 and P21 because the disabled
+agent's grant is then redeemed: P21's also without
+`ras.restriction_follows_agent`, since the agent had not arrived through
+the shared client's registration before. P17 fails because the WAG then
+names a client, P20 because the exchange then fails with
+`invalid_target` for want of a client registration association, P18
+because the access token is then a JWT or its introspection response
+names a client, and P19 because the API then serves a request proven
+with another key. N36 fails because the IdP then falls back to the
+shared client's own authentication, which resolves no agent
+(`invalid_grant`). N11 requires `invalid_grant` or `invalid_dpop_proof`,
+the two codes Grant Protection permits whatever protection the resource
+requires. Its second step makes the resource permit bearer tokens, so
+only Grant Protection can refuse the bound grant. N27 fails because the
+RAS's actor gate then refuses the uncorrelated agent with
+`actor_unauthorized`, the code Redemption Errors keeps for an actor-gate
+refusal of a valid ID-JAG's agent. N31 fails because the IdP then looks
+the malformed `sub` up as a user and reports `invalid_grant`, the code
+for a valid credential that resolves no user. N32 names no check: the
+reference resolves users in two steps, and with both removed the request
+fails at the Delegation Authorization with `actor_unauthorized` instead.
+N48 fails because the RAS then refuses the ineligible record's agent on
+policy (`invalid_target`), and N49 because both issuers' agents then get
+one local principal. Without `ras.wag_policy`, N47 and N49 fail because
+the RAS then admits a WAG that its policy does not permit.
 
 The D cases fail without their check in these ways:
 
