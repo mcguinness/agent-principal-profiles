@@ -1752,13 +1752,17 @@ principal in the Target Tenant. An existing service principal <span class="bcp14
 that local representation, but attaching it requires explicit local
 authorization. The SCIM Agent is then a management view of that same
 principal, not a second authorization identity.<a href="#section-4-6" class="pilcrow">¶</a></p>
-<p id="section-4-7">Federation requires no provisioning protocol. This profile adds a
-requirement: the RAS <span class="bcp14">MUST</span> have the authorized local correlation before
-accepting a grant involving the agent. A missing or ambiguous
-correlation fails under Federation's identity-resolution error rules.
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> lets resource policy establish that correlation just in
-time from a validated grant; <a href="#jit" class="auto internal xref">Section 4.1</a> states what a conforming Receiver
-adds.<a href="#section-4-7" class="pilcrow">¶</a></p>
+<p id="section-4-7"><span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires the RAS to correlate the agent to exactly one
+eligible local principal before accepting any grant involving it, and
+to reject the grant with <code>invalid_grant</code> when that correlation is
+missing, ambiguous, or ineligible ("Agent Principal Correlation" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). It requires no provisioning protocol, and lets resource
+policy establish the correlation just in time from a validated grant.
+This profile adds a provisioned source for that correlation: the
+Receiver keys the local agent principal by the pair, keeps at most one
+for it, and applies the Governing IdP's administrative status to it
+(<a href="#application" class="auto internal xref">Section 5.2</a>). <a href="#jit" class="auto internal xref">Section 4.1</a> states what a conforming Receiver adds to
+just-in-time correlation.<a href="#section-4-7" class="pilcrow">¶</a></p>
 <div id="jit">
 <section id="section-4.1">
         <h3 id="name-just-in-time-correlation">
@@ -2244,8 +2248,8 @@ same change to a root grant.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
 configured issuer, as part of the grant's validation, the second step
 of "Redemption Error Precedence" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, and before it
 records the grant as accepted. A grant that fails it is rejected with
-<code>invalid_grant</code>. The RAS checks grant status once for each redemption,
-when it accepts the grant. A status change after that acceptance does
+<code>invalid_grant</code>. The RAS checks grant status once, when it accepts the
+grant. A status change after that acceptance does
 not by itself cancel a pending redemption; an applied disablement
 (<a href="#application" class="auto internal xref">Section 5.2</a>) or grant-derived revocation (<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>)
 can. Nor does the RAS check grant status at
@@ -2960,8 +2964,8 @@ a bare RAS session identifier or used outside that tenant.<a href="#appendix-A.4
             <p id="appendix-A.4-2.3.1">On redemption, a participating RAS <span class="bcp14">MUST</span> retain that key with every
 derived authorization session, access token, and refresh authorization.
 The Receiver <span class="bcp14">MUST</span> invalidate all authorization derived from that grant
-in the tenant, including all redemptions, and reject later redemption
-of the revoked grant.<a href="#appendix-A.4-2.3.1" class="pilcrow">¶</a></p>
+in the tenant, including its redemption, pending or complete, and
+reject later redemption of the revoked grant.<a href="#appendix-A.4-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.4-2.4">
             <p id="appendix-A.4-2.4.1">A valid event received before redemption <span class="bcp14">MUST</span> retain a denial for that
