@@ -396,7 +396,7 @@ names neither choice:
 
 | Choice | What the drafts allow | The example and the reference |
 |---|---|---|
-| Telling token populations apart | Separate client registrations, audiences, or issuers, or a bilateral contract such as an introspection member | The example: one registration and audience for both, so the RAS and API need a bilateral contract (the playbook's self-acting recipe uses an introspection member). The reference: a separate registration, `analysis-agent-client`, for `analysis-client`'s self-acting grants |
+| Telling token populations apart | Separate client registrations, audiences, or issuers, or a bilateral contract such as an introspection member | The examples and the reference: a separate registration, `analysis-agent-client`, for `analysis-client`'s self-acting grants. The playbook's [one-registration variation](PLAYBOOK.md#one-registration-for-both-acting-relationships) uses an introspection member instead |
 | Carrying the tenant | The tenant-specific resource as audience, a configured tenant claim, or authoritative token context | The resource as audience |
 | Re-redeeming a bound grant | Once, or again under explicit policy with a fresh proof | Once |
 | Clock skew and DPoP proof age | A few minutes; DPoP server nonces optional | 60 s each; nonces only under test control (P8 to P10) |

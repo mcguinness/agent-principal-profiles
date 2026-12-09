@@ -3465,7 +3465,15 @@ This non-normative variant issues a WAG to the same dedicated client
 under {{wag-issuance}}, which then holds both kinds of Client
 Association; a deployment that wants the separation of
 {{security-authorized-misuse}} issues self-acting grants to another IdP
-client. The client authenticates with a fresh assertion,
+client. The client registration association names a separate
+registration at the RAS for the client's self-acting grants,
+`analysis-agent-client` ({{flow-configuration}}). The API's trusted
+configuration maps each registration, with the audience, to its token
+population: `analysis-api` to delegated access and
+`analysis-agent-client` to self-acting access ({{api-applicability}}).
+The separate registration tells the populations apart; it does not
+provide the separation of {{security-authorized-misuse}}. The client
+authenticates with a fresh assertion,
 `analysis-auth-3`, and repeats the same compact JWT as the subject token
 as {{wag-request}} defines:
 
@@ -3502,27 +3510,31 @@ decoded WAG uses `typ=oauth-wag+jwt` and this payload:
   "iat": 1789646580,
   "exp": 1789646880,
   "jti": "wag-1",
-  "client_id": "analysis-api",
+  "client_id": "analysis-agent-client",
   "resource": "https://api.example/tenants/acme-data/",
   "scope": "files.read",
   "cnf": {"jkt":"JKT_K"}
 }
 ~~~
 
-Redemption follows {{redemption-example}}, with a fresh client assertion
-and DPoP proof and the WAG as the `assertion`. The RAS correlates
-(`https://idp.example/`, `agent-42`) to `service-principal-42` and
-applies its own policy for that principal. It issues an access token
-with `sub` `service-principal-42`, no `act`, the same audience, scope,
-and `cnf`, and no refresh token. The API enforces the agent's own
-permissions and the tenant; it applies no actor gate.
+Redemption follows {{redemption-example}}, with the client
+authenticating as `analysis-agent-client` with a fresh client
+assertion, a fresh DPoP proof, and the WAG as the `assertion`. The RAS
+correlates (`https://idp.example/`, `agent-42`) to
+`service-principal-42` and applies its own policy for that principal.
+It issues an access token with `sub` `service-principal-42`,
+`client_id` `analysis-agent-client`, no `act`, the same audience,
+scope, and `cnf`, and no refresh token. The API selects the self-acting
+population from `analysis-agent-client` and the audience before it
+considers `act`, enforces the agent's own permissions and the tenant,
+and applies no actor gate. A token that names `analysis-api` and lacks
+`act` stays in the delegated population, where it is rejected.
 
-Because this access token shares the walkthrough's client registration
-and audience, the RAS and API need the additional bilateral contract of
-{{implementation-resource}} to tell the two populations apart, such as
-authenticated introspection context; the absence of `act` alone does
-not ({{api-applicability}}). A separate client registration or audience
-for self-acting tokens avoids that contract.
+A deployment whose two populations share one client registration and
+audience needs the additional bilateral contract of
+{{implementation-resource}} to tell them apart, such as authenticated
+introspection context; the absence of `act` alone does not
+({{api-applicability}}).
 
 ## Input Variants {#input-variants}
 

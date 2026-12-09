@@ -44,7 +44,7 @@ operating steps and tests.
 |---|---|---|
 | Governing IdP | `https://idp.example/`, Governance Tenant `acme` | Issues the grants. Its issuer is single-tenant, so the grants carry no `tenant`; at a multi-tenant issuer, both grants would also carry `tenant` with the value `acme` (core: Canonical Identity and Tenant Boundaries) |
 | Agent Principal | (`https://idp.example/`, `agent-42`) | The identity that grants carry |
-| Agent's client | `analysis-client` at the IdP; `analysis-api` at `https://ras.example/` | A dedicated client using `private_key_jwt`; DPoP key K |
+| Agent's client | `analysis-client` at the IdP; at `https://ras.example/`, `analysis-api` for delegated grants and `analysis-agent-client` for self-acting grants | A dedicated client using `private_key_jwt`; DPoP key K |
 | User | Alice: `alice-ras` in grants for `https://ras.example/`; `user-108` at the API | Signs in to the client through the IdP |
 | Resource domain | RAS `https://ras.example/`; API `https://api.example/tenants/acme-data/`; Target Tenant `acme-data` | The agent is local principal `service-principal-42` |
 
@@ -307,7 +307,11 @@ At 12:03, the agent runs a data-quality job on its own authority. This
 adds two records at the IdP: the Agent Authorization of `agent-42` for
 `files.read` at the same resource, and a Client Association that
 permits `analysis-client` to use its binding for self-acting issuance.
-The client authenticates with a fresh assertion and repeats it as the
+The client registration association names the client's registration
+for self-acting grants at the RAS, `analysis-agent-client`, and the API
+maps that registration, with the audience, to the self-acting
+population, as it maps `analysis-api` to the delegated one. The client
+authenticates with a fresh assertion and repeats it as the
 subject token ([core, Self-Acting Variant][core-wag]):
 
 <!-- verbatim: draft-mcguinness-oauth-governed-agent-federation.md -->
@@ -359,7 +363,7 @@ The decoded WAG names the agent as subject and has no `act`:
   "iat": 1789646580,
   "exp": 1789646880,
   "jti": "wag-1",
-  "client_id": "analysis-api",
+  "client_id": "analysis-agent-client",
   "resource": "https://api.example/tenants/acme-data/",
   "scope": "files.read",
   "cnf": {"jkt":"JKT_K"}
@@ -367,8 +371,9 @@ The decoded WAG names the agent as subject and has no `act`:
 ```
 
 The client redeems it as in the [first
-transaction](#redeem-the-grant-at-the-ras), with a fresh client
-assertion, a fresh proof of K, and the WAG as the `assertion`. The RAS
+transaction](#redeem-the-grant-at-the-ras), authenticating as
+`analysis-agent-client` with a fresh client assertion, with a fresh
+proof of K, and with the WAG as the `assertion`. The RAS
 correlates `agent-42` to `service-principal-42` and issues an access
 token for that principal, with no `act` and no refresh token (new):
 
@@ -380,18 +385,21 @@ token for that principal, with no `act` and no refresh token (new):
   "iat": 1789646581,
   "exp": 1789647181,
   "jti": "access-2",
-  "client_id": "analysis-api",
+  "client_id": "analysis-agent-client",
   "scope": "files.read",
   "cnf": {"jkt":"JKT_K"}
 }
 ```
 
-The API enforces the agent's own permissions and the tenant, with no
-actor gate. Because this token shares the delegated tokens' client
-registration and audience, the RAS and API need an additional
-bilateral contract to tell the two token populations apart; the absence
-of `act` alone does not. A separate client registration or audience for
-self-acting tokens avoids that contract.
+The API selects the self-acting population from
+`analysis-agent-client` and the audience before it considers `act`,
+then enforces the agent's own permissions and the tenant, with no actor
+gate. A token naming `analysis-api` without `act` stays in the
+delegated population and is rejected. A deployment whose two
+populations share one registration and audience needs an additional
+bilateral contract instead; the playbook's [one-registration
+variation](PLAYBOOK.md#one-registration-for-both-acting-relationships)
+shows one.
 
 That completes the two basic access flows, one for each peer grant; an
 implementation supports one or both. The variations below are optional,
@@ -1311,8 +1319,8 @@ WAG `wag-2`, which names no client (new):
 ```
 
 The same client's WAGs for `https://api.example/tenants/acme-data/`
-still name `analysis-api`. The client redeems `wag-2` with a fresh proof
-of K and no client credentials (new):
+still name `analysis-agent-client`. The client redeems `wag-2` with a
+fresh proof of K and no client credentials (new):
 
 <!-- new: draft-mcguinness-oauth-governed-agent-federation.md#registration-free -->
 ```http
@@ -1385,18 +1393,18 @@ Content-Type: application/json
 ```
 
 Only now does the API know the token's audience. It finds `aud` to be
-the audience configured for registration-free tokens, so it applies
-that population: the response carries no `client_id`, as it must
-there. The API then checks the proof against `cnf.jkt`, maps the
-audience to `acme-data`, and enforces `service-principal-42`'s own
-permissions. A JWT access token for this audience, or an introspection response there
+the audience configured for registration-free tokens, so it applies that
+population: the response carries no `client_id`, as it must there. The
+API then checks the proof against `cnf.jkt`, maps the audience to
+`acme-data`, and enforces `service-principal-42`'s own permissions. A
+JWT access token for this audience, or an introspection response there
 that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Profile
 Applicability][core-api-applicability]). Presented again after this
 redemption, `wag-2` fails with `invalid_grant`, since the RAS accepts it
 only once; a request the RAS rejects before accepting it, such as one
 without a proof, leaves it redeemable. Presented with
-`analysis-api`'s client credentials, it also fails with `invalid_grant`,
-since it names no client ([core, Redemption
+`analysis-agent-client`'s client credentials, it also fails with
+`invalid_grant`, since it names no client ([core, Redemption
 Errors][core-redemption-errors]). Once the RAS applies a disablement of
 `agent-42`, introspection of `access-4` answers `"active": false`, and
 re-enabling the agent does not change that.
@@ -1883,7 +1891,8 @@ first transaction.
 These steps have no message in any draft, and these examples do not
 invent one:
 
-* the RAS's registration of `analysis-api`, and the IdP's
+* the RAS's registrations of `analysis-api` and
+  `analysis-agent-client`, and the IdP's
   configuration of Delegation Authorizations, Agent Authorizations,
   self-acting Client Associations, oversight modes, and Continuation
   Associations;

@@ -439,7 +439,9 @@ leaves the agent's own access unchanged, and withdrawing the Agent
 Authorization leaves Alice's delegation in place. Where both flows
 reach one API, the API tells their tokens apart from trusted
 configuration, such as a separate client registration or audience, or
-from authenticated issuance context. It never relies on the absence of
+from authenticated issuance context. The core's self-acting variant
+gives the client's self-acting grants their own registration,
+`analysis-agent-client`. It never relies on the absence of
 `act`, which would let a malformed delegated token pass as self-acting.
 The core's [self-acting variant][core-wag-example] shows the messages,
 and the playbook's
