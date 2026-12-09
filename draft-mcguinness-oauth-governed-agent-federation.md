@@ -1810,9 +1810,19 @@ identifier, carried as (`act.iss`, `act.sub`) in an ID-JAG and as
 * Resolve that qualified identity independently of any user identity;
   a bare subject, display name, or OAuth client identifier MUST NOT
   replace it.
-* Deny authorization that depends on a missing agent record, whether
-  that record is provisioned in advance or created just in time under
-  {{jit-correlation}}.
+* Before accepting an ID-JAG or a WAG, correlate that identity to
+  exactly one eligible local principal in the authorized Target Tenant,
+  through a local agent record provisioned in advance or created just in
+  time under {{jit-correlation}}, and reject the grant with
+  `invalid_grant` if the correlation is missing, ambiguous, or
+  ineligible ({{redemption-errors}}).
+
+Correlation needs neither SCIM nor an account created in advance for
+each agent: a record can be provisioned by any means or created just in
+time, and a provisioned record's local principal can be an existing
+service principal ({{sp-contract}}). An actor-gate rule that admits
+every agent an issuer asserts ({{canonical-identity}}) authorizes
+correlated agents; it does not replace correlation.
 
 A changed Identity Binding or local agent link MUST NOT transfer an
 existing delegation to a different agent.
@@ -1824,8 +1834,8 @@ enforces {{applied-changes}}.
 
 ### Optional Just-in-Time Correlation {#jit-correlation}
 
-Where the RAS requires a local agent record and none exists for the
-qualified pair in the authorized Target Tenant, resource policy MAY
+Where no local agent record exists for the qualified pair in the
+authorized Target Tenant, resource policy MAY
 permit the RAS to create one from a validated grant. The policy is
 disabled by default and enabled per governing issuer, or per issuer and
 `tenant` at a multi-tenant issuer ({{canonical-identity}}), and Target
@@ -2213,8 +2223,8 @@ RAS uses these errors:
 | Invalid ID-JAG | `invalid_grant` |
 | Grant whose (`iss`, `jti`) the RAS already accepted | `invalid_grant` |
 | Grant without `cnf`, redeemed without the proof that its resource's access-token protection requires ({{access-token-protection}}) | `invalid_grant` |
-| ID-JAG whose `act` agent has no authorized correlation at the RAS, or is subject to an applied disablement, correlation removal, or local restriction ({{applied-changes}}) | `invalid_grant` |
-| WAG whose `sub` has no authorized correlation at the RAS, or is subject to an applied disablement, correlation removal, or local restriction | `invalid_grant` |
+| ID-JAG whose `act` agent has no authorized correlation at the RAS, or more than one, or is subject to an applied disablement, correlation removal, or local restriction ({{applied-changes}}) | `invalid_grant` |
+| WAG whose `sub` has no authorized correlation at the RAS, or more than one, or is subject to an applied disablement, correlation removal, or local restriction | `invalid_grant` |
 | Invalid WAG, including one without `typ` `oauth-wag+jwt` or one that contains `act` | `invalid_grant` |
 | Request without client authentication for which the RAS establishes no registration-free route ({{registration-free}}) | `invalid_client` |
 | Registration-free WAG without `cnf`, or presented with valid client credentials ({{registration-free}}) | `invalid_grant` |
