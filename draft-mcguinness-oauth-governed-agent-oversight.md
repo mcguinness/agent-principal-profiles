@@ -390,8 +390,12 @@ grant with `jwt-dpop` ("Grant Protection" in {{FEDERATION}}).
 When policy requires human in the loop and the request does not include
 `deferred` or does not present a DPoP proof, the IdP MUST NOT return a
 deferred response ({{Section 5.3 of DTR}}) and MUST NOT issue the
-grant. It rejects the
-request ({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
+grant. A request that fails a check that {{FEDERATION}} requires, or
+that {{CONTINUATION}} requires for a continuation, is rejected as that
+document specifies: under bound governed agent access, for example, a
+request without a DPoP proof fails with `invalid_request` ("Grant
+Protection" in {{FEDERATION}}). Otherwise, the IdP rejects the request
+({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
 delegated root issuance, and with `invalid_target` for self-acting root
 issuance and for any continuation. These are the errors {{FEDERATION}}
 assigns when approval requires a condition the selected composition
@@ -1274,6 +1278,7 @@ Each case changes the walkthrough as stated; all other checks succeed.
 |---|---|---|
 | The request omits `completion_mode=deferred` | IdP | HTTP 400, `actor_unauthorized`; no grant and no deferred response |
 | The request includes `completion_mode=deferred` but no DPoP proof, under governed agent access | IdP | HTTP 400, `actor_unauthorized`; no grant and no deferred response |
+| The request includes `completion_mode=deferred` but no DPoP proof, under bound governed agent access | IdP | HTTP 400, `invalid_request` ("Grant Protection" in {{FEDERATION}}); no grant and no deferred response |
 | The poll proves a key other than K | IdP | HTTP 400, `invalid_dpop_proof` |
 | `agent-42` is disabled while the request is pending, and Alice then approves | IdP | HTTP 400, `access_denied` at the next poll; no grant |
 | The request asks for `files.read files.write`, and Alice approves only `files.read` | IdP | A grant with `scope` `files.read` |

@@ -699,9 +699,12 @@ applies.
   Continuation][ov-redemption-refresh]; cases D01 to D34, at the RAS
   only):
   * When policy requires approval, a request without the opt-in, or
-    without a DPoP proof, gets the IdP's ordinary refusal: `actor_unauthorized` for a delegated
-    root grant, and `invalid_target` for a self-acting one or any
-    continuation, which uses ICA's codes. A redemption without
+    without a DPoP proof, that passes every other check gets the IdP's
+    ordinary refusal: `actor_unauthorized` for a delegated root grant,
+    and `invalid_target` for a self-acting one or any continuation,
+    which uses ICA's codes. Under bound governed agent access, a request
+    without a proof fails Grant Protection first, with `invalid_request`.
+    A redemption without
     the opt-in, or one the RAS cannot defer, gets the RAS's ordinary
     refusal: `access_denied` for an ID-JAG, `invalid_target` for a WAG.
     Without such a policy, a request without the opt-in can succeed at
