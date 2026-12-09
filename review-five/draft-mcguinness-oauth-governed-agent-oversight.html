@@ -2107,11 +2107,13 @@ deferred issuance (<a href="#opt-in" class="auto internal xref">Section 4.1</a>)
 that proof is the grant proof.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.1-2">The RAS <span class="bcp14">MUST NOT</span> return a deferred response to a redemption request
 that does not include <code>deferred</code> or does not present a DPoP proof. It
-<span class="bcp14">MUST NOT</span> defer a redemption for a resource whose configuration selects
-mutual-TLS access tokens ("Access-Token Protection" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires the token issued
-after a request with a DPoP proof to be bound to that proof's key, and
-that configuration applies mutual TLS regardless of any DPoP proof.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+<span class="bcp14">MUST NOT</span> defer a redemption for a resource whose configuration cannot
+yield a DPoP-bound access token: one that selects mutual-TLS access
+tokens, or permits only bearer tokens ("Access-Token Protection" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires the token issued
+after a request with a DPoP proof to be bound to that proof's key;
+mutual TLS applies regardless of any DPoP proof, and a bearer-only
+configuration issues a bearer token whatever proof is presented.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.1-3">When RAS policy requires approval and the RAS does not defer, it <span class="bcp14">MUST NOT</span> issue a token. It rejects the redemption with the error it returns
 when its own policy refuses a redemption ("Redemption Errors" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <code>access_denied</code> for an ID-JAG and
@@ -3191,7 +3193,7 @@ as eligible for continuation.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p
               <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>access_denied</code>; no token and no deferred response</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">The resource is configured for mutual-TLS access tokens</td>
+              <td class="text-left" rowspan="1" colspan="1">The resource is configured for mutual-TLS access tokens, or permits only bearer tokens</td>
               <td class="text-left" rowspan="1" colspan="1">RAS</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>access_denied</code>; no deferral</td>
             </tr>
@@ -3342,7 +3344,7 @@ as eligible for continuation.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p
             <td class="text-left" rowspan="1" colspan="1">
               <span>[<a href="#DTR" class="cite xref">DTR</a>]</span>
 </td>
-            <td class="text-left" rowspan="1" colspan="1">Profiled for governed token exchange and governed grant redemption. Narrowed: DPoP on every deferred request; all governed checks before deferring and again at resolution; the token keeps the request's agent, user, client, and key. At the RAS: a deferred grant is accepted once, the absolute authorization expiration starts on acceptance, and no deferral where mutual-TLS access tokens are configured. Meets the profile obligations of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-4.2" class="relref">Section 4.2</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>: an approval of narrower authority is the narrowing-only update, and recovery re-delivers the deferral code without advancing the request</td>
+            <td class="text-left" rowspan="1" colspan="1">Profiled for governed token exchange and governed grant redemption. Narrowed: DPoP on every deferred request; all governed checks before deferring and again at resolution; the token keeps the request's agent, user, client, and key. At the RAS: a deferred grant is accepted once, the absolute authorization expiration starts on acceptance, and no deferral where mutual-TLS or bearer-only access tokens are configured. Meets the profile obligations of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-4.2" class="relref">Section 4.2</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>: an approval of narrower authority is the narrowing-only update, and recovery re-delivers the deferral code without advancing the request</td>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">

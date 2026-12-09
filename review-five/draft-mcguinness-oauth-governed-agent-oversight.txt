@@ -764,11 +764,13 @@ Table of Contents
 
    The RAS MUST NOT return a deferred response to a redemption request
    that does not include deferred or does not present a DPoP proof.  It
-   MUST NOT defer a redemption for a resource whose configuration
-   selects mutual-TLS access tokens ("Access-Token Protection" in
-   [FEDERATION]): Section 11.1 of [DTR] requires the token issued after
-   a request with a DPoP proof to be bound to that proof's key, and that
-   configuration applies mutual TLS regardless of any DPoP proof.
+   MUST NOT defer a redemption for a resource whose configuration cannot
+   yield a DPoP-bound access token: one that selects mutual-TLS access
+   tokens, or permits only bearer tokens ("Access-Token Protection" in
+   [FEDERATION]).  Section 11.1 of [DTR] requires the token issued after
+   a request with a DPoP proof to be bound to that proof's key; mutual
+   TLS applies regardless of any DPoP proof, and a bearer-only
+   configuration issues a bearer token whatever proof is presented.
 
    When RAS policy requires approval and the RAS does not defer, it MUST
    NOT issue a token.  It rejects the redemption with the error it
@@ -1674,8 +1676,8 @@ A.5.  Deferred Redemption
    |                                  |         | deferred response    |
    +----------------------------------+---------+----------------------+
    | The resource is configured for   | RAS     | HTTP 400,            |
-   | mutual-TLS access tokens         |         | access_denied; no    |
-   |                                  |         | deferral             |
+   | mutual-TLS access tokens, or     |         | access_denied; no    |
+   | permits only bearer tokens       |         | deferral             |
    +----------------------------------+---------+----------------------+
    | A poll proves another key        | RAS     | HTTP 400,            |
    |                                  |         | invalid_dpop_proof   |
@@ -1808,12 +1810,12 @@ Appendix B.  Relationship to Other Specifications
    |                    | a deferred grant is accepted once, the      |
    |                    | absolute authorization expiration starts on |
    |                    | acceptance, and no deferral where mutual-   |
-   |                    | TLS access tokens are configured.  Meets    |
-   |                    | the profile obligations of Section 4.2 of   |
-   |                    | [DTR]: an approval of narrower authority is |
-   |                    | the narrowing-only update, and recovery re- |
-   |                    | delivers the deferral code without          |
-   |                    | advancing the request                       |
+   |                    | TLS or bearer-only access tokens are        |
+   |                    | configured.  Meets the profile obligations  |
+   |                    | of Section 4.2 of [DTR]: an approval of     |
+   |                    | narrower authority is the narrowing-only    |
+   |                    | update, and recovery re-delivers the        |
+   |                    | deferral code without advancing the request |
    +--------------------+---------------------------------------------+
    | [AROP]             | Token issuance completion profiled at the   |
    |                    | RAS (Section 5): the approval expiry bounds |
