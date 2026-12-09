@@ -919,11 +919,13 @@ evaluation returns becomes the enforcement deadline for every later
 token and for the refresh authorization. An access token issued on
 refresh expires no later than the approval expiry, any enforcement
 deadline, and the absolute authorization expiration. When the RAS
-rejects a refresh after authenticating the client and its proof, under
-this paragraph or under "Optional RAS Refresh Tokens" in
+rejects a refresh for an established failure of authorization state,
+under this paragraph or under "Optional RAS Refresh Tokens" in
 {{FEDERATION}}, it MUST end the refresh authorization, so that a later
 change in policy or approval does not revive it. A request that fails
-client authentication or proof does not end it. Access after an ended
+client authentication or proof, one whose `resource` does not match
+the retained resource (`invalid_target`), and one that a required check
+could not complete (HTTP 503) do not end it. Access after an ended
 refresh authorization needs a new grant, since this one is consumed.
 
 The RAS MUST NOT record an authorization from a deferred redemption as

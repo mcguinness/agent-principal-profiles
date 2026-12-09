@@ -241,6 +241,8 @@ CHECKS = {
                        "access token without cnf, even after a valid DPoP proof",
     "ras.defer_needs_dpop_token": "a redemption is not deferred for a resource that cannot "
                                   "yield a DPoP-bound access token (bearer only)",
+    "ras.refresh_unfinished_503": "a refresh whose lookups cannot complete gets HTTP 503 without "
+                                  "an error and keeps the refresh authorization",
     "ras.resolution_protection": "a pending redemption whose resource can no longer yield a "
                                  "DPoP-bound access token is denied at the poll",
     "ras.refresh_protection": "a refresh issues its access token under the resource's current "
@@ -2464,6 +2466,14 @@ class RAS(Server):
             failure = "minimum profile no longer met"
         elif now >= auth["abs_exp"] and self.on("ras.absolute_expiration"):
             failure = "absolute authorization expiration"
+        elif self.resolution_unavailable:
+            # A required check that cannot complete is not a failure: HTTP
+            # 503, and the refresh authorization stays usable (core: Optional
+            # RAS Refresh Tokens; oversight: Refresh and Continuation).
+            if self.on("ras.refresh_unfinished_503"):
+                raise OAuthError(None, 503, headers=[("Retry-After", str(RETRY_AFTER))])
+            # Non-conforming: the outage read as a denial, which ends it.
+            failure = "resolution unavailable"
         else:
             failure, auth["enforcement"] = self.reevaluate(auth, auth["approval"],
                                                            auth["enforcement"], now)

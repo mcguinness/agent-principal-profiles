@@ -217,6 +217,7 @@ single-tenant issuer omits.
 | D31 | RAS | With approval required and the resource configured to permit only bearer tokens, a redemption that opts in with `completion_mode=deferred` and a DPoP proof fails with `access_denied` and carries no deferral code: the token after a deferred redemption must be DPoP-bound | oversight: Redemption Opt-In; core: Access-Token Protection (configurations); Redemption Errors | Require approval; set the resource's protection at the RAS |
 | D32 | RAS | With approval required, a redemption deferred while the resource requires DPoP; the resource is then configured to permit only bearer tokens, and the approval at the next poll gets `access_denied` and no token | oversight: Redemption Resolution; Redemption Opt-In; core: Access-Token Protection (configurations) | Require approval; set the resource's protection at the RAS; read and approve tasks |
 | D33 | RAS | After an approved deferred redemption with a refresh token, the resource is configured to permit only bearer tokens: a refresh without a proof fails with `invalid_grant` or `invalid_dpop_proof` and leaves the refresh token usable; with the proof it gets `token_type` Bearer and an access token without `cnf`, which the API serves with the `Bearer` scheme | core: Optional RAS Refresh Tokens (Client and proof; Output); Access-Token Protection (configurations); oversight: Refresh and Continuation | As D13; set the resource's protection at the RAS; permit bearer tokens at the API |
+| D34 | RAS | After an approved deferred redemption with a refresh token, a refresh naming another `resource` fails with `invalid_target`, and one while resolution cannot complete gets HTTP 503; a later refresh still succeeds: neither ends the refresh authorization | oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; a required check that cannot complete) | As D13; make resolution unavailable at the RAS |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; negative-test row for a policy service; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; negative-test row for the platform JWT variant's policy | Turn on the policy service; set its policy; mint an access token |
@@ -364,8 +365,10 @@ The D cases fail without their check in these ways:
 * it returns or keeps a deferral where an error is required: D03, D06
   (a new deferral after the denial), D08, D18, D19, D23 and D31 (a
   deferral for a bearer-only resource);
-* it returns another error: D07 (`access_denied`), and D27 and D28
-  (`access_denied` where an outage must leave the poll pending);
+* it returns another error: D07 (`access_denied`), D27 and D28
+  (`access_denied` where an outage must leave the poll pending), and D34
+  (`invalid_grant` for a refresh during an outage, which also ends the
+  refresh authorization);
 * it exceeds a bound: D04 and D17 (`expires_in`), D12 (`scope`), D13
   and D15 (the token's `exp`);
 * it opens one access request for two redemptions (D10), or two

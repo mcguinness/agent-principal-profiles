@@ -2548,6 +2548,12 @@ multiple values or a different resource with `invalid_target`.
    from an unbound grant fails with `invalid_grant`, whatever proof it
    carries, and the client needs a new grant.
 
+A required check that cannot complete, such as a lookup of the user or
+the agent, is not a failure: the RAS MUST NOT reject the refresh on that
+basis, and answers HTTP 503 (Service Unavailable) without an error, as
+for a redemption ({{redemption-precedence}}), unless it has established
+another failure, which it reports.
+
 The RAS can report the absolute authorization expiration and the
 inactivity limit to the client with the token response parameters of
 {{REFRESH-EXPIRATION}}. A new ID-JAG does not extend an existing refresh

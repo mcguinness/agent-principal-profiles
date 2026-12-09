@@ -412,9 +412,11 @@ class Client:
         return self.ras_token({"grant_type": DEFERRED_GRANT, "deferral_code": deferral_code},
                               dpop_key)
 
-    def refresh(self, refresh_token, dpop_key="k"):
-        return self.ras_token({"grant_type": "refresh_token", "refresh_token": refresh_token},
-                              dpop_key)
+    def refresh(self, refresh_token, dpop_key="k", resource=None):
+        form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+        if resource is not None:
+            form["resource"] = resource
+        return self.ras_token(form, dpop_key)
 
     def call(self, method, path, token=None, dpop_key="k", proof_method=None):
         """A request at the API with any method and no body; with a token, a proof
@@ -3407,6 +3409,29 @@ def d33(ctx):
     check(unbound_jwt(refreshed["access_token"]), "the refreshed bearer token carries cnf")
     resp = ctx.client.get_bearer(ctx.cfg.read_path, refreshed["access_token"])
     check(resp.status == 200, f"read with the Bearer scheme failed: {resp}")
+
+
+@case("D34", "RAS", "Keeps the refresh authorization usable after a refresh naming another "
+      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete",
+      "oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; "
+      "a required check that cannot complete)",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.resolution_unavailable", "tasks", "approve"),
+      defeats=("ras.refresh_unfinished_503",))
+def d34(ctx):
+    # Only an established failure of authorization state ends the refresh
+    # authorization: a wrong resource and an unfinished check do not.
+    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    refresh_token = body["refresh_token"]
+    expect_error(ctx.client.refresh(refresh_token, resource="https://api.example/elsewhere/"),
+                 400, "invalid_target")
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    resp = ctx.client.refresh(refresh_token)
+    check(resp.status == 503, f"expected HTTP 503 while resolution cannot complete, got {resp}")
+    check("access_token" not in (resp.json() or {}), "the 503 carried a token")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
+    resp = ctx.client.refresh(refresh_token)
+    check(resp.status == 200, f"the refresh authorization ended: {resp}")
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
