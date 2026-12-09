@@ -3432,11 +3432,14 @@ def d34(ctx):
                  400, "invalid_target")
     ctx.adapter.set("ras", "resolution_unavailable", True)
     resp = ctx.client.refresh(refresh_token)
+    body = resp.json() or {}
     check(resp.status == 503, f"expected HTTP 503 while resolution cannot complete, got {resp}")
-    check("access_token" not in (resp.json() or {}), "the 503 carried a token")
+    check("error" not in body, f"the 503 response carried error {body.get('error')!r}")
+    check("access_token" not in body, "the 503 carried a token")
+    if not resp.headers.get("Retry-After"):
+        ctx.notes.append("no Retry-After header field (core: Redemption Error Precedence SHOULD)")
     ctx.adapter.set("ras", "resolution_unavailable", False)
-    resp = ctx.client.refresh(refresh_token)
-    check(resp.status == 200, f"the refresh authorization ended: {resp}")
+    expect_token_response(ctx.client.refresh(refresh_token))
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
