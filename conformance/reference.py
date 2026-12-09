@@ -241,6 +241,10 @@ CHECKS = {
                        "access token without cnf, even after a valid DPoP proof",
     "ras.defer_needs_dpop_token": "a redemption is not deferred for a resource that cannot "
                                   "yield a DPoP-bound access token (bearer only)",
+    "ras.resolution_protection": "a pending redemption whose resource can no longer yield a "
+                                 "DPoP-bound access token is denied at the poll",
+    "ras.refresh_protection": "a refresh issues its access token under the resource's current "
+                              "access-token protection",
     "ras.proof_replay": "a DPoP proof jti is not reused at the RAS",
     "ras.nonce_match": "a DPoP proof carries the nonce the RAS provided",
     "ras.approval_gate": "a redemption RAS policy requires approval for issues nothing without one",
@@ -2341,6 +2345,13 @@ class RAS(Server):
             pending["state"] = "denied"
             raise OAuthError("access_denied", description="resolution unavailable")
         failure, enforcement = self.reevaluate(pending, approval, None, now)
+        # The token after a deferred redemption is DPoP-bound to the proof's
+        # key (DTR Section 11.1); a resource reconfigured since admission to
+        # permit only bearer tokens can no longer take one, so the redemption
+        # is denied (oversight: Redemption Resolution).
+        if not failure and self.resources[pending["resource"]]["protection"] == "bearer" and \
+                self.on("ras.resolution_protection"):
+            failure = "the resource no longer yields a DPoP-bound access token"
         scope = pending["scope"].split()
         if result.get("scope") and self.on("ras.approval_narrowing"):
             # An approval narrows the request and never widens it.
@@ -2406,8 +2417,9 @@ class RAS(Server):
                 return "user resolution changed", enforcement
         return None, enforcement
 
-    def authorized_token(self, auth, now):
-        """An access token for an approved authorization, within every deadline."""
+    def authorized_token(self, auth, now, bind=True):
+        """An access token for an approved authorization, within every deadline;
+        DPoP-bound to the authorization's key unless bind is false."""
         exp = now + ACCESS_TOKEN_LIFETIME
         if self.on("ras.approval_deadline"):
             exp = min(exp, auth["approval"]["approved_until"])
@@ -2419,7 +2431,9 @@ class RAS(Server):
         claims = {"iss": self.issuer, "sub": auth["user"], "aud": auth["resource"],
                   "iat": int(now), "exp": exp, "jti": uuid.uuid4().hex,
                   "client_id": auth["client_id"], "scope": auth["scope"],
-                  "act": copy.deepcopy(auth["act"]), "cnf": {"jkt": auth["jkt"]}}
+                  "act": copy.deepcopy(auth["act"])}
+        if bind:
+            claims["cnf"] = {"jkt": auth["jkt"]}
         status = self.token_status(auth["resource"], auth["agent"], exp)
         if status:
             claims["status"] = status
@@ -2455,9 +2469,16 @@ class RAS(Server):
             if self.on("ras.refresh_ends"):
                 self.refresh_tokens.pop(_one(form, "refresh_token"), None)
             raise OAuthError("invalid_grant", description=failure)
-        token, exp = self.authorized_token(auth, now)
-        return {"access_token": token, "token_type": "DPoP", "expires_in": exp - int(now),
-                "scope": auth["scope"]}
+        # The refresh token keeps the grant's DPoP binding (checked above), and
+        # the access token follows the resource's current access-token
+        # protection (core: Optional RAS Refresh Tokens, Output). With
+        # ras.refresh_protection off it is always DPoP-bound (non-conforming
+        # once the resource permits only bearer tokens).
+        bind = self.binds(self.resources[auth["resource"]], jkt) \
+            if self.on("ras.refresh_protection") else True
+        token, exp = self.authorized_token(auth, now, bind)
+        return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
+                "expires_in": exp - int(now), "scope": auth["scope"]}
 
     def issuer_tenant(self, claims):
         """The grant's tenant at an issuer the RAS knows to be multi-tenant, or wherever

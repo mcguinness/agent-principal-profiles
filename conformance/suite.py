@@ -3359,6 +3359,48 @@ def d31(ctx):
     check("deferral_code" not in resp.json(), "the refusal carried a deferral code")
 
 
+@case("D32", "RAS", "Denies at the poll a pending redemption whose resource was reconfigured to "
+      "permit only bearer tokens before the approval",
+      "oversight: Redemption Resolution; Redemption Opt-In; core: Access-Token Protection "
+      "(configurations)",
+      needs=("set:ras.approval_required", "set:ras.resource_protection", "tasks", "approve"),
+      defeats=("ras.resolution_protection",))
+def d32(ctx):
+    # Admitted while the resource required DPoP; at resolution it can no
+    # longer take the DPoP-bound token a deferred redemption must yield.
+    require_approval(ctx)
+    code = defer(ctx, ctx.grant())["deferral_code"]
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    expect_error(ctx.client.poll(code), 400, "access_denied")
+
+
+@case("D33", "RAS", "Issues a bearer access token on refresh once the resource permits only bearer "
+      "tokens, and still requires a proof of the refresh token's key",
+      "core: Optional RAS Refresh Tokens (Client and proof; Output); Access-Token Protection "
+      "(configurations); oversight: Refresh and Continuation",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.resource_protection", "set:api.bearer_permitted", "tasks", "approve"),
+      defeats=("ras.refresh_protection",))
+def d33(ctx):
+    # The refresh token keeps the grant's DPoP binding, and the access token
+    # follows the resource's current protection. A refresh rejected for its
+    # missing proof does not end the refresh authorization.
+    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    ctx.adapter.set("api", "bearer_permitted", True)
+    expect_error(ctx.client.refresh(body["refresh_token"], dpop_key=None), 400,
+                 ("invalid_grant", "invalid_dpop_proof"))
+    resp = ctx.client.refresh(body["refresh_token"])
+    check(resp.status == 200, f"refresh with the proof failed: {resp}")
+    refreshed = resp.json()
+    check(str(refreshed.get("token_type", "")).lower() == "bearer",
+          f"token_type {refreshed.get('token_type')!r}, expected Bearer")
+    check(unbound_jwt(refreshed["access_token"]), "the refreshed bearer token carries cnf")
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, refreshed["access_token"])
+    check(resp.status == 200, f"read with the Bearer scheme failed: {resp}")
+
+
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
       "oversight: Deferring a Redemption; Redemption Resolution",
       needs=("set:ras.approval_required", "tasks", "approve"),

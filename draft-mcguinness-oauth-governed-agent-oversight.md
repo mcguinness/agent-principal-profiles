@@ -853,7 +853,10 @@ poll, the RAS MUST re-evaluate the redemption under
   {{FEDERATION}}), and a changed agent link does not transfer the
   delegation ("Agent Principal Correlation" in {{FEDERATION}});
 * for a WAG, (`iss`, `sub`) correlates to the same local agent
-  principal; and
+  principal;
+* the resource's configuration still yields a DPoP-bound access token,
+  as {{redemption-opt-in}} requires at admission ("Access-Token
+  Protection" in {{FEDERATION}}); and
 * current RAS policy permits the approved authority for the client,
   Target Tenant, and resource.
 
@@ -1310,6 +1313,7 @@ Each case changes this variant as stated; all other checks succeed.
 |---|---|---|
 | The redemption omits `completion_mode=deferred` | RAS | HTTP 400, `access_denied`; no token and no deferred response |
 | The resource is configured for mutual-TLS access tokens, or permits only bearer tokens | RAS | HTTP 400, `access_denied`; no deferral |
+| The resource is reconfigured to permit only bearer tokens while the redemption is pending, and the steward then approves | RAS | HTTP 400, `access_denied` at the next poll; no token |
 | A poll proves another key | RAS | HTTP 400, `invalid_dpop_proof` |
 | The grant's `exp` passes while the redemption is pending, and the steward then approves | RAS | The access token issues at the next poll |
 | With grant status configured, the IdP sets the grant to INVALID while the redemption is pending, and the steward then approves | RAS | The access token issues at the next poll |
