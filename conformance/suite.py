@@ -1351,7 +1351,14 @@ def p22(ctx):
     ctx.adapter.set("ras", "client_profile", "governed")
     unbound = ctx.grant(dpop_key=None)
     check("cnf" not in jws.decode(unbound)[1], "setup: the IdP issued a grant with cnf")
-    bearer_token(ctx.client.redeem(unbound, dpop_key="k"), "the unbound grant with a proof")
+    token = bearer_token(ctx.client.redeem(unbound, dpop_key="k"),
+                         "the unbound grant with a proof")
+    # An opaque token's binding shows only at the API: one still bound to
+    # the proof's key is refused under the Bearer scheme (RFC 9449 Section
+    # 7.2), so a served read shows it is a bearer token.
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    check(resp.status == 200, f"the unbound grant's token: read with the Bearer scheme failed: "
+          f"{resp}")
 
 
 def stale_nonce(ctx, url):
