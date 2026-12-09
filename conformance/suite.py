@@ -535,9 +535,11 @@ class Adapter:
                                           single-tenant issuer of agents,
                                           whose grants mint_wag signs when
                                           claims name it as iss),
-                                          resource_protection ("dpop", or
+                                          resource_protection ("dpop";
                                           "dpop_or_bearer" for a resource
-                                          that permits bearer tokens),
+                                          that permits bearer tokens; or
+                                          "bearer" for one that permits
+                                          only bearer tokens),
                                           client_profile ("bound" or "governed"
                                           for ras_client_id, or [registration,
                                           profile] for another),
@@ -1313,6 +1315,50 @@ def p7(ctx):
     if jose_header(token):
         check(jkt(access_token_jwt(token)[1]) == jws.thumbprint(jws.public_jwk(ctx.client.k)),
               "the access token is not bound to the redemption proof key")
+
+
+@case("P22", "RAS", "Issues a bearer token, without cnf, at a resource that permits only bearer "
+      "tokens: to a bound grant redeemed with its proof, which it still requires, and to an "
+      "unbound grant redeemed with a proof; the API serves it with the Bearer scheme",
+      "core: Access-Token Protection (configurations); Grant Protection; JWT DPoP Grant "
+      "Section 6",
+      needs=("set:ras.resource_protection", "set:idp.client_profile", "set:ras.client_profile",
+             "set:api.bearer_permitted"),
+      defeats=("ras.bearer_only",))
+def p22(ctx):
+    # A proof never selects a protection the configuration does not permit,
+    # and the grant's cnf is not copied into a token whose binding nothing
+    # enforces. The bound grant's proof is still required: Grant Protection
+    # comes before access-token protection.
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    ctx.adapter.set("api", "bearer_permitted", True)
+
+    def bearer_token(resp, what):
+        check(resp.status == 200, f"{what}: redemption failed: {resp}")
+        body = resp.json()
+        check(str(body.get("token_type", "")).lower() == "bearer",
+              f"{what}: token_type {body.get('token_type')!r}, expected Bearer")
+        check(unbound_jwt(body["access_token"]), f"{what}: the bearer token carries cnf")
+        return body["access_token"]
+
+    bound = ctx.grant()
+    expect_error(ctx.client.redeem(bound, dpop_key=None), 400,
+                 ("invalid_grant", "invalid_dpop_proof"))
+    token = bearer_token(ctx.client.redeem(bound), "the bound grant with its proof")
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    check(resp.status == 200, f"read with the Bearer scheme failed: {resp}")
+    ctx.adapter.set("idp", "client_profile", "governed")
+    ctx.adapter.set("ras", "client_profile", "governed")
+    unbound = ctx.grant(dpop_key=None)
+    check("cnf" not in jws.decode(unbound)[1], "setup: the IdP issued a grant with cnf")
+    token = bearer_token(ctx.client.redeem(unbound, dpop_key="k"),
+                         "the unbound grant with a proof")
+    # An opaque token's binding shows only at the API: one still bound to
+    # the proof's key is refused under the Bearer scheme (RFC 9449 Section
+    # 7.2), so a served read shows it is a bearer token.
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    check(resp.status == 200, f"the unbound grant's token: read with the Bearer scheme failed: "
+          f"{resp}")
 
 
 def stale_nonce(ctx, url):
@@ -3301,6 +3347,65 @@ def d01(ctx):
     resp = ctx.client.redeem(ctx.grant())
     expect_error(resp, 400, "access_denied")
     check("deferral_code" not in resp.json(), "the refusal carried a deferral code")
+
+
+@case("D31", "RAS", "Refuses with access_denied, not a deferral, a redemption that opts in with a "
+      "DPoP proof for a resource that permits only bearer tokens",
+      "oversight: Redemption Opt-In; core: Access-Token Protection (configurations); "
+      "Redemption Errors",
+      needs=("set:ras.approval_required", "set:ras.resource_protection"),
+      defeats=("ras.defer_needs_dpop_token",))
+def d31(ctx):
+    # The token after a deferred redemption must be DPoP-bound to the
+    # proof's key (DTR Section 11.1), which a bearer-only resource cannot
+    # issue; the RAS refuses as its policy refuses an ID-JAG.
+    require_approval(ctx)
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    resp = ctx.client.redeem(ctx.grant(), deferred=True)
+    expect_error(resp, 400, "access_denied")
+    check("deferral_code" not in resp.json(), "the refusal carried a deferral code")
+
+
+@case("D32", "RAS", "Denies at the poll a pending redemption whose resource was reconfigured to "
+      "permit only bearer tokens before the approval",
+      "oversight: Redemption Resolution; Redemption Opt-In; core: Access-Token Protection "
+      "(configurations)",
+      needs=("set:ras.approval_required", "set:ras.resource_protection", "tasks", "approve"),
+      defeats=("ras.resolution_protection",))
+def d32(ctx):
+    # Admitted while the resource required DPoP; at resolution it can no
+    # longer take the DPoP-bound token a deferred redemption must yield.
+    require_approval(ctx)
+    code = defer(ctx, ctx.grant())["deferral_code"]
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    expect_error(ctx.client.poll(code), 400, "access_denied")
+
+
+@case("D33", "RAS", "Issues a bearer access token on refresh once the resource permits only bearer "
+      "tokens, and still requires a proof of the refresh token's key",
+      "core: Optional RAS Refresh Tokens (Client and proof; Output); Access-Token Protection "
+      "(configurations); oversight: Refresh and Continuation",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted",
+             "set:ras.resource_protection", "set:api.bearer_permitted", "tasks", "approve"),
+      defeats=("ras.refresh_protection",))
+def d33(ctx):
+    # The refresh token keeps the grant's DPoP binding, and the access token
+    # follows the resource's current protection. A refresh rejected for its
+    # missing proof does not end the refresh authorization.
+    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    ctx.adapter.set("ras", "resource_protection", "bearer")
+    ctx.adapter.set("api", "bearer_permitted", True)
+    expect_error(ctx.client.refresh(body["refresh_token"], dpop_key=None), 400,
+                 ("invalid_grant", "invalid_dpop_proof"))
+    resp = ctx.client.refresh(body["refresh_token"])
+    check(resp.status == 200, f"refresh with the proof failed: {resp}")
+    refreshed = resp.json()
+    check(str(refreshed.get("token_type", "")).lower() == "bearer",
+          f"token_type {refreshed.get('token_type')!r}, expected Bearer")
+    check(unbound_jwt(refreshed["access_token"]), "the refreshed bearer token carries cnf")
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, refreshed["access_token"])
+    check(resp.status == 200, f"read with the Bearer scheme failed: {resp}")
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
