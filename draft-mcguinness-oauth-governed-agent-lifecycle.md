@@ -405,13 +405,17 @@ that local representation, but attaching it requires explicit local
 authorization. The SCIM Agent is then a management view of that same
 principal, not a second authorization identity.
 
-Federation requires no provisioning protocol. This profile adds a
-requirement: the RAS MUST have the authorized local correlation before
-accepting a grant involving the agent. A missing or ambiguous
-correlation fails under Federation's identity-resolution error rules.
-{{FEDERATION}} lets resource policy establish that correlation just in
-time from a validated grant; {{jit}} states what a conforming Receiver
-adds.
+{{FEDERATION}} requires the RAS to correlate the agent to exactly one
+eligible local principal before accepting any grant involving it, and
+to reject the grant with `invalid_grant` when that correlation is
+missing, ambiguous, or ineligible ("Agent Principal Correlation" in
+{{FEDERATION}}). It requires no provisioning protocol, and lets resource
+policy establish the correlation just in time from a validated grant.
+This profile adds a provisioned source for that correlation: the
+Receiver keys the local agent principal by the pair, keeps at most one
+for it, and applies the Governing IdP's administrative status to it
+({{application}}). {{jit}} states what a conforming Receiver adds to
+just-in-time correlation.
 
 ## Just-in-Time Correlation {#jit}
 
