@@ -86,8 +86,8 @@ class SharedWorkload:
     exactly, to the Agent Principal agent, and holds a Client Association
     for that binding with the shared client and a Delegation Authorization
     from the user to the agent through it. The RAS correlates the agent to
-    a local principal of its own and lets it act for the user, and so does
-    the API's actor gate, which also accepts the shared client's
+    a local principal of its own, the RAS's and the API's actor gates let
+    it act for the user, and the API accepts the shared client's
     registration as the delegated population for `resource`.
     """
     platform_sub: str
