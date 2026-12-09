@@ -823,19 +823,26 @@ class IdP(Server):
         # issuer, and the agent identifier is unique across them (core:
         # Canonical Identity and Tenant Boundaries).
         self.agents = {"agent-42": {"active": True, "governance_tenant": "acme"},
-                       "agent-43": {"active": True, "governance_tenant": "acme"}}
+                       "agent-43": {"active": True, "governance_tenant": "acme"},
+                       "agent-44": {"active": True, "governance_tenant": "acme"}}
         # (Governance Tenant, Target Tenant) pairs that policy authorizes for
         # issuance (core: Issuance Authorization).
         self.tenant_pairs = {("acme", "acme-data")}
-        # b43 binds the platform's workload-43, by exact issuer and sub, to
-        # agent-43, which runs behind the shared client.
+        # b43 and b44 bind the platform's workload-43 and workload-44, by
+        # exact issuer and sub, to agent-43 and agent-44, which run behind
+        # the one shared client. workload-44 is not a prefix of N38's
+        # workload-43-shadow, so the prefix match of an IdP with
+        # idp.exact_binding switched off still finds one binding for it.
         self.bindings = {"b12": {"source": ("analysis-client", "analysis-client"),
                                  "agent": "agent-42", "enabled": True},
                          "b43": {"source": (PLATFORM_ISSUER, "workload-43"),
-                                 "agent": "agent-43", "enabled": True}}
+                                 "agent": "agent-43", "enabled": True},
+                         "b44": {"source": (PLATFORM_ISSUER, "workload-44"),
+                                 "agent": "agent-44", "enabled": True}}
         self.client_associations = {("analysis-client", "b12", "delegated"),
                                     ("analysis-client", "b12", "self-acting"),
-                                    ("platform-client", "b43", "delegated")}
+                                    ("platform-client", "b43", "delegated"),
+                                    ("platform-client", "b44", "delegated")}
         # Agent Authorization: the agent's own access, (agent, resource) ->
         # the scopes it may be issued for itself.
         self.agent_authorizations = {("agent-42", RESOURCE): {"files.read"},
@@ -847,7 +854,8 @@ class IdP(Server):
         self.registration_free = set()
         # A Delegation Authorization's scope set is its scope ceiling.
         self.delegations = {("agent-42", "alice", "analysis-client", RESOURCE): {"files.read"},
-                            ("agent-43", "alice", "platform-client", RESOURCE): {"files.read"}}
+                            ("agent-43", "alice", "platform-client", RESOURCE): {"files.read"},
+                            ("agent-44", "alice", "platform-client", RESOURCE): {"files.read"}}
         # Policy's categorical prohibitions: (agent, resource) -> scopes the
         # agent may never be issued there, whatever a delegation permits.
         self.prohibitions = {}
@@ -1387,15 +1395,20 @@ class RAS(Server):
         self.user_links = {(IDP_ISSUER, "acme", "acme-data", "alice-ras"): "user-108"}
         # agent-43 is a second agent for the same user, used by the deferral
         # cases that need two pending redemptions through one client.
+        # agent-43 and agent-44 also run behind the shared client, whose
+        # grants name platform-api.
         self.agents = {(IDP_ISSUER, "agent-42"): {"local": "service-principal-42", "active": True},
-                       (IDP_ISSUER, "agent-43"): {"local": "service-principal-43", "active": True}}
+                       (IDP_ISSUER, "agent-43"): {"local": "service-principal-43", "active": True},
+                       (IDP_ISSUER, "agent-44"): {"local": "service-principal-44", "active": True}}
         # The clients the RAS knows each agent through: the one it was
         # provisioned with, and each a redemption without deferral has
-        # since issued it a token through.
+        # since issued it a token through. agent-43 has not arrived through
+        # platform-api after a reset.
         # Only a RAS with ras.restriction_follows_agent switched off
         # consults this.
         self.agent_clients = {(IDP_ISSUER, "agent-42"): {"analysis-api"},
-                              (IDP_ISSUER, "agent-43"): {"analysis-api"}}
+                              (IDP_ISSUER, "agent-43"): {"analysis-api"},
+                              (IDP_ISSUER, "agent-44"): {"platform-api"}}
         # Self-acting policy: (issuer, agent) and Target Tenant -> the scopes
         # RAS policy permits the agent's own access (core: Self-Acting
         # Redemption: WAG, step 6). Unlike user_links, the key carries no
@@ -1404,7 +1417,8 @@ class RAS(Server):
         # subject is unique only within its tenant.
         self.self_acting = {((IDP_ISSUER, "agent-42"), "acme-data"): {"files.read"}}
         self.actor_gate = {("user-108", IDP_ISSUER, "agent-42", "acme-data"),
-                           ("user-108", IDP_ISSUER, "agent-43", "acme-data")}
+                           ("user-108", IDP_ISSUER, "agent-43", "acme-data"),
+                           ("user-108", IDP_ISSUER, "agent-44", "acme-data")}
         # An actor-gate rule admitting every agent an issuer asserts, for any
         # user in a Target Tenant: (issuer, tenant). The core lets the gate
         # be "another explicit rule"; off unless test control sets it.
@@ -1466,11 +1480,15 @@ class RAS(Server):
         if op == "set":
             what, value = body["what"], body["value"]
             if what == "agent_active":
-                self.agents[(IDP_ISSUER, "agent-42")]["active"] = value
-                if not value:
-                    self.invalidate_refresh((IDP_ISSUER, "agent-42"))
-                    self.invalidate_access_tokens((IDP_ISSUER, "agent-42"))
-                    self.invalidate_opaque_tokens((IDP_ISSUER, "agent-42"))
+                # value: true or false for agent-42, or [agent, bool] for
+                # another agent of the IdP's issuer.
+                sub, active = value if isinstance(value, list) else ("agent-42", value)
+                pair = (IDP_ISSUER, sub)
+                self.agents[pair]["active"] = active
+                if not active:
+                    self.invalidate_refresh(pair)
+                    self.invalidate_access_tokens(pair)
+                    self.invalidate_opaque_tokens(pair)
             elif what == "agent_local":
                 self.agents[(IDP_ISSUER, "agent-42")]["local"] = value
             elif what == "actor_gate":
@@ -2731,9 +2749,11 @@ class API(Server):
         # test control permits it (core: Access-Token Protection).
         self.bearer_permitted = set()
         # A separate client registration distinguishes the self-acting
-        # population (core: Profile Applicability).
+        # population (core: Profile Applicability). The shared client's
+        # registration, platform-api, is delegated.
         self.populations = {("analysis-api", RESOURCE): "delegated",
                             ("analysis-api", OTHER_RESOURCE): "delegated",
+                            ("platform-api", RESOURCE): "delegated",
                             (SELF_ACTING_CLIENT, RESOURCE): "self-acting"}
         # A dedicated audience identifies the registration-free self-acting
         # population, whose tokens name no client (core: Optional
@@ -2742,7 +2762,8 @@ class API(Server):
         self.permissions = {("user-108", "acme-data"): {"read"},
                             ("user-108", "beta-data"): {"read"}}
         self.actor_gate = {(IDP_ISSUER, "agent-42", "user-108", "acme-data"),
-                           (IDP_ISSUER, "agent-42", "user-108", "beta-data")}
+                           (IDP_ISSUER, "agent-42", "user-108", "beta-data"),
+                           (IDP_ISSUER, "agent-44", "user-108", "acme-data")}
         # Self-acting access: the agent's own permissions, by local principal.
         self.agent_permissions = {("service-principal-42", "acme-data"): {"read"}}
         # The agent a client registration usually acts as. Only an API with

@@ -56,7 +56,7 @@ class Endpoint:
 
 @dataclass
 class SharedClient:
-    """Generic shared-client interoperability (P11, P12, N36 to N39).
+    """Generic shared-client interoperability (P11 to P13, P21, N36 to N39).
 
     The suite plays the platform: it signs platform JWTs with platform_key,
     which the IdP accepts from platform_issuer when idp_client_id presents
@@ -64,6 +64,8 @@ class SharedClient:
     The IdP also holds a Client Association for that binding, a Delegation
     Authorization from the user to the agent through this client, and the
     association of this client with its RAS registration ras_client_id.
+    ras_client_key, that registration's private key, lets the suite redeem
+    the shared client's grants (P21); without it, P21 is not run.
     """
     idp_client_id: str
     idp_client_key: object
@@ -73,6 +75,23 @@ class SharedClient:
     platform_sub: str
     agent: str
     audience: str          # an audience that authorizes presentation to the IdP
+    ras_client_key: object = None
+
+
+@dataclass
+class SharedWorkload:
+    """A second workload behind the shared client (P21).
+
+    The IdP binds platform_sub, from the shared client's platform issuer,
+    exactly, to the Agent Principal agent, and holds a Client Association
+    for that binding with the shared client and a Delegation Authorization
+    from the user to the agent through it. The RAS correlates the agent to
+    a local principal of its own and lets it act for the user, and so does
+    the API's actor gate, which also accepts the shared client's
+    registration as the delegated population for `resource`.
+    """
+    platform_sub: str
+    agent: str
 
 
 @dataclass
@@ -142,9 +161,12 @@ class Config:
     # RAS trust the partner issuer too, for WAGs naming uncorrelated_agent.
     partner_agent_iss: str = "https://partner-idp.example/"
     untrusted_agent_iss: str = "https://untrusted-idp.example/"
-    # A shared client presenting platform JWTs; None leaves P11, P12 and
-    # N36 to N39 not run.
+    # A shared client presenting platform JWTs; None leaves P11 to P13, P21
+    # and N36 to N39 not run.
     shared_client: object = None
+    # A second workload behind that shared client, bound to another agent
+    # (a SharedWorkload); None leaves P21 not run.
+    second_shared_workload: object = None
     # Token status (L cases): where the suite retrieves each Status List
     # Token, by the uri a Referenced Token names, as a relying party
     # configured for it would; and the RAS's permitted clock skew on a
@@ -304,16 +326,19 @@ class Client:
         return self.send(cfg.idp.token_endpoint, build)
 
     def ras_token(self, form, dpop_key="k", as_other_client=False, proof=None,
-                  as_self_acting=False):
+                  as_self_acting=False, as_shared=False):
         """A token request to the RAS with fresh client authentication and DPoP proof.
 
         proof, where given, is sent as the DPoP header instead of a fresh one.
+        as_shared authenticates as the shared client's RAS registration.
         """
         cfg = self.cfg
         client_id = cfg.other_ras_client_id if as_other_client else cfg.ras_client_id
         key = cfg.other_ras_client_key if as_other_client else cfg.ras_client_key
         if as_self_acting:
             client_id, key = cfg.self_acting_client_id, cfg.self_acting_client_key
+        if as_shared:
+            client_id, key = cfg.shared_client.ras_client_id, cfg.shared_client.ras_client_key
 
         def build():
             body = dict(form, client_id=client_id, client_assertion_type=ASSERTION_TYPE,
@@ -330,7 +355,8 @@ class Client:
         return self.send(cfg.ras.token_endpoint, build, retry=not proof)
 
     def redeem(self, grant, dpop_key="k", resource=None, as_other_client=False,
-               deferred=False, proof=None, grant_type=None, as_self_acting=False, scope=None):
+               deferred=False, proof=None, grant_type=None, as_self_acting=False, scope=None,
+               as_shared=False):
         """Redeem a grant: with jwt-dpop if it carries cnf, otherwise with
         jwt-bearer (core: Redemption Request), unless grant_type is given."""
         if grant_type is None:
@@ -345,7 +371,7 @@ class Client:
             form["completion_mode"] = deferred if isinstance(deferred, str) else "deferred"
         if scope is not None:
             form["scope"] = scope
-        return self.ras_token(form, dpop_key, as_other_client, proof, as_self_acting)
+        return self.ras_token(form, dpop_key, as_other_client, proof, as_self_acting, as_shared)
 
     def redeem_unauthenticated(self, grant, dpop_key="k", resource=None, grant_type=None,
                                client_id=None, deferred=False, client_secret=None):
@@ -474,7 +500,10 @@ class Adapter:
                                           client's self-acting grants are
                                           registration-free WAGs, which
                                           name no client; false for none)
-                                     ras: agent_active, actor_gate,
+                                     ras: agent_active (whether the
+                                          expected agent is active, or
+                                          [agent, active] for another
+                                          agent of its issuer), actor_gate,
                                           multi_tenant_issuer (false: the
                                           RAS's configuration treats the
                                           IdP's issuer as single-tenant,
@@ -1781,6 +1810,57 @@ def p13(ctx):
     ctx.adapter.set("ras", "agent_active", False)
     expect_error(ctx.client.redeem(ctx.grant()), 400, "invalid_grant")
     expect_token_response(ctx.client.redeem(theirs))
+
+
+@case("P21", "IdP", "Issues grants for two agents behind one shared client, and the RAS "
+      "restricts each agent alone",
+      "core: Introduction; Existing Platform JWT; Agent Principal Correlation; Applied "
+      "Disablement and Revocation",
+      needs=("shared_client", "second_shared_workload", "set:ras.agent_active"),
+      defeats=("ras.agent_eligibility", "ras.restriction_follows_agent"))
+def p21(ctx):
+    # One IdP client presents platform JWTs for two workloads, so the two
+    # grants name one RAS registration and differ only in act. Disabling
+    # the first agent at the RAS refuses its grant and leaves the second
+    # agent's grant through the same registration redeemable. The first
+    # agent arrives through the shared registration only after it is
+    # disabled; the adapter's reset must leave the RAS with no record of
+    # it arriving there before, as for N40. A RAS that restricts the agent
+    # only through the clients it already knows it through readmits it.
+    # Re-enabling the agent then shows the shared registration admits it,
+    # so the rejection is the disablement's.
+    cfg, sc = ctx.cfg, shared(ctx)
+    other = cfg.second_shared_workload
+    if other is None:
+        raise NotRun("no second workload behind the shared client "
+                     "(Config.second_shared_workload)")
+    if sc.ras_client_key is None:
+        raise NotRun("no key for the shared client's RAS registration "
+                     "(SharedClient.ras_client_key)")
+
+    def grant(platform_sub, agent):
+        evidence = platform_jwt(ctx, sub=platform_sub)
+        resp = ctx.client.shared_exchange(shared_id_token(ctx), evidence)
+        check(resp.status == 200, f"shared exchange for {platform_sub} failed: {resp}")
+        issued = resp.json()["access_token"]
+        claims = jws.decode(issued)[1]
+        act = claims.get("act") if isinstance(claims.get("act"), dict) else {}
+        check(act.get("iss") == cfg.expect["agent_iss"] and act.get("sub") == agent,
+              f"act {claims.get('act')!r} does not name {agent}")
+        check(claims.get("client_id") == sc.ras_client_id,
+              f"client_id {claims.get('client_id')!r}, expected {sc.ras_client_id}")
+        return issued
+
+    check(other.agent != sc.agent, f"both workloads are bound to {sc.agent}")
+    withdrawn = grant(sc.platform_sub, sc.agent)
+    kept = grant(other.platform_sub, other.agent)
+    ctx.adapter.set("ras", "agent_active", [sc.agent, False])
+    expect_error(ctx.client.redeem(withdrawn, as_shared=True), 400, "invalid_grant")
+    token = expect_token_response(ctx.client.redeem(kept, as_shared=True))["access_token"]
+    resp = ctx.client.get(cfg.read_path, token)
+    check(resp.status == 200, f"read with {other.agent}'s access token failed: {resp}")
+    ctx.adapter.set("ras", "agent_active", [sc.agent, True])
+    expect_token_response(ctx.client.redeem(grant(sc.platform_sub, sc.agent), as_shared=True))
 
 
 @case("P12", "IdP", "Expires the grant no later than the platform JWT's evidence deadline",
