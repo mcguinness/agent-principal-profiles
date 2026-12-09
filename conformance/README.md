@@ -795,7 +795,9 @@ The suite tests nothing outside the path above, including:
   be identified, which Error Responses leaves outside its order; S32 to
   S34 test only Error Disclosure's recommendation to validate the token
   first;
-* RAS refresh tokens other than those from a deferred redemption;
+* RAS refresh tokens other than those from a deferred redemption, so
+  not a refresh token with no retained DPoP key at a resource that now
+  requires DPoP (core: Optional RAS Refresh Tokens, Output);
 * Client ID Metadata Documents, including the rejection of a document
   that lists no authentication method, other than `none`, that a server
   accepts (core: Client Metadata);

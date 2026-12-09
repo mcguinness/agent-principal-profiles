@@ -2534,9 +2534,19 @@ multiple values or a different resource with `invalid_target`.
    requires a new ID-JAG and therefore a fresh IdP decision. That new
    ID-JAG starts a new authorization period and leaves the previous
    expiration unchanged.
-5. **Output:** Issue access tokens under {{access-token-response}} and
-   {{access-token-protection}}, expiring no later than the absolute
-   authorization expiration.
+5. **Output:** Issue access tokens under {{access-token-response}}, and
+   under {{access-token-protection}} for the resource's current
+   configuration with the refresh request's DPoP proof in place of the
+   redemption proof, expiring no later than the absolute authorization
+   expiration. The refresh token keeps its binding and rotation. Where
+   it retains no DPoP key and the configuration now requires DPoP, the
+   refresh request MUST carry a fresh DPoP proof, and the access token
+   is bound to that proof's key; a request without one fails with
+   `invalid_dpop_proof` and leaves the refresh authorization usable for
+   a corrected request. Step 3 still applies: once the minimum profile
+   requires bound governed agent access, a refresh of an authorization
+   from an unbound grant fails with `invalid_grant`, whatever proof it
+   carries, and the client needs a new grant.
 
 The RAS can report the absolute authorization expiration and the
 inactivity limit to the client with the token response parameters of
@@ -3759,7 +3769,7 @@ This document does not define the following compositions:
 | Continuation or approval for a registration-free WAG | Its authorization is not eligible for continuation ({{CONTINUATION}}), and the IdP and RAS refuse where policy requires approval ({{registration-free}}), since {{OVERSIGHT}} records the target registration for deferred issuance and binds a deferral code to the authenticated client |
 | General WIMSE WIT/WIC inputs | Only the SPIFFE forms in {{INPUTS}} are defined |
 | Instance context in an ID-JAG or WAG, or preserved across domains, under {{INSTANCE}} | The RAS conveys only an instance it validated ({{access-token-response}}); workload evidence resolves the agent, and a shared workload identity does not distinguish replicas {{SPIFFE-CONCEPTS}} |
-| Mutual-TLS-bound ID-JAG | Bound grants use DPoP; mutual TLS can protect access tokens ({{access-token-protection}}), except after a deferred redemption, which {{OVERSIGHT}} requires to be DPoP-bound |
+| Mutual-TLS-bound ID-JAG | Bound grants use DPoP; mutual TLS can protect access tokens ({{access-token-protection}}), except the access token issued at the successful poll of a deferred redemption, which {{OVERSIGHT}} requires to be DPoP-bound; a later refresh follows the resource's current configuration ({{ras-refresh}}) |
 | Authorization details without scope | Scope is required; the scope-free mode of {{RFC9396}} is not defined |
 | Grant key transition | A bound grant is redeemed with proof of its own key ({{grant-protection}}); no transition to another key is defined |
 | Portable authorization deadlines | ID-JAG `exp` limits redemption only; downstream lifetimes follow RAS policy ({{authorization-lifetime}}) |
