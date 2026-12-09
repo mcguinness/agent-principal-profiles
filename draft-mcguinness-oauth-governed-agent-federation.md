@@ -2180,6 +2180,10 @@ requires fails as described above.
 | Unbound | Mutual TLS | The client certificate | Bound to the certificate |
 {: title="Access-token protection by grant and configuration"}
 
+A refresh issues its access token under this table for the resource's
+current configuration, with the refresh request's proof in place of the
+redemption proof ({{ras-refresh}}).
+
 | Selected protection | Access token |
 |---|---|
 | DPoP | `cnf.jkt` identifies the validated redemption proof key, which also matches the grant binding when present |
@@ -2555,8 +2559,9 @@ multiple values or a different resource with `invalid_target`.
    configuration with the refresh request's DPoP proof in place of the
    redemption proof, expiring no later than the absolute authorization
    expiration. The refresh token keeps its binding and rotation. Where
-   it retains no DPoP key and the configuration now requires DPoP, the
-   refresh request MUST carry a fresh DPoP proof, and the access token
+   it is bound to the authenticated client with no retained DPoP key or
+   certificate, and the configuration now requires DPoP, the refresh
+   request MUST carry a fresh DPoP proof, and the access token
    is bound to that proof's key; a request without one fails with
    `invalid_dpop_proof` and leaves the refresh authorization usable for
    a corrected request. Step 3 still applies: once the minimum profile
@@ -2808,6 +2813,9 @@ cited are met.
   opaque tokens. A credential change alone need not invalidate cached
   tokens when the governed principal and authorization context remain
   the same.
+* **Denials:** After a denial in one acting relationship, a client does
+  not request the other, or broader authority
+  ({{agent-authorization}}, {{issuance-authorization}}).
 * **Recovering from errors:** An error establishes only what the
   sections that assign it define:
   * `invalid_client`: a consumed client assertion is replaced by one

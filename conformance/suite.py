@@ -3111,7 +3111,7 @@ def n79(ctx):
       "core: Optional Registration-Free Redemption; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
       defeats=("api.registration_free_population", "api.registration_free_client",
-               "api.registration_free_introspected"))
+               "api.registration_free_introspected", "api.key_binding"))
 def n80(ctx):
     # The same members with the dedicated audience are served as an opaque
     # token, and not as a JWT access token, which a registration-free
@@ -3129,6 +3129,11 @@ def n80(ctx):
                      401, "invalid_token")
     with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
     expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
+                     401, "invalid_token")
+    # An introspection response there without cnf.jkt is rejected: the
+    # token cannot be bound to the request's proof.
+    no_cnf = {k: v for k, v in dedicated.items() if k != "cnf"}
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(no_cnf)),
                      401, "invalid_token")
     with_client = dict(dedicated, client_id=cfg.self_acting_client_id)
     for token in (ctx.adapter.mint_opaque_token(with_client),

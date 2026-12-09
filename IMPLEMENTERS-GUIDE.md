@@ -615,7 +615,7 @@ and issues nothing.
 ### At the API
 
 [Error Responses][resource-errors] and [Optional Policy
-Services][policy-services]; cases N17 to N20, N24, N35, N53, S02 to S07,
+Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
 S14 to S31, and S35 to S39. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
@@ -623,8 +623,9 @@ evaluates its checks in:
 
 1. A missing or invalid token, proof, or certificate binding: HTTP 401,
    as the token or proof specification requires.
-2. Missing actor claims, or missing or mismatched tenant context: HTTP
-   401 `invalid_token`.
+2. Ambiguous profile applicability, missing actor claims, `act` on a
+   token of a self-acting population, or missing or mismatched tenant
+   context: HTTP 401 `invalid_token`.
 3. A violation of the operation's declared argument contract, including
    a missing required argument or one that cannot be parsed, once the
    operation, its target, and its tenant are known: the rejection the
@@ -691,14 +692,14 @@ applies.
     fails with `invalid_grant`.
   * At the API: HTTP 401 `invalid_token` for a JWT access token for the
     dedicated audience, or an introspection response there that carries
-    `client_id`.
+    `client_id` or lacks `cnf.jkt`.
 * **Oversight, at the IdP and the RAS** ([Client Opt-In][ov-opt-in];
   [Redemption Opt-In][ov-redemption-opt-in]; [Recovery][ov-recovery];
   [Redemption Resolution][ov-redemption-resolution]; [Refresh and
   Continuation][ov-redemption-refresh]; cases D01 to D34, at the RAS
   only):
-  * When policy requires approval, a request without the opt-in gets
-    the IdP's ordinary refusal: `actor_unauthorized` for a delegated
+  * When policy requires approval, a request without the opt-in, or
+    without a DPoP proof, gets the IdP's ordinary refusal: `actor_unauthorized` for a delegated
     root grant, and `invalid_target` for a self-acting one or any
     continuation, which uses ICA's codes. A redemption without
     the opt-in, or one the RAS cannot defer, gets the RAS's ordinary

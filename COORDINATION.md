@@ -1472,6 +1472,16 @@ directly.
 
 ## Family Structure
 
+### Normative Reference to WAG
+
+The core cites WAG normatively for the token type, media type and grant
+profile values it uses (`wag-claims`, `server-metadata`). WAG is an
+individual draft whose intended status is Informational, so the
+reference is a downref, and the core cannot be published as an RFC
+before WAG is. If WAG does not progress, those values stay unregistered
+and the governed WAG path waits on them; the delegated path does not
+depend on WAG.
+
 ### Publication Cluster with the Input Profiles Companion
 
 The core references the input profiles companion (`INPUTS`) normatively.
