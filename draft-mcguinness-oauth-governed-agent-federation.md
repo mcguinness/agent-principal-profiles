@@ -2041,16 +2041,24 @@ presented with a registration-free WAG, as {{Section 3.1 of RFC7523}}
 requires. It MUST reject invalid credentials with `invalid_client` and,
 since the grant names no client, valid ones with `invalid_grant`.
 
+**Dedicated audience:** Where the RAS and the API dedicate an audience
+to registration-free tokens ({{registration-free-api}}), the RAS MUST
+issue no other access token for it, under any grant type and whether
+or not a route for it is enabled. It refuses any other redemption for
+that audience with its policy refusal ({{redemption-errors}}), rejects
+a refresh with `invalid_grant`, and denies the completion of a pending
+redemption with `access_denied` ({{OVERSIGHT}}).
+
 #### Access at the API {#registration-free-api}
 
 Tokens from registration-free WAGs name no client. The API MUST
-recognize them from trusted configuration, such as an audience
-dedicated to them, or from authenticated introspection context; the
-absence of `client_id` or `act` alone does not establish them. An
-audience identifies them only where the RAS issues no other access
-token for it, under any grant type, refresh and the completion of a
-pending redemption included, whether or not a route for it is enabled.
-The API MUST reject a token it recognizes as one of them that is a JWT
+recognize them from trusted configuration: an audience dedicated to
+them, which the RAS reserves ({{registration-free-ras}}), or
+authenticated introspection context that the RAS and the API agree on
+bilaterally, as for other token populations
+({{implementation-resource}}); this document defines no introspection
+member for it. The absence of `client_id` or `act` alone does not
+establish them. The API MUST reject a token it recognizes as one of them that is a JWT
 access token, or whose introspection response carries `client_id`, such
 as a token issued for the audience before it was dedicated.
 
@@ -3456,7 +3464,7 @@ last column is the required result. Token endpoint errors follow
 | A bound ID-JAG or WAG, already redeemed, presented again with a fresh proof of its key | RAS | HTTP 400, `invalid_grant`; every grant is accepted once ({{redemption-common}}) |
 | A registration-free WAG redeemed with `client_id` `analysis-agent-client` and a `client_secret` that does not authenticate it | RAS | HTTP 400 or 401, `invalid_client`; presented credentials are validated, and the WAG stays redeemable ({{registration-free}}) |
 | A JWT access token for an audience dedicated to registration-free tokens, naming `analysis-agent-client` (issued before the audience was dedicated) or no client | API | HTTP 401, `invalid_token`; registration-free tokens are opaque and name no client ({{registration-free-api}}) |
-| A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens | RAS | HTTP 400, `invalid_grant` for the refresh and `access_denied` for the poll; the RAS issues no other access token for the audience ({{registration-free-api}}) |
+| A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens | RAS | HTTP 400, `invalid_grant` for the refresh and `access_denied` for the poll; the RAS issues no other access token for the audience ({{registration-free-ras}}) |
 | Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent | RAS | `active` false both times; reactivation permits new decisions only ({{applied-changes}}) |
 | Delegated access token without `act`, presented to an API configured for the governed delegated population | API | HTTP 401, `invalid_token`; a missing `act` does not make the token self-acting ({{api-applicability}}) |
 | Platform JWT variant ({{aws-example}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |

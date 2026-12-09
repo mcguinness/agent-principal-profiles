@@ -1386,8 +1386,8 @@ class RAS(Server):
         # authentication. None until test control enables one.
         self.registration_free_routes = set()
         # Resources whose audience is dedicated to registration-free tokens,
-        # which the API recognizes them by (core: Profile Applicability).
-        # The reservation is configuration of its own, held whether or not
+        # which the API recognizes them by (core: Optional Registration-Free
+        # Redemption, Dedicated audience). The reservation is configuration of its own, held whether or not
         # a route for the resource is enabled; test control can lift it to
         # stand for the time before the audience was dedicated.
         self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
@@ -1879,8 +1879,8 @@ class RAS(Server):
         # The API recognizes the registration-free population by its
         # dedicated audience, so the RAS issues no other access token for a
         # resource whose audience is dedicated to it, whether or not a route
-        # for it is enabled (core: Profile Applicability; Optional
-        # Registration-Free Redemption): a policy refusal, access_denied for
+        # for it is enabled (core: Optional Registration-Free Redemption,
+        # Dedicated audience): a policy refusal, access_denied for
         # an ID-JAG (core: Redemption Errors).
         if route is None and self.dedicated(resource):
             raise OAuthError("access_denied", description="the resource's audience identifies "
@@ -2029,8 +2029,8 @@ class RAS(Server):
 
     def dedicated(self, resource):
         """Whether the resource's audience is dedicated to registration-free tokens,
-        which the API recognizes them by (core: Profile Applicability). The
-        reservation holds whether or not a route for the resource is
+        which the API recognizes them by (core: Optional Registration-Free
+        Redemption, Dedicated audience). The reservation holds whether or not a route for the resource is
         enabled, so the RAS issues no other access token for the audience
         before a route is enabled or after one is disabled."""
         if not self.on("ras.registration_free_dedicated"):
@@ -2396,7 +2396,7 @@ class RAS(Server):
             return "issuer tenant no longer trusted", enforcement
         # The RAS issues no other access token for an audience dedicated to
         # registration-free tokens, by any grant type, refresh included
-        # (core: Profile Applicability). The audience may have been reserved
+        # (core: Dedicated audience). The audience may have been reserved
         # after this authorization began: its pending redemption then
         # resolves as denied, and its refresh fails. A pending or refreshed
         # authorization is never registration-free.

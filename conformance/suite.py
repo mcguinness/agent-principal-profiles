@@ -3155,7 +3155,8 @@ def n81(ctx):
 @case("N82", "RAS", "Reserves the audience dedicated to registration-free tokens whether or not a "
       "route for it is enabled: invalid_target for a WAG naming a client, access_denied for an "
       "ID-JAG. The API rejects a token for it issued before it was dedicated",
-      "core: Profile Applicability; Optional Registration-Free Redemption; Redemption Errors",
+      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated "
+      "audience); Redemption Errors",
       needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
              "set:ras.registration_free_audience"),
       defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
@@ -3878,7 +3879,8 @@ def d29(ctx):
 
 @case("D30", "RAS", "Denies a pending redemption, and fails a refresh, for an audience reserved "
       "for registration-free tokens after the authorization began",
-      "core: Profile Applicability; Optional Registration-Free Redemption; oversight: "
+      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated "
+      "audience); oversight: "
       "Redemption Resolution; Refresh and Continuation",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted",
              "set:ras.registration_free_audience", "mint_grant", "tasks", "approve"),
