@@ -54,7 +54,7 @@ implementation](README.md#running-against-another-implementation)).
 | Lifecycle grant status (RAS) | L02 to L05, L08, L10 |
 | RAS refresh tokens | Reference-implementation tests, within a deferred redemption only: D13 to D15, D21, D22, D26 |
 | Client ID Metadata Documents | None |
-| Mutual-TLS access tokens; re-redemption under policy | None |
+| Mutual-TLS access tokens | None |
 
 ## Part 2. Optional capabilities
 
@@ -65,7 +65,6 @@ implementation](README.md#running-against-another-implementation)).
 | Bearer access tokens for resources configured to permit them | | core: Access-Token Protection |
 | Mutual-TLS-bound access tokens | | core: Access-Token Protection |
 | Clients whose metadata is a Client ID Metadata Document | | core: Client Metadata |
-| Re-redemption of a bound grant under explicit policy | | core: Common Grant Validation |
 | Registration-free redemption | | core: Optional Registration-Free Redemption; Conformance Claims |
 | Just-in-time correlation | | core: Optional Just-in-Time Correlation |
 | RAS refresh tokens | | core: Optional RAS Refresh Tokens |
