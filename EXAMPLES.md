@@ -1303,7 +1303,7 @@ profile. The IdP authenticates `analysis-client`, checks the self-acting
 Client Association and the Agent Authorization as before, and issues
 WAG `wag-2`, which names no client (new):
 
-<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#wag-claims -->
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#registration-free-idp -->
 ```json
 {
   "iss": "https://idp.example/",
@@ -1398,8 +1398,8 @@ population: the response carries no `client_id`, as it must there. The
 API then checks the proof against `cnf.jkt`, maps the audience to
 `acme-data`, and enforces `service-principal-42`'s own permissions. A
 JWT access token for this audience, or an introspection response there
-that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Profile
-Applicability][core-api-applicability]). Presented again after this
+that carries `client_id`, gets HTTP 401 `invalid_token` ([core, Access at the
+API][core-registration-free-api]). Presented again after this
 redemption, `wag-2` fails with `invalid_grant`, since the RAS accepts it
 only once; a request the RAS rejects before accepting it, such as one
 without a proof, leaves it redeemable. Presented with
@@ -1924,7 +1924,7 @@ invent one:
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
 [core-wag]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
-[core-api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
+[core-registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
 [core-inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
 [inputs-examples]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#input-variants
 [cont-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough

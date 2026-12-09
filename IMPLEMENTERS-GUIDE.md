@@ -475,7 +475,7 @@ selects the mode:
 | IdP | Which authenticated client's self-acting grants, for which target RAS and resource, are registration-free. Such a WAG omits `client_id`, needs no client registration association, and requires a DPoP proof under either adoption profile. Where policy requires approval, the IdP refuses instead of deferring |
 | Client | Learns from the same configuration that its WAGs for the target are registration-free, and redeems one with the `jwt-dpop` grant type, a DPoP proof of the grant key, and no client credentials |
 | RAS | A route for each issuer, Governance Tenant at a multi-tenant issuer, and resource, off by default, only for a resource with DPoP access tokens and no client-dependent policy. Without client credentials, it uses the unverified `iss` only to select keys, and waives client authentication only after verifying the WAG and matching it to an enabled route. It accepts each such WAG once, never defers, and issues only opaque access tokens, which an applied disablement or correlation removal invalidates as it does any authorization derived from the agent's grants |
-| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection ([Profile Applicability][api-applicability]), and its policy evaluations for them name no client ([Optional Policy Services][policy-services]) |
+| API | Recognizes the tokens from trusted configuration, an audience dedicated to them or authenticated introspection context, never from a missing `client_id` or `act`. An audience serves only where the RAS issues no other access token for it by any grant type, refresh included, whether or not a route is enabled. The API accepts these tokens only through introspection ([Access at the API][registration-free-api]), and its policy evaluations for them name no client ([Optional Policy Services][policy-services]) |
 
 Against the core's [self-acting variant][wag-example], the messages
 change only as follows:
@@ -1831,6 +1831,7 @@ agent cannot use the token directly.
 [actor-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
 [api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
 [registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
+[registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
 [security-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-registration-free
 [wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [external-approval]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#external-approval
