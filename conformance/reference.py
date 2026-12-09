@@ -2977,8 +2977,9 @@ class API(Server):
         elif population in ("self-acting", "registration-free"):
             # A governed self-acting token has no act; one that carries it,
             # such as a delegated token naming the self-acting registration,
-            # is rejected (core: Profile Applicability).
-            if act is not None and self.on("api.self_acting_no_act"):
+            # is rejected, whatever its value, null included (core: Profile
+            # Applicability).
+            if "act" in claims and self.on("api.self_acting_no_act"):
                 raise invalid
             # A registration-free token is opaque and names no client. A JWT
             # access token recognized by the dedicated audience, with or

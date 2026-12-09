@@ -3111,7 +3111,8 @@ def n79(ctx):
       "core: Optional Registration-Free Redemption; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
       defeats=("api.registration_free_population", "api.registration_free_client",
-               "api.registration_free_introspected", "api.key_binding"))
+               "api.registration_free_introspected", "api.key_binding",
+               "api.self_acting_no_act"))
 def n80(ctx):
     # The same members with the dedicated audience are served as an opaque
     # token, and not as a JWT access token, which a registration-free
@@ -3127,9 +3128,12 @@ def n80(ctx):
     check(resp.status == 200, f"setup: the dedicated audience's token was refused: {resp}")
     expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_access_token(dedicated)),
                      401, "invalid_token")
-    with_act = dict(dedicated, act={"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]})
-    expect_challenge(ctx, ctx.client.get(cfg.read_path, ctx.adapter.mint_opaque_token(with_act)),
-                     401, "invalid_token")
+    # act, even null, is a member a registration-free token never carries.
+    for act in ({"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}, None):
+        with_act = dict(dedicated, act=act)
+        expect_challenge(ctx, ctx.client.get(cfg.read_path,
+                                             ctx.adapter.mint_opaque_token(with_act)),
+                         401, "invalid_token")
     # An introspection response there without cnf.jkt is rejected: the
     # token cannot be bound to the request's proof.
     no_cnf = {k: v for k, v in dedicated.items() if k != "cnf"}
@@ -4023,21 +4027,24 @@ def self_acting_token(ctx):
 
 
 @case("N86", "API", "Rejects a token that carries act for the self-acting population: one naming "
-      "the self-acting registration, as a delegated grant from another IdP could",
+      "the self-acting registration, as a delegated grant from another IdP could, and one whose "
+      "act is null",
       "core: Profile Applicability; Self-Acting Access",
       needs=("mint_access_token",), defeats=("api.self_acting_no_act",))
 def n86(ctx):
     # The population follows the registration and audience, so the token
     # is self-acting there; act shows it is not a governed self-acting
-    # token, whatever its subject.
+    # token, whatever its subject. A null act is still a member the token
+    # carries.
     cfg = ctx.cfg
     resp = ctx.client.get(cfg.read_path, self_acting_token(ctx))
     check(resp.status == 200, f"setup: the self-acting token was refused: {resp}")
-    token = ctx.adapter.mint_access_token({
-        "sub": cfg.self_acting_sub, "aud": cfg.resource, "client_id": cfg.self_acting_client_id,
-        "scope": cfg.scope, "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))},
-        "act": {"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}})
-    expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
+    for act in ({"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}, None):
+        token = ctx.adapter.mint_access_token({
+            "sub": cfg.self_acting_sub, "aud": cfg.resource,
+            "client_id": cfg.self_acting_client_id, "scope": cfg.scope,
+            "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}, "act": act})
+        expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
 
 
 def file_data(ctx, token):
