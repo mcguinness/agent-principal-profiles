@@ -2954,19 +2954,28 @@ def n75(ctx):
         expect_invalid_client(ctx.client.redeem_unauthenticated(grant, resource=resource), label)
 
 
-@case("N76", "RAS", "Accepts every grant once: a bound ID-JAG presented again with a fresh proof of "
-      "its key fails with invalid_grant, and of two concurrent redemptions of a "
-      "registration-free WAG with fresh proofs, one gets a token",
-      "core: Common Grant Validation (Grant replay); Optional Registration-Free Redemption",
-      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+@case("N85", "RAS", "Accepts a bound ID-JAG once: presented again with a fresh proof of its key, it "
+      "fails with invalid_grant",
+      "core: Common Grant Validation (Grant replay)",
       defeats=("ras.bound_grant_once", "ras.grant_replay"))
-def n76(ctx):
-    # A bound grant is single-use like any other: a second presentation
-    # with a fresh proof of its key is a replay. Both registration-free
-    # redemptions prove K.
+def n85(ctx):
+    # Every grant is accepted once, bound or not; a fresh proof of the
+    # grant key does not make a second presentation anything but a replay.
+    # Needs only delegated access, so a RAS without registration-free
+    # redemption reports it.
     bound = ctx.grant()
     expect_token_response(ctx.client.redeem(bound))
     expect_error(ctx.client.redeem(bound), 400, "invalid_grant")
+
+
+@case("N76", "RAS", "Accepts a registration-free WAG once: of two concurrent redemptions with fresh "
+      "proofs, one gets a token, and a third presentation fails",
+      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay)",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.bound_grant_once", "ras.grant_replay"))
+def n76(ctx):
+    # Both redemptions prove K; the RAS records the acceptance atomically,
+    # so at most one is accepted.
     grant = free_wag(ctx)
     enable_route(ctx)
     responses = [None, None]
