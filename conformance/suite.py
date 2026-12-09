@@ -576,11 +576,7 @@ class Adapter:
                                           client, without client
                                           authentication; the issuer tenant
                                           is null at a single-tenant
-                                          issuer), bound_grant_reaccept
-                                          (explicit policy that accepts a
-                                          bound grant again, each time with
-                                          a fresh proof of its key),
-                                          registration_free_audience
+                                          issuer), registration_free_audience
                                           ([resource, dedicated]: whether
                                           the RAS reserves that resource's
                                           audience for registration-free
@@ -2958,21 +2954,19 @@ def n75(ctx):
         expect_invalid_client(ctx.client.redeem_unauthenticated(grant, resource=resource), label)
 
 
-@case("N76", "RAS", "Accepts a registration-free WAG once, even under explicit policy that accepts "
-      "a bound grant again: of two concurrent redemptions with fresh proofs, one gets a token",
-      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay)",
-      needs=("set:idp.registration_free", "set:ras.registration_free_route",
-             "set:ras.bound_grant_reaccept"),
-      defeats=("ras.registration_free_once", "ras.grant_replay"))
+@case("N76", "RAS", "Accepts every grant once: a bound ID-JAG presented again with a fresh proof of "
+      "its key fails with invalid_grant, and of two concurrent redemptions of a "
+      "registration-free WAG with fresh proofs, one gets a token",
+      "core: Common Grant Validation (Grant replay); Optional Registration-Free Redemption",
+      needs=("set:idp.registration_free", "set:ras.registration_free_route"),
+      defeats=("ras.bound_grant_once", "ras.grant_replay"))
 def n76(ctx):
-    # The policy is on: a bound ID-JAG redeems twice, each time with a
-    # fresh proof of its key. Both registration-free redemptions prove K.
-    ctx.adapter.set("ras", "bound_grant_reaccept", True)
+    # A bound grant is single-use like any other: a second presentation
+    # with a fresh proof of its key is a replay. Both registration-free
+    # redemptions prove K.
     bound = ctx.grant()
-    for attempt in ("first", "second"):
-        resp = ctx.client.redeem(bound)
-        check(resp.status == 200,
-              f"setup: under the policy, the bound ID-JAG's {attempt} redemption failed: {resp}")
+    expect_token_response(ctx.client.redeem(bound))
+    expect_error(ctx.client.redeem(bound), 400, "invalid_grant")
     grant = free_wag(ctx)
     enable_route(ctx)
     responses = [None, None]

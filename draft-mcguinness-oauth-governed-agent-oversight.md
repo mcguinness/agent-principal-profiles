@@ -699,11 +699,11 @@ issue.
 
 The RAS then accepts the grant. It MUST record the grant's (`iss`,
 `jti`) as accepted, whether or not the grant is bound, and MUST NOT
-accept the grant again for another redemption. This narrows the
-re-acceptance of a bound grant that "Common Grant Validation" in
-{{FEDERATION}} permits and the parallel request of
-{{Section 9.3 of DTR}}: one grant yields one outcome, and a denial
-cannot be bypassed by presenting the grant again. The RAS retains the
+accept the grant again for another redemption. "Common Grant
+Validation" in {{FEDERATION}} accepts every grant once; this also
+narrows the parallel request of {{Section 9.3 of DTR}}: one grant
+yields one outcome, and a denial cannot be bypassed by presenting the
+grant again. The RAS retains the
 record until the later of the pending redemption's end and the
 retention of "Time, Replay, and Key Validation" in {{FEDERATION}}.
 

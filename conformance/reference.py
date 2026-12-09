@@ -290,8 +290,8 @@ CHECKS = {
                                      "attributes nothing: the token names no client",
     "ras.registration_free_cnf": "a registration-free WAG without cnf.jkt is rejected with "
                                  "invalid_grant",
-    "ras.registration_free_once": "a registration-free WAG is accepted once, even where "
-                                  "explicit policy accepts a bound grant again",
+    "ras.bound_grant_once": "a bound grant is accepted once, even when presented again with a "
+                            "fresh proof of its key",
     "ras.registration_free_opaque": "a registration-free redemption issues an opaque access "
                                     "token",
     "ras.introspection_no_client": "a registration-free token's introspection response "
@@ -1383,11 +1383,6 @@ class RAS(Server):
         # a route for the resource is enabled; test control can lift it to
         # stand for the time before the audience was dedicated.
         self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
-        # Explicit policy that accepts a bound grant again, each time with a
-        # fresh proof that matches its cnf.jkt (core: Common Grant
-        # Validation, Grant replay); off unless test control sets it. It
-        # never applies to a registration-free WAG.
-        self.bound_grant_reaccept = False
         # (issuer, issuer tenant, Target Tenant, sub) -> local user. At a
         # multi-tenant issuer, a subject is unique only within its tenant
         # (ID-JAG Section 6.3); the issuer tenant is None at a single-tenant
@@ -1594,8 +1589,6 @@ class RAS(Server):
                 # audience is reserved for registration-free tokens.
                 (self.registration_free_audiences.add if value[1] else
                  self.registration_free_audiences.discard)(value[0])
-            elif what == "bound_grant_reaccept":
-                self.bound_grant_reaccept = bool(value)
             elif what == "introspection_unavailable":
                 if value not in (False, None, "error", "malformed", "truncated"):
                     raise OAuthError("invalid_request", 400,
@@ -1801,13 +1794,12 @@ class RAS(Server):
         # Replay. A grant is accepted when the RAS issues a token or defers
         # the redemption (core: Common Grant Validation, Grant replay); a
         # request rejected before then records nothing. This reference
-        # accepts each grant once, bound or not, unless test control sets
-        # the explicit policy that accepts a bound grant again with a fresh
-        # matching proof; a registration-free WAG is accepted once even then.
+        # accepts each grant once, bound or not (core: Common Grant
+        # Validation, Grant replay).
         grant_key, now = (claims["iss"], claims["jti"]), self.now()
         enforced = cnf is not None and jkt == cnf["jkt"]
         if self.accepted_grants.get(grant_key, 0) > now and \
-                self.replay_refused(grant_key, enforced, route is not None):
+                self.replay_refused(grant_key, enforced):
             raise OAuthError("invalid_grant", description="grant already redeemed")
         if not self.on("ras.commit_point"):
             # Non-conforming: passing validation consumes the grant.
@@ -2148,18 +2140,18 @@ class RAS(Server):
         just in time must not undo; with ras.removal_retained off, it would."""
         return agent_key in self.removed_correlations and self.on("ras.removal_retained")
 
-    def replay_refused(self, grant_key, enforced=False, registration_free=False):
-        """Whether an accepted grant is refused; a deferral-consumed one through switchable checks.
+    def replay_refused(self, grant_key, enforced=False):
+        """Whether an accepted grant is refused: every grant is accepted once
+        (core: Common Grant Validation, Grant replay); a deferral-consumed one
+        through switchable checks.
 
-        enforced: the grant's cnf.jkt matches this request's proof. Under the
-        explicit policy that accepts a bound grant again, such a grant is not
-        refused, unless it is registration-free (core: Optional
-        Registration-Free Redemption).
+        enforced: the grant's cnf.jkt matches this request's proof. With
+        ras.bound_grant_once switched off, such a grant is accepted again
+        (non-conforming: the re-acceptance policy the core removed).
         """
         if grant_key in self.deferred_grants:
             return self.on("ras.grant_consumed") and self.on("ras.single_pending")
-        if enforced and self.bound_grant_reaccept and \
-                not (registration_free and self.on("ras.registration_free_once")):
+        if enforced and not self.on("ras.bound_grant_once"):
             return False
         return self.on("ras.grant_replay")
 

@@ -398,7 +398,6 @@ names neither choice:
 |---|---|---|
 | Telling token populations apart | Separate client registrations, audiences, or issuers, or a bilateral contract such as an introspection member | The examples and the reference: a separate registration, `analysis-agent-client`, for `analysis-client`'s self-acting grants. The playbook's [one-registration variation](PLAYBOOK.md#one-registration-for-both-acting-relationships) uses an introspection member instead |
 | Carrying the tenant | The tenant-specific resource as audience, a configured tenant claim, or authoritative token context | The resource as audience |
-| Re-redeeming a bound grant | Once, or again under explicit policy with a fresh proof | Once |
 | Clock skew and DPoP proof age | A few minutes; DPoP server nonces optional | 60 s each; nonces only under test control (P8 to P10) |
 | Grant lifetime | The configured limit, recommended at most five minutes | 300 s |
 
@@ -572,13 +571,10 @@ N30, N34, N40, N42, N43, N46 to N52, and N54 to N69.
     resource's access-token protection requires, such as a DPoP proof
     for a resource that permits only DPoP-bound tokens ([Access-Token
     Protection][access-token-protection]);
-  * a prohibited replay: a grant without an enforced sender constraint
-    that the RAS already accepted. The RAS accepts a grant only when it
-    issues a token or defers the redemption, so a request it rejects
-    leaves the grant redeemable once the client corrects it. A bound
-    grant other than a registration-free WAG can be accepted again under
-    explicit policy, each time with a fresh proof that matches its
-    `cnf.jkt`;
+  * a replay: a grant, bound or not, that the RAS already accepted. The
+    RAS accepts a grant only when it issues a token or defers the
+    redemption, so a request it rejects leaves the grant redeemable once
+    the client corrects it;
   * an `act` agent, or a WAG's subject, that is uncorrelated, disabled,
     or restricted;
   * a grant whose resource has no Target Tenant that the RAS can

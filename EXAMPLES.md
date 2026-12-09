@@ -1483,10 +1483,9 @@ HTTP/1.1 401 Unauthorized
 WWW-Authenticate: DPoP error="invalid_token", algs="ES256"
 ```
 
-Redemption of `grant-1` is refused from now on. Where the RAS's policy
-accepts a bound grant more than once, a redemption before the grant's
-12:06:03 expiry fails; and an event that arrives before a grant's first
-redemption makes that redemption fail too. The core assigns no code
+`grant-1` itself was already accepted once, so the RAS refuses it
+anyway; an event that arrives before a grant's first redemption makes
+that redemption fail. The core assigns no code
 more specific than OAuth's `invalid_grant`, which RFC 6749 defines to
 include a revoked grant (new):
 

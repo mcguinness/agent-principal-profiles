@@ -305,16 +305,22 @@ filed.
 Section 4.4.4 of ID-JAG lets a client re-submit an unexpired ID-JAG for
 a new access token, and lets the RAS instead accept each ID-JAG only
 once by tracking its `jti`. Section 9 of WAG leaves replay open. This
-profile decides by the grant's own binding (`redemption-common`): an
-unbound grant is single-use, and the RAS may accept a bound grant again
-under explicit policy with a fresh proof matching its `cnf.jkt`.
+profile accepts every grant, bound or not, once (`redemption-common`):
+it takes ID-JAG's single-use option for every ID-JAG, and a client that
+gets `invalid_grant` on re-submission requests one new ID-JAG, as
+Section 4.4.4 tells it to. A rejected request accepts nothing, so the
+client can correct it and present the same grant again. An earlier
+revision let the RAS accept a bound grant again under explicit policy;
+it was removed because one replay rule serves both grants, and a client
+that loses a successful token response obtains a new grant.
 
 Resolved in Actor Profile-01
 (https://github.com/mcguinness/draft-mcguinness-oauth-actor-profile/issues/5):
 Section 4.2 of ACTOR-PROFILE now makes a grant without an enforced
 grant-level sender constraint single-use, and a proof used only for
 client authentication or to bind the issued token is not such a
-constraint. The two rules agree.
+constraint. This profile's rule is stricter, and agrees: it makes a
+bound grant single-use too.
 
 #### Client Instance Identifiers
 
