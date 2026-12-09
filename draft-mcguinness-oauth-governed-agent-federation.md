@@ -864,8 +864,8 @@ issuance and redemption. It does not imply sender constraint on the
 agent-resolution credential or the resulting access token. Grant
 protection, workload-evidence protection, and access-token protection
 are separate choices. Even bound governed agent access can use bearer
-workload evidence and, under explicit resource policy, bearer access
-tokens.
+workload evidence and, for a resource configured to permit only bearer
+tokens, bearer access tokens ({{access-token-protection}}).
 
 ## Grant Protection {#grant-protection}
 
@@ -2113,6 +2113,22 @@ reported before replay and authority failures
 only after the proof checks succeed, so a bound grant redeemed without
 its proof fails as {{grant-protection}} specifies, with `invalid_grant`
 or `invalid_dpop_proof`, whatever protection the resource requires.
+
+The configurations are therefore DPoP, DPoP or bearer, bearer only, and
+mutual TLS. For a grant that passes the other checks, these rules give
+the following results; a request that lacks what the third column
+requires fails as described above.
+
+| Grant | Configuration | Required at redemption | Access token |
+|---|---|---|---|
+| Bound | DPoP, or DPoP or bearer | A DPoP proof of the grant key | DPoP-bound to the grant key |
+| Bound | Bearer only | A DPoP proof of the grant key | Bearer ({{Section 6 of JWT-DPOP-GRANT}}) |
+| Bound | Mutual TLS | A DPoP proof of the grant key and the client certificate | Bound to the certificate |
+| Unbound | DPoP | A DPoP proof | DPoP-bound to the proof key |
+| Unbound | DPoP or bearer | Nothing | DPoP-bound to a presented proof's key; otherwise bearer |
+| Unbound | Bearer only | Nothing; a proof selects nothing | Bearer |
+| Unbound | Mutual TLS | The client certificate | Bound to the certificate |
+{: title="Access-token protection by grant and configuration"}
 
 | Selected protection | Access token |
 |---|---|

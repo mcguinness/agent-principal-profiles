@@ -778,7 +778,9 @@ The suite tests nothing outside the path above, including:
   whose access tokens are certificate-bound, which keeps the grant's
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
   in the core; bearer access tokens only as P5 to P7,
-  N35, S38 and S39 test them, and DPoP nonces only as P8 to P10 do;
+  N35, S38 and S39 test them, so not a resource configured to permit
+  only bearer tokens (core: Access-Token Protection), for which the
+  reference has no configuration; and DPoP nonces only as P8 to P10 do;
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
 * in deferred redemption: grant-derived revocation while pending,

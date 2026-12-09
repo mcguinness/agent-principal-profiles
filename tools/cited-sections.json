@@ -154,7 +154,8 @@
   "I-D.parecki-oauth-jwt-dpop-grant-02": {
     "4.1": "Using DPoP-Bound JWT Assertions as Authorization Grants",
     "5": "JWT Format and Processing Requirements",
-    "5.2": "Use with the JWT Bearer Grant Type"
+    "5.2": "Use with the JWT Bearer Grant Type",
+    "6": "Access Token Response"
   },
   "RFC10070": {
     "4": "Updates to RFC 7523"
