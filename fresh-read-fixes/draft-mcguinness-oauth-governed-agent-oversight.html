@@ -1768,8 +1768,12 @@ grant with <code>jwt-dpop</code> ("Grant Protection" in <span>[<a href="#FEDERAT
 <p id="section-4.1-2">When policy requires human in the loop and the request does not include
 <code>deferred</code> or does not present a DPoP proof, the IdP <span class="bcp14">MUST NOT</span> return a
 deferred response (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.3" class="relref">Section 5.3</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>) and <span class="bcp14">MUST NOT</span> issue the
-grant. It rejects the
-request (<span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>) with <code>actor_unauthorized</code> for
+grant. A request that fails a check that <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires, or
+that <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span> requires for a continuation, is rejected as that
+document specifies: under bound governed agent access, for example, a
+request without a DPoP proof fails with <code>invalid_request</code> ("Grant
+Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Otherwise, the IdP rejects the request
+(<span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>) with <code>actor_unauthorized</code> for
 delegated root issuance, and with <code>invalid_target</code> for self-acting root
 issuance and for any continuation. These are the errors <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
 assigns when approval requires a condition the selected composition
@@ -3108,6 +3112,11 @@ client redeems it at the RAS as in the <span>[<a href="#FEDERATION" class="cite 
               <td class="text-left" rowspan="1" colspan="1">The request includes <code>completion_mode=deferred</code> but no DPoP proof, under governed agent access</td>
               <td class="text-left" rowspan="1" colspan="1">IdP</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>actor_unauthorized</code>; no grant and no deferred response</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">The request includes <code>completion_mode=deferred</code> but no DPoP proof, under bound governed agent access</td>
+              <td class="text-left" rowspan="1" colspan="1">IdP</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>invalid_request</code> ("Grant Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); no grant and no deferred response</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">The poll proves a key other than K</td>
