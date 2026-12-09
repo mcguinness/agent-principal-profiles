@@ -1771,8 +1771,11 @@ A grant containing `cnf` presented with `jwt-bearer` is rejected with
 
 ## Common Grant Validation {#redemption-common}
 
-Both grants use these checks. {{redemption-validation}} and
-{{wag-redemption}} each apply them at the step that names them:
+{{redemption-validation}} and {{wag-redemption}} add the checks specific
+to an ID-JAG and a WAG. A valid grant sets an authority ceiling; it does
+not require issuance. {{redemption-precedence}} determines which failure
+the RAS reports. For both grant types, the RAS MUST apply these proof,
+client, authority, and replay checks:
 
 1. **Proof and client:** Enforce {{grant-protection}}, including the
    configured minimum profile even when `cnf` is absent, and
@@ -1886,23 +1889,18 @@ to it.
 
 ### Grant Validation {#redemption-validation}
 
-The RAS MUST perform ID-JAG validation and additionally:
+The RAS MUST validate the ID-JAG under {{ID-JAG}} and apply these
+delegated-access checks in addition to {{redemption-common}}:
 
-1. **Actor:** Require a single `act` object under Actor Profile's rules,
-   with non-empty `iss` and `sub` and no nested `act`. Require `act.iss`
-   to equal the ID-JAG issuer and configured trust to authorize
-   assertion of that namespace, in the grant's `tenant` at a
-   multi-tenant issuer ({{canonical-identity}}).
-2. **Proof and client:** Apply the proof and client checks of
-   {{redemption-common}}.
-3. **Replay:** Apply the grant replay rule of {{redemption-common}}.
-4. **Authority:** Apply the authority checks of {{redemption-common}}.
-5. **Local authorization:** Resolve the user under
-   {{subject-resolution}} and the Agent Principal actor under
-   {{agent-correlation}}, and apply current RAS policy to the
-   user/actor relationship under {{actor-authorization}}, client,
-   tenant, and resource. A valid grant sets an authority ceiling; it
-   does not require issuance.
+* **Actor:** Require a single `act` object under Actor Profile's rules,
+  with non-empty `iss` and `sub` and no nested `act`. Require `act.iss`
+  to equal the ID-JAG issuer. Require configured trust to authorize that
+  issuer to assert the agent namespace, for the grant's `tenant` at a
+  multi-tenant issuer ({{canonical-identity}}).
+* **Local authorization:** Resolve the local user ({{subject-resolution}})
+  and correlate the agent ({{agent-correlation}}). Apply current RAS
+  policy for the user and actor ({{actor-authorization}}), client,
+  tenant, and resource.
 
 ### User Resolution and Linking {#subject-resolution}
 
@@ -1951,34 +1949,24 @@ The RAS:
 
 ## Self-Acting Redemption: WAG {#wag-redemption}
 
-**Processing:** The RAS MUST:
+In addition to {{redemption-common}}, the RAS MUST:
 
-1. **Grant:** Validate the grant under {{RFC7523}}, with the claims of
+1. **Grant:** Validate the WAG under {{RFC7523}} with the claims of
    {{wag-claims}}. Require the JWT `typ` header parameter
-   `oauth-wag+jwt` ({{Section 6.1 of WAG}}), so that an ID-JAG or
-   another JWT from the same issuer cannot be accepted as a WAG. Require
-   `iss` to be a configured governing IdP for the asserted agent
-   namespace, and at a multi-tenant issuer apply the `tenant` rule of
-   {{canonical-identity}}. Reject a WAG that contains `act` with
+   `oauth-wag+jwt` ({{Section 6.1 of WAG}}). Require a configured
+   governing IdP as `iss` for the asserted agent namespace and, at a
+   multi-tenant issuer, apply the `tenant` rule of
+   {{canonical-identity}}. Reject a WAG containing `act` with
    `invalid_grant`.
-2. **Proof and client:** Apply the proof and client checks of
-   {{redemption-common}}.
-3. **Replay:** Apply the grant replay rule of {{redemption-common}}.
-4. **Authority:** Apply the authority checks of {{redemption-common}}.
-5. **Correlation:** Resolve the pair (`iss`, `sub`) under
-   {{agent-correlation}} to one local agent principal in the authorized
-   Target Tenant. The RAS MUST have that authorized correlation before
-   issuance. It is provisioned in advance or, where resource policy
-   permits, created just in time from the WAG ({{jit-correlation}}), so
-   a RAS can accept a previously unseen agent's first WAG as
-   {{Section 3 of WAG}} describes; creating the record does not
-   authorize the agent.
-6. **Policy:** Apply current RAS policy for the agent, client, tenant,
-   and resource. A valid grant sets an authority ceiling; it does not
-   require issuance.
-7. **Output:** Issue an access token under {{access-token-response}} and
-   {{access-token-protection}}, with the local agent principal as `sub`
-   and no `act`. The RAS MUST NOT issue a refresh token for a WAG
+2. **Local authorization:** Correlate (`iss`, `sub`) to one eligible
+   local agent principal in the authorized Target Tenant under
+   {{agent-correlation}}. For a previously unseen agent
+   ({{Section 3 of WAG}}), the record can be created just in time where
+   resource policy permits ({{jit-correlation}}). Apply current RAS
+   policy for the agent, client, tenant, and resource.
+3. **Output:** Issue the access token under {{access-token-response}}
+   and {{access-token-protection}}, with the local agent principal as
+   `sub` and no `act`. The RAS MUST NOT issue a refresh token for a WAG
    redemption.
 
 ### Optional Registration-Free Redemption {#registration-free}
@@ -2257,9 +2245,9 @@ RAS uses these errors:
 
 This order applies to a redemption request other than one that
 {{OVERSIGHT}} treats as recovery of, or a poll for, a pending governed
-redemption, which follows that document. The steps of
-{{redemption-validation}} and {{wag-redemption}} name the checks; this
-order selects the failure reported.
+redemption, which follows that document. The checks are specified in
+{{redemption-common}}, {{redemption-validation}}, and
+{{wag-redemption}}.
 
 When such a request fails more than one check, the RAS MUST report the
 earliest failure in this order, whatever order it evaluates the checks

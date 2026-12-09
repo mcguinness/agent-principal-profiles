@@ -181,7 +181,7 @@ Recorded differences, which need no change to WAG:
   at the authorization server and that the server can cap new agents
   (Section 10), and leaves permissions to local policy (Section 6.2).
   Governed agents need an authorized local correlation before issuance
-  (`wag-redemption`), provisioned in advance or created just in time
+  (`agent-correlation`), provisioned in advance or created just in time
   where resource policy permits (`jit-correlation`). With just-in-time
   correlation enabled, a RAS accepts an unseen agent's first WAG as WAG
   describes; the core makes that a policy choice, off by default, keys

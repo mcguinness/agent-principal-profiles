@@ -1923,7 +1923,7 @@ class RAS(Server):
 
     def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
                    registration_free=None):
-        """Self-Acting Redemption: WAG, steps 5 to 7 (core): the correlated
+        """Self-Acting Redemption: WAG, Local authorization and Output (core): the correlated
         agent's own access, with the local agent principal as sub, no act and
         no refresh token. The reference does not defer a WAG.
 
