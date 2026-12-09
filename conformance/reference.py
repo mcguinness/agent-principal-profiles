@@ -1562,6 +1562,10 @@ class RAS(Server):
                 # permit only bearer tokens (core: Access-Token Protection).
                 if value not in ("dpop", "dpop_or_bearer", "bearer"):
                     raise OAuthError("invalid_request", 400, "dpop, dpop_or_bearer or bearer")
+                if value == "bearer" and any(route[2] == RESOURCE
+                                             for route in self.registration_free_routes):
+                    raise OAuthError("invalid_request", 400, "a registration-free route names "
+                                     "the resource, which cannot permit only bearer tokens")
                 self.resources[RESOURCE]["protection"] = value
             elif what == "approval_required":
                 self.approval_required = set(value or ())
@@ -1587,6 +1591,12 @@ class RAS(Server):
                 if len(value) == 3:
                     value = [IDP_ISSUER] + list(value)
                 route = (value[0], value[1], value[2])
+                if value[3] and self.resources.get(value[2], {}).get("protection") == "bearer":
+                    # A registration-free token is DPoP-bound, so a resource
+                    # that permits only bearer tokens cannot have a route
+                    # (core: Redemption at the RAS, Configuration).
+                    raise OAuthError("invalid_request", 400,
+                                     "a bearer-only resource cannot have a registration-free route")
                 (self.registration_free_routes.add if value[3] else
                  self.registration_free_routes.discard)(route)
             elif what == "registration_free_audience":
@@ -1930,7 +1940,7 @@ class RAS(Server):
             raise OAuthError("invalid_target", description="RAS policy requires approval")
         bind = self.binds(config, jkt)
         if registration_free is not None and self.on("ras.registration_free_opaque"):
-            return self.registration_free_token(claims, agent, jkt if bind else None, resource,
+            return self.registration_free_token(claims, agent, jkt, resource,
                                                 scope, grant_key, now, registration_free,
                                                 config["tenant"])
         if registration_free is not None:
@@ -1960,13 +1970,19 @@ class RAS(Server):
         agent principal as sub, the tenant-specific resource as aud, and no
         client and no act. The qualified agent and the Target Tenant are
         retained with it for invalidation. The grant's acceptance is
-        recorded with it, in the critical section Server.__call__ holds."""
+        recorded with it, in the critical section Server.__call__ holds.
+
+        jkt is the grant proof key the redemption proved. A route never
+        names a resource that permits only bearer tokens, and the grant
+        carries cnf.jkt that jwt-dpop proves, so it is always present; the
+        token is never issued without it."""
+        if jkt is None:
+            raise OAuthError("invalid_grant", description="a registration-free token is bound "
+                             "to the grant proof key")
         record = {"active": True, "iss": self.issuer,
                   "sub": agent["local"] if agent else claims["sub"], "aud": resource,
                   "iat": int(now), "exp": int(now) + ACCESS_TOKEN_LIFETIME, "scope": scope,
-                  "token_type": "DPoP" if jkt else "Bearer"}
-        if jkt is not None:
-            record["cnf"] = {"jkt": jkt}
+                  "token_type": "DPoP", "cnf": {"jkt": jkt}}
         if not self.on("ras.unauthenticated_client_id") and form.get("client_id"):
             # Non-conforming: a bare client_id parameter attributes the token.
             record["client_id"] = form["client_id"][0]
