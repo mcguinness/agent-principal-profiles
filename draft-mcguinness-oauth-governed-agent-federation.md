@@ -447,6 +447,11 @@ Client Association:
   Agent Principal through the selected Identity Binding, acting
   relationship, and credential class ({{identity-binding}}).
 
+Client registration association:
+: The IdP's authoritative mapping from an authenticated client to that
+  client's registration at a target RAS, which supplies the grant's
+  `client_id` ({{flow-configuration}}). It is not a Client Association.
+
 Credential class:
 : A configured category of agent-resolution input with mutually
   exclusive validation rules. Examples are an RFC 7523 client assertion,
@@ -487,15 +492,20 @@ Grant proof key:
   that grant for redemption ({{credential-requirements}}).
 
 Registration-free WAG:
-: A WAG that names no client registration at the RAS: it carries no
-  `client_id` and is bound to its grant proof key. A RAS configured for
-  it redeems it without client authentication ({{registration-free}}).
+: A WAG issued under registration-free configuration: it carries no
+  `client_id`, and its rules require it to be bound to its grant proof
+  key. A RAS configured for it redeems it without client authentication
+  ({{registration-free}}).
 
 Governance Tenant:
 : The IdP's administrative scope within which an Agent Principal and its
   relationships are managed: a tenant of the IdP's issuer in the sense of
   {{Section 6.1 of ID-JAG}}. It is not part of the Agent Principal's
   identity, which the IdP issuer qualifies ({{canonical-identity}}).
+
+Issuer tenant:
+: A tenant of a multi-tenant issuer, named in a grant's `tenant` claim;
+  for an agent it is the Governance Tenant ({{canonical-identity}}).
 
 Target Tenant:
 : The tenant at the RAS in which the agent or user is authorized, that
@@ -731,8 +741,9 @@ MUST reject missing, revoked, expired, or insufficient Agent
 Authorization. Valid credentials, an active Identity Binding, or a
 Client Association MUST NOT imply it. Agent Authorization MUST NOT be
 inferred from a Delegation Authorization involving the same agent.
-Denied self-acting access MUST NOT fall back to delegated access or to
-a broader authority.
+A client MUST NOT fall back to delegated access, or to a broader
+authority, after self-acting access is denied; the IdP evaluates each
+request under its own authorization.
 
 ### Delegation Authorization {#delegation-authorization}
 
@@ -1028,7 +1039,7 @@ Profile applicability follows these rules:
 An implementation MAY serve existing EMA and either governed profile
 concurrently under these rules. Supporting the bound profile does not
 require accepting grants without sender constraint or advertising the
-intermediate profile.
+governed agent access profile.
 
 Migration changes the configured profile after the participating roles
 implement its requirements. It does not relabel previously issued
@@ -1407,10 +1418,13 @@ Issuance and denial follow these rules:
   authorization's scope ceiling excludes the request
   ({{Section 6.6.2 of ACTOR-PROFILE}}). For self-acting issuance, it
   MUST return the errors of {{issuance-errors}}.
-* The IdP MUST NOT issue by dropping a required actor or binding,
+* The IdP MUST NOT issue by dropping a required actor, Identity
+  Binding, or `cnf` binding,
   substituting an external identifier for the Agent Principal, or
   weakening proof requirements.
-* Denied delegation MUST NOT fall back to self-acting access.
+* A client MUST NOT fall back to self-acting access after delegated
+  access is denied; the IdP evaluates each request under its own
+  authorization ({{agent-authorization}}).
 
 Before issuance, the IdP MUST apply current binding and authorization
 policy and reject an inactive agent or withdrawn binding once the change
@@ -1497,7 +1511,7 @@ configuration, validating each under {{Section 4.3.3 of ID-JAG}}:
   an explicitly associated cross-domain delegation authorization,
   represented and provisioned locally by the IdP. OpenID Connect scope
   names do not themselves map to resource-specific permissions. Any
-  binding retained with the refresh token MUST be enforced rather than
+  Identity Binding retained with the refresh token MUST be enforced rather than
   bypassed by selecting another agent-resolution input, with conflicts
   rejected as `invalid_grant`.
 
@@ -2005,9 +2019,9 @@ for a route: an issuer and, at a multi-tenant issuer, a Governance
 Tenant, together with a resource. It is off by default. As
 {{discovery}} requires, neither a grant without `client_id`, a request
 parameter, nor a client's choice selects it. A resource whose
-configuration selects mutual-TLS or bearer access tokens, or whose
-policy depends on a particular RAS client, cannot be configured for
-this mode.
+configuration selects mutual-TLS access tokens or permits only bearer
+tokens ({{access-token-protection}}), or whose policy depends on a
+particular RAS client, cannot be configured for this mode.
 
 **Route:** For a request without client authentication, the RAS MAY use
 the unverified `iss` only to select verification keys. It MUST reject
@@ -2069,8 +2083,9 @@ bilaterally, as for other token populations
 ({{implementation-resource}}); this document defines no introspection
 member for it. The absence of `client_id` or `act` alone does not
 establish them. The API MUST reject a token it recognizes as one of them that is a JWT
-access token, or whose introspection response carries `client_id`, such
-as a token issued for the audience before it was dedicated.
+access token, or whose introspection response carries `client_id` or
+lacks `cnf.jkt`, such as a token issued for the audience before it was
+dedicated.
 
 In an evaluation request to a policy service ({{policy-services}}), a
 token from a registration-free WAG names no OAuth client, and the API
@@ -2294,8 +2309,8 @@ This profile defines no in-band discriminator.
   client and resource unless the API can distinguish them through
   validated claims or authenticated introspection context.
 * The RAS MUST issue tokens such that the API can determine, from
-  trusted token context, which adoption profile and acting
-  relationship authorized them.
+  trusted token context, whether this profile governs them and which
+  acting relationship authorized them.
 
 The API MUST reject ambiguous applicability, reject missing or
 malformed `act` for a configured governed delegated population, and
@@ -2408,7 +2423,7 @@ checks in:
 | Order | Failure | Response |
 |---|---|---|
 | 1 | Missing or invalid access token, proof, or certificate binding ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
-| 2 | Missing or invalid required actor claims, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
+| 2 | Ambiguous profile applicability ({{api-applicability}}), missing or invalid required actor claims, `act` on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
 | 3 | The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed | The rejection the API's protocol defines, such as HTTP 400 with `invalid_request` ({{Section 3.1 of RFC6750}}) |
 | 4 | Actor-gate denial, including a categorical prohibition of the agent ({{actor-authorization}}) | HTTP 403, `actor_unauthorized` under {{Section 8.2 of ACTOR-PROFILE}} |
 | 5 | The operation needs scope or authorization details that the token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
@@ -2739,7 +2754,10 @@ Before using either grant path:
   authentication-method support is insufficient.
 * **RAS capabilities:** The client MUST verify the RAS's profile
   advertisement, support for the grant type it will redeem with
-  ({{redemption-request}}), and compatible access-token protection. If
+  ({{redemption-request}}), and compatible access-token protection,
+  which it learns from trusted configuration of the resource
+  ({{access-token-protection}}), as it learns whether its WAGs for a
+  target are registration-free ({{registration-free-client}}). If
   no supported profile satisfies the configured minimum, the client
   MUST NOT initiate that path.
 * **Metadata consistency:** For delegated access, if the
@@ -3046,7 +3064,9 @@ Just-in-time correlation ({{jit-correlation}}) creates RAS state for
 each previously unseen agent that a trusted issuer asserts, as
 {{Section 10 of WAG}} notes. A RAS that enables it can cap the records
 created per issuer, or per issuer and tenant, and remove records that
-never become eligible. A created record authorizes nothing, so the
+never become eligible. Removing such a record is clean-up, not a
+correlation removal under {{applied-changes}}: it revokes nothing, and
+the record can be created again. A created record authorizes nothing, so the
 exposure is state, not access.
 
 A holder of a shared private key can present any credential issued for

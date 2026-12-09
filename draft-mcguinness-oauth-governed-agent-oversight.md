@@ -384,7 +384,8 @@ A client that can wait for an approver includes `deferred` in the
 that request, whatever its client authentication method. This narrows
 {{Section 11.1 of DTR}}, which lets a confidential client using
 `private_key_jwt` omit DPoP: under this document the deferral code and
-the grant it yields are bound to one key.
+the grant it yields are bound to one key, so the client redeems that
+grant with `jwt-dpop` ("Grant Protection" in {{FEDERATION}}).
 
 When policy requires human in the loop and the request does not include
 `deferred` or does not present a DPoP proof, the IdP MUST NOT return a
@@ -814,11 +815,13 @@ identifies the same approval request.
 Recovery matches the stored grant and does not validate it again, so it
 succeeds after the grant's `exp`. It is not an acceptance, opens no
 approval request, and changes neither the maximum pending lifetime, the
-absolute authorization expiration, nor the approval expiry. The RAS
-MUST record an acceptance and its pending governed redemption
-atomically, so that identical requests received together create one
-pending governed redemption and one approval request. Recovery issues
-no token, so it cannot yield a second token while a poll succeeds.
+absolute authorization expiration, nor the approval expiry. The RAS MUST
+record an acceptance and its pending governed redemption atomically, so
+that requests received together that present the same grant and
+parameters, each with its own fresh client authentication and proof,
+create one pending governed redemption and one approval request.
+Recovery issues no token, so it cannot yield a second token while a poll
+succeeds.
 
 The RAS rejects any other presentation of an accepted grant under the
 replay rule of {{redemption-deferring}}, with `invalid_grant`. This
@@ -854,8 +857,8 @@ poll, the RAS MUST re-evaluate the redemption under
 * the resource's configuration still yields a DPoP-bound access token,
   as {{redemption-opt-in}} requires at admission ("Access-Token
   Protection" in {{FEDERATION}}); and
-* current RAS policy permits the approved authority for the client,
-  Target Tenant, and resource.
+* current RAS policy permits the approved authority for the agent,
+  client, Target Tenant, and resource.
 
 If any check fails, the RAS returns `access_denied` and issues no
 token, as {{Section 11.7 of DTR}} requires. As at the IdP
