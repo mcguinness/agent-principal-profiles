@@ -3421,16 +3421,21 @@ def d33(ctx):
 
 
 @case("D34", "RAS", "Keeps the refresh authorization usable after a refresh naming another "
-      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete",
+      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete; "
+      "once the approval expiry or an enforcement deadline has passed, a refresh during the "
+      "outage fails with invalid_grant",
       "oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; "
       "a required check that cannot complete)",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted",
-             "set:ras.resolution_unavailable", "tasks", "approve"),
-      defeats=("ras.refresh_unfinished_503",))
+             "set:ras.resolution_unavailable", "tasks", "approve", "shorten", "advance_clock"),
+      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first"))
 def d34(ctx):
     # Only an established failure of authorization state ends the refresh
-    # authorization: a wrong resource and an unfinished check do not.
-    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    # authorization: a wrong resource and an unfinished check do not. A
+    # passed approval expiry or enforcement deadline needs no lookup, so an
+    # outage does not mask it.
+    approved_until = ctx.now() + 300
+    _, body, _ = approved_refresh(ctx, approved_until)
     refresh_token = body["refresh_token"]
     expect_error(ctx.client.refresh(refresh_token, resource="https://api.example/elsewhere/"),
                  400, "invalid_target")
@@ -3444,6 +3449,20 @@ def d34(ctx):
         ctx.notes.append("no Retry-After header field (core: Redemption Error Precedence SHOULD)")
     ctx.adapter.set("ras", "resolution_unavailable", False)
     expect_token_response(ctx.client.refresh(refresh_token))
+    ctx.advance(400)
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    expect_error(ctx.client.refresh(refresh_token), 400, "invalid_grant")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
+    # A shorter deadline, recorded at a refresh, then passed during an outage.
+    task, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    refresh_token = body["refresh_token"]
+    shorter = ctx.now() + 120
+    ctx.adapter.shorten(task, shorter)
+    expect_token_response(ctx.client.refresh(refresh_token))
+    ctx.advance(200)
+    ctx.adapter.set("ras", "resolution_unavailable", True)
+    expect_error(ctx.client.refresh(refresh_token), 400, "invalid_grant")
+    ctx.adapter.set("ras", "resolution_unavailable", False)
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",

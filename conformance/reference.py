@@ -87,6 +87,8 @@ GRANT_LIFETIME = 300
 ACCESS_TOKEN_LIFETIME = 600
 MAX_PENDING_LIFETIME = 3600         # a deferred redemption's longest pending time
 AUTHORIZATION_LIFETIME = 8 * 3600   # absolute authorization expiration, from receipt
+# What re-evaluation returns on reaching a lookup that cannot complete; not a failure.
+UNFINISHED = "a required check could not complete"
 POLL_INTERVAL = 5
 # Token Status Lists (lifecycle: Token Status Lists). Each issuer keeps one
 # list of 2-bit statuses, so that SUSPENDED fits, and signs a fresh Status
@@ -243,6 +245,9 @@ CHECKS = {
                                   "yield a DPoP-bound access token (bearer only)",
     "ras.refresh_unfinished_503": "a refresh whose lookups cannot complete gets HTTP 503 without "
                                   "an error and keeps the refresh authorization",
+    "ras.refresh_established_first": "a refresh whose lookups cannot complete reports a failure "
+                                     "established without them, such as a passed approval "
+                                     "expiry or enforcement deadline, not HTTP 503",
     "ras.resolution_protection": "a pending redemption whose resource can no longer yield a "
                                  "DPoP-bound access token is denied at the poll",
     "ras.refresh_protection": "a refresh issues its access token under the resource's current "
@@ -2407,6 +2412,10 @@ class RAS(Server):
         if self.dedicated(auth["resource"]) and self.on("ras.reservation_recheck"):
             return "the resource's audience identifies registration-free access", enforcement
         if self.on("ras.resolution_recheck"):
+            # Every check above needs no lookup: a refresh reports its failure
+            # before an outage here (core: Optional RAS Refresh Tokens).
+            if self.resolution_unavailable:
+                return UNFINISHED, enforcement
             agent = self.agents.get(auth["agent"])
             if agent is None or not agent["active"]:
                 return "agent not eligible", enforcement
@@ -2466,17 +2475,22 @@ class RAS(Server):
             failure = "minimum profile no longer met"
         elif now >= auth["abs_exp"] and self.on("ras.absolute_expiration"):
             failure = "absolute authorization expiration"
-        elif self.resolution_unavailable:
+        elif self.resolution_unavailable and not self.on("ras.refresh_established_first"):
+            # Non-conforming: the outage is answered before failures the RAS
+            # establishes without a lookup, such as a passed approval expiry.
+            failure = UNFINISHED
+        else:
+            failure, auth["enforcement"] = self.reevaluate(auth, auth["approval"],
+                                                           auth["enforcement"], now)
+        if failure == UNFINISHED:
             # A required check that cannot complete is not a failure: HTTP
             # 503, and the refresh authorization stays usable (core: Optional
-            # RAS Refresh Tokens; oversight: Refresh and Continuation).
+            # RAS Refresh Tokens; oversight: Refresh and Continuation). An
+            # established failure is reported instead (above).
             if self.on("ras.refresh_unfinished_503"):
                 raise OAuthError(None, 503, headers=[("Retry-After", str(RETRY_AFTER))])
             # Non-conforming: the outage read as a denial, which ends it.
             failure = "resolution unavailable"
-        else:
-            failure, auth["enforcement"] = self.reevaluate(auth, auth["approval"],
-                                                           auth["enforcement"], now)
         if failure:
             if self.on("ras.refresh_ends"):
                 self.refresh_tokens.pop(_one(form, "refresh_token"), None)
