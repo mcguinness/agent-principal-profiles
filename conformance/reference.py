@@ -370,6 +370,8 @@ CHECKS = {
                                         "client_id or act",
     "api.registration_free_no_client": "a registration-free evaluation request names no "
                                        "client; neither the agent nor the issuer stands in",
+    "api.self_acting_no_act": "a token that carries act is rejected for a self-acting "
+                              "population, registration-free included",
     "api.registration_free_client": "a registration-free token whose introspection response "
                                     "carries client_id is rejected",
     "api.registration_free_introspected": "the API accepts a registration-free token only "
@@ -2963,7 +2965,10 @@ class API(Server):
                     not _valid_act(act, ras["namespaces"]):
                 raise invalid
         elif population in ("self-acting", "registration-free"):
-            if act is not None:   # a governed self-acting token has no act
+            # A governed self-acting token has no act; one that carries it,
+            # such as a delegated token naming the self-acting registration,
+            # is rejected (core: Profile Applicability).
+            if act is not None and self.on("api.self_acting_no_act"):
                 raise invalid
             # A registration-free token is opaque and names no client. A JWT
             # access token recognized by the dedicated audience, with or

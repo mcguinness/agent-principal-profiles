@@ -2287,9 +2287,12 @@ This profile defines no in-band discriminator.
   trusted token context, which adoption profile and acting
   relationship authorized them.
 
-The API MUST reject ambiguous applicability and reject missing or
-malformed `act` for a configured governed delegated population.
-Self-acting tokens carry no `act` ({{wag-api}}). An ordinary `act`
+The API MUST reject ambiguous applicability, reject missing or
+malformed `act` for a configured governed delegated population, and
+reject a token that carries `act` for a configured self-acting
+population, registration-free tokens included. Self-acting tokens carry
+no `act` ({{wag-api}}), so a token with `act` there, such as one from a
+delegated grant that names the self-acting registration, is not one. An ordinary `act`
 claim alone does not establish governed issuance.
 
 Separate client registrations, audiences, or issuers for the delegated
@@ -3467,6 +3470,7 @@ last column is the required result. Token endpoint errors follow
 | A refresh, or the poll of an approved pending redemption, for an authorization that began before its audience was dedicated to registration-free tokens | RAS | HTTP 400, `invalid_grant` for the refresh and `access_denied` for the poll; the RAS issues no other access token for the audience ({{registration-free-ras}}) |
 | Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent | RAS | `active` false both times; reactivation permits new decisions only ({{applied-changes}}) |
 | Delegated access token without `act`, presented to an API configured for the governed delegated population | API | HTTP 401, `invalid_token`; a missing `act` does not make the token self-acting ({{api-applicability}}) |
+| Access token carrying `act`, presented to an API configured for the self-acting population | API | HTTP 401, `invalid_token`; a self-acting token carries no `act` ({{api-applicability}}) |
 | Platform JWT variant ({{aws-example}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |
 | Platform JWT variant ({{aws-example}}): the platform JWT fails validation | IdP | HTTP 400, `invalid_request`; no retry from authentication context or under another credential class ({{actor-inputs}}) |
 | The API delegates evaluation to a policy service; an attribute derived from the request names `agent-77` as the agent, and policy permits `agent-77` but not `agent-42` | API | HTTP 403, `actor_unauthorized`; the evaluation uses `agent-42` from the validated `act` ({{policy-services}}) |

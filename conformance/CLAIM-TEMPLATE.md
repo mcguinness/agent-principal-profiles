@@ -39,7 +39,7 @@ implementation](README.md#running-against-another-implementation)).
 | RAS: delegated access | P2, P5, P7, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
-| Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |

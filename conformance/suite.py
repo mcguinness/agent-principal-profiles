@@ -3989,6 +3989,24 @@ def self_acting_token(ctx):
         "scope": cfg.scope, "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}})
 
 
+@case("N86", "API", "Rejects a token that carries act for the self-acting population: one naming "
+      "the self-acting registration, as a delegated grant from another IdP could",
+      "core: Profile Applicability; Self-Acting Access",
+      needs=("mint_access_token",), defeats=("api.self_acting_no_act",))
+def n86(ctx):
+    # The population follows the registration and audience, so the token
+    # is self-acting there; act shows it is not a governed self-acting
+    # token, whatever its subject.
+    cfg = ctx.cfg
+    resp = ctx.client.get(cfg.read_path, self_acting_token(ctx))
+    check(resp.status == 200, f"setup: the self-acting token was refused: {resp}")
+    token = ctx.adapter.mint_access_token({
+        "sub": cfg.self_acting_sub, "aud": cfg.resource, "client_id": cfg.self_acting_client_id,
+        "scope": cfg.scope, "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))},
+        "act": {"iss": cfg.expect["agent_iss"], "sub": cfg.expect["agent"]}})
+    expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
+
+
 def file_data(ctx, token):
     """The file's content, read under the API's own evaluation before the policy service is on."""
     resp = ctx.client.get(ctx.cfg.read_path, token)
