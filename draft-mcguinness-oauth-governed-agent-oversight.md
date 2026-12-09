@@ -639,11 +639,13 @@ that proof is the grant proof.
 
 The RAS MUST NOT return a deferred response to a redemption request
 that does not include `deferred` or does not present a DPoP proof. It
-MUST NOT defer a redemption for a resource whose configuration selects
-mutual-TLS access tokens ("Access-Token Protection" in
-{{FEDERATION}}): {{Section 11.1 of DTR}} requires the token issued
-after a request with a DPoP proof to be bound to that proof's key, and
-that configuration applies mutual TLS regardless of any DPoP proof.
+MUST NOT defer a redemption for a resource whose configuration cannot
+yield a DPoP-bound access token: one that selects mutual-TLS access
+tokens, or permits only bearer tokens ("Access-Token Protection" in
+{{FEDERATION}}). {{Section 11.1 of DTR}} requires the token issued
+after a request with a DPoP proof to be bound to that proof's key;
+mutual TLS applies regardless of any DPoP proof, and a bearer-only
+configuration issues a bearer token whatever proof is presented.
 
 When RAS policy requires approval and the RAS does not defer, it MUST
 NOT issue a token. It rejects the redemption with the error it returns
@@ -1307,7 +1309,7 @@ Each case changes this variant as stated; all other checks succeed.
 | Changed condition | Checked by | Required result |
 |---|---|---|
 | The redemption omits `completion_mode=deferred` | RAS | HTTP 400, `access_denied`; no token and no deferred response |
-| The resource is configured for mutual-TLS access tokens | RAS | HTTP 400, `access_denied`; no deferral |
+| The resource is configured for mutual-TLS access tokens, or permits only bearer tokens | RAS | HTTP 400, `access_denied`; no deferral |
 | A poll proves another key | RAS | HTTP 400, `invalid_dpop_proof` |
 | The grant's `exp` passes while the redemption is pending, and the steward then approves | RAS | The access token issues at the next poll |
 | With grant status configured, the IdP sets the grant to INVALID while the redemption is pending, and the steward then approves | RAS | The access token issues at the next poll |
@@ -1336,7 +1338,7 @@ Each case changes this variant as stated; all other checks succeed.
 
 | Specification | Relationship |
 |---|---|
-| {{DTR}} | Profiled for governed token exchange and governed grant redemption. Narrowed: DPoP on every deferred request; all governed checks before deferring and again at resolution; the token keeps the request's agent, user, client, and key. At the RAS: a deferred grant is accepted once, the absolute authorization expiration starts on acceptance, and no deferral where mutual-TLS access tokens are configured. Meets the profile obligations of {{Section 4.2 of DTR}}: an approval of narrower authority is the narrowing-only update, and recovery re-delivers the deferral code without advancing the request |
+| {{DTR}} | Profiled for governed token exchange and governed grant redemption. Narrowed: DPoP on every deferred request; all governed checks before deferring and again at resolution; the token keeps the request's agent, user, client, and key. At the RAS: a deferred grant is accepted once, the absolute authorization expiration starts on acceptance, and no deferral where mutual-TLS or bearer-only access tokens are configured. Meets the profile obligations of {{Section 4.2 of DTR}}: an approval of narrower authority is the narrowing-only update, and recovery re-delivers the deferral code without advancing the request |
 | {{AROP}} | Token issuance completion profiled at the RAS ({{deferred-redemption}}): the approval expiry bounds what the RAS issues, every refresh is evaluated again with the approval, recovery replaces idempotent submission, and the authorization is not eligible for continuation. Not profiled at the IdP, where `approved_until` would bound tokens the RAS issues ({{open-items}}) |
 | {{ARAP}} | One way to route an approval; at the RAS, its `approval` object is the approval kept unchanged ({{redemption-approval}}) |
 | {{ICA}} | A deferred continuation holds the assertion's replay reservation while pending, replacing one transition of {{Section 5.5.7.1 of ICA}}, and counts the limits of {{Section 6.3 of ICA}} when the onward grant issues ({{deferred-continuation}}) |

@@ -776,7 +776,7 @@ The suite tests nothing outside the path above, including:
   that lists no authentication method, other than `none`, that a server
   accepts (core: Client Metadata);
 * mutual TLS, including the refusal to defer for a resource configured
-  for mutual-TLS access tokens, and the refresh of a DPoP-bound grant
+  for mutual-TLS access tokens or permitting only bearer tokens, and the refresh of a DPoP-bound grant
   whose access tokens are certificate-bound, which keeps the grant's
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
   in the core; bearer access tokens only as P5 to P7,
