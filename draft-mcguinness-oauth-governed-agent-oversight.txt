@@ -995,7 +995,11 @@ Table of Contents
       [FEDERATION]);
 
    *  for a WAG, (iss, sub) correlates to the same local agent
-      principal; and
+      principal;
+
+   *  the resource's configuration still yields a DPoP-bound access
+      token, as Section 5.1 requires at admission ("Access-Token
+      Protection" in [FEDERATION]); and
 
    *  current RAS policy permits the approved authority for the client,
       Target Tenant, and resource.
@@ -1678,6 +1682,11 @@ A.5.  Deferred Redemption
    | The resource is configured for   | RAS     | HTTP 400,            |
    | mutual-TLS access tokens, or     |         | access_denied; no    |
    | permits only bearer tokens       |         | deferral             |
+   +----------------------------------+---------+----------------------+
+   | The resource is reconfigured to  | RAS     | HTTP 400,            |
+   | permit only bearer tokens while  |         | access_denied at     |
+   | the redemption is pending, and   |         | the next poll; no    |
+   | the steward then approves        |         | token                |
    +----------------------------------+---------+----------------------+
    | A poll proves another key        | RAS     | HTTP 400,            |
    |                                  |         | invalid_dpop_proof   |

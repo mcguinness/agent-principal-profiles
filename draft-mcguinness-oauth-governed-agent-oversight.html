@@ -2365,11 +2365,16 @@ delegation ("Agent Principal Correlation" in <span>[<a href="#FEDERATION" class=
 </li>
           <li class="normal" id="section-5.5-2.5">
             <p id="section-5.5-2.5.1">for a WAG, (<code>iss</code>, <code>sub</code>) correlates to the same local agent
-principal; and<a href="#section-5.5-2.5.1" class="pilcrow">¶</a></p>
+principal;<a href="#section-5.5-2.5.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.5-2.6">
-            <p id="section-5.5-2.6.1">current RAS policy permits the approved authority for the client,
-Target Tenant, and resource.<a href="#section-5.5-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-5.5-2.6.1">the resource's configuration still yields a DPoP-bound access token,
+as <a href="#redemption-opt-in" class="auto internal xref">Section 5.1</a> requires at admission ("Access-Token
+Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); and<a href="#section-5.5-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-5.5-2.7">
+            <p id="section-5.5-2.7.1">current RAS policy permits the approved authority for the client,
+Target Tenant, and resource.<a href="#section-5.5-2.7.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-5.5-3">If any check fails, the RAS returns <code>access_denied</code> and issues no
@@ -3196,6 +3201,11 @@ as eligible for continuation.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p
               <td class="text-left" rowspan="1" colspan="1">The resource is configured for mutual-TLS access tokens, or permits only bearer tokens</td>
               <td class="text-left" rowspan="1" colspan="1">RAS</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>access_denied</code>; no deferral</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">The resource is reconfigured to permit only bearer tokens while the redemption is pending, and the steward then approves</td>
+              <td class="text-left" rowspan="1" colspan="1">RAS</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>access_denied</code> at the next poll; no token</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">A poll proves another key</td>
