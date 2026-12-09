@@ -39,6 +39,7 @@ normative:
   ACTOR-PROFILE: I-D.mcguinness-oauth-actor-profile-01
   ID-JAG: I-D.ietf-oauth-identity-assertion-authz-grant-06
   JWT-DPOP-GRANT: I-D.parecki-oauth-jwt-dpop-grant-02
+  WAG: I-D.carleton-workload-authz-grant-02
   RFC10070:
   CIMD: I-D.ietf-oauth-client-id-metadata-document-03
   OPENID:
@@ -138,7 +139,6 @@ informative:
   RFC6755:
   RFC7521:
   RFC7942:
-  WAG: I-D.carleton-workload-authz-grant-02
   SPIFFE-CONCEPTS:
     title: "SPIFFE Concepts"
     target: https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/
@@ -841,11 +841,12 @@ Agent Principal is the subject of a Workload Authorization Grant (WAG)
 ({{wag-redemption}}). This document specifies a governed composition of
 WAG, including the issuance exchange, client binding, principal
 correlation, and grant protection. Generic WAG support does not imply
-these requirements. This document defines the complete wire contract it
-relies on, so {{WAG}} is an informative reference, and the composition
-remains subject to alignment with the evolving WAG specification
-({{wag-gaps}}). {{base-differences}} compares this composition with
-WAG-02.
+these requirements. It uses the WAG token type, the JWT type, and the
+grant profile URI that {{WAG}} defines and registers, so {{WAG}} is a
+normative reference for them. The governed issuance and redemption rules
+are defined here, {{base-differences}} states their differences from
+WAG-02, and the composition remains subject to alignment with the
+evolving WAG specification ({{wag-gaps}}).
 
 A RAS can also redeem a WAG that names no client, with proof of the
 grant's key and no client authentication ({{registration-free}}).

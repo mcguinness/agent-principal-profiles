@@ -81,8 +81,9 @@ Registry, so each needs a call-out in its Last Call (BCP 97):
   cannot become informative while they do. If that draft moves to the
   Standards Track, the downref goes away.
 
-The core cites WAG (Informational) informatively, for the reason under
-WAG below.
+The core cites WAG (Informational) normatively for the identifiers it
+uses, a downref, for the reason under WAG below. If WAG moves to the
+Standards Track, the downref goes away.
 
 ### Upstream Dependencies
 
@@ -112,8 +113,11 @@ for token exchange issuance; Section 8 advertises
 three. The core uses them (`wag-claims`, `wag-redemption`,
 `server-metadata`).
 
-Reference class: the core cites WAG informatively because it restates
-every WAG requirement on the path it defines. Checked line by line
+Reference class: the core cites WAG normatively for the token type,
+media type and grant profile values that Section 11 of WAG registers,
+which the core requires (author ruling of 2026-12-08); before that it
+cited WAG informatively. The core still restates every WAG requirement
+on the path it defines. Checked line by line
 against WAG-02 Sections 5, 5.1 and 6.1 to 6.3: the grant type, the
 access token's audience, `typ`, the claim set, the refresh-token
 prohibition, issuer and key binding, and `sub` and `jti` scoped to the
