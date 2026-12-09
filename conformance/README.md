@@ -83,6 +83,7 @@ single-tenant issuer omits.
 | P5 | RAS | With unbound grants and a resource that permits DPoP or bearer, a redemption with no proof gets `token_type` Bearer and an access token without `cnf` | core: Access-Token Protection | Let the IdP issue, and the RAS accept, unbound grants; permit bearer for the resource |
 | P6 | API | That bearer token, presented with the `Bearer` scheme, reads the file | core: Access-Token Protection; Token Validation; RFC 6750 | As P5; permit bearer tokens at the API |
 | P7 | RAS | With the same configuration, a redemption with a valid proof gets `token_type` DPoP and an access token bound to the proof key | core: Access-Token Protection (DPoP or bearer) | As P5 |
+| P22 | RAS | With `resource_protection` `bearer`, a resource that permits only bearer tokens, `grant-1` redeemed without a proof still fails with `invalid_grant` or `invalid_dpop_proof`; redeemed with its proof, it gets `token_type` Bearer and an access token without `cnf`, which the API serves with the `Bearer` scheme; and an unbound grant redeemed with a proof also gets a bearer token | core: Access-Token Protection (configurations); Grant Protection; JWT DPoP Grant Section 6 | Set the resource's protection at the RAS; permit bearer tokens at the API; let the IdP and RAS accept unbound grants |
 | P8 | IdP | With the IdP requiring DPoP nonces, an exchange whose proof carries a nonce the IdP never provided gets `use_dpop_nonce` and a `DPoP-Nonce`, and the retry that carries that nonce gets the grant | RFC 9449 Sections 4.3 and 8; core: Grant Protection | Require nonces at the IdP |
 | P9 | RAS | With the RAS requiring DPoP nonces, a redemption whose proof carries a nonce the RAS never provided gets `use_dpop_nonce`, and the retry with the RAS's nonce gets the access token | RFC 9449 Sections 4.3 and 8; core: Access-Token Protection | Require nonces at the RAS |
 | P10 | API | With the API requiring DPoP nonces, a read whose proof carries a nonce the API never provided gets HTTP 401 with `use_dpop_nonce`, and the retry with the API's nonce is served | RFC 9449 Sections 4.3 and 9; core: Token Validation | Require nonces at the API |
@@ -212,6 +213,7 @@ single-tenant issuer omits.
 | D28 | RAS | A redemption pending through such an outage still expires: after the maximum pending lifetime the poll fails with `expired_token`, and again once the outage ends | oversight: Redemption Resolution; Deferring a Redemption | As D27; set the maximum pending lifetime; advance the clock |
 | D29 | RAS | After a refresh token is issued, disabling and re-enabling the agent with no refresh in between makes the next refresh fail with `invalid_grant`; a new grant then redeems | core: Applied Disablement and Revocation; oversight: Refresh and Continuation | Require approval; permit refresh tokens; disable and re-enable the agent; approve |
 | D30 | RAS | With the dedicated audience not yet reserved at the RAS and approval required, an ID-JAG for it is deferred, approved and polled for a token and a refresh token, which refreshes, and a second is deferred. Once the audience is reserved, the second, approved, fails at its poll with `access_denied`, and the refresh fails with `invalid_grant`: the RAS issues no other token for the audience, by any grant type | core: Profile Applicability; Optional Registration-Free Redemption; oversight: Redemption Resolution; Refresh and Continuation | Require approval; permit refresh tokens; lift and restore the audience's reservation at the RAS; mint an ID-JAG; read and approve tasks |
+| D31 | RAS | With approval required and the resource configured to permit only bearer tokens, a redemption that opts in with `completion_mode=deferred` and a DPoP proof fails with `access_denied` and carries no deferral code: the token after a deferred redemption must be DPoP-bound | oversight: Redemption Opt-In; core: Access-Token Protection (configurations); Redemption Errors | Require approval; set the resource's protection at the RAS |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; negative-test row for a policy service; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; negative-test row for the platform JWT variant's policy | Turn on the policy service; set its policy; mint an access token |
@@ -329,8 +331,9 @@ the shared client's registration before. P17 fails because the WAG then
 names a client, P20 because the exchange then fails with
 `invalid_target` for want of a client registration association, P18
 because the access token is then a JWT or its introspection response
-names a client, and P19 because the API then serves a request proven
-with another key. N36 fails because the IdP then falls back to the
+names a client, P19 because the API then serves a request proven with
+another key, and P22 because a proof then binds the token at a
+bearer-only resource. N36 fails because the IdP then falls back to the
 shared client's own authentication, which resolves no agent
 (`invalid_grant`). N11 requires `invalid_grant` or `invalid_dpop_proof`,
 the two codes Grant Protection permits whatever protection the resource
@@ -355,7 +358,8 @@ The D cases fail without their check in these ways:
   (a refresh after the agent is re-enabled) and D30 (a poll and a
   refresh after the audience is reserved);
 * it returns or keeps a deferral where an error is required: D03, D06
-  (a new deferral after the denial), D08, D18, D19 and D23;
+  (a new deferral after the denial), D08, D18, D19, D23 and D31 (a
+  deferral for a bearer-only resource);
 * it returns another error: D07 (`access_denied`), and D27 and D28
   (`access_denied` where an outage must leave the poll pending);
 * it exceeds a bound: D04 and D17 (`expires_in`), D12 (`scope`), D13
@@ -739,7 +743,7 @@ configured location, without following a redirect.
 The suite tests nothing outside the path above, including:
 
 * governed agent access with unbound grants, except bearer issuance
-  (P5 to P7), the single use of an unbound grant (N50, N51, N59), the
+  (P5 to P7, P22), the single use of an unbound grant (N50, N51, N59), the
   proof a DPoP-only resource requires (N60, N61), and as the setup for
   N10, N30, and D08;
 * the RAS's error precedence beyond the pairs N62 to N69 test, and
@@ -790,13 +794,11 @@ The suite tests nothing outside the path above, including:
   that lists no authentication method, other than `none`, that a server
   accepts (core: Client Metadata);
 * mutual TLS, including the refusal to defer for a resource configured
-  for mutual-TLS access tokens or permitting only bearer tokens, and the refresh of a DPoP-bound grant
+  for mutual-TLS access tokens, and the refresh of a DPoP-bound grant
   whose access tokens are certificate-bound, which keeps the grant's
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
-  in the core; bearer access tokens only as P5 to P7,
-  N35, S38 and S39 test them, so not a resource configured to permit
-  only bearer tokens (core: Access-Token Protection), for which the
-  reference has no configuration; and DPoP nonces only as P8 to P10 do;
+  in the core; bearer access tokens only as P5 to P7, P22, D31, N35,
+  S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
 * in deferred redemption: grant-derived revocation while pending,
@@ -1012,7 +1014,7 @@ implementations](../IMPLEMENTERS-GUIDE.md#configuration-exchanged-between-implem
 | Just-in-time correlation | Off unless test control turns it on for the IdP's issuer and `acme-data`, for ID-JAGs and WAGs; a created record is eligible, and the actor gate, or for a WAG the RAS's self-acting policy, still applies | core: Optional Just-in-Time Correlation |
 | Delegation Authorization | Agent, user, client and resource, with a scope set; a request is narrowed to that set and away from scopes policy categorically prohibits for the agent there; if nothing remains, a requested scope that is prohibited gives `actor_unauthorized`, and otherwise the result is `invalid_scope` | core: Delegation Authorization; Issuance Authorization |
 | Re-redeeming a grant | Never: every grant, bound or not, is accepted once; a request rejected before acceptance leaves it redeemable | core: Common Grant Validation (Grant replay) |
-| Access tokens | JWT access tokens validated at the API, 600 s, no refresh token except after a deferred redemption; opaque tokens through test control and from registration-free redemption; bearer tokens only for a resource test control configures to permit them | core: Token Validation; Optional RAS Refresh Tokens; Access-Token Protection |
+| Access tokens | JWT access tokens validated at the API, 600 s, no refresh token except after a deferred redemption; opaque tokens through test control and from registration-free redemption; bearer tokens only for a resource test control configures to permit them, either beside DPoP or alone | core: Token Validation; Optional RAS Refresh Tokens; Access-Token Protection |
 | Introspection | RFC 7662 at the RAS, for opaque tokens; the API authenticates with HTTP Basic, calls over HTTP, and caches nothing | core: Optional Opaque Access Tokens and Introspection |
 | Agent namespaces | The API trusts the RAS to assert agents of `https://idp.example/` and `https://partner-idp.example/`; the RAS itself trusts only the first, so tokens naming the partner's agents come from test control. The API's actor gate and the policy service compare the issuer and the `sub` together | core: Delegated Access (Identity); Delegated Actor Authorization |
 | Routing | The API validates the token, its proof against the request's own method, and its applicability before routing. An unknown path gets 404, a method the read does not support 405 with `Allow: GET`, and a missing file 404 only after authorization. While introspection cannot complete, an unknown path gets 503 | core: Error Disclosure (SHOULD; precedence not specified) |

@@ -237,6 +237,10 @@ CHECKS = {
     "ras.actor_preservation": "act is copied unchanged into the access token",
     "ras.bind_when_proven": "where DPoP or bearer is permitted, the access token is bound to a "
                             "valid proof presented at redemption",
+    "ras.bearer_only": "a resource configured to permit only bearer tokens gets a bearer "
+                       "access token without cnf, even after a valid DPoP proof",
+    "ras.defer_needs_dpop_token": "a redemption is not deferred for a resource that cannot "
+                                  "yield a DPoP-bound access token (bearer only)",
     "ras.proof_replay": "a DPoP proof jti is not reused at the RAS",
     "ras.nonce_match": "a DPoP proof carries the nonce the RAS provided",
     "ras.approval_gate": "a redemption RAS policy requires approval for issues nothing without one",
@@ -1553,10 +1557,11 @@ class RAS(Server):
                     else ("analysis-api", value)
                 self.clients[registration]["profile"] = profile
             elif what == "resource_protection":
-                # "dpop", or "dpop_or_bearer": a resource explicitly configured
-                # to permit bearer tokens (core: Access-Token Protection).
-                if value not in ("dpop", "dpop_or_bearer"):
-                    raise OAuthError("invalid_request", 400, "dpop or dpop_or_bearer")
+                # "dpop"; "dpop_or_bearer", a resource explicitly configured
+                # to permit bearer tokens; or "bearer", one configured to
+                # permit only bearer tokens (core: Access-Token Protection).
+                if value not in ("dpop", "dpop_or_bearer", "bearer"):
+                    raise OAuthError("invalid_request", 400, "dpop, dpop_or_bearer or bearer")
                 self.resources[RESOURCE]["protection"] = value
             elif what == "approval_required":
                 self.approval_required = set(value or ())
@@ -1871,15 +1876,11 @@ class RAS(Server):
         # protection; otherwise it refuses with its refusal error (core:
         # Redemption Errors), before access-token protection is considered.
         if self.on("ras.approval_gate") and set(scope.split()) & self.approval_required:
-            if not deferred or jkt is None or config["protection"] != "dpop":
+            if not deferred or jkt is None or not self.defers_for(config):
                 raise OAuthError("access_denied", description="RAS policy requires approval")
             raise Deferred(self.defer(form, digest, grant_key, claims, client_id, jkt, act,
                                       user, config, resource, scope, now))
-        # Where the resource permits DPoP or bearer, a valid proof binds the
-        # token, and bearer issues only without one (core: Access-Token
-        # Protection).
-        bind = jkt is not None and (config["protection"] == "dpop" or
-                                    self.on("ras.bind_when_proven"))
+        bind = self.binds(config, jkt)
         issued_act = dict(act)
         if not self.on("ras.actor_preservation"):
             issued_act["sub"] = agent["local"] if agent else act["sub"]
@@ -1927,8 +1928,7 @@ class RAS(Server):
         # Registration-Free Redemption).
         if set(scope.split()) & self.approval_required and self.on("ras.approval_gate"):
             raise OAuthError("invalid_target", description="RAS policy requires approval")
-        bind = jkt is not None and (config["protection"] == "dpop" or
-                                    self.on("ras.bind_when_proven"))
+        bind = self.binds(config, jkt)
         if registration_free is not None and self.on("ras.registration_free_opaque"):
             return self.registration_free_token(claims, agent, jkt if bind else None, resource,
                                                 scope, grant_key, now, registration_free,
@@ -1980,6 +1980,32 @@ class RAS(Server):
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         return {"access_token": token, "token_type": record["token_type"],
                 "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+
+    def binds(self, config, jkt):
+        """Whether the access token is DPoP-bound to the validated proof key jkt
+        (core: Access-Token Protection): always where the resource requires
+        DPoP; where it permits DPoP or bearer, whenever a proof is presented;
+        never where it permits only bearer tokens, whatever proof is presented
+        (JWT DPoP Grant Section 6), so the grant's cnf is not copied either."""
+        if jkt is None:
+            return False
+        if config["protection"] == "dpop":
+            return True
+        if config["protection"] == "bearer":
+            # Non-conforming with ras.bearer_only off: the proof selects DPoP.
+            return not self.on("ras.bearer_only")
+        return self.on("ras.bind_when_proven")
+
+    def defers_for(self, config):
+        """Whether this RAS defers a redemption for the resource: only where it
+        requires DPoP access tokens, as its policy. A resource that cannot
+        yield a DPoP-bound access token is never deferred (oversight:
+        Redemption Opt-In), since the token after a deferred redemption is
+        bound to the proof's key (DTR Section 11.1)."""
+        if config["protection"] == "bearer":
+            # Non-conforming with ras.defer_needs_dpop_token off.
+            return not self.on("ras.defer_needs_dpop_token")
+        return config["protection"] == "dpop"
 
     def dedicated(self, resource):
         """Whether the resource's audience is dedicated to registration-free tokens,

@@ -40,14 +40,14 @@ implementation](README.md#running-against-another-implementation)).
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
 | Self-acting access | P14, N44, N45 (IdP); P15, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); reference-implementation tests with minted tokens: S08 and S09 (API) |
-| Bearer access tokens | P5 to P7, N35; reference-implementation tests: S38, S39 |
+| Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |
 | Registration-free redemption | P17, P20, N81 (IdP); P18, N70 to N79, N82 to N84 (RAS); P19, N80 (API); reference-implementation tests: S40 (API), D30 (RAS) |
 | Opaque access tokens and introspection | Reference-implementation tests: S10 to S13, S20, S21, S31, S34, S38 |
 | Policy services | Reference-implementation tests: S01 to S11, S14 to S19, S26, S27, S29, S30, S37 |
 | The API's error selection order | N20, N53; reference-implementation tests: S14 to S31 |
-| Deferred redemption (RAS) | D01, D03, D07, D08, D18 (configuration only); reference-implementation tests: D02, D04 to D06, D09 to D17, D19 to D30 |
+| Deferred redemption (RAS) | D01, D03, D07, D08, D18, D31 (configuration only); reference-implementation tests: D02, D04 to D06, D09 to D17, D19 to D30 |
 | Lifecycle access-token status (RAS) | L01 (the suite reads the RAS's Status List Token), L06 |
 | Lifecycle access-token status (API) | L01, L06, L07, L09 (where the API caches), L11 |
 | Lifecycle grant status (IdP) | L02 to L04 (the suite reads the IdP's Status List Token), L05 |
