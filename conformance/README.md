@@ -295,10 +295,9 @@ validating the token before saying whether a path exists is a SHOULD.
 
 Every negative case but N32, and P2, P7 to P10, P12, P13, P16, P21,
 D02, D09 and D24, name the reference checks they exercise (`CHECKS` in
-[reference.py](reference.py)). With `--vacuity`, each of these 141
-cases runs once for each check it names, with that check switched off;
-eight S cases, N40, N47 and N49 name two checks, so there are 152 runs,
-and every run fails. Fifty N cases, N11 among them, fail because the
+[reference.py](reference.py)). With `--vacuity`, each of these cases
+runs once for each check it names, with that check switched off, and
+every run fails; the run reports the totals. Fifty N cases, N11 among them, fail because the
 server then accepts the request, and N53 because the API then reports
 `insufficient_scope` first. N57 and N58 fail because the RAS then
 refuses as already redeemed a grant it rejected before accepting. N60
