@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        10 November 2026
-Expires: 14 May 2027
+Intended status: Standards Track                        10 December 2026
+Expires: 13 June 2027
 
 
       Identity Continuation Profile for Agent Principal Federation
@@ -38,7 +38,7 @@ About This Document
    This note is to be removed before publishing as an RFC.
 
    The latest revision of this draft can be found at
-   https://mcguinness.github.io/governed-agent-profiles/draft-
+   https://mcguinness.github.io/agent-principal-profiles/draft-
    mcguinness-oauth-governed-agent-continuation.html.  Status
    information for this document may be found at
    https://datatracker.ietf.org/doc/draft-mcguinness-oauth-governed-
@@ -50,7 +50,7 @@ About This Document
    Subscribe at https://www.ietf.org/mailman/listinfo/oauth/.
 
    Source for this draft and an issue tracker can be found at
-   https://github.com/mcguinness/governed-agent-profiles.
+   https://github.com/mcguinness/agent-principal-profiles.
 
 Status of This Memo
 
@@ -67,7 +67,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 May 2027.
+   This Internet-Draft will expire on 13 June 2027.
 
 Copyright Notice
 
@@ -523,7 +523,9 @@ Table of Contents
    continuing client unless policy accepts the exposure that Section 9.1
    of [ICA] describes.  An authorization from a deferred redemption is
    not eligible under any policy ("Refresh and Continuation" in
-   [OVERSIGHT]).
+   [OVERSIGHT]).  Nor is an authorization from the redemption of a
+   registration-free WAG ("Optional Registration-Free Redemption" in
+   [FEDERATION]), from which this document defines no continuation.
 
    The CAI's attestation establishes that the RAS accepted the hop, not
    that the gateway authorized the request, which the gateway does as
@@ -1219,6 +1221,12 @@ Table of Contents
    [FEDERATION] (Section 11.1).  Grants and access tokens already issued
    follow "Authorization Changes and Revocation" in [FEDERATION], which
    the grant-derived revocation of [AGENT-LIFECYCLE] can propagate.
+   Where configured, its grant status also has a RAS reject at
+   redemption, within the IdP's publication interval and the RAS's
+   maximum status age, an onward grant issued before the IdP disabled or
+   deleted the Agent Principal, disabled the root's Identity Binding, or
+   withdrew the root's Client Association, the root's authorization, or
+   the authorization that permitted the onward grant.
 
 10.  Conformance and Capability Advertisement
 
@@ -1537,7 +1545,7 @@ Table of Contents
               McGuinness, K., "OAuth 2.0 Profile for Agent Principal
               Federation", Work in Progress, Internet-Draft, draft-
               mcguinness-oauth-governed-agent-federation, 9 October
-              2026, <https://mcguinness.github.io/governed-agent-
+              2026, <https://mcguinness.github.io/agent-principal-
               profiles/draft-mcguinness-oauth-governed-agent-
               federation.html>.
 
@@ -1612,21 +1620,21 @@ Table of Contents
               McGuinness, K., "Human Oversight Profile for Agent
               Principal Federation", Work in Progress, Internet-Draft,
               draft-mcguinness-oauth-governed-agent-oversight,
-              <https://mcguinness.github.io/governed-agent-profiles/
+              <https://mcguinness.github.io/agent-principal-profiles/
               draft-mcguinness-oauth-governed-agent-oversight.html>.
 
    [AGENT-LIFECYCLE]
-              McGuinness, K., "Agent Principal Lifecycle Profile for
-              SCIM and OAuth", Work in Progress, Internet-Draft, draft-
-              mcguinness-oauth-governed-agent-lifecycle, n.d.,
-              <https://mcguinness.github.io/governed-agent-profiles/
+              McGuinness, K., "Agent Principal Lifecycle Profile", Work
+              in Progress, Internet-Draft, draft-mcguinness-oauth-
+              governed-agent-lifecycle, n.d.,
+              <https://mcguinness.github.io/agent-principal-profiles/
               draft-mcguinness-oauth-governed-agent-lifecycle.html>.
 
    [AGENT-MANAGEMENT]
               McGuinness, K., "SCIM Profile for Agent Principal
               Management", Work in Progress, Internet-Draft, draft-
               mcguinness-scim-agent-federation, 18 September 2026,
-              <https://mcguinness.github.io/governed-agent-profiles/
+              <https://mcguinness.github.io/agent-principal-profiles/
               draft-mcguinness-scim-agent-federation.html>.
 
    [EMA]      Model Context Protocol, "Enterprise-Managed
@@ -1637,8 +1645,8 @@ Table of Contents
               authorization.mdx>.
 
    [GUIDE]    McGuinness, K., "Implementer's Guide for Agent Principal
-              Federation", <https://github.com/mcguinness/governed-
-              agent-profiles/blob/main/IMPLEMENTERS-GUIDE.md>.
+              Federation", <https://github.com/mcguinness/agent-
+              principal-profiles/blob/main/IMPLEMENTERS-GUIDE.md>.
 
    [ID-CHAINING]
               Schwenkschuster, A., Kasselman, P., Burgin, K., Jenkins,
@@ -1754,11 +1762,13 @@ A.1.  Root Grant and Gateway Access Token
 
    [MCP] has MCP clients send access tokens with the Bearer scheme and
    defines no DPoP usage, so this walkthrough assumes that the agent's
-   client and the gateway also support DPoP for this hop.  With a
-   bearer-only MCP client, GatewayRAS issues a bearer access token, and
-   the hop is eligible for continuation only where resource policy
-   permits continuation from bearer access tokens for analysis-gw and
-   the gateway resource (Section 4).
+   client and the gateway also support DPoP for this hop.  For a bearer-
+   only MCP client, GatewayRAS configures the gateway resource to permit
+   only bearer tokens, so it issues a bearer access token, the client
+   still proving K at redemption for the bound root grant ("Access-Token
+   Protection" in [FEDERATION]); the hop is eligible for continuation
+   only where resource policy permits continuation from bearer access
+   tokens for analysis-gw and the gateway resource (Section 4).
 
 A.2.  Assertion
 
@@ -2240,8 +2250,16 @@ A.8.  Negative Tests
    |resulting access token, or  |       |                              |
    |one refreshed from it       |       |                              |
    +----------------------------+-------+------------------------------+
+   |GatewayRAS redeemed the     |CAI    |HTTP 400, invalid_request; the|
+   |agent's registration-free   |       |authorization is not eligible |
+   |WAG ("Optional Registration-|       |for continuation              |
+   |Free Redemption" in         |       |                              |
+   |[FEDERATION]), and the      |       |                              |
+   |gateway presents the        |       |                              |
+   |resulting access token      |       |                              |
+   +----------------------------+-------+------------------------------+
    |The CAI refuses the         |Gateway|The gateway fails the agent's |
-   |assertion for either reason |       |request; it does not call the |
+   |assertion for any reason    |       |request; it does not call the |
    |above, and the gateway holds|       |tool with its own authority   |
    |client credentials of its   |       |(Section 8)                   |
    |own that the tool accepts   |       |                              |
@@ -2396,6 +2414,15 @@ B.1.  Changes to ICA
    |Chain ending |Anchor end, revocation,        |Also governance     |
    |             |withdrawn permission           |events (Section 9)  |
    |             |(Section 6.2 of [ICA])         |                    |
+   +-------------+-------------------------------+--------------------+
+   |Grants issued|Redeemable for their own       |Unchanged, except at|
+   |before a     |lifetime, since redemption is  |a RAS configured for|
+   |chain ends   |not a continuation (Section 6.2|the grant status of |
+   |             |of [ICA])                      |[AGENT-LIFECYCLE],  |
+   |             |                               |which rejects a     |
+   |             |                               |grant issued before |
+   |             |                               |certain governance  |
+   |             |                               |events (Section 9)  |
    +-------------+-------------------------------+--------------------+
    |Continuation |None                           |A required, finite  |
    |window       |                               |per-hop window,     |
