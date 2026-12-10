@@ -1861,8 +1861,8 @@ When every check passes, the RAS issues an access token for the grant's
 resource. For an ID-JAG, the token names the local user as subject and
 carries the validated `act` unchanged. For a WAG, it names the local
 agent principal as subject and carries no `act`, and the RAS issues no
-refresh token. Where approval is required, {{OVERSIGHT}} lets the RAS
-defer the redemption instead.
+refresh token. When approval is required and the redemption is
+eligible for deferral, the RAS can defer it under {{OVERSIGHT}}.
 
 {{redemption-request}} gives the request, {{redemption-common}} the
 checks in the order in which the RAS reports their failures,
