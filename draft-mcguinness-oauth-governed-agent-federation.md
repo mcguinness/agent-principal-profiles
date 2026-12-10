@@ -2447,21 +2447,24 @@ This profile defines no in-band discriminator.
 
 The API MUST reject ambiguous applicability, reject missing or
 malformed `act` for a configured governed delegated population, and
-reject a token that carries `act` for a configured self-acting
-population, registration-free tokens included. Self-acting tokens carry
-no `act` ({{wag-api}}), so a token with `act` there, such as one from a
-delegated grant that names the self-acting registration, is not one. An ordinary `act`
-claim alone does not establish governed issuance.
+reject a token that carries `act`, whatever its value, including JSON
+null, for a configured self-acting population, registration-free tokens
+included. An ordinary `act` claim alone does not establish governed
+issuance. Each population has one token form:
+
+* **Delegated:** one valid `act` names the agent ({{api-delegated}}).
+* **Self-acting:** no `act` ({{wag-api}}). A token with `act` there,
+  such as one from a delegated grant that names the self-acting
+  registration, is not a self-acting token. Tokens from
+  registration-free WAGs also name no client; the API recognizes them
+  under {{registration-free-api}}.
 
 Separate client registrations, audiences, or issuers for the delegated
 and self-acting populations satisfy these rules; a client registration
 association can name a separate registration for a client's self-acting
-grants ({{flow-configuration}}). The absence of `act`
-alone does not: a delegated token lacking `act` would otherwise be
-accepted as self-acting.
-
-Tokens from registration-free WAGs name no client; the API recognizes
-them under {{registration-free-api}}.
+grants ({{flow-configuration}}). The absence of `act` alone does not: a
+delegated token lacking `act` would otherwise be accepted as
+self-acting.
 
 A deployment that needs one client registration and one audience for
 several populations needs an additional bilateral contract, such as
@@ -2486,13 +2489,12 @@ and MUST enforce the following requirements:
   parameter alone cannot establish it. Verify that it matches the
   tenant of the requested operation. Missing, ambiguous, or conflicting
   tenant context MUST result in denial.
-
-**Introspection caching:** A cached active response MUST NOT be used
-beyond `exp` or the freshness limit of the resource's disablement
-policy. Without `exp`, the API MUST introspect again for subsequent
-requests rather than reuse an active response. This narrows
-{{Section 4 of RFC7662}} so cached authorization cannot outlive an
-expiration unknown to the API.
+* **Introspection caching:** A cached active response MUST NOT be used
+  beyond `exp` or the freshness limit of the resource's disablement
+  policy. Without `exp`, the API MUST introspect again for subsequent
+  requests rather than reuse an active response. This narrows
+  {{Section 4 of RFC7662}} so cached authorization cannot outlive an
+  expiration unknown to the API.
 
 **Instance context:** An API that uses instance context applies
 {{Section 7.5 of INSTANCE}}. It MUST NOT treat instance context as
@@ -2519,8 +2521,8 @@ applies, and a governed self-acting token has no `act`.
 
 ## Optional Policy Services {#policy-services}
 
-If the API delegates authorization evaluation to
-a policy decision service, it MUST:
+If the API delegates authorization evaluation to a policy decision
+service, it MUST:
 
 * Preserve the distinction between the user, the issuer-qualified
   Agent Principal, and the OAuth client.
@@ -2534,16 +2536,16 @@ a policy decision service, it MUST:
   to local principals. Attributes derived from the request, such as
   from a tool call's arguments, never supply or override them.
 
+An API that relies on the policy service for the actor gate MUST obtain
+from the decision whether the actor gate denied the request, or
+evaluate the gate itself, so that it can report the failure that
+{{resource-errors}} selects.
+
 For a self-acting token, the local principal stands for the Agent
 Principal. For a token from a registration-free WAG, the evaluation
-request names no client ({{registration-free-api}}). An API that relies on the policy
-service for the actor gate
-MUST obtain from the decision whether the actor gate denied the
-request, or evaluate the gate itself, so that it can report the failure
-that {{resource-errors}} selects. {{AUTHZEN}} is one optional
-evaluation interface. This
-profile defines no mapping to it. A policy permit does not override the
-token's constraints.
+request names no client ({{registration-free-api}}). {{AUTHZEN}} is one
+optional evaluation interface. This profile defines no mapping to it.
+A policy permit does not override the token's constraints.
 
 ## Error Responses {#resource-errors}
 
@@ -2603,14 +2605,15 @@ order therefore does not change the response.
 
 # Continuing Access and Authorization Changes {#continuing-access}
 
+Reuse of a cached grant or token follows {{client-token-reuse}}.
 Deployments select a renewal model before scheduling unattended work:
 
 | Mechanism | Conditions |
 |---|---|
 | Obtain a new ID-JAG | Valid subject credential, current agent-resolution input, and a fresh IdP authorization decision ({{exchange-request}}) |
+| Obtain a new WAG | Current agent-resolution input and a fresh IdP authorization decision ({{wag-issuance}}); a WAG redemption yields no refresh token |
 | RAS refresh (delegated access) | Preserves authorization at the same RAS within its lifetime and policy limits ({{ras-refresh}}) |
 | Continue a grant-anchored chain (delegated access) | The IdP supports grant anchors, the Delegation Authorization permits continuation, a refresh-token subject roots the chain at a continuation-aware RAS, and each run obtains a new ID-JAG without a user credential ({{CONTINUATION}}) |
-| Obtain a new WAG | Current agent-resolution input and a fresh IdP authorization decision ({{wag-issuance}}); a WAG redemption yields no refresh token |
 {: title="Renewal mechanisms"}
 
 Continuation with {{ICA}} is defined for governed grants, including
@@ -2666,7 +2669,11 @@ resource. If omitted, the RAS MUST use that resource. If supplied, its
 value MUST match the retained resource exactly. The RAS MUST reject
 multiple values or a different resource with `invalid_target`.
 
-**Processing:** On every refresh, the RAS MUST:
+**Processing:** Steps 1 to 4 check the refresh request and current
+policy against the authorization state retained from the redemption.
+Step 5 issues the response under the resource's current configuration,
+which can require a proof in the request. On every refresh, the RAS
+MUST:
 
 1. **Client and proof:** Authenticate the bound client and enforce the
    retained authentication-method binding and any additional sender
@@ -2680,28 +2687,27 @@ multiple values or a different resource with `invalid_target`.
 3. **Profile:** Enforce current minimum-profile policy against the
    profile under which the grant was accepted. Reject with
    `invalid_grant` if it no longer qualifies. Adding a proof does not
-   upgrade that authorization.
+   upgrade that authorization: once the minimum profile requires bound
+   governed agent access, a refresh of an authorization from an unbound
+   grant fails with `invalid_grant`, whatever proof it carries, and the
+   client needs a new grant.
 4. **Lifetime:** Enforce a finite absolute authorization expiration set
    at issuance under local policy and an inactivity limit under
    {{RFC9700}}. Rotation or refresh MUST NOT reset the absolute
-   expiration. Access beyond it
-   requires a new ID-JAG and therefore a fresh IdP decision. That new
-   ID-JAG starts a new authorization period and leaves the previous
-   expiration unchanged.
-5. **Output:** Issue access tokens under {{access-token-response}}, and
-   under {{access-token-protection}} for the resource's current
-   configuration with the refresh request's DPoP proof in place of the
-   redemption proof, expiring no later than the absolute authorization
-   expiration. The refresh token keeps its binding and rotation. Where
-   it is bound to the authenticated client with no retained DPoP key or
-   certificate, and the configuration now requires DPoP, the refresh
-   request MUST carry a fresh DPoP proof, and the access token
-   is bound to that proof's key; a request without one fails with
+   expiration. Access beyond it requires a new ID-JAG and therefore a
+   fresh IdP decision. That new ID-JAG starts a new authorization period
+   and leaves the previous expiration unchanged.
+5. **Output:** Issue access tokens under {{access-token-response}},
+   expiring no later than the absolute authorization expiration, with
+   the protection that {{access-token-protection}} selects for the
+   resource's current configuration, using the refresh request's DPoP
+   proof in place of the redemption proof. The refresh token keeps its
+   binding and rotation. Where it is bound to the authenticated client
+   with no retained DPoP key or certificate, and the configuration now
+   requires DPoP, the refresh request MUST carry a fresh DPoP proof, and
+   the access token is bound to that proof's key; a request without one fails with
    `invalid_dpop_proof` and leaves the refresh authorization usable for
-   a corrected request. Step 3 still applies: once the minimum profile
-   requires bound governed agent access, a refresh of an authorization
-   from an unbound grant fails with `invalid_grant`, whatever proof it
-   carries, and the client needs a new grant.
+   a corrected request.
 
 A required check that cannot complete, such as a lookup of the user or
 the agent, is not a failure: the RAS MUST NOT reject the refresh on that
@@ -2712,7 +2718,8 @@ another failure, which it reports.
 The RAS can report the absolute authorization expiration and the
 inactivity limit to the client with the token response parameters of
 {{REFRESH-EXPIRATION}}. A new ID-JAG does not extend an existing refresh
-token in place (step 4).
+token in place (step 4). For a refresh after a deferred redemption,
+{{OVERSIGHT}} adds the approval expiry and any enforcement deadline.
 
 ## Applied Disablement and Revocation {#applied-changes}
 
