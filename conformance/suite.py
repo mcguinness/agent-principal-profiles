@@ -4950,7 +4950,9 @@ def s40(ctx):
 @case("S41", "API", "Rejects an unbound bearer token at a resource that permits only DPoP-bound "
       "tokens with HTTP 401 and a DPoP challenge",
       "core: Error Responses (row 1); Access-Token Protection; RFC 9449 Section 7.1",
-      needs=("mint_access_token", "set:api.bearer_permitted"), defeats=("api.resource_mode",))
+      needs=("mint_access_token", "mint_opaque_token", "set:api.bearer_permitted",
+             "set:ras.introspection_unavailable"),
+      defeats=("api.resource_mode", "api.bearer_mode_per_resource"))
 def s41(ctx):
     # The token is otherwise valid: the read succeeds while the resource
     # permits bearer tokens. The resource then permits only DPoP-bound
@@ -4964,6 +4966,23 @@ def s41(ctx):
     challenge = challenge_of(resp)
     check(resp.status == 401 and has_challenge(challenge, "DPoP"),
           f"expected HTTP 401 with a DPoP challenge, got {resp} {challenge!r}")
+    # Another resource's bearer policy does not change the answer. With
+    # bearer tokens permitted again at the configured resource, a bearer
+    # token for the other tenant's resource, which permits only DPoP-bound
+    # tokens, gets HTTP 401, also while introspection cannot complete: the
+    # requested resource's configuration establishes the failure.
+    ctx.adapter.set("api", "bearer_permitted", True)
+    other = bearer_claims(ctx, aud=ctx.cfg.other_resource)
+    jwt = ctx.adapter.mint_access_token(other)
+    opaque = ctx.adapter.mint_opaque_token(dict(other, token_type="Bearer"))
+    ctx.adapter.set("ras", "introspection_unavailable", "error")
+    for label, token in (("JWT access token", jwt),
+                         ("opaque token, introspection unavailable", opaque)):
+        resp = ctx.client.get_bearer(ctx.cfg.other_tenant_path, token)
+        challenge = challenge_of(resp)
+        check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+              f"other resource, {label}: expected HTTP 401 with a DPoP challenge, got "
+              f"{resp} {challenge!r}")
 
 
 @case("S42", "API", "Rejects an access token whose scope is missing, empty or not a string with "
