@@ -655,8 +655,8 @@ configuration issues a bearer token whatever proof is presented.
 
 When RAS policy requires approval and the RAS does not defer, it MUST
 NOT issue a token. It rejects the redemption with the error it returns
-when its own policy refuses a redemption ("Redemption Errors" in
-{{FEDERATION}}): `access_denied` for an ID-JAG and
+when its own policy refuses a redemption (step 6 of "Redemption
+Checks" in {{FEDERATION}}): `access_denied` for an ID-JAG and
 `invalid_target` for a WAG. The response therefore does not reveal
 that an approval could be obtained. A client that can wait and handle a
 deferred response can include `deferred` on every redemption that RAS
@@ -672,18 +672,18 @@ that {{FEDERATION}} requires for the redemption except the approver's
 decision:
 
 * **Both grants:** the proof and client, replay, and authority checks
-  of "Common Grant Validation" in {{FEDERATION}}; the effective
-  eligibility of the agent and, for an ID-JAG, the user, including any
-  Local Suspension ({{AGENT-LIFECYCLE}}); and, for a grant from an
-  issuer configured for grant status, the grant's status
+  (steps 1 to 4 of "Redemption Checks" in {{FEDERATION}}); the
+  effective eligibility of the agent and, for an ID-JAG, the user,
+  including any Local Suspension ({{AGENT-LIFECYCLE}}); and, for a grant
+  from an issuer configured for grant status, the grant's status
   ({{AGENT-LIFECYCLE}}).
 * **ID-JAG:** ID-JAG validation, including the grant's time claims; the
   actor; user resolution; correlation of the `act` agent; and the actor
-  gate ("Grant Validation" in {{FEDERATION}}).
+  gate (steps 2, 5, and 6 of "Redemption Checks" in {{FEDERATION}}).
 * **WAG:** validation of the grant, including its time claims and
   `typ`; correlation of (`iss`, `sub`) to one local agent principal; and
-  RAS policy for the agent ("Self-Acting Redemption: WAG" in
-  {{FEDERATION}}).
+  RAS policy for the agent (steps 2, 5, and 6 of "Redemption Checks"
+  in {{FEDERATION}}).
 
 A redemption that fails a check is rejected as {{FEDERATION}} specifies
 and is not deferred. The client does not present the grant again, so
@@ -707,8 +707,8 @@ issue.
 
 The RAS then accepts the grant. It MUST record the grant's (`iss`,
 `jti`) as accepted, whether or not the grant is bound, and MUST NOT
-accept the grant again for another redemption. "Common Grant
-Validation" in {{FEDERATION}} accepts every grant once; this also
+accept the grant again for another redemption. Step 3 of "Redemption
+Checks" in {{FEDERATION}} accepts every grant once; this also
 narrows the parallel request of {{Section 9.3 of DTR}}: one grant
 yields one outcome, and a denial cannot be bypassed by presenting the
 grant again. The RAS retains the
@@ -907,11 +907,12 @@ as evidence of approval or as authority.
 
 ## Refresh and Continuation {#redemption-refresh}
 
-A WAG redemption yields no refresh token ("Self-Acting Redemption: WAG"
-in {{FEDERATION}}), and an approval of a single use SHOULD NOT yield
-one. Otherwise, a refresh token for a deferred redemption follows
-"Optional RAS Refresh Tokens" in {{FEDERATION}}, with the absolute
-authorization expiration set on acceptance ({{redemption-deferring}}).
+A WAG redemption yields no refresh token ("Access Token Issuance and
+Response" in {{FEDERATION}}), and an approval of a single use SHOULD
+NOT yield one. Otherwise, a refresh token for a deferred redemption
+follows "Optional RAS Refresh Tokens" in {{FEDERATION}}, with the
+absolute authorization expiration set on acceptance
+({{redemption-deferring}}).
 The RAS MUST keep the approval with the refresh authorization. On every
 refresh, in addition to that section's processing, the RAS MUST
 evaluate the request again with the kept approval. It MUST reject the
@@ -1298,7 +1299,7 @@ the tenant's data steward to approve each agent redemption for
 walkthrough, adds `completion_mode=deferred`, and proves the key in the
 grant's `cnf.jkt`.
 
-The RAS completes the checks of "Grant Validation" in {{FEDERATION}}:
+The RAS completes steps 1 to 6 of "Redemption Checks" in {{FEDERATION}}:
 it resolves `alice-ras` to `user-108`, correlates `agent-42`, and finds
 that the actor gate permits it. It accepts the grant, sets the absolute
 authorization expiration eight hours ahead, records the pending

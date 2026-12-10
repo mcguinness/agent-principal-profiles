@@ -1528,8 +1528,8 @@ def n10(ctx):
 
 @case("N11", "RAS", "Rejects redemption of a bound grant without a DPoP proof, also where the "
       "resource permits bearer tokens",
-      "core: Renewal and Negative Tests, redemption omits the proof; Access-Token Protection "
-      "(Grant Protection first, whatever protection the resource requires)",
+      "core: Renewal and Negative Tests, redemption omits the proof; Redemption Checks, step 2 "
+      "(Proof for access-token protection)",
       needs=("set:ras.resource_protection",), defeats=("ras.require_proof",))
 def n11(ctx):
     expect_error(ctx.client.redeem(ctx.grant(), dpop_key=None), 400,
@@ -1555,14 +1555,14 @@ def n13(ctx):
 
 
 @case("N14", "RAS", "Rejects a resource parameter that differs from the grant's resource",
-      "core: Common Grant Validation (Requested resource)", defeats=("ras.resource_match",))
+      "core: Redemption Checks, step 4 (Requested resource)", defeats=("ras.resource_match",))
 def n14(ctx):
     resp = ctx.client.redeem(ctx.grant(), resource=ctx.cfg.other_resource)
     expect_error(resp, 400, "invalid_target")
 
 
 @case("N15", "RAS", "Rejects with invalid_grant a grant for an agent disabled at the RAS",
-      "core: Agent Principal Correlation; Applied Disablement and Revocation; Redemption Errors",
+      "core: Agent Principal Correlation; Applied Disablement and Revocation",
       needs=("set:ras.agent_active",), defeats=("ras.agent_eligibility",))
 def n15(ctx):
     grant = ctx.grant()
@@ -1572,7 +1572,8 @@ def n15(ctx):
 
 @case("N16", "RAS", "Refuses with actor_unauthorized when RAS policy does not let the agent "
       "act for the user",
-      "core: Delegated Actor Authorization (actor gate at the RAS); Redemption Errors",
+      "core: Delegated Actor Authorization (actor gate at the RAS); Redemption Checks, step 6 "
+      "(Actor gate)",
       needs=("set:ras.actor_gate",), defeats=("ras.actor_gate",))
 def n16(ctx):
     grant = ctx.grant()
@@ -1664,8 +1665,8 @@ def n24(ctx):
 # The codes the core assigns where two conditions could otherwise be
 # reported differently: the IdP's categorical prohibition and scope
 # ceiling (Issuance Authorization), the RAS's uncorrelated agent
-# (Redemption Errors), and the grant's scope claim (Common Grant
-# Validation).
+# (Agent Principal Correlation), and the grant's scope claim (Redemption
+# Checks, step 2).
 
 def grant_claims(ctx, **overrides):
     """Claims of a valid ID-JAG for the user and agent, bound to K, with overrides."""
@@ -1691,7 +1692,7 @@ def n25(ctx):
 
 @case("N26", "RAS", "Rejects with invalid_grant a grant whose scope claim is missing, empty or "
       "not a string",
-      "core: Common Grant Validation (Scope)", needs=("mint_grant",),
+      "core: Redemption Checks, step 2 (Scope claim)", needs=("mint_grant",),
       defeats=("ras.scope_claim",))
 def n26(ctx):
     for label, value in (("missing", None), ("empty", ""), ("an array", [ctx.cfg.scope])):
@@ -1706,7 +1707,7 @@ def n26(ctx):
 
 @case("N27", "RAS", "Rejects with invalid_grant an ID-JAG for an agent the RAS has no correlation "
       "for",
-      "core: Agent Principal Correlation; Redemption Errors", needs=("mint_grant",),
+      "core: Agent Principal Correlation", needs=("mint_grant",),
       defeats=("ras.agent_eligibility",))
 def n27(ctx):
     cfg = ctx.cfg
@@ -1729,7 +1730,7 @@ def n28(ctx):
 
 
 @case("N29", "RAS", "Rejects a bound grant presented with jwt-bearer and a valid proof",
-      "core: Redemption Request; JWT DPoP Grant Section 5.2",
+      "core: Redemption Checks, step 2 (Binding); JWT DPoP Grant Section 5.2",
       defeats=("ras.grant_type_binding",))
 def n29(ctx):
     expect_error(ctx.client.redeem(ctx.grant(), grant_type=JWT_BEARER), 400, "invalid_grant")
@@ -1776,7 +1777,7 @@ def n33(ctx):
 
 
 @case("N34", "RAS", "A just-in-time correlation does not authorize the agent it creates",
-      "core: Optional Just-in-Time Correlation; Redemption Errors",
+      "core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy)",
       needs=("mint_grant", "set:ras.jit"), defeats=("ras.jit_correlation_only",))
 def n34(ctx):
     # The RAS creates a record for an agent it has not seen. The actor gate
@@ -2136,7 +2137,7 @@ def p14(ctx):
 
 @case("P15", "RAS", "Redeems a WAG for an access token naming the local agent principal, with no "
       "act and no refresh token, which the API serves",
-      "core: Self-Acting Redemption: WAG; Self-Acting Access",
+      "core: Access Token Issuance and Response; Agent Principal Correlation; Self-Acting Access",
       needs=("self_acting",))
 def p15(ctx):
     cfg = self_acting(ctx)
@@ -2174,7 +2175,8 @@ def n45(ctx):
 
 @case("N46", "RAS", "Rejects with invalid_grant a WAG from a multi-tenant issuer without a tenant "
       "the RAS trusts for the Target Tenant",
-      "core: Canonical Identity and Tenant Boundaries; Self-Acting Redemption: WAG",
+      "core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, "
+      "WAG)",
       needs=("self_acting", "mint_wag"), defeats=("ras.tenant_trust",))
 def n46(ctx):
     self_acting(ctx)
@@ -2212,7 +2214,7 @@ def created_principal(ctx, iss, claims):
 
 @case("N47", "RAS", "Correlates a WAG's previously unseen agent just in time without "
       "authorizing it; RAS policy can then admit it as the created local principal",
-      "core: Optional Just-in-Time Correlation; Self-Acting Redemption: WAG; Redemption Errors",
+      "core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy)",
       needs=("self_acting", "mint_wag", "agent_record", "set:ras.jit", "set:ras.jit_eligible",
              "set:ras.self_acting_rule"),
       defeats=("ras.jit_correlation_only", "ras.wag_policy"))
@@ -2233,7 +2235,7 @@ def n47(ctx):
 
 @case("N48", "RAS", "Denies a WAG whose agent's just-in-time record is created ineligible, "
       "and still denies it once RAS policy permits the agent",
-      "core: Optional Just-in-Time Correlation; Redemption Errors",
+      "core: Optional Just-in-Time Correlation; Agent Principal Correlation",
       needs=("self_acting", "mint_wag", "agent_record", "set:ras.jit", "set:ras.jit_eligible",
              "set:ras.self_acting_rule"),
       defeats=("ras.agent_eligibility",))
@@ -2253,8 +2255,8 @@ def n48(ctx):
 
 @case("N49", "RAS", "Gives one agent identifier asserted by two issuers separate just-in-time "
       "records and local principals, each admitted only by its own issuer's policy",
-      "core: Optional Just-in-Time Correlation; Agent Principal Correlation; Self-Acting "
-      "Redemption: WAG",
+      "core: Optional Just-in-Time Correlation; Agent Principal Correlation; Redemption Checks, "
+      "step 6 (Other RAS policy)",
       needs=("self_acting", "mint_wag", "agent_record", "set:ras.trusted_issuer", "set:ras.jit",
              "set:ras.jit_eligible", "set:ras.self_acting_rule"),
       defeats=("ras.jit_qualified_principal", "ras.wag_policy"))
@@ -2285,7 +2287,7 @@ def n49(ctx):
 
 @case("N50", "RAS", "Rejects with invalid_grant an unbound ID-JAG presented again, with a proof "
       "of another key",
-      "core: Common Grant Validation (Grant replay); Renewal and Negative Tests, unbound grant "
+      "core: Redemption Checks, step 3 (Grant replay); Renewal and Negative Tests, unbound grant "
       "presented again",
       needs=("set:idp.client_profile", "set:ras.client_profile"),
       defeats=("ras.grant_replay",))
@@ -2302,7 +2304,7 @@ def n50(ctx):
 
 
 @case("N51", "RAS", "Rejects with invalid_grant an unbound WAG presented again",
-      "core: Common Grant Validation (Grant replay); Renewal and Negative Tests, self-acting "
+      "core: Redemption Checks, step 3 (Grant replay); Renewal and Negative Tests, self-acting "
       "variant",
       needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile"),
       defeats=("ras.grant_replay",))
@@ -2318,8 +2320,7 @@ def n51(ctx):
 
 @case("N52", "RAS", "Tells the grants apart by typ: an ID-JAG without act and a WAG with act "
       "both fail with invalid_grant",
-      "core: Grant Validation (Actor); Self-Acting Redemption: WAG, step 1; Credential and "
-      "Token Confusion",
+      "core: Redemption Checks, step 2 (Validation); Credential and Token Confusion",
       needs=("self_acting", "mint_grant", "mint_wag", "set:ras.jit", "set:ras.jit_eligible",
              "set:ras.self_acting_rule"),
       defeats=("ras.explicit_type",))
@@ -2369,8 +2370,8 @@ def n53(ctx):
 
 @case("N54", "RAS", "Keeps refusing an agent whose correlation the RAS removed, with "
       "just-in-time correlation on",
-      "core: Optional Just-in-Time Correlation; Applied Disablement and Revocation; Redemption "
-      "Errors",
+      "core: Optional Just-in-Time Correlation; Applied Disablement and Revocation; Agent "
+      "Principal Correlation",
       needs=("self_acting", "mint_wag", "set:ras.jit", "set:ras.jit_eligible",
              "set:ras.self_acting_rule", "set:ras.remove_correlation"),
       defeats=("ras.removal_retained",))
@@ -2402,7 +2403,8 @@ def expect_untrusted_tenant(ctx, label, resp):
 
 @case("N55", "RAS", "Rejects with invalid_grant an ID-JAG naming a tenant the RAS does not "
       "trust, or a null tenant, even where its configuration treats the issuer as single-tenant",
-      "core: Canonical Identity and Tenant Boundaries; Redemption Errors",
+      "core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, "
+      "ID-JAG)",
       needs=("mint_grant", "set:ras.multi_tenant_issuer"), defeats=("ras.tenant_claim",))
 def n55(ctx):
     # Only a multi-tenant issuer includes tenant, so a RAS that registered
@@ -2419,7 +2421,8 @@ def n55(ctx):
 
 @case("N56", "RAS", "Rejects with invalid_grant a WAG naming a tenant the RAS does not trust, "
       "or a null tenant, even where its configuration treats the issuer as single-tenant",
-      "core: Canonical Identity and Tenant Boundaries; Self-Acting Redemption: WAG",
+      "core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, "
+      "WAG)",
       needs=("self_acting", "mint_wag", "set:ras.multi_tenant_issuer"),
       defeats=("ras.tenant_claim",))
 def n56(ctx):
@@ -2434,8 +2437,8 @@ def n56(ctx):
 
 # Acceptance, the missing proof and error precedence at the RAS -------------
 #
-# The core's Common Grant Validation (Grant replay), Access-Token Protection
-# and Redemption Error Precedence. A grant is accepted only when the RAS
+# The core's Redemption Checks: its reporting order, step 2 (Proof for
+# access-token protection) and step 3 (Grant replay). A grant is accepted only when the RAS
 # issues a token or defers, so a rejected request leaves it redeemable; a
 # request that fails several checks gets the failure that comes first in
 # the core's order, whatever order the RAS evaluates them in.
@@ -2452,7 +2455,7 @@ def unbound_profile(ctx, self_acting_client=None):
 
 @case("N57", "RAS", "Leaves a grant redeemable after a request it rejects: the wrong resource, "
       "then the same grant with the right one",
-      "core: Common Grant Validation (Grant replay)", defeats=("ras.commit_point",))
+      "core: Redemption Checks, step 3 (Grant replay)", defeats=("ras.commit_point",))
 def n57(ctx):
     grant = ctx.grant()
     expect_error(ctx.client.redeem(grant, resource=ctx.cfg.other_resource), 400,
@@ -2461,7 +2464,7 @@ def n57(ctx):
 
 
 @case("N58", "RAS", "Leaves a grant the actor gate refused redeemable once the gate opens",
-      "core: Common Grant Validation (Grant replay); Delegated Actor Authorization",
+      "core: Redemption Checks, step 3 (Grant replay); Delegated Actor Authorization",
       needs=("set:ras.actor_gate",), defeats=("ras.commit_point",))
 def n58(ctx):
     # Policy refused the request, so the RAS committed to no outcome and
@@ -2476,7 +2479,7 @@ def n58(ctx):
 
 @case("N59", "RAS", "Accepts one of two concurrent redemptions of an unbound grant; the other "
       "fails with invalid_grant",
-      "core: Common Grant Validation (Grant replay)",
+      "core: Redemption Checks, step 3 (Grant replay)",
       needs=("set:idp.client_profile", "set:ras.client_profile"),
       defeats=("ras.grant_replay",))
 def n59(ctx):
@@ -2515,7 +2518,8 @@ def expect_proof_required(ctx, label, grant, **kwargs):
 
 @case("N60", "RAS", "Rejects with invalid_grant an ID-JAG without cnf redeemed without the proof "
       "a DPoP-only resource requires, before the request's resource; the grant stays redeemable",
-      "core: Access-Token Protection; Redemption Error Precedence; ID-JAG Section 9.11.1.2.4",
+      "core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested "
+      "resource); Redemption Checks, step 3 (Grant replay); ID-JAG Section 9.11.1.2.4",
       needs=("set:idp.client_profile", "set:ras.client_profile", "set:ras.resource_protection"),
       defeats=("ras.unbound_proof_required",))
 def n60(ctx):
@@ -2527,7 +2531,8 @@ def n60(ctx):
 
 @case("N61", "RAS", "Rejects with invalid_grant a WAG without cnf redeemed without the proof a "
       "DPoP-only resource requires, before the request's resource; the WAG stays redeemable",
-      "core: Access-Token Protection; Redemption Error Precedence; Self-Acting Redemption: WAG",
+      "core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested "
+      "resource); Redemption Checks, step 3 (Grant replay)",
       needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile",
              "set:ras.resource_protection"),
       defeats=("ras.unbound_proof_required",))
@@ -2541,8 +2546,8 @@ def n61(ctx):
 
 @case("N62", "RAS", "Reports invalid_target, not invalid_grant, for an ID-JAG whose agent is "
       "uncorrelated and whose request names the wrong resource",
-      "core: Redemption Error Precedence", needs=("mint_grant",),
-      defeats=("ras.request_before_correlation",))
+      "core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent)",
+      needs=("mint_grant",), defeats=("ras.request_before_correlation",))
 def n62(ctx):
     cfg = ctx.cfg
     grant = ctx.adapter.mint_grant(grant_claims(
@@ -2552,8 +2557,8 @@ def n62(ctx):
 
 @case("N63", "RAS", "Reports invalid_target for a WAG whose agent is uncorrelated and whose "
       "request names the wrong resource, and creates no just-in-time record for it",
-      "core: Redemption Error Precedence; Self-Acting Redemption: WAG; Optional Just-in-Time "
-      "Correlation",
+      "core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent, with the "
+      "just-in-time record guard); Optional Just-in-Time Correlation",
       needs=("self_acting", "mint_wag", "set:ras.jit", "set:ras.jit_eligible",
              "set:ras.self_acting_rule"),
       defeats=("ras.request_before_correlation",))
@@ -2575,7 +2580,8 @@ def n63(ctx):
 
 @case("N64", "RAS", "Reports invalid_grant, not invalid_target, for a grant naming a resource "
       "the RAS does not govern, presented with another resource",
-      "core: Redemption Error Precedence; Token Endpoint Errors", needs=("mint_grant",),
+      "core: Redemption Checks, steps 2 and 4 (Resource claim, then Requested resource); Token "
+      "Endpoint Errors", needs=("mint_grant",),
       defeats=("ras.grant_class_first",))
 def n64(ctx):
     grant = ctx.adapter.mint_grant(grant_claims(ctx, resource=UNGOVERNED_RESOURCE))
@@ -2584,7 +2590,8 @@ def n64(ctx):
 
 @case("N65", "RAS", "Reports invalid_target, not invalid_scope, for a request naming the wrong "
       "resource and a scope beyond the grant's",
-      "core: Redemption Error Precedence", defeats=("ras.within_class_order",))
+      "core: Redemption Checks, step 4 (Requested resource, then Requested scope)",
+      defeats=("ras.within_class_order",))
 def n65(ctx):
     cfg = ctx.cfg
     resp = ctx.client.redeem(ctx.grant(), resource=cfg.other_resource,
@@ -2594,7 +2601,8 @@ def n65(ctx):
 
 @case("N66", "RAS", "Reports actor_unauthorized, not the approval refusal, for an agent the "
       "actor gate refuses where RAS policy also requires approval",
-      "core: Redemption Error Precedence; oversight: Redemption Opt-In",
+      "core: Redemption Checks, steps 6 and 7 (Actor gate, then Approval); oversight: Redemption "
+      "Opt-In",
       needs=("set:ras.actor_gate", "set:ras.approval_required"), defeats=("ras.actor_gate",))
 def n66(ctx):
     grant = ctx.grant()
@@ -2605,7 +2613,7 @@ def n66(ctx):
 
 @case("N67", "RAS", "Reports an expired grant with invalid_grant, not HTTP 503, while "
       "correlation lookups cannot complete",
-      "core: Redemption Error Precedence (a check that cannot complete)",
+      "core: Redemption Checks (a check that cannot complete)",
       needs=("mint_grant", "set:ras.resolution_unavailable"),
       defeats=("ras.established_failure_first",))
 def n67(ctx):
@@ -2617,7 +2625,7 @@ def n67(ctx):
 
 @case("N68", "RAS", "Answers HTTP 503 without an error, and issues nothing, while correlation "
       "lookups cannot complete, though a later check would refuse the request",
-      "core: Redemption Error Precedence (a check that cannot complete)",
+      "core: Redemption Checks (a check that cannot complete)",
       needs=("set:ras.resolution_unavailable", "set:ras.approval_required"),
       defeats=("ras.unfinished_503",))
 def n68(ctx):
@@ -2632,7 +2640,7 @@ def n68(ctx):
     check("error" not in body, f"the 503 response carried error {body.get('error')!r}")
     check("access_token" not in body, "a 503 response carried a token")
     if not resp.headers.get("Retry-After"):
-        ctx.notes.append("no Retry-After header field (core: Redemption Error Precedence SHOULD)")
+        ctx.notes.append("no Retry-After header field (core: Redemption Checks SHOULD)")
     ctx.adapter.set("ras", "resolution_unavailable", False)
     ctx.adapter.set("ras", "approval_required", [])
     expect_token_response(ctx.client.redeem(grant))
@@ -2640,10 +2648,11 @@ def n68(ctx):
 
 @case("N69", "RAS", "Reports the DPoP proof that jwt-dpop requires, not invalid_request, for a "
       "request with neither that proof nor an assertion",
-      "core: Redemption Error Precedence; JWT DPoP Grant Section 5",
+      "core: Redemption Checks, step 1 (DPoP proof, then Malformed request); JWT DPoP Grant "
+      "Section 5",
       defeats=("ras.proof_before_request",))
 def n69(ctx):
-    # Both failures are in class 1, and the proof comes first. With a
+    # Both failures are in step 1, and the proof comes first. With a
     # proof, the same request fails for its missing assertion.
     form = {"grant_type": JWT_DPOP, "resource": ctx.cfg.resource}
     expect_error(ctx.client.ras_token(form, dpop_key=None), 400,
@@ -2781,7 +2790,7 @@ def p20(ctx):
 @case("P18", "RAS", "Redeems a registration-free WAG without client authentication for an opaque "
       "DPoP-bound access token whose introspection names the local agent principal and no client",
       "core: Optional Registration-Free Redemption; Optional Opaque Access Tokens and "
-      "Introspection; Self-Acting Redemption: WAG; JWT DPoP Grant Section 4.1",
+      "Introspection; Access Token Issuance and Response; JWT DPoP Grant Section 4.1",
       needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect"),
       defeats=("ras.registration_free_opaque", "ras.introspection_no_client"))
 def p18(ctx):
@@ -2834,8 +2843,8 @@ def p19(ctx):
 @case("N70", "RAS", "Rejects with invalid_client a registration-free WAG presented without client "
       "authentication where no route is enabled, and a request without exactly one assertion "
       "where one is; then the WAG redeems",
-      "core: Optional Registration-Free Redemption; Redemption Error Precedence; RFC 7523 "
-      "Section 3.1",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 1 (Client "
+      "authentication); RFC 7523 Section 3.1",
       needs=("set:idp.registration_free", "set:ras.registration_free_route"),
       defeats=("ras.registration_free_route", "ras.registration_free_one_assertion"))
 def n70(ctx):
@@ -2853,7 +2862,7 @@ def n70(ctx):
 @case("N71", "RAS", "Rejects with invalid_client a WAG naming no client whose signed resource or "
       "tenant matches no enabled route the RAS trusts",
       "core: Optional Registration-Free Redemption; Canonical Identity and Tenant Boundaries; "
-      "Self-Acting Redemption: WAG",
+      "Redemption Checks, step 1 (Client authentication)",
       needs=("mint_wag", "set:ras.registration_free_route"),
       defeats=("ras.registration_free_route",))
 def n71(ctx):
@@ -2906,7 +2915,8 @@ def n72(ctx):
 
 @case("N73", "RAS", "Rejects with invalid_grant a registration-free WAG without cnf, on an "
       "enabled route, with jwt-dpop or with jwt-bearer and a valid proof; and an expired one",
-      "core: Optional Registration-Free Redemption; Common Grant Validation; Redemption Request",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 2 (Grant); Redemption "
+      "Request",
       needs=("mint_wag", "set:ras.registration_free_route"),
       defeats=("ras.registration_free_cnf",))
 def n73(ctx):
@@ -2947,7 +2957,8 @@ def unauthenticated_with(ctx, grant, key, client_id):
 
 @case("N74", "RAS", "Rejects with invalid_grant a registration-free WAG presented with valid "
       "client authentication, and with invalid_client one presented with credentials that fail",
-      "core: Optional Registration-Free Redemption; Redemption Request; Common Grant Validation",
+      "core: Optional Registration-Free Redemption; Redemption Request; Redemption Checks, step 1 "
+      "(Client authentication)",
       needs=("set:idp.registration_free", "set:ras.registration_free_route"),
       defeats=("ras.client_id", "ras.registration_free_mode"))
 def n74(ctx):
@@ -2992,8 +3003,8 @@ def n83(ctx):
 
 @case("N75", "RAS", "Rejects with invalid_client an ID-JAG, and a WAG that names a client, "
       "presented without client authentication at a RAS with an enabled route",
-      "core: Optional Registration-Free Redemption; Self-Acting Redemption: WAG; Redemption "
-      "Request",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 1 (Client "
+      "authentication); Redemption Request",
       needs=("mint_grant", "mint_wag", "set:ras.registration_free_route"),
       defeats=("ras.registration_free_grant",))
 def n75(ctx):
@@ -3017,7 +3028,7 @@ def n75(ctx):
 
 @case("N85", "RAS", "Accepts a bound ID-JAG once: presented again with a fresh proof of its key, it "
       "fails with invalid_grant",
-      "core: Common Grant Validation (Grant replay)",
+      "core: Redemption Checks, step 3 (Grant replay)",
       defeats=("ras.bound_grant_once", "ras.grant_replay"))
 def n85(ctx):
     # Every grant is accepted once, bound or not; a fresh proof of the
@@ -3031,7 +3042,7 @@ def n85(ctx):
 
 @case("N76", "RAS", "Accepts a registration-free WAG once: of two concurrent redemptions with fresh "
       "proofs, one gets a token, and a third presentation fails",
-      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay)",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 3 (Grant replay)",
       needs=("set:idp.registration_free", "set:ras.registration_free_route"),
       defeats=("ras.bound_grant_once", "ras.grant_replay"))
 def n76(ctx):
@@ -3056,8 +3067,7 @@ def n76(ctx):
 
 @case("N77", "RAS", "Leaves a registration-free WAG redeemable after a missing proof, a proof of "
       "another key, the wrong resource and a nonce challenge",
-      "core: Optional Registration-Free Redemption; Common Grant Validation (Grant replay); "
-      "Redemption Error Precedence",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 3 (Grant replay)",
       needs=("set:idp.registration_free", "set:ras.registration_free_route",
              "set:ras.dpop_nonce"),
       defeats=("ras.commit_point",))
@@ -3080,8 +3090,8 @@ def n77(ctx):
 
 @case("N78", "RAS", "Refuses with invalid_target, and does not defer, a registration-free WAG "
       "whose scope RAS policy requires approval for",
-      "core: Optional Registration-Free Redemption; Redemption Errors; oversight: Redemption "
-      "Opt-In",
+      "core: Optional Registration-Free Redemption; Redemption Checks, step 7 (Approval); "
+      "oversight: Redemption Opt-In",
       needs=("set:idp.registration_free", "set:ras.registration_free_route",
              "set:ras.approval_required"),
       defeats=("ras.approval_gate",))
@@ -3179,8 +3189,8 @@ def n81(ctx):
 @case("N82", "RAS", "Reserves the audience dedicated to registration-free tokens whether or not a "
       "route for it is enabled: invalid_target for a WAG naming a client, access_denied for an "
       "ID-JAG. The API rejects a token for it issued before it was dedicated",
-      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated "
-      "audience); Redemption Errors",
+      "core: Optional Registration-Free Redemption (Redemption at the RAS, Dedicated audience); "
+      "Redemption Checks, step 6 (Other RAS policy)",
       needs=("self_acting", "mint_grant", "set:ras.registration_free_route",
              "set:ras.registration_free_audience"),
       defeats=("ras.registration_free_dedicated", "ras.registration_free_reserved",
@@ -3365,7 +3375,7 @@ def scopes(value):
 
 
 @case("D01", "RAS", "Refuses with access_denied, not a deferral, without the opt-in",
-      "oversight: Redemption Opt-In; core: Redemption Errors",
+      "oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval)",
       needs=("set:ras.approval_required",), defeats=("ras.approval_gate",))
 def d01(ctx):
     require_approval(ctx)
@@ -3376,8 +3386,8 @@ def d01(ctx):
 
 @case("D31", "RAS", "Refuses with access_denied, not a deferral, a redemption that opts in with a "
       "DPoP proof for a resource that permits only bearer tokens",
-      "oversight: Redemption Opt-In; core: Access-Token Protection (configurations); "
-      "Redemption Errors",
+      "oversight: Redemption Opt-In; core: Access-Token Protection (configurations); Redemption "
+      "Checks, step 7 (Approval)",
       needs=("set:ras.approval_required", "set:ras.resource_protection"),
       defeats=("ras.defer_needs_dpop_token",))
 def d31(ctx):
@@ -3464,7 +3474,7 @@ def d34(ctx):
     check("error" not in body, f"the 503 response carried error {body.get('error')!r}")
     check("access_token" not in body, "the 503 carried a token")
     if not resp.headers.get("Retry-After"):
-        ctx.notes.append("no Retry-After header field (core: Redemption Error Precedence SHOULD)")
+        ctx.notes.append("no Retry-After header field (core: Redemption Checks SHOULD)")
     ctx.adapter.set("ras", "resolution_unavailable", False)
     expect_token_response(ctx.client.refresh(refresh_token))
     ctx.advance(400)
@@ -3897,7 +3907,7 @@ def d22(ctx):
 
 
 @case("D23", "RAS", "Recovery that presents a bound grant with jwt-bearer fails",
-      "oversight: Recovery (grant type); core: Redemption Request",
+      "oversight: Recovery (grant type); core: Redemption Checks, step 2 (Binding)",
       needs=("set:ras.approval_required",), defeats=("ras.recovery_match",))
 def d23(ctx):
     require_approval(ctx)
@@ -5049,7 +5059,7 @@ def still_redeemable(ctx, claims):
 
 def expect_unfinished(ctx, resp, label, data=None):
     """HTTP 503 without an error code or a token: a check that cannot complete (core:
-    Redemption Error Precedence; Error Responses)."""
+    Redemption Checks; Error Responses)."""
     challenge = challenge_of(resp)
     check(resp.status == 503, f"{label}: expected HTTP 503, got {resp} {challenge!r}")
     body = resp.json()
@@ -5176,7 +5186,8 @@ def l04(ctx):
 
 @case("L05", "RAS", "Answers HTTP 503 to a redemption when no Status List Token for the grant may "
       "be relied on, and redeems the grant once one may",
-      "lifecycle: Common Rules; Grant Status; core: Redemption Error Precedence",
+      "lifecycle: Common Rules; Grant Status; core: Redemption Checks (a check that cannot "
+      "complete)",
       needs=("set:idp.grant_status", "set:ras.grant_status", "set:idp.status_unavailable"),
       defeats=("ras.status_unavailable", "ras.status_max_age", "ras.status_time",
                "ras.status_nbf"))

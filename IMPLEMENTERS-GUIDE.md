@@ -285,7 +285,7 @@ Validation occurs while a request is processed, not when an Agent
 Principal, Identity Binding, or Client Association is created. Keys and
 metadata may already be held. Their retrieval and refresh follow the
 rules of the source that supplies them ([Agent Resolution
-Inputs][evidence], [Grant Validation][redemption-validation],
+Inputs][evidence], [Redemption Checks][redemption-common],
 [Authorization Server and Client Metadata][metadata]).
 
 Creating and changing bindings and associations, including imports from
@@ -418,7 +418,7 @@ suite](conformance/README.md) and how far they go:
 | Item | From | Example value | In metadata | Related cases |
 |---|---|---|---|---|
 | IdP issuer and grant signing keys | IdP | `https://idp.example/`; its JWK Set | Yes (`jwks_uri`) | Positive path: P2 |
-| Authority for the IdP to assert agents in `act` under its issuer, and at a multi-tenant issuer in which of its tenants ([Grant Validation][redemption-validation]; [Canonical Identity and Tenant Boundaries][canonical-identity]) | RAS trust configuration | Agents of `https://idp.example/` in its tenant `acme` | No | Positive path: P2. Direct for the tenant: N42, and N55 and N56 for a RAS that configures the issuer without its tenants |
+| Authority for the IdP to assert agents in `act` under its issuer, and at a multi-tenant issuer in which of its tenants ([Redemption Checks][redemption-common], step 2; [Canonical Identity and Tenant Boundaries][canonical-identity]) | RAS trust configuration | Agents of `https://idp.example/` in its tenant `acme` | No | Positive path: P2. Direct for the tenant: N42, and N55 and N56 for a RAS that configures the issuer without its tenants |
 | The user subject namespace: what the grant's `sub` identifies at this RAS, and whether the IdP may assert `aud_sub` ([Subject Resolution][idp-subject-resolution]) | Agreed, as part of the SSO relationship | `alice-ras` | No | Positive path: P2 |
 | RAS issuer, the grant's `aud`, and token endpoint | RAS | `https://ras.example/`; `https://ras.example/token` | Yes | Positive path: P2 |
 | Resources the RAS serves, and each one's Target Tenant | RAS, to the IdP | `https://api.example/tenants/acme-data/` in `acme-data` | No | Direct for resource matching: N14. Positive path: P1, P2 |
@@ -628,10 +628,8 @@ N44, and N45.
 
 ### At the RAS
 
-[Redemption Errors][redemption-errors], [Redemption Error
-Precedence][redemption-precedence] and [Common Grant
-Validation][redemption-common]; cases N10 to N16, N23, N26, N27, N29,
-N30, N34, N40, N42, N43, N46 to N52, N54 to N69, and N85.
+[Redemption Checks][redemption-common]; cases N10 to N16, N23, N26,
+N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, and N85.
 
 * `invalid_grant`:
   * an invalid grant, including one with a missing, empty, or
@@ -643,8 +641,8 @@ N30, N34, N40, N42, N43, N46 to N52, N54 to N69, and N85.
     binding, a grant without `cnf`;
   * a grant without `cnf`, redeemed without the proof that its
     resource's access-token protection requires, such as a DPoP proof
-    for a resource that permits only DPoP-bound tokens ([Access-Token
-    Protection][access-token-protection]);
+    for a resource that permits only DPoP-bound tokens ([Redemption
+    Checks][redemption-common], step 2);
   * a replay: a grant, bound or not, that the RAS already accepted. The
     RAS accepts a grant only when it issues a token or defers the
     redemption, so a request it rejects leaves the grant redeemable once
@@ -1846,7 +1844,6 @@ agent cannot use the token directly.
 [redemption-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-request
 [agent-correlation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-correlation
 [jit-correlation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#jit-correlation
-[redemption-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-validation
 [canonical-identity]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#canonical-identity
 [access-token-protection]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#access-token-protection
 [introspection]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#introspection
@@ -1896,9 +1893,7 @@ agent cannot use the token directly.
 [policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
 [errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#errors
 [issuance-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-errors
-[redemption-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-errors
 [redemption-common]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common
-[redemption-precedence]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-precedence
 [resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [security-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-errors
 [actor-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization

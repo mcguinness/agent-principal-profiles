@@ -702,9 +702,9 @@ For a token configured to carry status, the relying party:
 
 A relying party that cannot obtain or validate a Status List Token it
 may rely on has a check that cannot complete. The RAS and the API
-follow the rules of {{FEDERATION}} for that case, in "Redemption Error
-Precedence" and "Error Responses" respectively: neither accepts the
-token, and neither reports it revoked.
+follow the rules of {{FEDERATION}} for that case, in "Redemption
+Checks" and "Error Responses" respectively: neither accepts the token,
+and neither reports it revoked.
 
 The Status Issuer's publication interval and the relying party's
 maximum status age bound how long after a change a token can still be
@@ -776,8 +776,8 @@ IdP is permitted, but not required, to set them to INVALID, as for the
 same change to a root grant.
 
 The RAS applies {{status-common}} at each redemption of a grant from a
-configured issuer, as part of the grant's validation, the second step
-of "Redemption Error Precedence" in {{FEDERATION}}, and before it
+configured issuer, as part of the grant's validation, step 2 of
+"Redemption Checks" in {{FEDERATION}}, and before it
 records the grant as accepted. A grant that fails it is rejected with
 `invalid_grant`. The RAS checks grant status once, when it accepts the
 grant. A status change after that acceptance does

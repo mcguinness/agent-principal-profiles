@@ -183,8 +183,8 @@ The RAS validates the ID-JAG and its `act`, authenticates
 `analysis-api`, and checks the proof against `cnf.jkt`. It resolves
 `alice-ras` to its local user `user-108`, correlates `agent-42` with
 `service-principal-42`, and finds that the actor gate permits
-`agent-42` to act for Alice ([core, Grant
-Validation][core-redemption-validation]):
+`agent-42` to act for Alice ([core, Redemption
+Checks][core-redemption-checks]):
 
 <!-- verbatim: draft-mcguinness-oauth-governed-agent-federation.md -->
 ```http
@@ -1407,7 +1407,7 @@ Presented again after this redemption, `wag-2` fails with
 rejects before accepting it, such as one without a proof, leaves it
 redeemable. Presented with `analysis-agent-client`'s client credentials,
 it also fails with `invalid_grant`, since it names no client ([core,
-Redemption Errors][core-redemption-errors]). Once the RAS applies a
+Redemption at the RAS][core-registration-free-ras]). Once the RAS applies a
 disablement of `agent-42`, introspection of `access-4` answers
 `"active": false`, and re-enabling the agent does not change that.
 
@@ -1583,8 +1583,8 @@ identifies the same agent by its own resource, `/Agents/source-42`:
 The RAS then retrieves the source Agent, observes `active: false`, and
 applies the same change. Either way, before reporting success the RAS
 blocks new redemption and refresh for the agent, so a grant naming
-`agent-42` fails there with `invalid_grant` ([core, Redemption
-Errors][core-redemption-errors]), and revokes its sessions, so
+`agent-42` fails there with `invalid_grant` ([core, Agent Principal
+Correlation][core-agent-correlation]), and revokes its sessions, so
 introspection of `access-1` returns `"active": false` as
 above.
 
@@ -1919,12 +1919,13 @@ invent one:
 [core-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
 [core-client-assertion]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-assertion-example
 [core-redemption]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-example
-[core-redemption-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-validation
-[core-redemption-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-errors
+[core-redemption-checks]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common
+[core-agent-correlation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-correlation
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
 [core-wag]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
+[core-registration-free-ras]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-ras
 [core-registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
 [core-inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
 [guide-aws]: IMPLEMENTERS-GUIDE.md#platform-jwt-example-aws-sts
