@@ -1423,7 +1423,7 @@ class RAS(Server):
                               (IDP_ISSUER, "agent-44"): {"platform-api"}}
         # Self-acting policy: (issuer, agent) and Target Tenant -> the scopes
         # RAS policy permits the agent's own access (core: Self-Acting
-        # Redemption: WAG, step 6). Unlike user_links, the key carries no
+        # Redemption: WAG, Local authorization). Unlike user_links, the key carries no
         # issuer tenant: an agent identifier is unique across its issuer
         # (core: Canonical Identity and Tenant Boundaries), while a user
         # subject is unique only within its tenant.
@@ -1923,7 +1923,7 @@ class RAS(Server):
 
     def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
                    registration_free=None):
-        """Self-Acting Redemption: WAG, steps 5 to 7 (core): the correlated
+        """Self-Acting Redemption: WAG, Local authorization and Output (core): the correlated
         agent's own access, with the local agent principal as sub, no act and
         no refresh token. The reference does not defer a WAG.
 

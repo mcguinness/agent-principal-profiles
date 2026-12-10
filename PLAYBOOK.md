@@ -739,7 +739,7 @@ A platform runs many agents behind one OAuth client and presents its
 existing platform JWT, which names the agent's workload. The IdP
 resolves the agent from the JWT through an exact Identity Binding, and
 a Client Association permits the shared client to use that binding. The
-core's [AWS example][core-aws-example] shows the input.
+guide's [AWS example][guide-aws-example] shows the input.
 
 * **Extra tests:** a platform JWT that fails validation is rejected
   with `invalid_request`, with no retry from the client's authentication
@@ -750,8 +750,8 @@ core's [AWS example][core-aws-example] shows the input.
 
 The client's self-acting grants name `analysis-api`, as its delegated
 ones do, and both token populations share the audience. The RAS and
-API then need the additional bilateral contract the core's
-implementation considerations describe for that case: here, the RAS
+API then need the additional bilateral contract the core's Profile
+Applicability describes for that case: here, the RAS
 records which acting relationship authorized each access token and
 returns it in its authenticated introspection response, under a member
 the two agree on; the drafts define none. An API that validates access
@@ -1647,7 +1647,7 @@ tooling can rely on.
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
 [core-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
-[core-aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
+[guide-aws-example]: IMPLEMENTERS-GUIDE.md#platform-jwt-example-aws-sts
 [core-policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
 [core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
