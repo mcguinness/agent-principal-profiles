@@ -189,6 +189,11 @@ class Config:
     # know as a resource. Its tokens name self_acting_sub. Empty, the
     # default, leaves those cases not run.
     registration_free_resource: str = ""
+    # One authorization detail (RFC 9396), as a JSON object, that the RAS
+    # accepts as well formed for `resource` and that the test grant does not
+    # include, so a refresh asking for it exceeds the retained authorization
+    # (D36). Empty, the default, leaves D36 not run.
+    authorization_detail: str = ""
 
 
 class Response:
@@ -412,10 +417,18 @@ class Client:
         return self.ras_token({"grant_type": DEFERRED_GRANT, "deferral_code": deferral_code},
                               dpop_key)
 
-    def refresh(self, refresh_token, dpop_key="k", resource=None):
+    def refresh(self, refresh_token, dpop_key="k", resource=None, scope=None,
+                authorization_details=None):
+        """A refresh request; resource, scope and authorization_details may each
+        be a list to send it more than once, and an empty string sends it
+        without a value. authorization_details is sent as given (JSON)."""
         form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
         if resource is not None:
             form["resource"] = resource
+        if scope is not None:
+            form["scope"] = scope
+        if authorization_details is not None:
+            form["authorization_details"] = authorization_details
         return self.ras_token(form, dpop_key)
 
     def call(self, method, path, token=None, dpop_key="k", proof_method=None):
@@ -3421,14 +3434,16 @@ def d33(ctx):
 
 
 @case("D34", "RAS", "Keeps the refresh authorization usable after a refresh naming another "
-      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete; "
+      "resource or the retained one twice (invalid_target) and one answered HTTP 503 while "
+      "resolution cannot complete; "
       "once the approval expiry or an enforcement deadline has passed, a refresh during the "
       "outage fails with invalid_grant",
       "oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; "
       "a required check that cannot complete)",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted",
              "set:ras.resolution_unavailable", "tasks", "approve", "shorten", "advance_clock"),
-      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first"))
+      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first",
+               "ras.refresh_resource_single"))
 def d34(ctx):
     # Only an established failure of authorization state ends the refresh
     # authorization: a wrong resource and an unfinished check do not. A
@@ -3438,6 +3453,9 @@ def d34(ctx):
     _, body, _ = approved_refresh(ctx, approved_until)
     refresh_token = body["refresh_token"]
     expect_error(ctx.client.refresh(refresh_token, resource="https://api.example/elsewhere/"),
+                 400, "invalid_target")
+    # The retained resource sent twice is still more than one value.
+    expect_error(ctx.client.refresh(refresh_token, resource=[ctx.cfg.resource] * 2),
                  400, "invalid_target")
     ctx.adapter.set("ras", "resolution_unavailable", True)
     resp = ctx.client.refresh(refresh_token)
@@ -3463,6 +3481,70 @@ def d34(ctx):
     ctx.adapter.set("ras", "resolution_unavailable", True)
     expect_error(ctx.client.refresh(refresh_token), 400, "invalid_grant")
     ctx.adapter.set("ras", "resolution_unavailable", False)
+
+
+@case("D35", "RAS", "Refresh scope: an empty scope is omitted, a repeated one is "
+      "invalid_request, a malformed or excessive one is invalid_scope; a narrower scope is issued "
+      "as asked, and an omitted scope then restores the retained one",
+      "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 3.2, 3.3, 5.2 and 6",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "mint_grant", "tasks",
+             "approve"),
+      defeats=("ras.refresh_scope", "ras.refresh_parameters"))
+def d35(ctx):
+    # None of these errors ends the refresh authorization: each is a
+    # request error, and the same refresh token keeps working.
+    cfg = ctx.cfg
+    both = f"{cfg.scope} {cfg.extra_scope}"
+    require_approval(ctx)
+    ctx.adapter.set("ras", "refresh_permitted", True)
+    code = defer(ctx, minted_grant(ctx, scope=both))["deferral_code"]
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    body, token = expect_token(ctx.client.poll(code))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"setup: the approved token's scope is {token.get('scope')!r}, not {both!r}")
+    check(isinstance(body.get("refresh_token"), str),
+          "setup: no refresh token with refresh permitted")
+    refresh_token = body["refresh_token"]
+    _, token = expect_token(ctx.client.refresh(refresh_token, scope=""))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"an empty scope is not omitted: token scope {token.get('scope')!r}")
+    expect_error(ctx.client.refresh(refresh_token, scope=[cfg.scope, cfg.scope]),
+                 400, "invalid_request")
+    expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope}\t{cfg.extra_scope}"),
+                 400, "invalid_scope")
+    expect_error(ctx.client.refresh(refresh_token, scope=f"{both} {cfg.extra_scope}.admin"),
+                 400, "invalid_scope")
+    body, token = expect_token(ctx.client.refresh(refresh_token, scope=cfg.scope))
+    check(scopes(body.get("scope")) == {cfg.scope},
+          f"response scope {body.get('scope')!r}, asked for {cfg.scope!r}")
+    check(scopes(token.get("scope")) == {cfg.scope},
+          f"access token scope {token.get('scope')!r}, asked for {cfg.scope!r}")
+    _, token = expect_token(ctx.client.refresh(refresh_token))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"an omitted scope does not restore the retained one: {token.get('scope')!r}")
+
+
+@case("D36", "RAS", "Rejects a refresh asking for an authorization detail the retained "
+      "authorization does not hold with invalid_authorization_details; an empty "
+      "authorization_details is omitted and a repeated one is invalid_request",
+      "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Section 3.2; RFC 9396 Section 6",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "tasks", "approve"),
+      defeats=("ras.refresh_authorization_details", "ras.refresh_parameters"))
+def d36(ctx):
+    # The deployment supplies a detail its RAS accepts as well formed, so a
+    # rejection here comes from the retained authorization, not the schema.
+    cfg = ctx.cfg
+    if not cfg.authorization_detail:
+        raise NotRun("no authorization detail (Config.authorization_detail)")
+    asked = json.dumps([json.loads(cfg.authorization_detail)])
+    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    refresh_token = body["refresh_token"]
+    expect_error(ctx.client.refresh(refresh_token, authorization_details=asked),
+                 400, "invalid_authorization_details")
+    expect_error(ctx.client.refresh(refresh_token, authorization_details=[asked, asked]),
+                 400, "invalid_request")
+    expect_token_response(ctx.client.refresh(refresh_token, authorization_details=""))
+    expect_token_response(ctx.client.refresh(refresh_token))
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",

@@ -217,7 +217,9 @@ single-tenant issuer omits.
 | D31 | RAS | With approval required and the resource configured to permit only bearer tokens, a redemption that opts in with `completion_mode=deferred` and a DPoP proof fails with `access_denied` and carries no deferral code: the token after a deferred redemption must be DPoP-bound | oversight: Redemption Opt-In; core: Access-Token Protection (configurations); Redemption Errors | Require approval; set the resource's protection at the RAS |
 | D32 | RAS | With approval required, a redemption deferred while the resource requires DPoP; the resource is then configured to permit only bearer tokens, and the approval at the next poll gets `access_denied` and no token | oversight: Redemption Resolution; Redemption Opt-In; core: Access-Token Protection (configurations) | Require approval; set the resource's protection at the RAS; read and approve tasks |
 | D33 | RAS | After an approved deferred redemption with a refresh token, the resource is configured to permit only bearer tokens: a refresh without a proof fails with `invalid_grant` or `invalid_dpop_proof` and leaves the refresh token usable; with the proof it gets `token_type` Bearer and an access token without `cnf`, which the API serves with the `Bearer` scheme | core: Optional RAS Refresh Tokens (Client and proof; Output); Access-Token Protection (configurations); oversight: Refresh and Continuation | As D13; set the resource's protection at the RAS; permit bearer tokens at the API |
-| D34 | RAS | After an approved deferred redemption with a refresh token, a refresh naming another `resource` fails with `invalid_target`, and one while resolution cannot complete gets HTTP 503 without an error; a later refresh still succeeds: neither ends the refresh authorization. Once the approval expiry 300 s ahead has passed, and for a second authorization once a shorter approval expiry recorded at a refresh has passed, a refresh while resolution cannot complete fails with `invalid_grant`, not HTTP 503 | oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; a required check that cannot complete) | As D13 and D15; make resolution unavailable at the RAS |
+| D34 | RAS | After an approved deferred redemption with a refresh token, a refresh naming another `resource`, or naming the retained one twice, fails with `invalid_target`, and one while resolution cannot complete gets HTTP 503 without an error; a later refresh still succeeds: neither ends the refresh authorization. Once the approval expiry 300 s ahead has passed, and for a second authorization once a shorter approval expiry recorded at a refresh has passed, a refresh while resolution cannot complete fails with `invalid_grant`, not HTTP 503 | oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; a required check that cannot complete) | As D13 and D15; make resolution unavailable at the RAS |
+| D35 | RAS | After an approved deferred redemption of a grant for `files.read files.write`: a refresh with `scope` sent without a value is issued both scopes; `scope` sent twice fails with `invalid_request`; a tab-separated or excessive scope fails with `invalid_scope`; a refresh for `files.read` gets that scope in the response and the access token; a refresh omitting `scope` then gets both again | core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 3.2, 3.3, 5.2 and 6 | As D13; mint a grant |
+| D36 | RAS | After an approved deferred redemption with a refresh token, a refresh asking for `authorization_detail`, a detail the deployment's RAS accepts as well formed and the test grant does not include, fails with `invalid_authorization_details`; `authorization_details` sent twice fails with `invalid_request`; sent without a value, it is omitted and the refresh succeeds; the same refresh token then succeeds | core: Optional RAS Refresh Tokens (step 2); RFC 6749 Section 3.2; RFC 9396 Section 6 | As D13; `authorization_detail` |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; Renewal and Negative Tests, policy-service row; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; Renewal and Negative Tests, platform-JWT policy row | Turn on the policy service; set its policy; mint an access token |
@@ -360,8 +362,10 @@ The D cases fail without their check in these ways:
 * the RAS issues a token it must not: D01, D02 (a second token), D05,
   D11, D14, D20, D21, D22 (after the actor gate reopens), D25, D26, D29
   (a refresh after the agent is re-enabled), D30 (a poll and a
-  refresh after the audience is reserved) and D32 (a poll after the
-  resource permits only bearer tokens);
+  refresh after the audience is reserved), D32 (a poll after the
+  resource permits only bearer tokens), D34 (a refresh naming the
+  retained resource twice), D35 (a refresh asking for more scope) and
+  D36 (a refresh asking for authorization details);
 * it returns or keeps a deferral where an error is required: D03, D06
   (a new deferral after the denial), D08, D18, D19, D23 and D31 (a
   deferral for a bearer-only resource);
@@ -369,7 +373,9 @@ The D cases fail without their check in these ways:
   (`access_denied` where an outage must leave the poll pending), and D34
   (`invalid_grant` for a refresh during an outage, which also ends the
   refresh authorization, or HTTP 503 where a passed approval expiry
-  requires `invalid_grant`);
+  requires `invalid_grant`), and D35 and D36 (an error for a refresh
+  parameter sent without a value, which is omitted, or the wrong error
+  for one sent twice);
 * it exceeds a bound: D04 and D17 (`expires_in`), D12 (`scope`), D13
   and D15 (the token's `exp`);
 * it opens one access request for two redemptions (D10), or two
@@ -920,7 +926,12 @@ another IdP, RAS or API:
    signs an assertion that fails, and uses `self_acting_client_key`
    where set; N82 needs `self_acting_client_key`, `mint_grant` and
    `set:ras.registration_free_audience`; N84 needs
-   `set:ras.agent_active` and `set:ras.remove_correlation`.
+   `set:ras.agent_active` and `set:ras.remove_correlation`. D36 needs
+   `authorization_detail`, one authorization detail (RFC 9396) as a
+   JSON object that the RAS accepts as well formed for `resource` and
+   that the test grant does not include, so the case tests the retained
+   authorization and not the detail's schema; without it, the default,
+   D36 is not run.
 2. Implement `suite.Adapter` for the deployment. Every case whose grant
    the IdP issues needs `id_token`; the "Test control" column lists the
    other capabilities. A case whose capability the deployment cannot

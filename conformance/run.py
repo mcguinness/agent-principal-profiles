@@ -13,6 +13,7 @@ suite notes, so a note from it counts as a failure here; against another
 implementation, a note is reported and does not fail the case.
 """
 import argparse
+import json
 import os
 import sys
 
@@ -46,6 +47,9 @@ def reference_config(ras_only=False):
         other_ras_client_id="other-api", other_ras_client_key=keys["other-api"],
         self_acting_client_key=keys["analysis-agent-client"],
         registration_free_resource=reference.REGISTRATION_FREE_RESOURCE,
+        authorization_detail=json.dumps({
+            "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["write"],
+            "locations": [reference.RESOURCE]}),
         user="alice", scope="files.read", multi_tenant_issuer=True,
         status_list_locations={
             reference.IDP_STATUS_URI: transports["idp"] + reference.STATUS_PATH,
