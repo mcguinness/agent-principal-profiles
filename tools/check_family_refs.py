@@ -9,7 +9,12 @@ is renamed or moved:
 1. Quoted titles. A draft names a section of another family draft by
    title: `"Grant Protection" in {{FEDERATION}}`. Where the reference
    names a draft in this repository, the title must be one of its
-   headings; other quoted titles are counted, not checked.
+   headings; other quoted titles are counted, not checked. A quoted
+   title that is not itself followed by the reference, as in `"A" and "B"
+   in {{FEDERATION}}` or `{{FEDERATION}} ..., in "A" and "B"
+   respectively`, is checked against the one family draft its sentence
+   cites, if it reads as a title (capitalized words, with short joining
+   words such as "and" or "of").
 2. Conformance sources. The source of each case in conformance/suite.py,
    and each source cell in conformance/README.md and
    conformance/CLAIM-TEMPLATE.md, names sections after a document prefix:
@@ -26,15 +31,22 @@ is renamed or moved:
    DRAFT.md must exist and define ANCHOR, as `{#ANCHOR}`, as the
    identifier generated for a heading without one, or in a block
    attribute list (`{: #ANCHOR title="..."}`) on a figure or table.
+4. Comment citations. Comments and docstrings in conformance/*.py cite
+   sections in parentheses after a document prefix, as the conformance
+   sources do: `(core: Redemption Checks, step 3, Grant replay)`. They are
+   checked as conformance sources, with consecutive comment lines joined
+   so that a title wrapped across lines is read whole.
 
 Usage: python3 tools/check_family_refs.py
 Exits 1 if any reference does not resolve.
 """
 import ast
 import glob
+import io
 import os
 import re
 import sys
+import tokenize
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = "https://mcguinness.github.io/agent-principal-profiles/"
@@ -56,6 +68,11 @@ ANCHOR = re.compile(r"\s*\{#([A-Za-z0-9_-]+)\}\s*$")
 BLOCK_ATTRS = re.compile(r"\{:((?:[^}\"']|\"[^\"]*\"|'[^']*')*)\}")
 QUOTED_VALUE = re.compile(r"\"[^\"]*\"|'[^']*'")
 ID_ATTR = re.compile(r"(?<![\w-])#([A-Za-z0-9_-]+)")
+FAMILY_REF = re.compile(r"\{\{([A-Z][A-Z0-9-]+)\}\}")
+LOOSE_QUOTE = re.compile(r'"([^"]+)"(\s+in\s+\{\{[A-Z][A-Z0-9-]+\}\})?')
+TITLE = re.compile(r"^[A-Z][\w'’:-]*(?:,? (?:[A-Z][\w'’:-]*|and|or|of|the|a|an|at|to|for|"
+                   r"with|by|in|on|from))+$")
+PAREN = re.compile(r"\(([^()]*(?:\([^()]*\)[^()]*)*)\)")
 
 
 def block_ids(line):
@@ -130,6 +147,61 @@ def family_references(text):
     return refs
 
 
+def sentences(text):
+    """Split flattened text at `.`, `;` or `:` followed by a space and a
+    sentence start, outside quoted spans: the colon in a quoted heading such
+    as "Self-Acting Issuance: WAG" does not end a sentence."""
+    cuts = [m.end() for m in re.finditer(r'[.;:](?=\s+[A-Z{(\"])', text)
+            if text[:m.start()].count('"') % 2 == 0]
+    return [text[a:b].strip() for a, b in zip([0] + cuts, cuts + [len(text)])]
+
+
+def loose_titles(body, refs):
+    """(reference, title) for each quoted title in a sentence that cites
+    exactly one family draft, where the title is not itself followed by
+    `in {{REF}}`: `"A" and "B" in {{REF}}` (A), or `{{REF}} ..., in "A" and
+    "B" respectively` (both)."""
+    for para in re.split(r"\n\s*\n", body):
+        flat = re.sub(r"\s+", " ", para)
+        for sentence in sentences(flat):
+            cited = {r for r in FAMILY_REF.findall(sentence) if r in refs}
+            if len(cited) != 1:
+                continue
+            ref = cited.pop()
+            for m in LOOSE_QUOTE.finditer(sentence):
+                if not m.group(2) and TITLE.match(m.group(1)):
+                    yield ref, m.group(1)
+
+
+def comment_citations(src):
+    """Citations such as `(core: Redemption Checks, step 3)` in the comments
+    and docstrings of Python source, with consecutive comment lines joined
+    so that a title wrapped across lines is read whole. A parenthetical is
+    a citation when any of its top-level segments names a family draft, as
+    in `(RFC 6749 Section 3.2; core: Redemption Checks, step 1)`;
+    check_source skips the segments that cite another specification."""
+    blocks, current, last = [], [], None
+    for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+        if tok.type == tokenize.COMMENT:
+            if last is not None and tok.start[0] != last + 1:
+                blocks.append(" ".join(current))
+                current = []
+            current.append(tok.string.lstrip("#").strip())
+            last = tok.start[0]
+    if current:
+        blocks.append(" ".join(current))
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            doc = ast.get_docstring(node)
+            if doc:
+                blocks.append(re.sub(r"\s+", " ", doc))
+    for block in blocks:
+        for m in PAREN.finditer(block):
+            segments = [PREFIX.match(s) for s in split_top(m.group(1))]
+            if any(s and PREFIXES[s.group(1)] for s in segments):
+                yield m.group(1)
+
+
 def split_top(text):
     """Split a source on semicolons outside parentheses."""
     out, depth, cur = [], 0, ""
@@ -177,7 +249,7 @@ def check_source(where, source, failures):
 
 
 def main():
-    failures, quoted, skipped, segments, links = [], 0, 0, 0, 0
+    failures, quoted, skipped, segments, links, loose, comments = [], 0, 0, 0, 0, 0, 0
     drafts = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "draft-*.md")))
 
     for draft in drafts:
@@ -194,6 +266,13 @@ def main():
                 line = body[:m.start()].count("\n") + text.split("--- abstract")[0].count("\n") + 1
                 failures.append(f"{draft}:{line}: no heading {title!r} in {{{{{ref}}}}} "
                                 f"({refs[ref]})")
+        for ref, title in loose_titles(body, refs):
+            loose += 1
+            if norm(title) not in parse(refs[ref])[0]:
+                at = re.search(r"\s+".join(map(re.escape, ('"' + title).split())), text)
+                line = text[:at.start()].count("\n") + 1 if at else "?"
+                failures.append(f"{draft}:{line}: no heading {title!r} in {{{{{ref}}}}} "
+                                f"({refs[ref]}), quoted in a sentence citing it")
 
     tree = ast.parse(open(os.path.join(ROOT, "conformance", "suite.py"), encoding="utf-8").read())
     for node in ast.walk(tree):
@@ -208,6 +287,11 @@ def main():
             for cell in line.strip().strip("|").split("|"):
                 if re.search(r"(^|;)\s*(core|oversight|lifecycle|continuation|inputs):\s", cell):
                     segments += check_source(f"{doc}:{n}", cell, failures)
+
+    for path in sorted(glob.glob(os.path.join(ROOT, "conformance", "*.py"))):
+        rel = os.path.relpath(path, ROOT)
+        for citation in comment_citations(open(path, encoding="utf-8").read()):
+            comments += check_source(f"{rel} (comment)", citation, failures)
 
     for doc in sorted(glob.glob(os.path.join(ROOT, "*.md")) +
                       glob.glob(os.path.join(ROOT, "conformance", "*.md"))):
@@ -226,8 +310,9 @@ def main():
     for f in failures:
         print(f)
     print(f"{quoted} quoted section titles ({skipped} in documents outside the repository, "
-          f"not checked), {segments} conformance source sections, {links} links to drafts "
-          f"checked; {len(failures)} failures")
+          f"not checked), {loose} more quoted near a family reference, {segments} conformance "
+          f"source sections, {comments} sections cited in conformance comments, {links} links "
+          f"to drafts checked; {len(failures)} failures")
     return 1 if failures else 0
 
 
