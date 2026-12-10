@@ -1156,10 +1156,10 @@ parameters from those sections, which govern:
 | Request | Authentication-context resolution | Presented-evidence resolution |
 |---|---|---|
 | Delegated ID-JAG | `subject_token`: the user credential ({{subject-token-validation}}). No `actor_token` or `actor_token_type`. The agent is resolved from the identity validated during client authentication. | `subject_token`: the user credential. `actor_token`: the platform JWT ({{imported-jwt-input}}), with `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The client authenticates separately. |
-| Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
+| Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the workload credential, such as the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
 {: title="Issuance request by grant and resolution mode"}
 
-Of the request errors in {{issuance-errors}}, these depend on the mode:
+Among the request errors in {{issuance-errors}}, these depend on the mode:
 under {{actor-inputs}}, the IdP rejects with `invalid_request`, without
 falling back to the other mode:
 
@@ -1355,7 +1355,7 @@ This common shared-client input accepts existing signed platform JWTs as
 issued, with no new media type or reissuance; {{WIMSE-PRACTICES}}
 describes how workload platforms issue them and how a workload uses one
 to federate to an IdP. {{scope}} states when it is required, and
-{{input-variants}} gives an AWS STS example. The IdP MUST accept a
+{{GUIDE}} gives an AWS STS example. The IdP MUST accept a
 platform JWT only when its issuer, credential class, and the
 authenticated client are explicitly configured together. Credential
 classification and rejection follow {{actor-inputs}}.
@@ -1661,7 +1661,7 @@ configuration, validating each under {{Section 4.3.3 of ID-JAG}}:
 **Also required:** Every subject input requires a current validated
 agent-resolution input and delegation authorization under
 {{delegation-authorization}}. User access tokens are not subject inputs,
-as they are in deployed on-behalf-of (OBO) flows such as
+unlike in deployed on-behalf-of (OBO) flows such as
 {{AWS-AGENTCORE-OBO}}; accepting one needs eligibility, audience,
 resolution, sender-constraint, and authority rules coordinated with
 ID-JAG. JWT encoding alone does not make an access token an ID Token.
@@ -2447,9 +2447,8 @@ This profile defines no in-band discriminator.
 
 The API MUST reject ambiguous applicability, reject missing or
 malformed `act` for a configured governed delegated population, and
-reject a token that carries `act`, whatever its value, including JSON
-null, for a configured self-acting population, registration-free tokens
-included. An ordinary `act` claim alone does not establish governed
+reject a token that carries `act` for a configured self-acting
+population, registration-free tokens included. An ordinary `act` claim alone does not establish governed
 issuance. Each population has one token form:
 
 * **Delegated:** one valid `act` names the agent ({{api-delegated}}).
