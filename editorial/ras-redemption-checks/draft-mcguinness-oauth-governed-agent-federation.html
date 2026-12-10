@@ -4343,9 +4343,10 @@ multi-tenant issuer, apply the <code>tenant</code> rule of
 JSON string or a single-element JSON array
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>), and normalize it to that URI. Reject
 a missing or invalid value, an empty array, or a multi-element
-array with <code>invalid_grant</code>. The failures that <a href="#errors" class="auto internal xref">Section 4.7</a> assigns
-<code>invalid_grant</code> for the grant's resource are failures of this
-check.<a href="#section-6.2-5.2.2.3.1" class="pilcrow">¶</a></p>
+array with <code>invalid_grant</code>. This check also fails with
+<code>invalid_grant</code> if the RAS cannot determine one Target Tenant for
+the grant's resource or does not govern that resource for the
+tenant (<a href="#errors" class="auto internal xref">Section 4.7</a>).<a href="#section-6.2-5.2.2.3.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-6.2-5.2.2.4">
                 <p id="section-6.2-5.2.2.4.1"><strong>Scope claim:</strong> Require the grant's <code>scope</code> claim to be a
