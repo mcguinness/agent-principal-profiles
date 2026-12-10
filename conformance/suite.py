@@ -5005,7 +5005,7 @@ def s42(ctx):
                   f"{form} {label}: expected HTTP 401 with a DPoP challenge, got {resp} "
                   f"{challenge!r}")
             error = challenge_error(resp, "DPoP")
-            check(error in (None, "invalid_token"),
+            check(error == "invalid_token",
                   f"{form} {label}: expected invalid_token, got {error!r}")
     # A valid token whose scope does not cover the read: row 5.
     token = ctx.adapter.mint_access_token(minted_token_claims(ctx, scope=ctx.cfg.extra_scope))
