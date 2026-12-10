@@ -271,9 +271,11 @@ defines the conformance requirements.
 
 Clients can find request parameters in {{issuance-request}} and
 {{redemption-request}}. {{api-applicability}} explains how an API
-distinguishes delegated and self-acting tokens. {{scope}} defines
-conformance claims, including generic shared-client interoperability.
-{{GUIDE}} describes the configuration each party maintains.
+distinguishes delegated and self-acting tokens. For generic
+shared-client interoperability, the client presents a platform JWT that
+lets the IdP resolve which agent is making the request
+({{imported-jwt-input}}). {{GUIDE}} describes the configuration each
+party maintains.
 
 **Scope.** The IdP governs the agent named in its grant. This profile
 covers one transaction across authorization domains in the identity
