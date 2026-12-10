@@ -2329,13 +2329,13 @@ class RAS(Server):
 
     def open_task(self, pending):
         """One access request per pending redemption, from its bound values (Approval Binding)."""
-        ad = pending["params"][2]
+        ad = pending["params"][3]   # grant_type, resource, scope, authorization_details
         if not self.on("ras.task_per_redemption"):
             # AROP's idempotent submission applied across redemptions: the
             # same client, resource, scope and authorization_details reuse a
             # task, whichever agent asks.
             for other in self.pending_by_code.values():
-                if other["state"] == "pending" and other["params"][2] == ad and \
+                if other["state"] == "pending" and other["params"][3] == ad and \
                         (other["client_id"], other["resource"], other["scope"]) == \
                         (pending["client_id"], pending["resource"], pending["scope"]):
                     return other["task"]
