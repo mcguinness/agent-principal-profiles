@@ -1968,9 +1968,10 @@ apply to both. Token endpoint errors that no step assigns follow
      JSON string or a single-element JSON array
      ({{Section 3.1 of ID-JAG}}), and normalize it to that URI. Reject
      a missing or invalid value, an empty array, or a multi-element
-     array with `invalid_grant`. The failures that {{errors}} assigns
-     `invalid_grant` for the grant's resource are failures of this
-     check.
+     array with `invalid_grant`. This check also fails with
+     `invalid_grant` if the RAS cannot determine one Target Tenant for
+     the grant's resource or does not govern that resource for the
+     tenant ({{errors}}).
    * **Scope claim:** Require the grant's `scope` claim to be a
      non-empty string. Reject a missing, empty, or non-string claim with
      `invalid_grant`.
