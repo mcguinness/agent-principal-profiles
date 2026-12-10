@@ -4199,8 +4199,8 @@ actor gate), and it accepts each grant once.<a href="#section-6-2" class="pilcro
 resource. For an ID-JAG, the token names the local user as subject and
 carries the validated <code>act</code> unchanged. For a WAG, it names the local
 agent principal as subject and carries no <code>act</code>, and the RAS issues no
-refresh token. Where approval is required, <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span> lets the RAS
-defer the redemption instead.<a href="#section-6-3" class="pilcrow">¶</a></p>
+refresh token. When approval is required and the redemption is
+eligible for deferral, the RAS can defer it under <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>.<a href="#section-6-3" class="pilcrow">¶</a></p>
 <p id="section-6-4"><a href="#redemption-request" class="auto internal xref">Section 6.1</a> gives the request, <a href="#redemption-common" class="auto internal xref">Section 6.2</a> the
 checks in the order in which the RAS reports their failures,
 <a href="#subject-resolution" class="auto internal xref">Section 6.3</a> and <a href="#agent-correlation" class="auto internal xref">Section 6.4</a> the rules for

@@ -2207,8 +2207,9 @@ Table of Contents
    grant's resource.  For an ID-JAG, the token names the local user as
    subject and carries the validated act unchanged.  For a WAG, it names
    the local agent principal as subject and carries no act, and the RAS
-   issues no refresh token.  Where approval is required, [OVERSIGHT]
-   lets the RAS defer the redemption instead.
+   issues no refresh token.  When approval is required and the
+   redemption is eligible for deferral, the RAS can defer it under
+   [OVERSIGHT].
 
    Section 6.1 gives the request, Section 6.2 the checks in the order in
    which the RAS reports their failures, Section 6.3 and Section 6.4 the
