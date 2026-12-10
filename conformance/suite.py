@@ -4158,6 +4158,26 @@ def n86(ctx):
         expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
 
 
+@case("N87", "RAS", "Redemption scope: a repeated scope is invalid_request and a malformed one "
+      "invalid_scope, each leaving the grant redeemable; an empty scope is omitted",
+      "core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); "
+      "RFC 6749 Sections 3.2, 3.3 and 5.2",
+      defeats=("ras.redemption_parameters",))
+def n87(ctx):
+    # Each rejected request leaves the grant redeemable (core: Redemption
+    # Checks, step 3), so one grant serves every leg; the last redeems it.
+    cfg = ctx.cfg
+    grant = ctx.grant()
+    expect_error(ctx.client.redeem(grant, scope=[cfg.scope, cfg.scope]), 400, "invalid_request")
+    expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}\t{cfg.scope}"), 400,
+                 "invalid_scope")
+    expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}  {cfg.scope}"), 400,
+                 "invalid_scope")
+    _, token = expect_token(ctx.client.redeem(grant, scope=""))
+    check(scopes(token.get("scope")) == set(cfg.scope.split(" ")),
+          f"an empty scope is not omitted: token scope {token.get('scope')!r}")
+
+
 def file_data(ctx, token):
     """The file's content, read under the API's own evaluation before the policy service is on."""
     resp = ctx.client.get(ctx.cfg.read_path, token)

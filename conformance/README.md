@@ -184,6 +184,7 @@ single-tenant issuer omits.
 | N84 | RAS | After the RAS applies `agent-42`'s disablement, introspection of P18's token answers `active` false, and still does after the agent is re-enabled; a token from a new registration-free WAG is then active until the RAS removes the agent's correlation, after which introspection answers `active` false | core: Applied Disablement and Revocation; Optional Registration-Free Redemption; Optional Opaque Access Tokens and Introspection | As P18; disable and re-enable the agent at the RAS; remove a correlation |
 | N85 | RAS | A bound ID-JAG redeems once; presented again with a fresh proof of its key, it fails with `invalid_grant`: every grant is accepted once | core: Redemption Checks, step 3 (Grant replay) | None |
 | N86 | API | A JWT access token naming `analysis-agent-client`, the self-acting registration, for `https://api.example/tenants/acme-data/` with `act` naming `agent-42`, or with a null `act`, fails with 401 `invalid_token`; the same token without `act` is served | core: Profile Applicability; Self-Acting Access | Mint an access token |
+| N87 | RAS | One grant: a redemption with `scope` sent twice fails with `invalid_request`, and one whose scope tokens a tab or two spaces separate fails with `invalid_scope`, each leaving the grant redeemable; a redemption with an empty `scope` then redeems it with the grant's scope | core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); RFC 6749 Sections 3.2, 3.3 and 5.2 | None |
 | D01 | RAS | Without `completion_mode=deferred`, a redemption that needs approval fails with `access_denied` and carries no deferral code | oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval) | Require approval |
 | D02 | RAS | A deferred redemption stays pending until approved, then issues an access token like P2's, expiring within `approved_until`, that the API accepts; a second poll fails with `invalid_grant` | oversight: Deferring a Redemption; Redemption Resolution | Require approval; approve |
 | D03 | RAS | A poll proven with another key fails with `invalid_dpop_proof` | oversight: Deferring a Redemption | Require approval |
@@ -318,7 +319,8 @@ and N63, `invalid_target` for N64, `invalid_scope` for N65,
 `access_denied` for N66 and `invalid_request` for N69. N67 fails because
 it then answers HTTP 503 though the expired grant is an earlier failure,
 and N68 because it then reports `invalid_grant` for lookups that could
-not complete. N70, N72 and N75 each make a request that establishes no
+not complete. N87 fails because the RAS then answers the repeated
+`scope` with `invalid_scope`. N70, N72 and N75 each make a request that establishes no
 registration-free route, which requires `invalid_client`: without
 `ras.registration_free_one_assertion`, N70's request without an
 `assertion` gets `invalid_request`; without
