@@ -217,21 +217,38 @@ Table of Contents
 
 1.1.  Protocol Overview
 
-   Figure 1 follows the client in Appendix A.1.  The agent wants to read
-   a file for Alice.  In this example, the grant and the access token
-   are both bound to the client's Demonstrating Proof of Possession
-   (DPoP) key [RFC9449].
+   Figure 1 shows the decisions in one transaction.
 
-   Client -> IdP   Alice's ID Token, client authentication, and proof
-          <-       Signed grant for one resource at the RAS
-
-   Client -> RAS   Grant, client authentication, and proof
-          <-       Access token for the API
-
-   Client -> API   File request, access token, and proof
-          <-       File response
+    Client authentication or workload evidence
+                         |
+                  Identity Binding .......... which agent?
+                         v
+          Agent Principal (IdP namespace)
+                         |
+                 Client Association ........ may this client use it?
+                         |
+             +-----------+------------+
+             |                        |
+    Delegation Authorization    Agent Authorization
+      agent acts for user         agent acts for itself
+             |                        |
+    ID-JAG: sub = user          WAG: sub = agent
+            act = agent               |
+             |                        |
+             +-----------+------------+
+                         |
+                         v
+    RAS: validate grant; correlate agent with local principal
+                         |
+                         v
+    RAS and API: resource authorization; actor gate if delegated
 
                      Figure 1: One governed transaction
+
+   In Appendix A.1, the agent wants to read a file for Alice.  The
+   client makes three requests.  In this example, both the grant and the
+   access token are bound to the client's Demonstrating Proof of
+   Possession (DPoP) key [RFC9449].
 
    1.  *Obtain a grant (Section 5).* In an OAuth Token Exchange
        [RFC8693], the IdP authenticates the client as analysis-client
@@ -447,8 +464,7 @@ Table of Contents
 
 3.  Federation Model
 
-   Section 1.1 illustrates these relationships for a client acting for a
-   user.
+   Figure 1 shows how the relationships compose.
 
    One Agent Principal can carry several Identity Bindings and several
    Client Associations (Section 5.3.6).
