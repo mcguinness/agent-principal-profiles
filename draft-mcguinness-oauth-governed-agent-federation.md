@@ -463,8 +463,8 @@ Registration-free WAG:
 
 Governance Tenant:
 : The IdP's administrative scope within which an Agent Principal and its
-  relationships are managed: a tenant of the IdP's issuer in the sense of
-  {{Section 6.1 of ID-JAG}}. It is not part of the Agent Principal's
+  relationships are managed: a tenant of the IdP's issuer in the sense
+  of {{Section 6.1 of ID-JAG}}. It is not part of the Agent Principal's
   identity, which the IdP issuer qualifies ({{canonical-identity}}).
 
 Issuer tenant:
@@ -625,12 +625,13 @@ multi-tenant issuer:
   present and the RAS trusts `iss` and `tenant` together for the Target
   Tenant, as {{Section 4.4.1 of ID-JAG}} requires for an ID-JAG.
 
-Only a multi-tenant issuer includes `tenant` ({{Section 6.1 of ID-JAG}}),
-so a grant that carries it is from one, whatever the RAS's
-configuration says of the issuer. The RAS MUST reject such a grant with
-`invalid_grant` unless it trusts `iss` and that `tenant` together for
-the Target Tenant. A RAS configured with the issuer alone therefore
-fails closed instead of trusting every tenant of a shared issuer.
+Only a multi-tenant issuer includes `tenant`
+({{Section 6.1 of ID-JAG}}), so a grant that carries it is from one,
+whatever the RAS's configuration says of the issuer. The RAS MUST reject
+such a grant with `invalid_grant` unless it trusts `iss` and that
+`tenant` together for the Target Tenant. A RAS configured with the
+issuer alone therefore fails closed instead of trusting every tenant of
+a shared issuer.
 
 A RAS's trust in a multi-tenant issuer to assert agents, including
 just-in-time correlation ({{jit-correlation}}) and an actor-gate rule
@@ -786,8 +787,8 @@ protection ({{adoption-profiles}}). The sections from
 ## Delegated Access with ID-JAG {#delegated-flow}
 
 This document profiles ID-JAG issuance and redemption through the actor
-extension point in {{Section 9.10 of ID-JAG}}. Where it is silent, ID-JAG
-applies unchanged.
+extension point in {{Section 9.10 of ID-JAG}}. Where it is silent,
+ID-JAG applies unchanged.
 
 ### Relationship to Base Specifications {#profile-additions}
 
@@ -862,8 +863,9 @@ tokens, bearer access tokens ({{access-token-protection}}).
 ## Grant Protection {#grant-protection}
 
 Client authentication and all governance requirements remain mandatory
-in either adoption profile, except that a RAS redeems a registration-free
-WAG without client authentication ({{registration-free}}).
+in either adoption profile, except that a RAS redeems a
+registration-free WAG without client authentication
+({{registration-free}}).
 
 By profile:
 
@@ -991,7 +993,16 @@ Error descriptions SHOULD NOT reveal identity, binding, or policy
 details beyond those disclosed by the error category
 ({{security-errors}}).
 
-**Client recovery:** These notes add no requirements. An error
+**Client recovery:** These notes add no requirements. Apart from the
+`invalid_client`, `invalid_request`, and `invalid_grant` attempts below
+and a 503, a client does not retry the unchanged request automatically.
+A later change in policy or authorization makes a new request a new
+decision. After a denial in one acting relationship, a client does not
+request the other, or broader authority ({{agent-authorization}},
+{{issuance-authorization}}). {{discovery}} forbids retrying at a lower
+profile, {{actor-inputs}} forbids falling back from rejected evidence
+to authentication context, and {{issuance-authorization}} forbids
+falling back from delegated to self-acting access. An error
 establishes only what the sections that assign it define:
 
 * `invalid_client`: a consumed client assertion is replaced by one
@@ -1038,16 +1049,6 @@ establishes only what the sections that assign it define:
   of an invalid argument calls for a corrected request
   ({{resource-errors}}).
 
-Apart from the `invalid_client`, `invalid_request`, and `invalid_grant`
-attempts above and a 503, a client does not retry the unchanged request
-automatically. A later change in policy or authorization makes a new
-request a new decision. After a denial in one acting relationship, a
-client does not request the other, or broader authority
-({{agent-authorization}}, {{issuance-authorization}}). {{discovery}}
-forbids retrying at a lower profile, {{actor-inputs}} forbids falling
-back from rejected evidence to authentication context, and
-{{issuance-authorization}} forbids falling back from delegated to
-self-acting access.
 
 ## Profile Applicability and Downgrade Prevention {#discovery}
 
@@ -1132,9 +1133,9 @@ parameters from those sections, which govern:
 | Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the workload credential, such as the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
 {: title="Issuance request by grant and resolution mode"}
 
-Among the request errors in {{issuance-errors}}, these depend on the mode:
-under {{actor-inputs}}, the IdP rejects with `invalid_request`, without
-falling back to the other mode:
+Among the request errors in {{issuance-errors}}, these depend on the
+mode: under {{actor-inputs}}, the IdP rejects with `invalid_request`,
+without falling back to the other mode:
 
 * a request for which trusted configuration establishes no unambiguous
   mode;
@@ -2097,10 +2098,11 @@ DPoP proof establishes possession of that key. The RAS gives up
 independent authentication of the redeeming client and any policy keyed
 on that client ({{security-registration-free}}). The IdP still
 authenticates its own client and applies the Client Association
-({{wag-issuance}}). Its authorization is not eligible for continuation
-({{CONTINUATION}}), and the IdP and RAS refuse where policy requires
-approval, since {{OVERSIGHT}} records the target registration for
-deferred issuance and binds a deferral code to the authenticated client.
+({{wag-issuance}}). A registration-free WAG's authorization is not
+eligible for continuation ({{CONTINUATION}}), and the IdP and RAS refuse
+where policy requires approval, since {{OVERSIGHT}} records the target
+registration for deferred issuance and binds a deferral code to the
+authenticated client.
 
 #### Issuance at the IdP {#registration-free-idp}
 
@@ -2287,10 +2289,12 @@ of the grant's DPoP key in the same redemption request. The access
 token then carries `cnf.x5t#S256` but not `cnf.jkt`, as
 {{Section 5 of RFC9449}} allows for access tokens that are not
 DPoP-bound. A native mutual-TLS-bound grant is future work: bound
-grants use DPoP. Mutual TLS can protect access tokens, except the
-access token issued at the successful poll of a deferred redemption,
-which {{OVERSIGHT}} requires to be DPoP-bound; a later refresh follows
-the resource's current configuration ({{ras-refresh}}).
+grants use DPoP.
+
+Mutual TLS can protect access tokens, except the access token issued at
+the successful poll of a deferred redemption, which {{OVERSIGHT}}
+requires to be DPoP-bound; a later refresh follows the resource's
+current configuration ({{ras-refresh}}).
 
 **Missing proof:** When a grant without `cnf` is redeemed without the
 proof that the access-token protection of the grant's resource
@@ -2424,11 +2428,11 @@ This profile defines no in-band discriminator.
   trusted token context, whether this profile governs them and which
   acting relationship authorized them.
 
-The API MUST reject ambiguous applicability, reject missing or
-malformed `act` for a configured governed delegated population, and
-reject a token that carries `act` for a configured self-acting
-population, registration-free tokens included. An ordinary `act` claim alone does not establish governed
-issuance. Each population has one token form:
+The API MUST reject ambiguous applicability, reject missing or malformed
+`act` for a configured governed delegated population, and reject a token
+that carries `act` for a configured self-acting population,
+registration-free tokens included. An ordinary `act` claim alone does
+not establish governed issuance. Each population has one token form:
 
 * **Delegated:** one valid `act` names the agent ({{api-delegated}}).
 * **Self-acting:** no `act` ({{wag-api}}). A token with `act` there,
@@ -2683,9 +2687,9 @@ MUST:
    binding and rotation. Where it is bound to the authenticated client
    with no retained DPoP key or certificate, and the configuration now
    requires DPoP, the refresh request MUST carry a fresh DPoP proof, and
-   the access token is bound to that proof's key; a request without one fails with
-   `invalid_dpop_proof` and leaves the refresh authorization usable for
-   a corrected request.
+   the access token is bound to that proof's key; a request without one
+   fails with `invalid_dpop_proof` and leaves the refresh authorization
+   usable for a corrected request.
 
 A required check that cannot complete, such as a lookup of the user or
 the agent, is not a failure: the RAS MUST NOT reject the refresh on that
@@ -3183,7 +3187,8 @@ can be propagated to derived authorization only when the IdP has
 retained the identifiers of the ID-JAGs it issued under that
 relationship. The agent identity alone cannot identify that set.
 Propagation can use grant-derived revocation in {{AGENT-LIFECYCLE}} or
-an equivalent signal.
+an equivalent signal. Grant-derived revocation names ID-JAGs only, so
+revoking what one redeemed WAG authorized is deployment-specific.
 
 Account-linking errors can grant access to another user's account.
 {{idp-subject-resolution}} and {{subject-resolution}} state the checks

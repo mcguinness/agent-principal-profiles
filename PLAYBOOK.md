@@ -750,8 +750,8 @@ guide's [AWS example][guide-aws-example] shows the input.
 
 The client's self-acting grants name `analysis-api`, as its delegated
 ones do, and both token populations share the audience. The RAS and
-API then need the additional bilateral contract the core's
-implementation considerations describe for that case: here, the RAS
+API then need the additional bilateral contract the core's Profile
+Applicability describes for that case: here, the RAS
 records which acting relationship authorized each access token and
 returns it in its authenticated introspection response, under a member
 the two agree on; the drafts define none. An API that validates access
