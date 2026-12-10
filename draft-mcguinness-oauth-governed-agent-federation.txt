@@ -2879,9 +2879,11 @@ Table of Contents
       certificate binding under [RFC8705], or permitted bearer use under
       [RFC6750].
 
-   *  *Authority:* Require non-empty scope with its defined type.
-      Enforce any effective authorization_details under [RFC9396], using
-      the API's defined semantics for their combination with scope.
+   *  *Authority:* Require non-empty scope with its defined type, in a
+      JWT access token or an active introspection response (row 1 of
+      Section 7.6).  Enforce any effective authorization_details under
+      [RFC9396], using the API's defined semantics for their combination
+      with scope.
 
    *  *Tenant:* Resolve exactly one authorized Target Tenant from token
       context, as represented under Section 6.5.  A request parameter
@@ -2976,10 +2978,13 @@ Table of Contents
    | Order | Failure                              | Response           |
    +=======+======================================+====================+
    | 1     | Missing or invalid access token,     | HTTP 401, as the   |
-   |       | proof, or certificate binding        | applicable token   |
-   |       | (Section 7.2)                        | or proof           |
-   |       |                                      | specification      |
-   |       |                                      | requires           |
+   |       | proof, or certificate binding, a     | applicable token   |
+   |       | token presented in a form the        | or proof           |
+   |       | resource's access-token              | specification      |
+   |       | protection does not accept, or a     | requires           |
+   |       | token without a non-empty scope      |                    |
+   |       | of its defined type                  |                    |
+   |       | (Section 7.2)                        |                    |
    +-------+--------------------------------------+--------------------+
    | 2     | Ambiguous profile applicability      | HTTP 401,          |
    |       | (Section 7.1), missing or            | invalid_token      |
@@ -3006,8 +3011,8 @@ Table of Contents
    |       |                                      | of [ACTOR-PROFILE] |
    +-------+--------------------------------------+--------------------+
    | 5     | The operation needs scope or         | HTTP 403,          |
-   |       | authorization details that the       | insufficient_scope |
-   |       | token does not carry                 | under Section 3.1  |
+   |       | authorization details that a         | insufficient_scope |
+   |       | valid token does not carry           | under Section 3.1  |
    |       |                                      | of [RFC6750]       |
    +-------+--------------------------------------+--------------------+
    | 6     | Any other denial of a valid          | HTTP 403 with a    |
@@ -3018,6 +3023,18 @@ Table of Contents
    +-------+--------------------------------------+--------------------+
 
                  Table 20: Resource server error responses
+
+   A token presented in a form the resource's access-token protection
+   does not accept, such as an unbound bearer token at a resource that
+   permits only DPoP-bound tokens, belongs to row 1.  Its challenge uses
+   a scheme the resource accepts, such as DPoP (Section 7.1 of
+   [RFC9449]), with the parameters that scheme's specification defines.
+
+   A JWT access token or an active introspection response without a non-
+   empty scope of its defined type is an invalid access token, reported
+   under row 1 with invalid_token (Section 3.1 of [RFC6750]).  Row 5
+   applies only to a valid token whose scope or authorization details do
+   not cover the operation.
 
    Row 3 applies only when the API has identified the requested
    operation, its target, and its tenant without the invalid argument.

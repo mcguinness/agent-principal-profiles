@@ -5074,7 +5074,9 @@ Validate DPoP under <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</sp
 <span>[<a href="#RFC8705" class="cite xref">RFC8705</a>]</span>, or permitted bearer use under <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>.<a href="#section-7.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-7.2-2.2">
-            <p id="section-7.2-2.2.1"><strong>Authority:</strong> Require non-empty <code>scope</code> with its defined type.
+            <p id="section-7.2-2.2.1"><strong>Authority:</strong> Require non-empty <code>scope</code> with its defined type, in a
+JWT access token or an active introspection response (row 1 of
+<a href="#resource-errors" class="auto internal xref">Section 7.6</a>).
 Enforce any effective <code>authorization_details</code> under <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>, using
 the API's defined semantics for their combination with scope.<a href="#section-7.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
@@ -5204,7 +5206,7 @@ order therefore does not change the response.<a href="#section-7.6-3" class="pil
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">1</td>
-              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding (<a href="#api-validation" class="auto internal xref">Section 7.2</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty <code>scope</code> of its defined type (<a href="#api-validation" class="auto internal xref">Section 7.2</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 401, as the applicable token or proof specification requires</td>
             </tr>
             <tr>
@@ -5226,7 +5228,7 @@ order therefore does not change the response.<a href="#section-7.6-3" class="pil
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">5</td>
-              <td class="text-left" rowspan="1" colspan="1">The operation needs scope or authorization details that the token does not carry</td>
+              <td class="text-left" rowspan="1" colspan="1">The operation needs scope or authorization details that a valid token does not carry</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>insufficient_scope</code> under <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
 </td>
             </tr>
@@ -5237,7 +5239,17 @@ order therefore does not change the response.<a href="#section-7.6-3" class="pil
             </tr>
           </tbody>
         </table>
-<p id="section-7.6-5">Row 3 applies only when the API has identified the requested operation,
+<p id="section-7.6-5">A token presented in a form the resource's access-token protection does
+not accept, such as an unbound bearer token at a resource that permits
+only DPoP-bound tokens, belongs to row 1. Its challenge uses a scheme
+the resource accepts, such as <code>DPoP</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7.1" class="relref">Section 7.1</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), with
+the parameters that scheme's specification defines.<a href="#section-7.6-5" class="pilcrow">¶</a></p>
+<p id="section-7.6-6">A JWT access token or an active introspection response without a
+non-empty <code>scope</code> of its defined type is an invalid access token,
+reported under row 1 with <code>invalid_token</code> (<span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>).
+Row 5 applies only to a valid token whose scope or authorization
+details do not cover the operation.<a href="#section-7.6-6" class="pilcrow">¶</a></p>
+<p id="section-7.6-7">Row 3 applies only when the API has identified the requested operation,
 its target, and its tenant without the invalid argument. A failure to
 present the access token or proof belongs to row 1, and a request whose
 operation, target, or tenant the API cannot identify is outside this
@@ -5246,18 +5258,18 @@ exist is within this table: the target's absence is not a failure in
 it, so it does not displace a failure the table selects. An invalid
 argument is established from the request itself; it
 is not a check that cannot complete. For a row-3 failure, the API <span class="bcp14">MUST NOT</span> perform the operation, and the response <span class="bcp14">MUST NOT</span> convey
-<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.6-5" class="pilcrow">¶</a></p>
-<p id="section-7.6-6">Actor denial <span class="bcp14">MUST NOT</span> use <code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span>
+<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.6-7" class="pilcrow">¶</a></p>
+<p id="section-7.6-8">Actor denial <span class="bcp14">MUST NOT</span> use <code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span>
 return <code>actor_unauthorized</code> for any failure other than an actor-gate
 denial. The API <span class="bcp14">MUST NOT</span> expose actor-specific rejection details outside
-the trust domain.<a href="#section-7.6-6" class="pilcrow">¶</a></p>
-<p id="section-7.6-7">The last row is this profile's restriction. <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
+the trust domain.<a href="#section-7.6-8" class="pilcrow">¶</a></p>
+<p id="section-7.6-9">The last row is this profile's restriction. <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
 requires a challenge when a token does not enable access but does not
 prescribe this response; neither error code would offer a remedy that
 can succeed. The challenge uses the selected scheme without an <code>error</code>
 attribute, and a <code>Bearer</code> challenge carries <code>realm</code>. A response body is
 application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_unauthorized</code> or
-<code>insufficient_scope</code>.<a href="#section-7.6-7" class="pilcrow">¶</a></p>
+<code>insufficient_scope</code>.<a href="#section-7.6-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
