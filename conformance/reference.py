@@ -1743,7 +1743,7 @@ class RAS(Server):
         jkt = self.validate_dpop(environ, "POST", self.token_endpoint, check_prefix="ras")
         # JWT DPoP Grant Section 5, step 1: jwt-dpop requires a DPoP proof. It
         # is missing whatever the request holds, so it is reported before a
-        # malformed request (core: Redemption Error Precedence, class 1).
+        # malformed request (core: Redemption Checks, step 1).
         if grant_type == JWT_DPOP and jkt is None and self.on("ras.require_proof"):
             raise OAuthError("invalid_dpop_proof", description="jwt-dpop requires a DPoP proof")
         assertion = _one(form, "assertion")
@@ -1768,13 +1768,13 @@ class RAS(Server):
             raise OAuthError("invalid_grant", description="client_id mismatch")
         if wag:
             # A WAG names the agent as its subject and contains no act (core:
-            # Self-Acting Redemption: WAG, step 1).
+            # Redemption Checks, step 2, WAG validation).
             if "act" in claims or not isinstance(claims.get("sub"), str) or not claims["sub"]:
                 raise OAuthError("invalid_grant", description="WAG subject or act")
             act = None
         else:
             act = self.validate_act(claims)
-        # Proof and client (core, Grant Protection; Common Grant Validation step 1).
+        # Proof and binding (core, Grant Protection; Redemption Checks, steps 1 and 2).
         # A registration-free WAG is bound to a key whatever any profile
         # permits (core: Optional Registration-Free Redemption).
         cnf = claims.get("cnf")
@@ -1790,15 +1790,16 @@ class RAS(Server):
                 raise OAuthError("invalid_grant", description="proof required")
             if jkt is not None and jkt != cnf["jkt"] and self.on("ras.proof_key_match"):
                 raise OAuthError("invalid_grant", description="proof key mismatch")
-        # Grant type (core: Redemption Request; JWT DPoP Grant Sections 5
-        # and 5.2): jwt-dpop for a grant with cnf, jwt-bearer otherwise.
+        # Grant type (core: Redemption Request; Redemption Checks, step 2,
+        # Binding; JWT DPoP Grant Sections 5 and 5.2): jwt-dpop for a grant
+        # with cnf, jwt-bearer otherwise.
         if (cnf is not None) != (grant_type == JWT_DPOP) and \
                 self.on("ras.grant_type_binding"):
             raise OAuthError("invalid_grant", description="grant type does not match the "
                              "grant's binding")
         # The grant's own claims, then its resource and tenant, then a proof its
-        # resource's protection requires: class 2 of Redemption Error
-        # Precedence (core), reported before replay and the request's checks.
+        # resource's protection requires: step 2 of Redemption Checks (core),
+        # reported before replay and the request's checks.
         resource = claims.get("resource")
         if isinstance(resource, list) and len(resource) == 1:
             resource = resource[0]
@@ -1830,7 +1831,7 @@ class RAS(Server):
                 self.on("ras.tenant_trust"):
             raise OAuthError("invalid_grant", description="tenant not trusted for the Target Tenant")
         # A grant without cnf, redeemed without the proof its resource's
-        # access-token protection requires (core: Access-Token Protection;
+        # access-token protection requires (core: Redemption Checks, step 2;
         # ID-JAG Section 9.11.1.2.4). Without this check the RAS would issue
         # a bearer token for a resource that permits only DPoP.
         if cnf is None and jkt is None and config["protection"] == "dpop" and \
@@ -1851,7 +1852,7 @@ class RAS(Server):
             if status != VALID and self.on("ras.grant_status"):
                 raise OAuthError("invalid_grant", description="grant status")
         # Replay. A grant is accepted when the RAS issues a token or defers
-        # the redemption (core: Common Grant Validation, Grant replay); a
+        # the redemption (core: Redemption Checks, step 3, Grant replay); a
         # request rejected before then records nothing. This reference
         # accepts each grant once, bound or not (core: Common Grant
         # Validation, Grant replay).
@@ -1891,7 +1892,7 @@ class RAS(Server):
         # User resolution and correlation read state that may be unavailable.
         # A check that cannot complete has not failed: with no earlier
         # failure established, the response is HTTP 503 without an error
-        # (core: Redemption Error Precedence).
+        # (core: Redemption Checks).
         if self.resolution_unavailable:
             if self.on("ras.unfinished_503"):
                 raise OAuthError(None, 503, headers=[("Retry-After", str(RETRY_AFTER))])
@@ -1921,14 +1922,14 @@ class RAS(Server):
         # resource whose audience is dedicated to it, whether or not a route
         # for it is enabled (core: Optional Registration-Free Redemption,
         # Dedicated audience): a policy refusal, access_denied for
-        # an ID-JAG (core: Redemption Errors).
+        # an ID-JAG (core: Redemption Checks, step 6).
         if route is None and self.dedicated(resource):
             raise OAuthError("access_denied", description="the resource's audience identifies "
                              "registration-free access")
         # Approval required by RAS policy (oversight: Redemption Opt-In). The
         # RAS defers only with the opt-in, a DPoP proof, and DPoP access-token
         # protection; otherwise it refuses with its refusal error (core:
-        # Redemption Errors), before access-token protection is considered.
+        # Redemption Checks, step 6), before access-token protection is considered.
         if self.on("ras.approval_gate") and set(scope.split()) & self.approval_required:
             if not deferred or jkt is None or not self.defers_for(config):
                 raise OAuthError("access_denied", description="RAS policy requires approval")
@@ -1954,9 +1955,10 @@ class RAS(Server):
 
     def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
                    registration_free=None):
-        """Self-Acting Redemption: WAG, Local authorization and Output (core): the correlated
-        agent's own access, with the local agent principal as sub, no act and
-        no refresh token. The reference does not defer a WAG.
+        """WAG redemption (core: Agent Principal Correlation; Redemption Checks,
+        step 6; Access Token Issuance and Response): the correlated agent's own
+        access, with the local agent principal as sub, no act and no refresh
+        token. The reference does not defer a WAG.
 
         registration_free is the request's form on a registration-free route,
         and None otherwise.
@@ -1976,7 +1978,7 @@ class RAS(Server):
             raise OAuthError("invalid_target", description="the resource's audience identifies "
                              "registration-free access")
         # A RAS that does not defer refuses with its refusal error, which for
-        # a WAG is invalid_target (core: Redemption Errors; oversight:
+        # a WAG is invalid_target (core: Redemption Checks, step 6; oversight:
         # Redemption Opt-In). This RAS's policy defers no WAG, and a
         # registration-free WAG is never deferred (core: Optional
         # Registration-Free Redemption).
@@ -2228,7 +2230,7 @@ class RAS(Server):
 
     def replay_refused(self, grant_key, enforced=False):
         """Whether an accepted grant is refused: every grant is accepted once
-        (core: Common Grant Validation, Grant replay); a deferral-consumed one
+        (core: Redemption Checks, step 3, Grant replay); a deferral-consumed one
         through switchable checks.
 
         enforced: the grant's cnf.jkt matches this request's proof. With

@@ -113,7 +113,7 @@ Section 5 names the token type `urn:ietf:params:oauth:token-type:wag`
 for token exchange issuance; Section 8 advertises
 `urn:ietf:params:oauth:grant-profile:wag` in
 `authorization_grant_profiles_supported`; and Section 11 registers all
-three. The core uses them (`wag-claims`, `wag-redemption`,
+three. The core uses them (`wag-claims`, `redemption-common`,
 `server-metadata`).
 
 Reference class: the core cites WAG normatively for the token type,
@@ -124,8 +124,8 @@ on the path it defines. Checked line by line
 against WAG-02 Sections 5, 5.1 and 6.1 to 6.3: the grant type, the
 access token's audience, `typ`, the claim set, the refresh-token
 prohibition, issuer and key binding, and `sub` and `jti` scoped to the
-issuer are restated (`wag-claims`, `wag-redemption`,
-`redemption-common`, `time-validation`). WAG's access-token lifetime
+issuer are restated (`wag-claims`, `redemption-common`,
+`access-token-response`, `time-validation`). WAG's access-token lifetime
 SHOULD restates Section 4.1 of RFC 7521, which reaches the core's grants
 without WAG, through RFC 7523 and JWT DPoP Grant (Renewal, below). The
 rest are recorded differences that need no change to WAG (below):
@@ -261,7 +261,7 @@ tells a client that gets `invalid_grant` on re-submission to request
 one new ID-JAG. Section 4.4.1 adds two MUSTs: `access_denied` when none
 of the grant's resources is acceptable, and `invalid_grant` when the
 recipient tenant cannot be determined or a resource is not governed
-for it. The core follows both (`redemption-errors`, `errors`) and keeps
+for it. The core follows both (`redemption-common`, `errors`) and keeps
 `actor_unauthorized` for an actor-gate refusal. It also keeps
 `invalid_grant` for an unresolved or disabled user and an uncorrelated
 or disabled agent (#59), where Section 4.4.3 profiles `access_denied`;
@@ -1059,7 +1059,7 @@ states requirements for delegation across organizations and specifies
 no mechanism. This family contradicts its R2 by design: R2 asks that a
 relying party verify authority "without a pre-existing bilateral
 agreement specific to the interaction", and a RAS here accepts an
-issuer's grants only through configured trust (`redemption-validation`).
+issuer's grants only through configured trust (`redemption-common`).
 That trust is configured per issuer, not per interaction.
 
 #### Nested Actor Designs

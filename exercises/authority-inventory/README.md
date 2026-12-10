@@ -110,7 +110,7 @@ until 12:11:04, with no refresh token.
 |---|---|---|---|
 | A new delegated grant for Alice and `agent-42` | Yes until the IdP applies the withdrawal; then no, with `actor_unauthorized` | A, no later than 12:02:00 plus F | Core: Issuance Authorization; Effects of administrative changes. PLAYBOOK: delegated recipe, rejection tests |
 | A new continuation in a chain rooted under Alice's delegation | Yes until the IdP applies the withdrawal; then no, with `invalid_continuation`, and the chain stays ended | A | Continuation profile: Chain Ending and Governance Events |
-| `grant-1` | No: consumed at its redemption at 12:01:04. The RAS accepts each grant once and rejects it with `invalid_grant` | — | Core: Common Grant Validation (Grant replay) |
+| `grant-1` | No: consumed at its redemption at 12:01:04. The RAS accepts each grant once and rejects it with `invalid_grant` | — | Core: Redemption Checks, step 3 (Grant replay) |
 | `access-1`, validated offline at the API | Yes, unless a revocation reaches the API by another route it checks | 12:11:04 | Core: Effects of administrative changes; Authorization Changes and Revocation |
 | `access-1`, introspected on each request | Yes until the RAS applies a revocation, if one reaches it | R, or 12:11:04 if no revocation reaches the RAS | Core: Authorization Changes and Revocation |
 | `access-1`, with cached introspection | An active response cached before R stays usable until its cache limit | The later of R and the last cached response's limit, never after 12:11:04 | Core: Token Validation (Introspection caching) |
