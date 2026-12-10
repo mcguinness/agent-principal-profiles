@@ -2645,6 +2645,11 @@ MUST:
    and authorization ceiling, including `authorization_details`. Apply
    current trust in the issuer and that tenant ({{canonical-identity}}),
    current local user and actor policy, and {{Section 6 of RFC9396}}.
+   If the RAS determines that the retained authorization no longer
+   satisfies current trust or authorization policy, it MUST reject the
+   request with `invalid_grant`. An error in the requested scope or
+   authorization details keeps its defined code
+   ({{Section 5.2 of RFC6749}}, {{Section 6 of RFC9396}}).
 3. **Profile:** Enforce current minimum-profile policy against the
    profile under which the grant was accepted. Reject with
    `invalid_grant` if it no longer qualifies. Adding a proof does not
