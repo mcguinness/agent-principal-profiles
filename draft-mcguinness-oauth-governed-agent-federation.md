@@ -177,25 +177,25 @@ subject.
 
 # Introduction
 
-An enterprise may run the same agent on several platforms, or several
-agents may share one OAuth client. How can an API recognize the agent
-across those changes and decide what it may do?
+An enterprise may run one agent on several platforms, or several agents
+may share one OAuth client. How can an API recognize the agent across
+those changes and decide what it may do?
 
 A restriction keyed to `client_id` misses the same agent under a new
 client and applies to every agent sharing a gateway client
 ({{CONTINUATION}}). OAuth can authenticate the client and carry an
-actor in `act`, but those mechanisms alone do not establish which
-agent a credential identifies or whether the client may use that
-identity ({{profile-additions}}).
+actor in `act`, but neither establishes which agent a credential
+identifies or whether the client may use that identity
+({{profile-additions}}).
 
 In this profile, the enterprise identity provider (IdP) gives the agent
-a stable identity in its own namespace, the *Agent Principal*. The IdP
-resolves an authenticated client or workload identity to that principal.
-It separately checks the client's permission to use the principal and
-the agent's authority for the request. The resource authorization server
+a stable identity in its own namespace, the *Agent Principal*, and
+resolves an authenticated client or workload identity to it. It
+separately checks the client's permission to use the principal and the
+agent's authority for the request. The resource authorization server
 (RAS) correlates the principal in the signed grant with a local
-principal and applies its own policy.
-Only the IdP needs to understand the platform's workload credential.
+principal and applies its own policy. Only the IdP needs to understand
+the platform's workload credential.
 
 ## Protocol Overview {#overview}
 
@@ -228,37 +228,36 @@ Only the IdP needs to understand the platform's workload credential.
 ~~~
 {: #overview-figure title="One governed transaction"}
 
-In {{walkthrough}}, the agent wants to read a file for Alice. The client
-makes three requests. In this example, both the grant and the access
-token are bound to the client's Demonstrating Proof of Possession
-(DPoP) key {{RFC9449}}.
+In {{walkthrough}}, the agent reads a file for Alice in three
+requests. The grant and the access token are both bound to the client's
+Demonstrating Proof of Possession (DPoP) key {{RFC9449}}.
 
 1. **Obtain a grant ({{issuance}}).** In an OAuth Token Exchange
-   {{RFC8693}}, the IdP authenticates the client as `analysis-client`
-   and resolves it to `agent-42`. It checks that the client may use
-   that agent and that the agent may act for Alice at this resource.
-   Its Identity Assertion JWT Authorization Grant (ID-JAG) {{ID-JAG}}
-   names Alice as subject (`alice-ras`) and the IdP-qualified
-   `agent-42` in the actor claim (`act`, {{Section 4.1 of RFC8693}}).
+   {{RFC8693}}, the IdP authenticates the client as `analysis-client`,
+   resolves it to `agent-42`, and checks that the client may use that
+   agent and that the agent may act for Alice at this resource. Its
+   Identity Assertion JWT Authorization Grant (ID-JAG) {{ID-JAG}} names
+   Alice as subject (`alice-ras`) and the IdP-qualified `agent-42` in
+   the actor claim (`act`, {{Section 4.1 of RFC8693}}).
 2. **Redeem the grant ({{redemption}}).** The RAS validates the grant,
-   resolves Alice to its local user `user-108`, and correlates the
-   agent with a local principal. After checking local authorization,
-   it issues an access token with `user-108` as subject and preserves
-   the IdP's actor unchanged.
+   resolves Alice to its local user `user-108`, correlates the agent
+   with a local principal, and checks local authorization. Its access
+   token names `user-108` as subject and carries the IdP's actor
+   unchanged.
 3. **Call the API ({{api-processing}}).** The API recognizes delegated
-   access from trusted token context and validates the token and proof.
-   It checks that Alice may read the file and that this agent may act
+   access from trusted token context, validates the token and proof,
+   and checks that Alice may read the file and that this agent may act
    for her in the file's tenant.
 
-**Self-acting access** uses the same three requests. If the IdP
-authorizes the agent to act on its own behalf, it issues a Workload
+**Self-acting access** uses the same three requests. An IdP that
+authorizes the agent to act on its own behalf issues a Workload
 Authorization Grant (WAG) {{WAG}} with the agent as subject. The RAS
 issues an access token naming the local agent principal as subject,
-with no `act`. The API recognizes self-acting access from trusted
-token context and checks the agent's own permissions ({{wag-example}}).
-An implementation can support either realization or both.
+with no `act`, and the API checks the agent's own permissions
+({{wag-example}}). An implementation can support either realization or
+both.
 
-The table summarizes the mandatory path for each role. {{scope}}
+{{mandatory-role-path}} gives each role's mandatory path, and {{scope}}
 defines the conformance requirements.
 
 | Role | Mandatory interoperability path |
@@ -269,34 +268,31 @@ defines the conformance requirements.
 | API | {{api-processing}}, with {{wag-api}} for self-acting access |
 {: #mandatory-role-path title="Mandatory interoperability path by role"}
 
-Clients can find request parameters in {{issuance-request}} and
-{{redemption-request}}. {{api-applicability}} explains how an API
-distinguishes delegated and self-acting tokens. For generic
-shared-client interoperability, the client presents a platform JWT that
-lets the IdP resolve which agent is making the request
-({{imported-jwt-input}}). {{GUIDE}} describes the configuration each
-party maintains.
+Request parameters are in {{issuance-request}} and
+{{redemption-request}}, and {{api-applicability}} explains how an API
+tells delegated from self-acting tokens. For generic shared-client
+interoperability, the client presents a platform JWT that lets the IdP
+resolve which agent is making the request ({{imported-jwt-input}}).
+{{GUIDE}} describes the configuration each party maintains.
 
 **Scope.** The IdP governs the agent named in its grant. This profile
 covers one transaction across authorization domains in the identity
-management framework of {{AIMS}}. Task or mission authorization,
-multi-agent delegation chains, forwarding an actor across IdPs, and
-propagating client-instance context across domains are outside its
-scope, as are enrollment, key replacement, and authorization of
-individual client instances. Other grant realizations need their own
-composition rules.
+management framework of {{AIMS}}. Outside its scope are task or
+mission authorization, multi-agent delegation chains, forwarding an
+actor across IdPs, propagating client-instance context across domains,
+enrollment, key replacement, and authorization of individual client
+instances. Other grant realizations need their own composition rules.
 
 Both grant paths require client authentication at the IdP
-({{grant-protection}}). A client that uses `none` and presents no
-attestation from a configured attester has no governed grant path
-({{INPUTS}}).
+({{grant-protection}}); a client that uses `none` without an attestation
+from a configured attester has no governed grant path ({{INPUTS}}).
 
 Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
 ({{CONTINUATION}}), and management of agents and their bindings at the
-IdP ({{AGENT-MANAGEMENT}}).
-Disabling an agent at the IdP stops new grants. Applying that change
-to access already issued in the resource domain requires a provisioning
-or signaling contract such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
+IdP ({{AGENT-MANAGEMENT}}). Disabling an agent at the IdP stops new
+grants; applying that change to access already issued in the resource
+domain requires a provisioning or signaling contract such as
+{{AGENT-LIFECYCLE}} ({{status-changes}}).
 
 # Conventions and Terminology
 
