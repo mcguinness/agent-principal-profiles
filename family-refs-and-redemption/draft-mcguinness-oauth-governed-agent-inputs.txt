@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                         9 December 2026
-Expires: 12 June 2027
+Intended status: Standards Track                        10 December 2026
+Expires: 13 June 2027
 
 
          Agent Resolution Inputs for Agent Principal Federation
@@ -56,7 +56,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 12 June 2027.
+   This Internet-Draft will expire on 13 June 2027.
 
 Copyright Notice
 
@@ -364,7 +364,7 @@ Table of Contents
    client authentication for this token request, in the SVID class that
    the client and IdP configure.  General non-SPIFFE Workload Identity
    Token (WIT) and Workload Identity Certificate (WIC) inputs of [WIT]
-   are excluded ("Excluded Compositions" in [FEDERATION]).  One shared
+   are excluded ("Agent Resolution Inputs" in [FEDERATION]).  One shared
    SPIFFE ID cannot distinguish independently governed agents.  Either
    input proves control of a credential-bound key.  Assurance about a
    particular runtime or execution depends on the credential authority's
@@ -447,8 +447,8 @@ Table of Contents
    limits the client's use, not the tokens: neither the RAS nor the API
    sees the WIT-SVID, so the tokens do not expire with it.  Any subject-
    credential binding still applies and may require a new subject
-   credential.  Grant key transition is not defined ("Excluded
-   Compositions" in [FEDERATION]).
+   credential.  Grant key transition is not defined ("Grant Protection"
+   in [FEDERATION]).
 
 7.2.  Instance Keys at the RAS
 
