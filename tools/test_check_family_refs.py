@@ -136,6 +136,8 @@ class CommentCitations(unittest.TestCase):
         "# This reference accepts each grant once (core: Common Grant\n"
         "# Validation, Grant replay).\n"
         "x = 1  # not a citation (core, Grant Protection)\n"
+        "y = 2  # an empty scope is omitted (RFC 6749 Section 3.2; core: Redemption\n"
+        "      # Checks, step 1)\n"
         "\n"
         "def f():\n"
         '    """A WAG names no act (core: Self-Acting\n'
@@ -144,8 +146,16 @@ class CommentCitations(unittest.TestCase):
 
     def test_wrapped_comment_and_docstring(self):
         self.assertEqual(sorted(refs.comment_citations(self.SRC)), [
+            "RFC 6749 Section 3.2; core: Redemption Checks, step 1",
             "core: Common Grant Validation, Grant replay",
             "core: Self-Acting Redemption: WAG, step 1; oversight: Redemption Opt-In"])
+
+    def test_external_segment_first_is_checked(self):
+        # The family segment after an RFC is checked; the RFC is not.
+        failures = []
+        checked = refs.check_source("x", "RFC 6749 Section 3.2; core: Renamed Heading", failures)
+        self.assertEqual(checked, 1)
+        self.assertEqual(len(failures), 1)
 
 
 if __name__ == "__main__":

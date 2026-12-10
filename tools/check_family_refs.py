@@ -72,8 +72,7 @@ FAMILY_REF = re.compile(r"\{\{([A-Z][A-Z0-9-]+)\}\}")
 LOOSE_QUOTE = re.compile(r'"([^"]+)"(\s+in\s+\{\{[A-Z][A-Z0-9-]+\}\})?')
 TITLE = re.compile(r"^[A-Z][\w'’:-]*(?:,? (?:[A-Z][\w'’:-]*|and|or|of|the|a|an|at|to|for|"
                    r"with|by|in|on|from))+$")
-CITATION = re.compile(r"\((%s):\s*([^()]*(?:\([^()]*\)[^()]*)*)\)"
-                      % "|".join(p for p, doc in PREFIXES.items() if doc))
+PAREN = re.compile(r"\(([^()]*(?:\([^()]*\)[^()]*)*)\)")
 
 
 def block_ids(line):
@@ -168,7 +167,10 @@ def loose_titles(body, refs):
 def comment_citations(src):
     """Citations such as `(core: Redemption Checks, step 3)` in the comments
     and docstrings of Python source, with consecutive comment lines joined
-    so that a title wrapped across lines is read whole."""
+    so that a title wrapped across lines is read whole. A parenthetical is
+    a citation when any of its top-level segments names a family draft, as
+    in `(RFC 6749 Section 3.2; core: Redemption Checks, step 1)`;
+    check_source skips the segments that cite another specification."""
     blocks, current, last = [], [], None
     for tok in tokenize.generate_tokens(io.StringIO(src).readline):
         if tok.type == tokenize.COMMENT:
@@ -185,8 +187,10 @@ def comment_citations(src):
             if doc:
                 blocks.append(re.sub(r"\s+", " ", doc))
     for block in blocks:
-        for m in CITATION.finditer(block):
-            yield f"{m.group(1)}: {m.group(2)}"
+        for m in PAREN.finditer(block):
+            segments = [PREFIX.match(s) for s in split_top(m.group(1))]
+            if any(s and PREFIXES[s.group(1)] for s in segments):
+                yield m.group(1)
 
 
 def split_top(text):
