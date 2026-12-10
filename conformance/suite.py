@@ -189,9 +189,11 @@ class Config:
     # know as a resource. Its tokens name self_acting_sub. Empty, the
     # default, leaves those cases not run.
     registration_free_resource: str = ""
-    # An authorization details type (RFC 9396) the RAS processes on refresh
+    # One authorization detail (RFC 9396), as a JSON object, that the RAS
+    # accepts as well formed for `resource` and that the test grant does not
+    # include, so a refresh asking for it exceeds the retained authorization
     # (D36). Empty, the default, leaves D36 not run.
-    authorization_details_type: str = ""
+    authorization_detail: str = ""
 
 
 class Response:
@@ -3506,21 +3508,21 @@ def d35(ctx):
           f"refreshed token scope {token.get('scope')!r}, expected {cfg.scope!r}")
 
 
-@case("D36", "RAS", "Rejects a refresh asking for authorization details the retained "
-      "authorization does not hold with invalid_authorization_details, and keeps the refresh "
-      "authorization; an empty authorization_details is omitted and a repeated one is "
-      "invalid_request",
+@case("D36", "RAS", "Rejects a refresh asking for an authorization detail the retained "
+      "authorization does not hold with invalid_authorization_details; an empty "
+      "authorization_details is omitted and a repeated one is invalid_request",
       "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Section 3.2; RFC 9396 Section 6",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted", "tasks", "approve"),
       defeats=("ras.refresh_authorization_details", "ras.refresh_parameters"))
 def d36(ctx):
+    # The deployment supplies a detail its RAS accepts as well formed, so a
+    # rejection here comes from the retained authorization, not the schema.
     cfg = ctx.cfg
-    if not cfg.authorization_details_type:
-        raise NotRun("no authorization details type (Config.authorization_details_type)")
+    if not cfg.authorization_detail:
+        raise NotRun("no authorization detail (Config.authorization_detail)")
+    asked = json.dumps([json.loads(cfg.authorization_detail)])
     _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
     refresh_token = body["refresh_token"]
-    asked = json.dumps([{"type": cfg.authorization_details_type, "actions": ["write"],
-                         "locations": [cfg.resource]}])
     expect_error(ctx.client.refresh(refresh_token, authorization_details=asked),
                  400, "invalid_authorization_details")
     expect_error(ctx.client.refresh(refresh_token, authorization_details=[asked, asked]),
