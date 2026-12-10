@@ -1587,13 +1587,20 @@ subject.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <p id="section-1-1">An enterprise may run the same agent on several platforms, or several
 agents may share one OAuth client. How can an API recognize the agent
 across those changes and decide what it may do?<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">In this profile, the enterprise identity provider (IdP) gives the agent
+<p id="section-1-2">A restriction keyed to <code>client_id</code> misses the same agent under a new
+client and applies to every agent sharing a gateway client
+(<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). OAuth can authenticate the client and carry an
+actor in <code>act</code>, but those mechanisms alone do not establish which
+agent a credential identifies or whether the client may use that
+identity (<a href="#profile-additions" class="auto internal xref">Section 4.1.1</a>).<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">In this profile, the enterprise identity provider (IdP) gives the agent
 a stable identity in its own namespace, the <em>Agent Principal</em>. The IdP
 resolves an authenticated client or workload identity to that principal.
 It separately checks the client's permission to use the principal and
 the agent's authority for the request. The resource authorization server
-(RAS) receives the principal in a signed grant and applies local policy.
-Only the IdP needs to understand the platform's workload credential.<a href="#section-1-2" class="pilcrow">¶</a></p>
+(RAS) correlates the principal in the signed grant with a local
+principal and applies its own policy.
+Only the IdP needs to understand the platform's workload credential.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <div id="overview">
 <section id="section-1.1">
         <h3 id="name-protocol-overview">
@@ -1664,12 +1671,12 @@ for her in the file's tenant.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a>
 <p id="section-1.1-5"><strong>Self-acting access</strong> uses the same three requests. If the IdP
 authorizes the agent to act on its own behalf, it issues a Workload
 Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> with the agent as subject. The RAS
-issues an access token naming the local agent as subject, with no
-<code>act</code>. The API recognizes self-acting access from trusted token
-context and checks the agent's own permissions (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).
+issues an access token naming the local agent principal as subject,
+with no <code>act</code>. The API recognizes self-acting access from trusted
+token context and checks the agent's own permissions (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).
 An implementation can support either realization or both.<a href="#section-1.1-5" class="pilcrow">¶</a></p>
-<p id="section-1.1-6">For each realization it supports, each role <span class="bcp14">MUST</span> implement this
-mandatory interoperability path:<a href="#section-1.1-6" class="pilcrow">¶</a></p>
+<p id="section-1.1-6">The table summarizes the mandatory path for each role. <a href="#scope" class="auto internal xref">Section 9.1</a>
+defines the conformance requirements.<a href="#section-1.1-6" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
 <table class="center" id="table-1">
           <caption>
@@ -1705,29 +1712,28 @@ mandatory interoperability path:<a href="#section-1.1-6" class="pilcrow">¶</a><
           </tbody>
         </table>
 </div>
-<p id="section-1.1-8">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
-agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 4.4</a>.<a href="#section-1.1-8" class="pilcrow">¶</a></p>
-<p id="section-1.1-9">Clients can find request parameters in <a href="#issuance-request" class="auto internal xref">Section 5.2</a> and
+<p id="section-1.1-8">Clients can find request parameters in <a href="#issuance-request" class="auto internal xref">Section 5.2</a> and
 <a href="#redemption-request" class="auto internal xref">Section 6.1</a>. <a href="#api-applicability" class="auto internal xref">Section 7.1</a> explains how an API
 distinguishes delegated and self-acting tokens. <a href="#scope" class="auto internal xref">Section 9.1</a> defines
 conformance claims, including generic shared-client interoperability.
-<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration each party maintains.<a href="#section-1.1-9" class="pilcrow">¶</a></p>
-<p id="section-1.1-10"><strong>Scope.</strong> The IdP governs the agent named in its grant. This profile
+<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration each party maintains.<a href="#section-1.1-8" class="pilcrow">¶</a></p>
+<p id="section-1.1-9"><strong>Scope.</strong> The IdP governs the agent named in its grant. This profile
 covers one transaction across authorization domains in the identity
 management framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. Task or mission authorization,
 multi-agent delegation chains, forwarding an actor across IdPs, and
 propagating client-instance context across domains are outside its
 scope, as are enrollment, key replacement, and authorization of
 individual client instances. Other grant realizations need their own
-composition rules.<a href="#section-1.1-10" class="pilcrow">¶</a></p>
-<p id="section-1.1-11">Both grant paths require client authentication at the IdP (<a href="#grant-protection" class="auto internal xref">Section 4.4</a>). A client that
-uses <code>none</code> and presents no attestation from a configured attester has
-no governed grant path (<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-11" class="pilcrow">¶</a></p>
-<p id="section-1.1-12">Companions cover asynchronous approval (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>), continuation
+composition rules.<a href="#section-1.1-9" class="pilcrow">¶</a></p>
+<p id="section-1.1-10">Both grant paths require client authentication at the IdP
+(<a href="#grant-protection" class="auto internal xref">Section 4.4</a>). A client that uses <code>none</code> and presents no
+attestation from a configured attester has no governed grant path
+(<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-10" class="pilcrow">¶</a></p>
+<p id="section-1.1-11">Companions cover asynchronous approval (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>), continuation
 (<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), and account management (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>).
 Disabling an agent at the IdP stops new grants. Applying that change
 to access already issued in the resource domain requires a provisioning
-or signaling contract such as <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 11.9</a>).<a href="#section-1.1-12" class="pilcrow">¶</a></p>
+or signaling contract such as <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 11.9</a>).<a href="#section-1.1-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1947,7 +1953,7 @@ Agent Principal.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
 <p id="section-3-2">One Agent Principal can carry several Identity Bindings and several
 Client Associations (<a href="#identity-binding" class="auto internal xref">Section 5.3.6</a>).<a href="#section-3-2" class="pilcrow">¶</a></p>
 <p id="section-3-3">Establishing one relationship <span class="bcp14">MUST NOT</span> be treated as establishing
-another.<a href="#section-3-3" class="pilcrow">¶</a></p>
+another. Owning an agent does not establish a user's delegation to it.<a href="#section-3-3" class="pilcrow">¶</a></p>
 <div id="sp-contract">
 <section id="section-3.1">
         <h3 id="name-resource-domain-contract">
@@ -5498,15 +5504,17 @@ authorization; reactivation permits new decisions only.<a href="#section-8.3-2.3
         <h3 id="name-conformance-claims">
 <a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-conformance-claims" class="section-name selfRef">Conformance Claims</a>
         </h3>
-<p id="section-9.1-1"><a href="#mandatory-role-path" class="auto internal xref">Table 1</a> gives the mandatory interoperability path for
-each claimed role and realization.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.1-2">ID-JAG requires support for Identity Assertions
+<p id="section-9.1-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement the
+mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 1</a>.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1-2">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
+agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 4.4</a>.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.1-3">ID-JAG requires support for Identity Assertions
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3" class="relref">Section 4.3</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>). Requiring ID Token subjects specifically
 gives independent implementations a common subject-token format. This is
 an implementation baseline, not a requirement to deploy one client per
 agent: deployments <span class="bcp14">MAY</span> use mutually supported optional inputs
-(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-9.1-2" class="pilcrow">¶</a></p>
-<p id="section-9.1-3">Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
+(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-9.1-3" class="pilcrow">¶</a></p>
+<p id="section-9.1-4">Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
 the inputs of other input profiles, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, are <span class="bcp14">OPTIONAL</span>
 capabilities. Registration-free redemption is an <span class="bcp14">OPTIONAL</span> capability of
 the IdP, client, RAS, and API; it does not change the mandatory
@@ -5517,31 +5525,31 @@ interoperability <span class="bcp14">MUST</span> support the existing platform J
 (<a href="#imported-jwt-input" class="auto internal xref">Section 5.3.3</a>): an IdP by accepting it, and a client by
 presenting it. Implementations that support only different native
 inputs do not interoperate on a shared client, and their conformance
-claims show this.<a href="#section-9.1-3" class="pilcrow">¶</a></p>
-<p id="section-9.1-4">Unless explicitly limited to bound grants or a named profile, the
+claims show this.<a href="#section-9.1-4" class="pilcrow">¶</a></p>
+<p id="section-9.1-5">Unless explicitly limited to bound grants or a named profile, the
 requirements of this document apply to both governed adoption profiles.
 Conformance claims <span class="bcp14">MUST</span> identify the supported profile by its URI
 (<a href="#metadata" class="auto internal xref">Section 9.2</a>), the realization, the implemented role, supported inputs,
 any claim of generic shared-client interoperability, and any claim of
 registration-free redemption (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>). An implementation
-supports delegated access, self-acting access, or both.<a href="#section-9.1-4" class="pilcrow">¶</a></p>
-<p id="section-9.1-5">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
-sections that apply to its claimed role:<a href="#section-9.1-5" class="pilcrow">¶</a></p>
+supports delegated access, self-acting access, or both.<a href="#section-9.1-5" class="pilcrow">¶</a></p>
+<p id="section-9.1-6">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
+sections that apply to its claimed role:<a href="#section-9.1-6" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-9.1-6.1">
-            <p id="section-9.1-6.1.1"><a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.3</a>, <a href="#conformance-metadata" class="auto internal xref">Section 9</a>,
-and <a href="#security" class="auto internal xref">Section 11</a>; and<a href="#section-9.1-6.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-9.1-7.1">
+            <p id="section-9.1-7.1.1"><a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.3</a>, <a href="#conformance-metadata" class="auto internal xref">Section 9</a>,
+and <a href="#security" class="auto internal xref">Section 11</a>; and<a href="#section-9.1-7.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-9.1-6.2">
-            <p id="section-9.1-6.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, and
-<a href="#continuing-access" class="auto internal xref">Section 8</a> that apply to each supported realization.<a href="#section-9.1-6.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-9.1-7.2">
+            <p id="section-9.1-7.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, and
+<a href="#continuing-access" class="auto internal xref">Section 8</a> that apply to each supported realization.<a href="#section-9.1-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-9.1-7">An input defined in another input profile, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, adds that
-profile's requirements for implementations that claim it.<a href="#section-9.1-7" class="pilcrow">¶</a></p>
-<p id="section-9.1-8">This profile does not establish trust in previously unknown agent
+<p id="section-9.1-8">An input defined in another input profile, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, adds that
+profile's requirements for implementations that claim it.<a href="#section-9.1-8" class="pilcrow">¶</a></p>
+<p id="section-9.1-9">This profile does not establish trust in previously unknown agent
 issuers or automatically create Identity Bindings from presented
-credentials.<a href="#section-9.1-8" class="pilcrow">¶</a></p>
+credentials.<a href="#section-9.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="metadata">
