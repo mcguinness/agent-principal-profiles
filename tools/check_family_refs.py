@@ -53,7 +53,16 @@ LINK = re.compile(re.escape(SITE) + r"(draft-[a-z0-9-]+)\.html(?:#([A-Za-z0-9_.-
 FENCE = re.compile(r"^(~~~|```)")
 HEADING = re.compile(r"^#+\s+(.+?)\s*$")
 ANCHOR = re.compile(r"\s*\{#([A-Za-z0-9_-]+)\}\s*$")
-BLOCK_ID = re.compile(r"\{:[^}]*?(?<![\w-])#([A-Za-z0-9_-]+)")
+BLOCK_ATTRS = re.compile(r"\{:((?:[^}\"']|\"[^\"]*\"|'[^']*')*)\}")
+QUOTED_VALUE = re.compile(r"\"[^\"]*\"|'[^']*'")
+ID_ATTR = re.compile(r"(?<![\w-])#([A-Za-z0-9_-]+)")
+
+
+def block_ids(line):
+    """The `#id` attributes of block attribute lists on a line, ignoring a
+    `#` inside a quoted value such as `title="Figure #1"`."""
+    return [i for attrs in BLOCK_ATTRS.findall(line)
+            for i in ID_ATTR.findall(QUOTED_VALUE.sub("", attrs))]
 
 _cache = {}
 
@@ -97,7 +106,7 @@ def parse_text(text):
         h = HEADING.match(line)
         if not h:
             anchors.update(re.findall(r"\{#([A-Za-z0-9_-]+)\}", line))
-            anchors.update(BLOCK_ID.findall(line))
+            anchors.update(block_ids(line))
             continue
         title, a = h.group(1), ANCHOR.search(h.group(1))
         if a:

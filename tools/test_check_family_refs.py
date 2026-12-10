@@ -34,6 +34,11 @@ An abstract.
 | IdP | Issuance |
 {: #role-table title="Mandatory path by role"}
 
+~~~
+ RAS -> API
+~~~
+{: title="Figure #1, the 'redemption #2' step" #quoted-hash-figure}
+
 ## Agent Resolution {#identity}
 
 ## Renewal and Negative Tests
@@ -80,6 +85,12 @@ class Anchors(unittest.TestCase):
 
     def test_table_block_attribute_list(self):
         self.assertIn("role-table", self.anchors)
+
+    def test_hash_inside_a_quoted_value_is_not_an_anchor(self):
+        # Kramdown emits quoted-hash-figure; "#1" and "#2" are title text.
+        self.assertIn("quoted-hash-figure", self.anchors)
+        self.assertNotIn("1", self.anchors)
+        self.assertNotIn("2", self.anchors)
 
     def test_heading_anchor_and_generated_identifier(self):
         self.assertIn("identity", self.anchors)
