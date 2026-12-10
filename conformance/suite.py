@@ -3483,29 +3483,45 @@ def d34(ctx):
     ctx.adapter.set("ras", "resolution_unavailable", False)
 
 
-@case("D35", "RAS", "Rejects a refresh asking for more scope than the retained authorization "
-      "with invalid_scope, keeps the refresh authorization, and issues the retained scope when "
-      "asked for it; an empty scope is omitted, a repeated one is invalid_request",
+@case("D35", "RAS", "Refresh scope: an empty scope is omitted, a repeated one is "
+      "invalid_request, a malformed or excessive one is invalid_scope; a narrower scope is issued "
+      "as asked, and an omitted scope then restores the retained one",
       "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 3.2, 3.3, 5.2 and 6",
-      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "tasks", "approve"),
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "mint_grant", "tasks",
+             "approve"),
       defeats=("ras.refresh_scope", "ras.refresh_parameters"))
 def d35(ctx):
-    # A scope error is a request error, not a failure of authorization
-    # state: the same refresh token then succeeds.
+    # None of these errors ends the refresh authorization: each is a
+    # request error, and the same refresh token keeps working.
     cfg = ctx.cfg
-    _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
+    both = f"{cfg.scope} {cfg.extra_scope}"
+    require_approval(ctx)
+    ctx.adapter.set("ras", "refresh_permitted", True)
+    code = defer(ctx, minted_grant(ctx, scope=both))["deferral_code"]
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    body, token = expect_token(ctx.client.poll(code))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"setup: the approved token's scope is {token.get('scope')!r}, not {both!r}")
+    check(isinstance(body.get("refresh_token"), str),
+          "setup: no refresh token with refresh permitted")
     refresh_token = body["refresh_token"]
-    expect_token_response(ctx.client.refresh(refresh_token, scope=""))
+    _, token = expect_token(ctx.client.refresh(refresh_token, scope=""))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"an empty scope is not omitted: token scope {token.get('scope')!r}")
     expect_error(ctx.client.refresh(refresh_token, scope=[cfg.scope, cfg.scope]),
                  400, "invalid_request")
-    # A tab does not separate scope tokens (RFC 6749 Section 3.3).
-    expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope}\t{cfg.scope}"),
+    expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope}\t{cfg.extra_scope}"),
                  400, "invalid_scope")
-    expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope} {cfg.extra_scope}"),
+    expect_error(ctx.client.refresh(refresh_token, scope=f"{both} {cfg.extra_scope}.admin"),
                  400, "invalid_scope")
     body, token = expect_token(ctx.client.refresh(refresh_token, scope=cfg.scope))
-    check(scope_values(token.get("scope")) == {cfg.scope},
-          f"refreshed token scope {token.get('scope')!r}, expected {cfg.scope!r}")
+    check(scopes(body.get("scope")) == {cfg.scope},
+          f"response scope {body.get('scope')!r}, asked for {cfg.scope!r}")
+    check(scopes(token.get("scope")) == {cfg.scope},
+          f"access token scope {token.get('scope')!r}, asked for {cfg.scope!r}")
+    _, token = expect_token(ctx.client.refresh(refresh_token))
+    check(scopes(token.get("scope")) == set(both.split(" ")),
+          f"an omitted scope does not restore the retained one: {token.get('scope')!r}")
 
 
 @case("D36", "RAS", "Rejects a refresh asking for an authorization detail the retained "
