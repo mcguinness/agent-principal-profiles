@@ -2742,8 +2742,8 @@ any claim of generic shared-client interoperability, and any claim of
 registration-free redemption ({{registration-free}}). An implementation
 supports delegated access, self-acting access, or both.
 
-The IdP, RAS, and client MUST implement their respective
-requirements in:
+Each implementation MUST satisfy the requirements in the following
+sections that apply to its claimed role:
 
 * {{model}}, {{common-rules}}, {{identity}}, {{conformance-metadata}},
   and {{security}}; and
