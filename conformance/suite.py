@@ -3557,6 +3557,21 @@ def d36(ctx):
     expect_token_response(ctx.client.refresh(refresh_token))
 
 
+@case("D37", "RAS", "Recovery treats an empty scope as omitted: a deferral requested with an "
+      "empty scope is recovered by a request that omits scope, and the reverse, with the same "
+      "code",
+      "oversight: Recovery; core: Redemption Request; RFC 6749 Section 3.2",
+      needs=("set:ras.approval_required",), defeats=("ras.redemption_parameters",))
+def d37(ctx):
+    require_approval(ctx)
+    for first, again, label in (({"scope": ""}, {}, "an empty scope, then none"),
+                                ({}, {"scope": ""}, "no scope, then an empty one")):
+        grant = ctx.grant()
+        code = defer(ctx, grant, **first)["deferral_code"]
+        check(defer(ctx, grant, **again)["deferral_code"] == code,
+              f"{label}: recovery returned another deferral code")
+
+
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
       "oversight: Deferring a Redemption; Redemption Resolution",
       needs=("set:ras.approval_required", "tasks", "approve"),

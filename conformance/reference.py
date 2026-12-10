@@ -252,9 +252,10 @@ CHECKS = {
                                   "an error and keeps the refresh authorization",
     "ras.refresh_resource_single": "a refresh with more than one resource value fails with "
                                    "invalid_target, even when every value is the retained one",
-    "ras.redemption_parameters": "a redemption treats an empty scope as omitted, refuses a "
-                                 "repeated scope with invalid_request, and parses scope as "
-                                 "space-separated scope tokens",
+    "ras.redemption_parameters": "a redemption treats an empty scope as omitted, also when "
+                                 "matching a recovery, refuses a repeated scope with "
+                                 "invalid_request, and parses scope as space-separated scope "
+                                 "tokens",
     "ras.refresh_parameters": "a refresh treats an empty scope or authorization_details as "
                               "omitted, refuses either sent twice with invalid_request, and "
                               "parses scope as space-separated scope tokens",
@@ -2274,10 +2275,14 @@ class RAS(Server):
         opt-in is a list that includes deferred (oversight: Redemption Opt-In)."""
         return " ".join(form.get("completion_mode", [])).split()
 
-    @staticmethod
-    def request_params(form):
-        return tuple(tuple(form.get(name, [])) for name in
-                     ("grant_type", "resource", "scope", "authorization_details"))
+    def request_params(self, form):
+        """The request parameters a recovery must match. A scope sent without a
+        value is omitted (RFC 6749 Section 3.2), so `scope=` and no scope match."""
+        params = {name: tuple(form.get(name, [])) for name in
+                  ("grant_type", "resource", "scope", "authorization_details")}
+        if self.on("ras.redemption_parameters"):
+            params["scope"] = tuple(v for v in params["scope"] if v)
+        return tuple(params.values())
 
     def defer(self, form, digest, grant_key, claims, client_id, jkt, act, user, config,
               resource, scope, now):
