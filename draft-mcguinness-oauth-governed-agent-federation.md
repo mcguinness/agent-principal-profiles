@@ -1095,6 +1095,58 @@ for the grant and mode, and MUST NOT carry `actor_token` or
 {{actor-inputs}} and {{issuance-errors}} give the IdP's rejection of a
 request that departs from the matrix.
 
+## Issuance Errors {#issuance-errors}
+
+In addition to {{errors}}, the IdP uses these errors:
+
+| Failure | Error |
+|---|---|
+| Unsupported or invalid requested authorization details | `invalid_authorization_details` ({{Section 8 of RFC9396}}) |
+| Unsupported input combination, ambiguous credential classification, or unsupported `actor_token_type` in presented-evidence mode | `invalid_request` |
+| No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode for delegated issuance | `invalid_request`; no mode fallback |
+| Actor-token parameters in an authentication-context mode, or a method inconsistent with that mode | `invalid_request`; no mode fallback |
+| Missing DPoP proof under bound governed agent access ({{grant-protection}}) or for a registration-free WAG ({{registration-free-idp}}) | `invalid_request` |
+{: title="Request errors"}
+
+| Failure | Error |
+|---|---|
+| Invalid subject or agent-resolution credential, or disallowed inbound actor chain | `invalid_request` |
+| Absent, disabled, or ambiguous Identity Binding, or no active Agent Principal can be resolved | `invalid_grant` |
+| Governance Tenant cannot be resolved unambiguously from trusted identity and configuration context | `invalid_grant` |
+{: title="Credential and resolution errors"}
+
+Subject and agent-resolution credential failures use `invalid_request`,
+as {{Section 2.2.2 of RFC8693}} requires and
+{{Section 4.3.4.3 of ID-JAG}} profiles. A valid credential that resolves
+no active Identity Binding, Agent Principal, or Governance Tenant, or no
+user, uses `invalid_grant` ({{errors}}).
+
+Lack of client permission (no Client Association) and denial of the
+requested authority use codes specific to each grant. Delegated issuance
+adds these errors:
+
+| Failure | Error |
+|---|---|
+| Resolved Agent Principal, but no Client Association permits the selected binding for delegated issuance | `actor_unauthorized` under Actor Profile, with HTTP 400 |
+| No applicable Delegation Authorization covers the agent, user, client, and target, or policy categorically prohibits the agent for the requested scope ({{issuance-authorization}}) | `actor_unauthorized` |
+| Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{issuance-authorization}}), a relationship local policy prohibits ({{Section 6.6.2 of ACTOR-PROFILE}}) | `actor_unauthorized` |
+| At a multi-tenant issuer, the agent's Governance Tenant is not the user's tenant ({{canonical-identity}}) | `actor_unauthorized` |
+| An applicable Delegation Authorization's scope ceiling excludes the requested scope | `invalid_scope` |
+| Approval requires a downstream lifetime condition that the selected composition cannot enforce, in delegated issuance ({{issuance-authorization}}) | `actor_unauthorized` |
+{: title="Delegated issuance errors"}
+
+Self-acting issuance adds these errors:
+
+| Failure | Error |
+|---|---|
+| Actor-token parameters present in a self-acting exchange | `invalid_request` |
+| Subject token is not byte-identical to the authentication credential in authentication-context resolution | `invalid_request` |
+| Resolved Agent Principal, but no Client Association permits self-acting issuance for the binding | `unauthorized_client`, not `actor_unauthorized`, since no actor is asserted |
+| Agent not authorized for the requested RAS or resource, including when policy does not authorize its Governance Tenant for the resource's Target Tenant | `invalid_target` |
+| Agent not authorized for the requested authority | `invalid_scope` |
+| Approval requires a downstream lifetime condition that the selected composition cannot enforce ({{issuance-authorization}}) | `invalid_target` |
+{: title="Self-acting issuance errors"}
+
 ## Issuance Prerequisites {#flow-configuration}
 
 **Relationships:** The IdP MUST issue a grant only under the applicable
@@ -1741,58 +1793,6 @@ downstream client are unambiguous.
 registration-free WAGs, the IdP issues them under {{registration-free}}.
 
 **Lifetime:** The limits of {{grant-common}} apply.
-
-## Issuance Errors {#issuance-errors}
-
-In addition to {{errors}}, the IdP uses these errors:
-
-| Failure | Error |
-|---|---|
-| Unsupported or invalid requested authorization details | `invalid_authorization_details` ({{Section 8 of RFC9396}}) |
-| Unsupported input combination, ambiguous credential classification, or unsupported `actor_token_type` in presented-evidence mode | `invalid_request` |
-| No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode for delegated issuance | `invalid_request`; no mode fallback |
-| Actor-token parameters in an authentication-context mode, or a method inconsistent with that mode | `invalid_request`; no mode fallback |
-| Missing DPoP proof under bound governed agent access ({{grant-protection}}) or for a registration-free WAG ({{registration-free-idp}}) | `invalid_request` |
-{: title="Request errors"}
-
-| Failure | Error |
-|---|---|
-| Invalid subject or agent-resolution credential, or disallowed inbound actor chain | `invalid_request` |
-| Absent, disabled, or ambiguous Identity Binding, or no active Agent Principal can be resolved | `invalid_grant` |
-| Governance Tenant cannot be resolved unambiguously from trusted identity and configuration context | `invalid_grant` |
-{: title="Credential and resolution errors"}
-
-Subject and agent-resolution credential failures use `invalid_request`,
-as {{Section 2.2.2 of RFC8693}} requires and
-{{Section 4.3.4.3 of ID-JAG}} profiles. A valid credential that resolves
-no active Identity Binding, Agent Principal, or Governance Tenant, or no
-user, uses `invalid_grant` ({{errors}}).
-
-Lack of client permission (no Client Association) and denial of the
-requested authority use codes specific to each grant. Delegated issuance
-adds these errors:
-
-| Failure | Error |
-|---|---|
-| Resolved Agent Principal, but no Client Association permits the selected binding for delegated issuance | `actor_unauthorized` under Actor Profile, with HTTP 400 |
-| No applicable Delegation Authorization covers the agent, user, client, and target, or policy categorically prohibits the agent for the requested scope ({{issuance-authorization}}) | `actor_unauthorized` |
-| Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{issuance-authorization}}), a relationship local policy prohibits ({{Section 6.6.2 of ACTOR-PROFILE}}) | `actor_unauthorized` |
-| At a multi-tenant issuer, the agent's Governance Tenant is not the user's tenant ({{canonical-identity}}) | `actor_unauthorized` |
-| An applicable Delegation Authorization's scope ceiling excludes the requested scope | `invalid_scope` |
-| Approval requires a downstream lifetime condition that the selected composition cannot enforce, in delegated issuance ({{issuance-authorization}}) | `actor_unauthorized` |
-{: title="Delegated issuance errors"}
-
-Self-acting issuance adds these errors:
-
-| Failure | Error |
-|---|---|
-| Actor-token parameters present in a self-acting exchange | `invalid_request` |
-| Subject token is not byte-identical to the authentication credential in authentication-context resolution | `invalid_request` |
-| Resolved Agent Principal, but no Client Association permits self-acting issuance for the binding | `unauthorized_client`, not `actor_unauthorized`, since no actor is asserted |
-| Agent not authorized for the requested RAS or resource, including when policy does not authorize its Governance Tenant for the resource's Target Tenant | `invalid_target` |
-| Agent not authorized for the requested authority | `invalid_scope` |
-| Approval requires a downstream lifetime condition that the selected composition cannot enforce ({{issuance-authorization}}) | `invalid_target` |
-{: title="Self-acting issuance errors"}
 
 # Grant Redemption at the RAS {#redemption}
 
