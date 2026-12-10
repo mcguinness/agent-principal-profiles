@@ -2024,6 +2024,12 @@ local action or another signal ({{status-changes}}).
 reconciliation of a created record for resource domains that conform
 to it.
 
+A RAS that enables just-in-time correlation can cap the records
+created per issuer, or per issuer and tenant, and remove records that
+never become eligible. Removing such a record is clean-up, not a
+correlation removal under {{applied-changes}}: it revokes nothing, and
+the record can be created again.
+
 ## Delegated Redemption: ID-JAG {#idjag-redemption}
 
 ### Grant Validation {#redemption-validation}
@@ -2738,9 +2744,39 @@ is applied at the RAS, the RAS MUST:
 
 ## Conformance Claims {#scope}
 
-This profile does not establish trust in previously unknown agent
-issuers or automatically create Identity Bindings from presented
-credentials.
+For each realization it supports, each role MUST implement this
+mandatory interoperability path:
+
+| Role | Mandatory interoperability path |
+|---|---|
+| IdP | Issuance: dedicated-client resolution using RFC 7523 `private_key_jwt` authentication ({{client-assertion-input}}) and, for delegated access, ID Token subjects |
+| Client | Issuance: the same as the IdP. Redemption: `private_key_jwt` |
+| RAS | Redemption: `private_key_jwt` |
+| API | {{api-processing}}, with {{wag-api}} for self-acting access |
+{: title="Mandatory interoperability path by role"}
+
+At redemption, DPoP support and use are REQUIRED for bound governed
+agent access; governed agent access follows {{grant-protection}}.
+
+ID-JAG requires support for Identity Assertions
+({{Section 4.3 of ID-JAG}}). Requiring ID Token subjects specifically
+gives independent implementations a common subject-token format. This is
+an implementation baseline, not a requirement to deploy one client per
+agent: deployments MAY use mutually supported optional inputs
+({{GUIDE}}).
+
+Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
+the inputs of other input profiles, such as {{INPUTS}}, are OPTIONAL
+capabilities. Registration-free redemption is an OPTIONAL capability of
+the IdP, client, RAS, and API; it does not change the mandatory
+interoperability path.
+Claiming an input requires that input's rules, not support for another
+input. An implementation that claims generic shared-client
+interoperability MUST support the existing platform JWT input
+({{imported-jwt-input}}): an IdP by accepting it, and a client by
+presenting it. Implementations that support only different native
+inputs do not interoperate on a shared client, and their conformance
+claims show this.
 
 Unless explicitly limited to bound grants or a named profile, the
 requirements of this document apply to both governed adoption profiles.
@@ -2761,37 +2797,9 @@ requirements in:
 An input defined in another input profile, such as {{INPUTS}}, adds that
 profile's requirements for implementations that claim it.
 
-Each realization has this mandatory interoperability path:
-
-* **Issuance:** The client and IdP MUST implement dedicated-client
-  resolution using RFC 7523 `private_key_jwt` authentication
-  ({{client-assertion-input}}). For delegated access, they MUST also
-  implement ID Token subjects.
-* **Redemption:** The client and RAS MUST implement `private_key_jwt`
-  for redemption. DPoP support and use are REQUIRED for bound governed
-  agent access; governed agent access follows {{grant-protection}}.
-* **API:** The API MUST implement {{api-processing}}, with {{wag-api}}
-  for self-acting access.
-
-Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
-the inputs of other input profiles, such as {{INPUTS}}, are OPTIONAL
-capabilities. Registration-free redemption is an OPTIONAL capability of
-the IdP, client, RAS, and API; it does not change the mandatory
-interoperability path.
-Claiming an input requires that input's rules, not support for another
-input. An implementation that claims generic shared-client
-interoperability MUST support the existing platform JWT input
-({{imported-jwt-input}}): an IdP by accepting it, and a client by
-presenting it. Implementations that support only different native
-inputs do not interoperate on a shared client, and their conformance
-claims show this.
-
-ID-JAG requires support for Identity Assertions
-({{Section 4.3 of ID-JAG}}). Requiring ID Token subjects specifically
-gives independent implementations a common subject-token format. This is
-an implementation baseline, not a requirement to deploy one client per
-agent: deployments MAY use mutually supported optional inputs
-({{GUIDE}}).
+This profile does not establish trust in previously unknown agent
+issuers or automatically create Identity Bindings from presented
+credentials.
 
 ## Authorization Server and Client Metadata {#metadata}
 
@@ -2895,21 +2903,20 @@ that lists only such methods needs a JWK Set is unsettled.
 
 Before using either grant path:
 
-* **Issuance support:** The client and IdP MUST agree through trusted
-  configuration on issuance support and any options. Generic JWT or
-  authentication-method support is insufficient.
-* **RAS capabilities:** The client MUST verify the RAS's profile
-  advertisement, support for the grant type it will redeem with
+* **IdP:** The client and IdP MUST agree through trusted configuration
+  on issuance support and any options. Generic JWT or
+  authentication-method support is insufficient. For delegated access,
+  if the `actor_profile_token_exchange` parameter of
+  {{Section 10.1 of ACTOR-PROFILE}} is published, it MUST describe only
+  the paths actually supported and agree with the ID-JAG advertisement.
+* **RAS:** The client MUST verify the RAS's profile advertisement,
+  support for the grant type it will redeem with
   ({{redemption-request}}), and compatible access-token protection,
   which it learns from trusted configuration of the resource
   ({{access-token-protection}}), as it learns whether its WAGs for a
   target are registration-free ({{registration-free-client}}). If
   no supported profile satisfies the configured minimum, the client
   MUST NOT initiate that path.
-* **Metadata consistency:** For delegated access, if the
-  `actor_profile_token_exchange` parameter of
-  {{Section 10.1 of ACTOR-PROFILE}} is published, it MUST describe only
-  the paths actually supported and agree with the ID-JAG advertisement.
 
 # Implementation Status {#implementation-status}
 
@@ -2973,7 +2980,7 @@ not prevent the first. Binding only the resulting access token does not
 prevent that redemption. Explicit acceptance policy, short grant
 lifetimes, credential confidentiality, and the no-fallback rules in
 {{discovery}} limit this exposure. They do not provide proof of
-possession of an issuer-authorized grant key.
+possession of an issuer-authorized grant key ({{grant-protection}}).
 
 ## Credential and Token Confusion
 
@@ -3013,10 +3020,10 @@ this recommendation, how the rejection of a request the API cannot
 identify ranks against the failures of {{resource-errors}}, including a
 token validation that cannot complete, is not specified.
 
-A request that names a target that does not exist is not a request the
-API cannot identify. {{resource-errors}} applies to it, so the API
+A request that names a target that does not exist is within
+{{resource-errors}}, not a request the API cannot identify: the API
 reports a failure that table selects, such as an actor-gate denial,
-before the target's absence, and a caller that would be denied does not
+before the target's absence, so a caller that would be denied does not
 learn whether the target exists. For the failures that table covers,
 its responses take precedence over the 404 (Not Found) that
 {{Section 15.5.4 of RFC9110}} permits a server to send to hide a
@@ -3097,12 +3104,8 @@ them all.
 
 Just-in-time correlation ({{jit-correlation}}) creates RAS state for
 each previously unseen agent that a trusted issuer asserts, as
-{{Section 10 of WAG}} notes. A RAS that enables it can cap the records
-created per issuer, or per issuer and tenant, and remove records that
-never become eligible. Removing such a record is clean-up, not a
-correlation removal under {{applied-changes}}: it revokes nothing, and
-the record can be created again. A created record authorizes nothing, so the
-exposure is state, not access.
+{{Section 10 of WAG}} notes. A created record authorizes nothing, so
+the exposure is state, not access.
 
 A holder of a shared private key can present any credential issued for
 that key. Agent isolation therefore depends on issuance controls and
@@ -3117,7 +3120,13 @@ as intended. Content the agent processes, such as a document, a tool
 result, or another agent's output, can carry instructions that lead it
 to request or use authority it holds for a purpose its user or owner
 did not intend (prompt injection). The resulting requests are
-authenticated and authorized, so the checks of this profile pass.
+authenticated and authorized, so the checks of this profile pass. This
+profile does not distinguish an induced request from an intended one,
+inspect content, or constrain how authority is used within its scope.
+Those controls belong to the agent's runtime, its platform, and
+resource policy, including decisions on individual actions. Evidence
+about an agent's software or configuration can inform policy; it does
+not establish that the agent behaves safely.
 
 The profile limits that exposure without detecting it:
 
@@ -3158,13 +3167,6 @@ registration for one IdP client's self-acting grants
 both acting relationships with that client, so it is not this
 separation.
 
-It does not distinguish an induced request from an intended one,
-inspect content, or constrain how authority is used within its scope.
-Those controls belong to the agent's runtime, its platform, and
-resource policy, including decisions on individual actions. Evidence
-about an agent's software or configuration can inform policy; it does
-not establish that the agent behaves safely.
-
 ## Authorization Changes and Revocation {#status-changes}
 
 Cross-system disablement needs a provisioning and signaling contract.
@@ -3202,7 +3204,6 @@ propagation mechanism:
 {: title="Effects of administrative changes"}
 
 The RAS requirements for applied changes are in {{applied-changes}}.
-The provisioning that feeds them is a deployment choice.
 
 The withdrawal of a delegation, Identity Binding, or Client Association
 can be propagated to derived authorization only when the IdP has
@@ -3251,36 +3252,28 @@ identifiers are scoped per receiver and per consumer under
 
 # IANA Considerations {#iana}
 
+This document requests registration of the following four values in the
+"OAuth URI" registry established by {{RFC6755}}. For each value, the
+Change Controller is IETF, and the Specification Document is
+{{metadata}} of this document.
+
 ## ID-JAG Grant Profile URIs
 
-This document requests registration in the "OAuth URI" registry
-established by {{RFC6755}}:
+URN: `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation`
+: Common Name: ID-JAG Bound Governed Agent Access grant profile
 
-* URN: `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation`
-* Common Name: ID-JAG Bound Governed Agent Access grant profile
-* Change Controller: IETF
-* Specification Document: {{metadata}} of this document.
-
-This document also requests:
-
-* URN: `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`
-* Common Name: ID-JAG Governed Agent Access grant profile
-* Change Controller: IETF
-* Specification Document: {{metadata}} of this document.
+URN: `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`
+: Common Name: ID-JAG Governed Agent Access grant profile
+{: newline="true"}
 
 ## WAG Grant Profile URIs
 
-This document also requests:
+URN: `urn:ietf:params:oauth:grant-profile:wag-agent-federation`
+: Common Name: WAG Bound Governed Agent Access grant profile
 
-* URN: `urn:ietf:params:oauth:grant-profile:wag-agent-federation`
-* Common Name: WAG Bound Governed Agent Access grant profile
-* Change Controller: IETF
-* Specification Document: {{metadata}} of this document.
-
-* URN: `urn:ietf:params:oauth:grant-profile:wag-governed-agent`
-* Common Name: WAG Governed Agent Access grant profile
-* Change Controller: IETF
-* Specification Document: {{metadata}} of this document.
+URN: `urn:ietf:params:oauth:grant-profile:wag-governed-agent`
+: Common Name: WAG Governed Agent Access grant profile
+{: newline="true"}
 
 {{Section 11 of WAG}} registers the WAG token type
 `urn:ietf:params:oauth:token-type:wag`, the media type `oauth-wag+jwt`
