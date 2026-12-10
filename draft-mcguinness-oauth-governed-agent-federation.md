@@ -2625,6 +2625,12 @@ multiple values or a different resource with `invalid_target`. The RAS
 MUST NOT consume the refresh token or terminate the refresh
 authorization solely because of this error.
 
+A required check that cannot complete, such as a lookup of the user or
+the agent, is not a failure: the RAS MUST NOT reject the refresh on that
+basis, and answers HTTP 503 (Service Unavailable) without an error, as
+for a redemption ({{redemption-common}}), unless it has established
+another failure, which it reports.
+
 **Processing:** Steps 1 to 4 check the refresh request and current
 policy against the authorization state retained from the redemption.
 Step 5 issues the response under the resource's current configuration,
@@ -2669,12 +2675,6 @@ MUST:
    the access token is bound to that proof's key; a request without one
    fails with `invalid_dpop_proof` and leaves the refresh authorization
    usable for a corrected request.
-
-A required check that cannot complete, such as a lookup of the user or
-the agent, is not a failure: the RAS MUST NOT reject the refresh on that
-basis, and answers HTTP 503 (Service Unavailable) without an error, as
-for a redemption ({{redemption-common}}), unless it has established
-another failure, which it reports.
 
 The RAS can report the absolute authorization expiration and the
 inactivity limit to the client with the token response parameters of
