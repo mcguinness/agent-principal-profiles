@@ -344,9 +344,10 @@ CHECKS = {
                               "rejected",
     "api.challenge_scheme": "every challenge uses the request's scheme: Bearer, with a realm, "
                             "for a bearer request",
-    "api.token_scope": "an access token or active introspection response without a non-empty "
-                       "scope string is an invalid token, HTTP 401 invalid_token, not "
-                       "insufficient_scope",
+    "api.token_scope": "an access token or active introspection response whose scope is not "
+                       "scope tokens separated by single spaces is an invalid token, HTTP "
+                       "401 invalid_token, not insufficient_scope; the validated tokens "
+                       "decide the permission check",
     "api.bearer_mode_per_resource": "the requested resource's own protection decides whether a "
                                     "bearer token is accepted, not another resource's",
     "api.resource_mode": "a token presented in a form the resource's protection does not "
@@ -3064,13 +3065,24 @@ class API(Server):
                                      status=401)
             if jkt is None or (cnf.get("jkt") != jkt and self.on("api.key_binding")):
                 raise invalid
-        # Authority: a non-empty scope string, in a JWT access token or an
-        # active introspection response; without one the token is invalid
-        # (core: Token Validation; Error Responses, row 1). Row 5's
-        # insufficient_scope is only for a valid token's scope.
-        scope = claims.get("scope")
-        if self.on("api.token_scope") and not (isinstance(scope, str) and scope.split()):
-            raise invalid
+        # Authority: a scope string of scope tokens separated by single spaces
+        # (RFC 6749 Section 3.3), in a JWT access token or an active
+        # introspection response; without one the token is invalid (core:
+        # Token Validation; Error Responses, row 1). Row 5's
+        # insufficient_scope is only for a valid token's scope, and the
+        # validated tokens decide the permission check below.
+        raw_scope = claims.get("scope")
+        token_scopes = raw_scope.split(" ") if isinstance(raw_scope, str) else None
+        if token_scopes is not None and \
+                not all(SCOPE_TOKEN.fullmatch(t) for t in token_scopes):
+            token_scopes = None
+        if self.on("api.token_scope"):
+            if token_scopes is None:
+                raise invalid
+        else:
+            # Non-conforming: a missing or malformed scope reads as empty, and
+            # any whitespace separates scope tokens.
+            token_scopes = str(claims.get("scope", "")).split()
         # Applicability: the configured population for this client and
         # audience, or the registration-free population for its dedicated
         # audience; never the presence or absence of act or client_id.
@@ -3148,7 +3160,7 @@ class API(Server):
         # other denial. failures maps each reason to the scope it lacks.
         order = self.order()
         failures = {}
-        if "files.read" not in str(claims.get("scope", "")).split():
+        if "files.read" not in token_scopes:
             # The token's scope, which no policy permit overrides.
             failures["authority"] = ["files.read"]
         agent = self.agent_identity(population, claims, act)

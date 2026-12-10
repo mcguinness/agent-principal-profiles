@@ -4985,13 +4985,20 @@ def s41(ctx):
               f"{resp} {challenge!r}")
 
 
-@case("S42", "API", "Rejects an access token whose scope is missing, empty or not a string with "
-      "HTTP 401 invalid_token, and reports insufficient_scope only for a valid token",
+@case("S42", "API", "Rejects an access token whose scope is missing, empty, not a string or "
+      "malformed with HTTP 401 invalid_token, and reports insufficient_scope only for a valid "
+      "token",
       "core: Token Validation (Authority); Error Responses (rows 1 and 5)",
       needs=("mint_access_token", "mint_opaque_token"), defeats=("api.token_scope",))
 def s42(ctx):
+    # The malformed values carry the read's scope token, so a validator that
+    # splits on any whitespace would let them satisfy the permission check.
+    cfg = ctx.cfg
     for label, value in (("without scope", None), ("with an empty scope", ""),
-                         ("with a scope array", [ctx.cfg.scope])):
+                         ("with a scope array", [cfg.scope]),
+                         ("with a tab between scope tokens", f"{cfg.extra_scope}\t{cfg.scope}"),
+                         ("with two spaces between scope tokens",
+                          f"{cfg.extra_scope}  {cfg.scope}")):
         claims = minted_token_claims(ctx)
         if value is None:
             del claims["scope"]
