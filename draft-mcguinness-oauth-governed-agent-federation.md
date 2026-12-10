@@ -1819,7 +1819,7 @@ In addition to {{errors}}, the IdP uses these errors:
 |---|---|
 | Unsupported or invalid requested authorization details | `invalid_authorization_details` ({{Section 8 of RFC9396}}) |
 | Unsupported input combination, ambiguous credential classification, or unsupported `actor_token_type` in presented-evidence mode | `invalid_request` |
-| No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode | `invalid_request`; no mode fallback |
+| No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode for delegated issuance | `invalid_request`; no mode fallback |
 | Actor-token parameters in an authentication-context mode, or a method inconsistent with that mode | `invalid_request`; no mode fallback |
 | Missing DPoP proof under bound governed agent access ({{grant-protection}}) or for a registration-free WAG ({{registration-free-idp}}) | `invalid_request` |
 {: title="Request errors"}
@@ -3665,7 +3665,7 @@ referenced sections define each requirement.
 | Other authentication-context inputs | Resolved from the identity validated by SPIFFE or Client Attestation authentication | {{actor-inputs}}; the inputs are defined in {{INPUTS}} |
 | Authentication-context resolution | No `actor_token`, where {{Section 6.4.1.2 of ACTOR-PROFILE}} permits authentication-context reuse only with the same assertion as `actor_token`; generic Token Exchange or Actor Profile support does not advertise this resolution | {{actor-inputs}}, {{actor-construction}} |
 | Actor representation | One actor: Agent Principal as `act.sub`, IdP as `act.iss`; replaces Actor Profile's credential-to-actor copying | {{actor-construction}} |
-| Request narrowing | Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode and rejected otherwise; no incoming actor chain | {{issuance-request}}, {{root-request}}, {{actor-inputs}} |
+| Request narrowing | Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode for delegated issuance and rejected otherwise; no incoming actor chain | {{issuance-request}}, {{root-request}}, {{actor-inputs}} |
 | Identity and client binding | Users and agents resolved separately; downstream `client_id` from an authoritative client-registration association | {{idp-subject-resolution}}, {{subject-resolution}}, {{agent-correlation}}, {{flow-configuration}} |
 | Multi-tenant issuers | `tenant` also names the agent's Governance Tenant: no ID-JAG for an agent of a tenant other than the user's, `tenant` in every WAG, and the RAS's tenant rule of {{Section 4.4.1 of ID-JAG}} applied to a WAG. A grant carrying `tenant` is from a multi-tenant issuer whatever the RAS's configuration says, where {{Section 4.4.1 of ID-JAG}} conditions its rule on the RAS knowing that | {{canonical-identity}} |
 | Grant narrowing | One resource URI (a string; singleton arrays accepted), scope constraints, input-specific expiration limits; single use; DPoP and `cnf.jkt` in the bound profile | {{grant-common}}, {{grant-issuance}}, {{redemption-common}}, {{grant-protection}} |
