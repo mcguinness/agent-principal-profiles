@@ -135,6 +135,10 @@ OTHER_RESOURCE = "https://api.example/tenants/beta-data/"
 # API configures as the registration-free population (core: Optional
 # Registration-Free Redemption; Profile Applicability).
 REGISTRATION_FREE_RESOURCE = "https://api.example/registration-free/acme-data/"
+# The one authorization details type (RFC 9396) the RAS processes. Grants
+# here carry none, so a refresh that requests one exceeds the retained
+# authorization (core: Optional RAS Refresh Tokens, step 2).
+AUTHORIZATION_DETAILS_TYPE = "file_access"
 SELF_ACTING_CLIENT = "analysis-agent-client"   # the self-acting population's registration
 INTROSPECTION_CLIENT = "api-introspector"      # the API's credential at the RAS
 
@@ -247,6 +251,12 @@ CHECKS = {
                                   "an error and keeps the refresh authorization",
     "ras.refresh_resource_single": "a refresh with more than one resource value fails with "
                                    "invalid_target, even when every value is the retained one",
+    "ras.refresh_scope": "a refresh requesting scope beyond the retained authorization fails with "
+                         "invalid_scope and keeps the refresh authorization",
+    "ras.refresh_authorization_details": "a refresh requesting authorization details beyond the "
+                                         "retained authorization fails with "
+                                         "invalid_authorization_details and keeps the refresh "
+                                         "authorization",
     "ras.refresh_established_first": "a refresh whose lookups cannot complete reports a failure "
                                      "established without them, such as a passed approval "
                                      "expiry or enforcement deadline, not HTTP 503",
@@ -2432,9 +2442,10 @@ class RAS(Server):
                 return "user resolution changed", enforcement
         return None, enforcement
 
-    def authorized_token(self, auth, now, bind=True):
+    def authorized_token(self, auth, now, bind=True, scope=None):
         """An access token for an approved authorization, within every deadline;
-        DPoP-bound to the authorization's key unless bind is false."""
+        DPoP-bound to the authorization's key unless bind is false, with the
+        retained scope or a narrower one a refresh requested."""
         exp = now + ACCESS_TOKEN_LIFETIME
         if self.on("ras.approval_deadline"):
             exp = min(exp, auth["approval"]["approved_until"])
@@ -2445,7 +2456,7 @@ class RAS(Server):
         exp = int(exp)
         claims = {"iss": self.issuer, "sub": auth["user"], "aud": auth["resource"],
                   "iat": int(now), "exp": exp, "jti": uuid.uuid4().hex,
-                  "client_id": auth["client_id"], "scope": auth["scope"],
+                  "client_id": auth["client_id"], "scope": scope or auth["scope"],
                   "act": copy.deepcopy(auth["act"])}
         if bind:
             claims["cnf"] = {"jkt": auth["jkt"]}
@@ -2463,9 +2474,10 @@ class RAS(Server):
             raise OAuthError("invalid_grant", description="unknown refresh token")
         if jkt is None or jkt != auth["jkt"]:
             raise OAuthError("invalid_grant", description="refresh token bound to another key")
-        # The request's own resource: one value, the retained one (core:
-        # Optional RAS Refresh Tokens, Resource). The error does not end
-        # the refresh authorization.
+        # The request's own parameters: one resource, the retained one
+        # (core: Optional RAS Refresh Tokens, Resource), then scope and
+        # authorization details within the retained authorization (step 2).
+        # None of these errors ends the refresh authorization.
         if "resource" in form:
             values = form["resource"]
             if not self.on("ras.refresh_resource_single"):
@@ -2473,6 +2485,22 @@ class RAS(Server):
                 values = list(dict.fromkeys(values))
             if values != [auth["resource"]]:
                 raise OAuthError("invalid_target")
+        scope = auth["scope"]
+        if "scope" in form and self.on("ras.refresh_scope"):
+            asked = form["scope"][0].split() if len(form["scope"]) == 1 else []
+            if not asked or not set(asked) <= set(auth["scope"].split()):
+                raise OAuthError("invalid_scope")
+            scope = " ".join(asked)
+        if "authorization_details" in form and self.on("ras.refresh_authorization_details"):
+            try:
+                asked = json.loads(_one(form, "authorization_details"))
+            except ValueError:
+                asked = None
+            retained = auth.get("authorization_details", [])
+            if not isinstance(asked, list) or any(
+                    not isinstance(d, dict) or d.get("type") != AUTHORIZATION_DETAILS_TYPE or
+                    d not in retained for d in asked):
+                raise OAuthError("invalid_authorization_details")
         # The client and its key are authenticated; a rejection from here on
         # ends the refresh authorization (Refresh and Continuation), so a
         # later change back cannot revive it. A failed client
@@ -2512,9 +2540,9 @@ class RAS(Server):
         # once the resource permits only bearer tokens).
         bind = self.binds(self.resources[auth["resource"]], jkt) \
             if self.on("ras.refresh_protection") else True
-        token, exp = self.authorized_token(auth, now, bind)
+        token, exp = self.authorized_token(auth, now, bind, scope)
         return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
-                "expires_in": exp - int(now), "scope": auth["scope"]}
+                "expires_in": exp - int(now), "scope": scope}
 
     def issuer_tenant(self, claims):
         """The grant's tenant at an issuer the RAS knows to be multi-tenant, or wherever

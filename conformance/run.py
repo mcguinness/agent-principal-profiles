@@ -46,6 +46,7 @@ def reference_config(ras_only=False):
         other_ras_client_id="other-api", other_ras_client_key=keys["other-api"],
         self_acting_client_key=keys["analysis-agent-client"],
         registration_free_resource=reference.REGISTRATION_FREE_RESOURCE,
+        authorization_details_type=reference.AUTHORIZATION_DETAILS_TYPE,
         user="alice", scope="files.read", multi_tenant_issuer=True,
         status_list_locations={
             reference.IDP_STATUS_URI: transports["idp"] + reference.STATUS_PATH,
