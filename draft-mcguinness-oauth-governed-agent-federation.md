@@ -181,12 +181,20 @@ An enterprise may run the same agent on several platforms, or several
 agents may share one OAuth client. How can an API recognize the agent
 across those changes and decide what it may do?
 
+A restriction keyed to `client_id` misses the same agent under a new
+client and applies to every agent sharing a gateway client
+({{CONTINUATION}}). OAuth can authenticate the client and carry an
+actor in `act`, but those mechanisms alone do not establish which
+agent a credential identifies or whether the client may use that
+identity ({{profile-additions}}).
+
 In this profile, the enterprise identity provider (IdP) gives the agent
 a stable identity in its own namespace, the *Agent Principal*. The IdP
 resolves an authenticated client or workload identity to that principal.
 It separately checks the client's permission to use the principal and
 the agent's authority for the request. The resource authorization server
-(RAS) receives the principal in a signed grant and applies local policy.
+(RAS) correlates the principal in the signed grant with a local
+principal and applies its own policy.
 Only the IdP needs to understand the platform's workload credential.
 
 ## Protocol Overview {#overview}
@@ -245,13 +253,13 @@ token are bound to the client's Demonstrating Proof of Possession
 **Self-acting access** uses the same three requests. If the IdP
 authorizes the agent to act on its own behalf, it issues a Workload
 Authorization Grant (WAG) {{WAG}} with the agent as subject. The RAS
-issues an access token naming the local agent as subject, with no
-`act`. The API recognizes self-acting access from trusted token
-context and checks the agent's own permissions ({{wag-example}}).
+issues an access token naming the local agent principal as subject,
+with no `act`. The API recognizes self-acting access from trusted
+token context and checks the agent's own permissions ({{wag-example}}).
 An implementation can support either realization or both.
 
-For each realization it supports, each role MUST implement this
-mandatory interoperability path:
+The table summarizes the mandatory path for each role. {{scope}}
+defines the conformance requirements.
 
 | Role | Mandatory interoperability path |
 |---|---|
@@ -260,9 +268,6 @@ mandatory interoperability path:
 | RAS | Redemption: `private_key_jwt` |
 | API | {{api-processing}}, with {{wag-api}} for self-acting access |
 {: #mandatory-role-path title="Mandatory interoperability path by role"}
-
-At redemption, DPoP support and use are REQUIRED for bound governed
-agent access; governed agent access follows {{grant-protection}}.
 
 Clients can find request parameters in {{issuance-request}} and
 {{redemption-request}}. {{api-applicability}} explains how an API
@@ -279,9 +284,10 @@ scope, as are enrollment, key replacement, and authorization of
 individual client instances. Other grant realizations need their own
 composition rules.
 
-Both grant paths require client authentication at the IdP ({{grant-protection}}). A client that
-uses `none` and presents no attestation from a configured attester has
-no governed grant path ({{INPUTS}}).
+Both grant paths require client authentication at the IdP
+({{grant-protection}}). A client that uses `none` and presents no
+attestation from a configured attester has no governed grant path
+({{INPUTS}}).
 
 Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
 ({{CONTINUATION}}), and account management ({{AGENT-MANAGEMENT}}).
@@ -441,7 +447,7 @@ One Agent Principal can carry several Identity Bindings and several
 Client Associations ({{identity-binding}}).
 
 Establishing one relationship MUST NOT be treated as establishing
-another.
+another. Owning an agent does not establish a user's delegation to it.
 
 ## Resource Domain Contract {#sp-contract}
 
@@ -2658,8 +2664,11 @@ is applied at the RAS, the RAS MUST:
 
 ## Conformance Claims {#scope}
 
-{{mandatory-role-path}} gives the mandatory interoperability path for
-each claimed role and realization.
+For each realization it supports, each role MUST implement the
+mandatory interoperability path in {{mandatory-role-path}}.
+
+At redemption, DPoP support and use are REQUIRED for bound governed
+agent access; governed agent access follows {{grant-protection}}.
 
 ID-JAG requires support for Identity Assertions
 ({{Section 4.3 of ID-JAG}}). Requiring ID Token subjects specifically
