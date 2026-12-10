@@ -2628,7 +2628,9 @@ constraint and uses rotation under {{Section 4.14 of RFC9700}}.
 under {{Section 2.2 of RFC8707}} solely to identify the retained
 resource. If omitted, the RAS MUST use that resource. If supplied, its
 value MUST match the retained resource exactly. The RAS MUST reject
-multiple values or a different resource with `invalid_target`.
+multiple values or a different resource with `invalid_target`. The RAS
+MUST NOT consume the refresh token or terminate the refresh
+authorization solely because of this error.
 
 **Processing:** Steps 1 to 4 check the refresh request and current
 policy against the authorization state retained from the redemption.
