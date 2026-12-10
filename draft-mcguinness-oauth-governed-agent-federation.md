@@ -2628,7 +2628,9 @@ constraint and uses rotation under {{Section 4.14 of RFC9700}}.
 under {{Section 2.2 of RFC8707}} solely to identify the retained
 resource. If omitted, the RAS MUST use that resource. If supplied, its
 value MUST match the retained resource exactly. The RAS MUST reject
-multiple values or a different resource with `invalid_target`.
+multiple values or a different resource with `invalid_target`. The RAS
+MUST NOT consume the refresh token or terminate the refresh
+authorization solely because of this error.
 
 **Processing:** Steps 1 to 4 check the refresh request and current
 policy against the authorization state retained from the redemption.
@@ -2645,6 +2647,11 @@ MUST:
    and authorization ceiling, including `authorization_details`. Apply
    current trust in the issuer and that tenant ({{canonical-identity}}),
    current local user and actor policy, and {{Section 6 of RFC9396}}.
+   If the RAS determines that the retained authorization no longer
+   satisfies current trust or authorization policy, it MUST reject the
+   request with `invalid_grant`. An error in the requested scope or
+   authorization details keeps its defined code
+   ({{Section 5.2 of RFC6749}}, {{Section 6 of RFC9396}}).
 3. **Profile:** Enforce current minimum-profile policy against the
    profile under which the grant was accepted. Reject with
    `invalid_grant` if it no longer qualifies. Adding a proof does not
@@ -2742,8 +2749,8 @@ any claim of generic shared-client interoperability, and any claim of
 registration-free redemption ({{registration-free}}). An implementation
 supports delegated access, self-acting access, or both.
 
-The IdP, RAS, and client MUST implement their respective
-requirements in:
+Each implementation MUST satisfy the requirements in the following
+sections that apply to its claimed role:
 
 * {{model}}, {{common-rules}}, {{identity}}, {{conformance-metadata}},
   and {{security}}; and
