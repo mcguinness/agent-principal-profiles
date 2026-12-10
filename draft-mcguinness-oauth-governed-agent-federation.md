@@ -292,7 +292,8 @@ attestation from a configured attester has no governed grant path
 ({{INPUTS}}).
 
 Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
-({{CONTINUATION}}), and account management ({{AGENT-MANAGEMENT}}).
+({{CONTINUATION}}), and management of agents and their bindings at the
+IdP ({{AGENT-MANAGEMENT}}).
 Disabling an agent at the IdP stops new grants. Applying that change
 to access already issued in the resource domain requires a provisioning
 or signaling contract such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
