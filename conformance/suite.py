@@ -4188,9 +4188,15 @@ def n87(ctx):
                  "invalid_scope")
     expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}  {cfg.scope}"), 400,
                  "invalid_scope")
+    # The last request redeems the grant, which shows the rejections left it
+    # redeemable. The grant's scope is only an upper bound when scope is
+    # omitted, so the token is compared with one for an equivalent grant
+    # redeemed under the same policy without scope.
     _, token = expect_token(ctx.client.redeem(grant, scope=""))
-    check(scopes(token.get("scope")) == set(cfg.scope.split(" ")),
-          f"an empty scope is not omitted: token scope {token.get('scope')!r}")
+    _, omitted = expect_token(ctx.client.redeem(ctx.grant()))
+    check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
+          f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
+          f"with scope omitted {omitted.get('scope')!r}")
 
 
 def file_data(ctx, token):
