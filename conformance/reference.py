@@ -245,6 +245,8 @@ CHECKS = {
                                   "yield a DPoP-bound access token (bearer only)",
     "ras.refresh_unfinished_503": "a refresh whose lookups cannot complete gets HTTP 503 without "
                                   "an error and keeps the refresh authorization",
+    "ras.refresh_resource_single": "a refresh with more than one resource value fails with "
+                                   "invalid_target, even when every value is the retained one",
     "ras.refresh_established_first": "a refresh whose lookups cannot complete reports a failure "
                                      "established without them, such as a passed approval "
                                      "expiry or enforcement deadline, not HTTP 503",
@@ -2461,8 +2463,16 @@ class RAS(Server):
             raise OAuthError("invalid_grant", description="unknown refresh token")
         if jkt is None or jkt != auth["jkt"]:
             raise OAuthError("invalid_grant", description="refresh token bound to another key")
-        if "resource" in form and form["resource"] != [auth["resource"]]:
-            raise OAuthError("invalid_target")
+        # The request's own resource: one value, the retained one (core:
+        # Optional RAS Refresh Tokens, Resource). The error does not end
+        # the refresh authorization.
+        if "resource" in form:
+            values = form["resource"]
+            if not self.on("ras.refresh_resource_single"):
+                # Non-conforming: repeated values collapse into one.
+                values = list(dict.fromkeys(values))
+            if values != [auth["resource"]]:
+                raise OAuthError("invalid_target")
         # The client and its key are authenticated; a rejection from here on
         # ends the refresh authorization (Refresh and Continuation), so a
         # later change back cannot revive it. A failed client

@@ -413,6 +413,7 @@ class Client:
                               dpop_key)
 
     def refresh(self, refresh_token, dpop_key="k", resource=None):
+        """A refresh request; resource may be a list to send it more than once."""
         form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
         if resource is not None:
             form["resource"] = resource
@@ -3421,14 +3422,16 @@ def d33(ctx):
 
 
 @case("D34", "RAS", "Keeps the refresh authorization usable after a refresh naming another "
-      "resource (invalid_target) and one answered HTTP 503 while resolution cannot complete; "
+      "resource or the retained one twice (invalid_target) and one answered HTTP 503 while "
+      "resolution cannot complete; "
       "once the approval expiry or an enforcement deadline has passed, a refresh during the "
       "outage fails with invalid_grant",
       "oversight: Refresh and Continuation; core: Optional RAS Refresh Tokens (Resource; "
       "a required check that cannot complete)",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted",
              "set:ras.resolution_unavailable", "tasks", "approve", "shorten", "advance_clock"),
-      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first"))
+      defeats=("ras.refresh_unfinished_503", "ras.refresh_established_first",
+               "ras.refresh_resource_single"))
 def d34(ctx):
     # Only an established failure of authorization state ends the refresh
     # authorization: a wrong resource and an unfinished check do not. A
@@ -3438,6 +3441,9 @@ def d34(ctx):
     _, body, _ = approved_refresh(ctx, approved_until)
     refresh_token = body["refresh_token"]
     expect_error(ctx.client.refresh(refresh_token, resource="https://api.example/elsewhere/"),
+                 400, "invalid_target")
+    # The retained resource sent twice is still more than one value.
+    expect_error(ctx.client.refresh(refresh_token, resource=[ctx.cfg.resource] * 2),
                  400, "invalid_target")
     ctx.adapter.set("ras", "resolution_unavailable", True)
     resp = ctx.client.refresh(refresh_token)
