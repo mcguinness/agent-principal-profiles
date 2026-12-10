@@ -1262,10 +1262,11 @@ Table of Contents
    The request differs by grant and by the resolution mode, which
    trusted configuration for the client, profile, and target selects;
    actor-token parameters never select it (Section 5.3.5).  Every
-   request carries the common parameters of Section 5.2, and
-   requested_token_type names the grant (Section 5.6.1, Section 5.7.1).
-   The matrix below collects the mode-dependent parameters from those
-   sections, which govern:
+   request carries the common parameters of Section 5.2 and those of its
+   grant (Section 5.6.1, Section 5.7.1).  This matrix defines the mode-
+   dependent parameters: a request MUST carry the parameters it gives
+   for the grant and mode, and MUST NOT carry actor_token or
+   actor_token_type where it gives neither.
 
    +=========+============================+============================+
    |Request  |Authentication-context      |Presented-evidence          |
@@ -1282,41 +1283,19 @@ Table of Contents
    +---------+----------------------------+----------------------------+
    |Self-    |subject_token: the JWT      |subject_token: the workload |
    |acting   |credential used for client  |credential, such as the     |
-   |WAG      |authentication, not an      |platform JWT, with          |
-   |         |accompanying proof-of-      |subject_token_type          |
-   |         |possession JWT, repeated    |urn:ietf:params:oauth:token-|
-   |         |byte for byte, with         |type:jwt.  No actor_token or|
-   |         |subject_token_type          |actor_token_type.  The      |
-   |         |urn:ietf:params:oauth:token-|client authenticates        |
-   |         |type:jwt.  No actor_token or|separately.                 |
-   |         |actor_token_type.  A client |                            |
-   |         |authenticated by X.509-SVID |                            |
-   |         |has no self-acting issuance.|                            |
+   |WAG      |authentication, repeated    |platform JWT, with          |
+   |         |byte for byte               |subject_token_type          |
+   |         |(Section 5.7.1), with       |urn:ietf:params:oauth:token-|
+   |         |subject_token_type          |type:jwt.  No actor_token or|
+   |         |urn:ietf:params:oauth:token-|actor_token_type.  The      |
+   |         |type:jwt.  No actor_token or|client authenticates        |
+   |         |actor_token_type.           |separately.                 |
    +---------+----------------------------+----------------------------+
 
            Table 5: Issuance request by grant and resolution mode
 
-   Among the request errors in Section 5.8, these depend on the mode:
-   under Section 5.3.5, the IdP rejects with invalid_request, without
-   falling back to the other mode:
-
-   *  a request for which trusted configuration establishes no
-      unambiguous mode;
-
-   *  in authentication-context mode, actor_token or actor_token_type,
-      including one that repeats the authentication credential, or a
-      client authentication method inconsistent with the mode; and
-
-   *  in delegated presented-evidence mode, a missing actor_token or
-      actor_token_type, or an actor_token_type other than
-      urn:ietf:params:oauth:token-type:jwt.
-
-   Missing or rejected presented evidence never leads to resolution from
-   authentication context (Section 5.3.5).  In self-acting issuance, the
-   IdP also rejects with invalid_request an actor_token or
-   actor_token_type in either mode and, in authentication-context mode,
-   a subject token that is not byte-identical to the authentication
-   credential (Section 5.7.1).
+   Section 5.3.5 and Section 5.8 give the IdP's rejection of a request
+   that departs from the matrix.
 
 5.1.  Issuance Prerequisites
 
@@ -1849,13 +1828,8 @@ Table of Contents
    |                    |urn:ietf:params:oauth:token-type:saml2, or    |
    |                    |urn:ietf:params:oauth:token-type:refresh_token|
    +--------------------+----------------------------------------------+
-   |actor_token         |Omitted for authentication-context resolution;|
-   |                    |REQUIRED for a presented-evidence input under |
-   |                    |Section 5.3.5                                 |
-   +--------------------+----------------------------------------------+
-   |actor_token_type    |Omitted when actor_token is omitted; REQUIRED,|
-   |                    |with value urn:ietf:params:oauth:token-       |
-   |                    |type:jwt, whenever actor_token is present     |
+   |actor_token,        |By resolution mode (Section 5)                |
+   |actor_token_type    |                                              |
    +--------------------+----------------------------------------------+
 
                  Table 10: ID-JAG token exchange parameters
@@ -2007,32 +1981,16 @@ Table of Contents
 
    Token exchange is used because only its issued_token_type ([RFC8693])
    labels the output as an assertion for another token endpoint.  The
-   request carries the common parameters and rules of Section 5.2 and
-   the parameters below, which are REQUIRED except where the table or
-   the resolution mode specifies otherwise.  The subject token carries
-   the agent-resolution input and is not processed under Section 5.6.2.
+   request carries the common parameters and rules of Section 5.2, a
+   REQUIRED requested_token_type of urn:ietf:params:oauth:token-type:wag
+   (Section 5 of [WAG]), and the mode-dependent parameters of Section 5.
+   The subject token carries the agent-resolution input and is not
+   processed under Section 5.6.2.
 
-      +======================+======================================+
-      | Parameter            | Value                                |
-      +======================+======================================+
-      | requested_token_type | urn:ietf:params:oauth:token-type:wag |
-      |                      | (Section 5 of [WAG])                 |
-      +----------------------+--------------------------------------+
-      | subject_token,       | Per resolution mode, below           |
-      | subject_token_type   |                                      |
-      +----------------------+--------------------------------------+
-      | actor_token,         | MUST be absent                       |
-      | actor_token_type     |                                      |
-      +----------------------+--------------------------------------+
-
-                  Table 12: WAG token exchange parameters
-
-   *Presented-evidence resolution:* The workload credential is the
-   subject token, with subject_token_type urn:ietf:params:oauth:token-
-   type:jwt.  The client authenticates separately.  The existing
-   platform JWT (Section 5.3.3) is presented this way.  The presented-
-   evidence, classification, and mutual-exclusion rules of Section 5.3.5
-   apply to that subject token.
+   *Presented-evidence resolution:* The presented-evidence,
+   classification, and mutual-exclusion rules of Section 5.3.5 apply to
+   the workload credential in the subject token, such as the existing
+   platform JWT (Section 5.3.3).
 
    *Authentication-context resolution:* The authentication-context rules
    of Section 5.3.5 apply.  In this mode:
@@ -2079,7 +2037,7 @@ Table of Contents
    |        | Governance Tenant (Section 3.3)                          |
    +--------+----------------------------------------------------------+
 
-         Table 13: WAG issuer, subject, audience, and tenant claims
+         Table 12: WAG issuer, subject, audience, and tenant claims
 
    The WAG MUST NOT contain act.  A nickname claim, if present, is for
    display only; it is not an input to agent correlation or
@@ -2114,7 +2072,8 @@ Table of Contents
      | No unambiguous configured     | invalid_request; no mode      |
      | resolution mode, or missing   | fallback                      |
      | actor-token parameters in     |                               |
-     | presented-evidence mode       |                               |
+     | presented-evidence mode for   |                               |
+     | delegated issuance            |                               |
      +-------------------------------+-------------------------------+
      | Actor-token parameters in an  | invalid_request; no mode      |
      | authentication-context mode,  | fallback                      |
@@ -2128,7 +2087,7 @@ Table of Contents
      | (Section 6.5.1.1)             |                               |
      +-------------------------------+-------------------------------+
 
-                          Table 14: Request errors
+                          Table 13: Request errors
 
     +===============================================+=================+
     | Failure                                       | Error           |
@@ -2145,7 +2104,7 @@ Table of Contents
     | configuration context                         |                 |
     +-----------------------------------------------+-----------------+
 
-                 Table 15: Credential and resolution errors
+                 Table 14: Credential and resolution errors
 
    Subject and agent-resolution credential failures use invalid_request,
    as Section 2.2.2 of [RFC8693] requires and Section 4.3.4.3 of
@@ -2189,7 +2148,7 @@ Table of Contents
    | (Section 5.4)                                |                    |
    +----------------------------------------------+--------------------+
 
-                    Table 16: Delegated issuance errors
+                    Table 15: Delegated issuance errors
 
    Self-acting issuance adds these errors:
 
@@ -2224,7 +2183,7 @@ Table of Contents
    | enforce (Section 5.4)                   |                         |
    +-----------------------------------------+-------------------------+
 
-                   Table 17: Self-acting issuance errors
+                   Table 16: Self-acting issuance errors
 
 6.  Grant Redemption at the RAS
 
@@ -2250,7 +2209,7 @@ Table of Contents
        |           | omitted, the grant's scope is the upper bound |
        +-----------+-----------------------------------------------+
 
-                  Table 18: Redemption request parameters
+                  Table 17: Redemption request parameters
 
    A grant containing cnf presented with jwt-bearer is rejected with
    invalid_grant, whether or not the request carries a DPoP proof
@@ -2693,7 +2652,7 @@ Table of Contents
    |         |               | certificate         | certificate       |
    +---------+---------------+---------------------+-------------------+
 
-        Table 19: Access-token protection by grant and configuration
+        Table 18: Access-token protection by grant and configuration
 
    A refresh issues its access token under this table for the resource's
    current configuration, with the refresh request's proof in place of
@@ -2737,7 +2696,7 @@ Table of Contents
           | Bearer     | No cnf                                 |
           +------------+----------------------------------------+
 
-                  Table 20: Access-token protection modes
+                  Table 19: Access-token protection modes
 
    *Enforcement:* The RAS MUST NOT copy the grant's cnf into an access
    token whose binding will not be enforced.  Clients and APIs MUST NOT
@@ -2814,7 +2773,7 @@ Table of Contents
     | resource (Section 6.5)                    |                    |
     +-------------------------------------------+--------------------+
 
-                       Table 21: Redemption errors
+                       Table 20: Redemption errors
 
 6.9.1.  Redemption Error Precedence
 
@@ -3050,7 +3009,7 @@ Table of Contents
    |       | policy for the client or tenant      |                    |
    +-------+--------------------------------------+--------------------+
 
-                 Table 22: Resource server error responses
+                 Table 21: Resource server error responses
 
    Row 3 applies only when the API has identified the requested
    operation, its target, and its tenant without the invalid argument.
@@ -3116,7 +3075,7 @@ Table of Contents
    |                | without a user credential ([CONTINUATION])       |
    +----------------+--------------------------------------------------+
 
-                        Table 23: Renewal mechanisms
+                        Table 22: Renewal mechanisms
 
    Continuation with [ICA] is defined for governed grants, including
    through gateways, in [CONTINUATION]; renewal without continuation
@@ -3175,7 +3134,7 @@ Table of Contents
    |                          | fallback below                        |
    +--------------------------+---------------------------------------+
 
-                  Table 24: Refresh-token sender binding
+                  Table 23: Refresh-token sender binding
 
    Without DPoP, certificate, or authentication-method binding, the RAS
    requires explicit policy permitting client-bound refresh without
@@ -3283,7 +3242,7 @@ Table of Contents
      | API    | Section 7, with Section 7.4 for self-acting access  |
      +--------+-----------------------------------------------------+
 
-            Table 25: Mandatory interoperability path by role
+            Table 24: Mandatory interoperability path by role
 
    At redemption, DPoP support and use are REQUIRED for bound governed
    agent access; governed agent access follows Section 4.4.
@@ -3801,7 +3760,7 @@ Table of Contents
     |                |                       | token expires         |
     +----------------+-----------------------+-----------------------+
 
-               Table 26: Effects of administrative changes
+               Table 25: Effects of administrative changes
 
    The RAS requirements for applied changes are in Section 8.3.
 
@@ -4652,7 +4611,7 @@ A.1.5.  Renewal and Negative Tests
    | agent-42                      |         | (Section 3.6.4)         |
    +-------------------------------+---------+-------------------------+
 
-                       Table 27: Negative test cases
+                       Table 26: Negative test cases
 
    The grant binding is enforced regardless of access-token protection,
    even when the resource accepts bearer access tokens or policy permits
@@ -4738,7 +4697,7 @@ A.2.  Input Variants
     | STS)     | client authentication           | (Section 5.3.3)   |
     +----------+---------------------------------+-------------------+
 
-    Table 28: Platform JWT variant of the dedicated-client walkthrough
+    Table 27: Platform JWT variant of the dedicated-client walkthrough
 
    The variant uses IdP client_id platform-sso, and:
 
@@ -4816,7 +4775,8 @@ Appendix B.  Differences from Base Specifications
     |                        | empty scope; actor-token  | Section    |
     |                        | parameters required in    | 5.6.1,     |
     |                        | presented-evidence mode   | Section    |
-    |                        | and rejected otherwise;   | 5.3.5      |
+    |                        | for delegated issuance    | 5.3.5      |
+    |                        | and rejected otherwise;   |            |
     |                        | no incoming actor chain   |            |
     +------------------------+---------------------------+------------+
     | Identity and client    | Users and agents resolved | Section    |
@@ -4954,7 +4914,7 @@ Appendix B.  Differences from Base Specifications
     |                        | response_types is empty   |            |
     +------------------------+---------------------------+------------+
 
-       Table 29: Additions and narrowings to the base specifications
+       Table 28: Additions and narrowings to the base specifications
 
    For self-acting access, this profile composes [WAG], a normative
    reference for the identifiers it defines, as follows (Section 4.2):
@@ -5034,7 +4994,7 @@ Appendix B.  Differences from Base Specifications
    | Refresh tokens | Prohibited         | Prohibited                  |
    +----------------+--------------------+-----------------------------+
 
-                   Table 30: Governed composition of WAG
+                   Table 29: Governed composition of WAG
 
 Appendix C.  Document History
 

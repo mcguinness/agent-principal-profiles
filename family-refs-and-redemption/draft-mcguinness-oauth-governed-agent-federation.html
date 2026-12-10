@@ -2920,10 +2920,11 @@ issue an ID-JAG (<a href="#actor-construction" class="auto internal xref">Sectio
 <p id="section-5-3">The request differs by grant and by the resolution mode, which trusted
 configuration for the client, profile, and target selects; actor-token
 parameters never select it (<a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a>). Every request carries
-the common parameters of <a href="#issuance-request" class="auto internal xref">Section 5.2</a>, and
-<code>requested_token_type</code> names the grant (<a href="#root-request" class="auto internal xref">Section 5.6.1</a>,
-<a href="#wag-request" class="auto internal xref">Section 5.7.1</a>). The matrix below collects the mode-dependent
-parameters from those sections, which govern:<a href="#section-5-3" class="pilcrow">¶</a></p>
+the common parameters of <a href="#issuance-request" class="auto internal xref">Section 5.2</a> and those of its grant
+(<a href="#root-request" class="auto internal xref">Section 5.6.1</a>, <a href="#wag-request" class="auto internal xref">Section 5.7.1</a>). This matrix defines the
+mode-dependent parameters: a request <span class="bcp14">MUST</span> carry the parameters it gives
+for the grant and mode, and <span class="bcp14">MUST NOT</span> carry <code>actor_token</code> or
+<code>actor_token_type</code> where it gives neither.<a href="#section-5-3" class="pilcrow">¶</a></p>
 <span id="name-issuance-request-by-grant-a"></span><table class="center" id="table-5">
         <caption>
 <a href="#table-5" class="selfRef">Table 5</a>:
@@ -2947,37 +2948,14 @@ parameters from those sections, which govern:<a href="#section-5-3" class="pilcr
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Self-acting WAG</td>
             <td class="text-left" rowspan="1" colspan="1">
-              <code>subject_token</code>: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with <code>subject_token_type</code> <code>urn:ietf:params:oauth:token-type:jwt</code>. No <code>actor_token</code> or <code>actor_token_type</code>. A client authenticated by X.509-SVID has no self-acting issuance.</td>
+              <code>subject_token</code>: the JWT credential used for client authentication, repeated byte for byte (<a href="#wag-request" class="auto internal xref">Section 5.7.1</a>), with <code>subject_token_type</code> <code>urn:ietf:params:oauth:token-type:jwt</code>. No <code>actor_token</code> or <code>actor_token_type</code>.</td>
             <td class="text-left" rowspan="1" colspan="1">
               <code>subject_token</code>: the workload credential, such as the platform JWT, with <code>subject_token_type</code> <code>urn:ietf:params:oauth:token-type:jwt</code>. No <code>actor_token</code> or <code>actor_token_type</code>. The client authenticates separately.</td>
           </tr>
         </tbody>
       </table>
-<p id="section-5-5">Among the request errors in <a href="#issuance-errors" class="auto internal xref">Section 5.8</a>, these depend on the
-mode: under <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a>, the IdP rejects with <code>invalid_request</code>,
-without falling back to the other mode:<a href="#section-5-5" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-5-6.1">
-          <p id="section-5-6.1.1">a request for which trusted configuration establishes no unambiguous
-mode;<a href="#section-5-6.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-5-6.2">
-          <p id="section-5-6.2.1">in authentication-context mode, <code>actor_token</code> or <code>actor_token_type</code>,
-including one that repeats the authentication credential, or a client
-authentication method inconsistent with the mode; and<a href="#section-5-6.2.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-5-6.3">
-          <p id="section-5-6.3.1">in delegated presented-evidence mode, a missing <code>actor_token</code> or
-<code>actor_token_type</code>, or an <code>actor_token_type</code> other than
-<code>urn:ietf:params:oauth:token-type:jwt</code>.<a href="#section-5-6.3.1" class="pilcrow">¶</a></p>
-</li>
-      </ul>
-<p id="section-5-7">Missing or rejected presented evidence never leads to resolution from
-authentication context (<a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a>). In self-acting issuance, the
-IdP also rejects with <code>invalid_request</code> an <code>actor_token</code> or
-<code>actor_token_type</code> in either mode and, in authentication-context mode,
-a subject token that is not byte-identical to the authentication
-credential (<a href="#wag-request" class="auto internal xref">Section 5.7.1</a>).<a href="#section-5-7" class="pilcrow">¶</a></p>
+<p id="section-5-5"><a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a> and <a href="#issuance-errors" class="auto internal xref">Section 5.8</a> give the IdP's rejection of a
+request that departs from the matrix.<a href="#section-5-5" class="pilcrow">¶</a></p>
 <div id="flow-configuration">
 <section id="section-5.1">
         <h3 id="name-issuance-prerequisites">
@@ -3707,16 +3685,9 @@ specifies otherwise:<a href="#section-5.6.1-1" class="pilcrow">¶</a></p>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">
-                  <code>actor_token</code>
+                  <code>actor_token</code>, <code>actor_token_type</code>
 </td>
-                <td class="text-left" rowspan="1" colspan="1">Omitted for authentication-context resolution; <span class="bcp14">REQUIRED</span> for a presented-evidence input under <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a>
-</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>actor_token_type</code>
-</td>
-                <td class="text-left" rowspan="1" colspan="1">Omitted when <code>actor_token</code> is omitted; <span class="bcp14">REQUIRED</span>, with value <code>urn:ietf:params:oauth:token-type:jwt</code>, whenever <code>actor_token</code> is present</td>
+                <td class="text-left" rowspan="1" colspan="1">By resolution mode (<a href="#issuance" class="auto internal xref">Section 5</a>)</td>
               </tr>
             </tbody>
           </table>
@@ -3921,76 +3892,41 @@ messages.<a href="#section-5.7-4" class="pilcrow">¶</a></p>
 <p id="section-5.7.1-1">Token exchange is used because only its <code>issued_token_type</code>
 (<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>) labels the output as an assertion for another token
 endpoint. The request carries the common parameters and rules of
-<a href="#issuance-request" class="auto internal xref">Section 5.2</a> and the parameters below, which are <span class="bcp14">REQUIRED</span> except
-where the table or the resolution mode specifies otherwise. The subject
-token carries the agent-resolution input and is not processed under
+<a href="#issuance-request" class="auto internal xref">Section 5.2</a>, a <span class="bcp14">REQUIRED</span> <code>requested_token_type</code> of
+<code>urn:ietf:params:oauth:token-type:wag</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5" class="relref">Section 5</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>), and the
+mode-dependent parameters of <a href="#issuance" class="auto internal xref">Section 5</a>. The subject token carries
+the agent-resolution input and is not processed under
 <a href="#subject-token-validation" class="auto internal xref">Section 5.6.2</a>.<a href="#section-5.7.1-1" class="pilcrow">¶</a></p>
-<span id="name-wag-token-exchange-paramete"></span><table class="center" id="table-12">
-            <caption>
-<a href="#table-12" class="selfRef">Table 12</a>:
-<a href="#name-wag-token-exchange-paramete" class="selfRef">WAG token exchange parameters</a>
-            </caption>
-<thead>
-              <tr>
-                <th class="text-left" rowspan="1" colspan="1">Parameter</th>
-                <th class="text-left" rowspan="1" colspan="1">Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>requested_token_type</code>
-</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>urn:ietf:params:oauth:token-type:wag</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5" class="relref">Section 5</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>)</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>subject_token</code>, <code>subject_token_type</code>
-</td>
-                <td class="text-left" rowspan="1" colspan="1">Per resolution mode, below</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>actor_token</code>, <code>actor_token_type</code>
-</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <span class="bcp14">MUST</span> be absent</td>
-              </tr>
-            </tbody>
-          </table>
-<p id="section-5.7.1-3"><strong>Presented-evidence resolution:</strong> The workload credential is the
-subject token, with <code>subject_token_type</code>
-            <code>urn:ietf:params:oauth:token-type:jwt</code>. The client authenticates
-separately. The existing platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 5.3.3</a>) is
-presented this way. The presented-evidence, classification, and
-mutual-exclusion rules of <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a> apply to that subject token.<a href="#section-5.7.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.7.1-4"><strong>Authentication-context resolution:</strong> The authentication-context rules
-of <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a> apply. In this mode:<a href="#section-5.7.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.7.1-2"><strong>Presented-evidence resolution:</strong> The presented-evidence,
+classification, and mutual-exclusion rules of <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a> apply to
+the workload credential in the subject token, such as the existing
+platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 5.3.3</a>).<a href="#section-5.7.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.7.1-3"><strong>Authentication-context resolution:</strong> The authentication-context rules
+of <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a> apply. In this mode:<a href="#section-5.7.1-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-5.7.1-5.1">
-              <p id="section-5.7.1-5.1.1"><span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> cannot name the authenticated client as the subject
+<li class="normal" id="section-5.7.1-4.1">
+              <p id="section-5.7.1-4.1.1"><span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> cannot name the authenticated client as the subject
 without a subject token. A client authenticated with a JWT therefore
 <span class="bcp14">MUST</span> repeat that JWT, byte for byte, as <code>subject_token</code> with type
 <code>urn:ietf:params:oauth:token-type:jwt</code>. That JWT is the credential
 itself: the RFC 7523 assertion or, for the inputs of <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, the
 JWT-SVID, the WIT-SVID, or the Client Attestation JWT, not an
-accompanying proof-of-possession JWT.<a href="#section-5.7.1-5.1.1" class="pilcrow">¶</a></p>
+accompanying proof-of-possession JWT.<a href="#section-5.7.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-5.7.1-5.2">
-              <p id="section-5.7.1-5.2.1">The IdP <span class="bcp14">MUST</span> reject a subject token that is not byte-identical to the
+            <li class="normal" id="section-5.7.1-4.2">
+              <p id="section-5.7.1-4.2.1">The IdP <span class="bcp14">MUST</span> reject a subject token that is not byte-identical to the
 credential presented for authentication. This prevents a client from
-substituting another party's assertion as the subject.<a href="#section-5.7.1-5.2.1" class="pilcrow">¶</a></p>
+substituting another party's assertion as the subject.<a href="#section-5.7.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-5.7.1-5.3">
-              <p id="section-5.7.1-5.3.1">Carrying one assertion in both parameters does not violate the
-single-use <code>jti</code> rule of <a href="#client-assertion-input" class="auto internal xref">Section 5.3.2</a>.<a href="#section-5.7.1-5.3.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-5.7.1-4.3">
+              <p id="section-5.7.1-4.3.1">Carrying one assertion in both parameters does not violate the
+single-use <code>jti</code> rule of <a href="#client-assertion-input" class="auto internal xref">Section 5.3.2</a>.<a href="#section-5.7.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-5.7.1-5.4">
-              <p id="section-5.7.1-5.4.1">A client authenticated by X.509-SVID over mutual TLS presents no JWT
+            <li class="normal" id="section-5.7.1-4.4">
+              <p id="section-5.7.1-4.4.1">A client authenticated by X.509-SVID over mutual TLS presents no JWT
 and has no self-acting issuance under this profile; a SPIFFE workload
 that needs self-acting access can authenticate with a JWT-SVID
-(<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-5.7.1-5.4.1" class="pilcrow">¶</a></p>
+(<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-5.7.1-4.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -4005,9 +3941,9 @@ credential subject from which it was resolved. The grant is a JWT with
 <code>typ</code> <code>oauth-wag+jwt</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5.1" class="relref">Section 5.1</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>) whose claims are aligned
 with the claim set of that section: the common claims of
 <a href="#grant-common" class="auto internal xref">Section 5.5</a> and the following:<a href="#section-5.7.2-1" class="pilcrow">¶</a></p>
-<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-13">
+<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-12">
             <caption>
-<a href="#table-13" class="selfRef">Table 13</a>:
+<a href="#table-12" class="selfRef">Table 12</a>:
 <a href="#name-wag-issuer-subject-audience" class="selfRef">WAG issuer, subject, audience, and tenant claims</a>
             </caption>
 <thead>
@@ -4062,9 +3998,9 @@ registration-free WAGs, the IdP issues them under <a href="#registration-free" c
 <a href="#section-5.8" class="section-number selfRef">5.8. </a><a href="#name-issuance-errors" class="section-name selfRef">Issuance Errors</a>
         </h3>
 <p id="section-5.8-1">In addition to <a href="#errors" class="auto internal xref">Section 4.7</a>, the IdP uses these errors:<a href="#section-5.8-1" class="pilcrow">¶</a></p>
-<span id="name-request-errors"></span><table class="center" id="table-14">
+<span id="name-request-errors"></span><table class="center" id="table-13">
           <caption>
-<a href="#table-14" class="selfRef">Table 14</a>:
+<a href="#table-13" class="selfRef">Table 13</a>:
 <a href="#name-request-errors" class="selfRef">Request errors</a>
           </caption>
 <thead>
@@ -4086,7 +4022,7 @@ registration-free WAGs, the IdP issues them under <a href="#registration-free" c
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode</td>
+              <td class="text-left" rowspan="1" colspan="1">No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode for delegated issuance</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_request</code>; no mode fallback</td>
             </tr>
@@ -4103,9 +4039,9 @@ registration-free WAGs, the IdP issues them under <a href="#registration-free" c
             </tr>
           </tbody>
         </table>
-<span id="name-credential-and-resolution-e"></span><table class="center" id="table-15">
+<span id="name-credential-and-resolution-e"></span><table class="center" id="table-14">
           <caption>
-<a href="#table-15" class="selfRef">Table 15</a>:
+<a href="#table-14" class="selfRef">Table 14</a>:
 <a href="#name-credential-and-resolution-e" class="selfRef">Credential and resolution errors</a>
           </caption>
 <thead>
@@ -4143,9 +4079,9 @@ user, uses <code>invalid_grant</code> (<a href="#errors" class="auto internal xr
 <p id="section-5.8-5">Lack of client permission (no Client Association) and denial of the
 requested authority use codes specific to each grant. Delegated issuance
 adds these errors:<a href="#section-5.8-5" class="pilcrow">¶</a></p>
-<span id="name-delegated-issuance-errors"></span><table class="center" id="table-16">
+<span id="name-delegated-issuance-errors"></span><table class="center" id="table-15">
           <caption>
-<a href="#table-16" class="selfRef">Table 16</a>:
+<a href="#table-15" class="selfRef">Table 15</a>:
 <a href="#name-delegated-issuance-errors" class="selfRef">Delegated issuance errors</a>
           </caption>
 <thead>
@@ -4193,9 +4129,9 @@ adds these errors:<a href="#section-5.8-5" class="pilcrow">¶</a></p>
           </tbody>
         </table>
 <p id="section-5.8-7">Self-acting issuance adds these errors:<a href="#section-5.8-7" class="pilcrow">¶</a></p>
-<span id="name-self-acting-issuance-errors"></span><table class="center" id="table-17">
+<span id="name-self-acting-issuance-errors"></span><table class="center" id="table-16">
           <caption>
-<a href="#table-17" class="selfRef">Table 17</a>:
+<a href="#table-16" class="selfRef">Table 16</a>:
 <a href="#name-self-acting-issuance-errors" class="selfRef">Self-acting issuance errors</a>
           </caption>
 <thead>
@@ -4265,9 +4201,9 @@ grant without <code>cnf</code> with the JWT bearer grant type,
 request includes the proof required by <a href="#grant-protection" class="auto internal xref">Section 4.4</a> and the
 applicable access-token protection. These additional parameters are
 <span class="bcp14">REQUIRED</span> unless marked <span class="bcp14">OPTIONAL</span>:<a href="#section-6.1-1" class="pilcrow">¶</a></p>
-<span id="name-redemption-request-paramete"></span><table class="center" id="table-18">
+<span id="name-redemption-request-paramete"></span><table class="center" id="table-17">
           <caption>
-<a href="#table-18" class="selfRef">Table 18</a>:
+<a href="#table-17" class="selfRef">Table 17</a>:
 <a href="#name-redemption-request-paramete" class="selfRef">Redemption request parameters</a>
           </caption>
 <thead>
@@ -4824,9 +4760,9 @@ The configurations are therefore DPoP, DPoP or bearer, bearer only, and
 mutual TLS. For a grant that passes the other checks, these rules give
 the following results; a request that lacks what the third column
 requires fails as described below.<a href="#section-6.7-3" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-by-"></span><table class="center" id="table-19">
+<span id="name-access-token-protection-by-"></span><table class="center" id="table-18">
           <caption>
-<a href="#table-19" class="selfRef">Table 19</a>:
+<a href="#table-18" class="selfRef">Table 18</a>:
 <a href="#name-access-token-protection-by-" class="selfRef">Access-token protection by grant and configuration</a>
           </caption>
 <thead>
@@ -4905,9 +4841,9 @@ RAS selects access-token protection only after the proof checks
 succeed, so a bound grant redeemed without its proof fails as
 <a href="#grant-protection" class="auto internal xref">Section 4.4</a> specifies, with <code>invalid_grant</code> or
 <code>invalid_dpop_proof</code>, whatever protection the resource requires.<a href="#section-6.7-8" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-mod"></span><table class="center" id="table-20">
+<span id="name-access-token-protection-mod"></span><table class="center" id="table-19">
           <caption>
-<a href="#table-20" class="selfRef">Table 20</a>:
+<a href="#table-19" class="selfRef">Table 19</a>:
 <a href="#name-access-token-protection-mod" class="selfRef">Access-token protection modes</a>
           </caption>
 <thead>
@@ -4988,9 +4924,9 @@ of <a href="#api-validation" class="auto internal xref">Section 7.2</a> complete
 <a href="#redemption-request" class="auto internal xref">Section 6.1</a>, <a href="#redemption-common" class="auto internal xref">Section 6.2</a>,
 <a href="#access-token-protection" class="auto internal xref">Section 6.7</a>, and <a href="#registration-free-ras" class="auto internal xref">Section 6.5.1.3</a> assign with
 their checks, the RAS uses these errors:<a href="#section-6.9-1" class="pilcrow">¶</a></p>
-<span id="name-redemption-errors-2"></span><table class="center" id="table-21">
+<span id="name-redemption-errors-2"></span><table class="center" id="table-20">
           <caption>
-<a href="#table-21" class="selfRef">Table 21</a>:
+<a href="#table-20" class="selfRef">Table 20</a>:
 <a href="#name-redemption-errors-2" class="selfRef">Redemption errors</a>
           </caption>
 <thead>
@@ -5294,9 +5230,9 @@ and mutual-TLS tokens.<a href="#section-7.6-1" class="pilcrow">¶</a></p>
 <p id="section-7.6-2">When a request fails more than one check, the API <span class="bcp14">MUST</span> report the
 failure that comes first in this table, whatever order it evaluates the
 checks in:<a href="#section-7.6-2" class="pilcrow">¶</a></p>
-<span id="name-resource-server-error-respo"></span><table class="center" id="table-22">
+<span id="name-resource-server-error-respo"></span><table class="center" id="table-21">
           <caption>
-<a href="#table-22" class="selfRef">Table 22</a>:
+<a href="#table-21" class="selfRef">Table 21</a>:
 <a href="#name-resource-server-error-respo" class="selfRef">Resource server error responses</a>
           </caption>
 <thead>
@@ -5384,9 +5320,9 @@ order therefore does not change the response.<a href="#section-7.6-7" class="pil
       </h2>
 <p id="section-8-1">Reuse of a cached grant or token follows <a href="#client-token-reuse" class="auto internal xref">Section 8.1</a>.
 Deployments select a renewal model before scheduling unattended work:<a href="#section-8-1" class="pilcrow">¶</a></p>
-<span id="name-renewal-mechanisms"></span><table class="center" id="table-23">
+<span id="name-renewal-mechanisms"></span><table class="center" id="table-22">
         <caption>
-<a href="#table-23" class="selfRef">Table 23</a>:
+<a href="#table-22" class="selfRef">Table 22</a>:
 <a href="#name-renewal-mechanisms" class="selfRef">Renewal mechanisms</a>
         </caption>
 <thead>
@@ -5462,9 +5398,9 @@ client and apply the first applicable additional sender-binding rule
 below. Bindings required by the client-authentication method, such as
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-10.3" class="relref">Section 10.3</a> of [<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>, apply in every row. Refresh-token rotation
 does not replace them.<a href="#section-8.2-2" class="pilcrow">¶</a></p>
-<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-24">
+<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-23">
           <caption>
-<a href="#table-24" class="selfRef">Table 24</a>:
+<a href="#table-23" class="selfRef">Table 23</a>:
 <a href="#name-refresh-token-sender-bindin" class="selfRef">Refresh-token sender binding</a>
           </caption>
 <thead>
@@ -5602,9 +5538,9 @@ authorization; reactivation permits new decisions only.<a href="#section-8.3-2.3
         </h3>
 <p id="section-9.1-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement this
 mandatory interoperability path:<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<span id="name-mandatory-interoperability-"></span><table class="center" id="table-25">
+<span id="name-mandatory-interoperability-"></span><table class="center" id="table-24">
           <caption>
-<a href="#table-25" class="selfRef">Table 25</a>:
+<a href="#table-24" class="selfRef">Table 24</a>:
 <a href="#name-mandatory-interoperability-" class="selfRef">Mandatory interoperability path by role</a>
           </caption>
 <thead>
@@ -6191,9 +6127,9 @@ including propagation and cache freshness.<a href="#section-11.9-3" class="pilcr
 that another has occurred. The following table summarizes each effect
 after the change is applied at the enforcing server; it defines no new
 propagation mechanism:<a href="#section-11.9-4" class="pilcrow">¶</a></p>
-<span id="name-effects-of-administrative-c"></span><table class="center" id="table-26">
+<span id="name-effects-of-administrative-c"></span><table class="center" id="table-25">
           <caption>
-<a href="#table-26" class="selfRef">Table 26</a>:
+<a href="#table-25" class="selfRef">Table 25</a>:
 <a href="#name-effects-of-administrative-c" class="selfRef">Effects of administrative changes</a>
           </caption>
 <thead>
@@ -6846,9 +6782,9 @@ token expires, the client obtains a new ID-JAG (<a href="#continuing-access" cla
 stated; all other credentials, proofs, and policy checks succeed. The
 last column is the required result. Token endpoint errors follow
 <a href="#errors" class="auto internal xref">Section 4.7</a>; API errors follow <a href="#resource-errors" class="auto internal xref">Section 7.6</a>.<a href="#appendix-A.1.5-2" class="pilcrow">¶</a></p>
-<span id="name-negative-test-cases"></span><table class="center" id="table-27">
+<span id="name-negative-test-cases"></span><table class="center" id="table-26">
             <caption>
-<a href="#table-27" class="selfRef">Table 27</a>:
+<a href="#table-26" class="selfRef">Table 26</a>:
 <a href="#name-negative-test-cases" class="selfRef">Negative test cases</a>
             </caption>
 <thead>
@@ -7153,9 +7089,9 @@ the delegated population, where it is rejected.<a href="#appendix-A.1.6-5" class
 actor is the IdP issuer and <code>agent-42</code>. Unlike the dedicated client, it
 sends actor-token parameters. <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> gives variants for its
 inputs.<a href="#appendix-A.2-1" class="pilcrow">¶</a></p>
-<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-28">
+<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-27">
           <caption>
-<a href="#table-28" class="selfRef">Table 28</a>:
+<a href="#table-27" class="selfRef">Table 27</a>:
 <a href="#name-platform-jwt-variant-of-the" class="selfRef">Platform JWT variant of the dedicated-client walkthrough</a>
           </caption>
 <thead>
@@ -7213,9 +7149,9 @@ record the upstream dependencies, the revisions assessed, and narrowings
 of other base specifications.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
 <p id="appendix-B-2">This profile fills the gaps of <a href="#profile-additions" class="auto internal xref">Section 4.1.1</a> as follows. The
 referenced sections define each requirement.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
-<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-29">
+<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-28">
         <caption>
-<a href="#table-29" class="selfRef">Table 29</a>:
+<a href="#table-28" class="selfRef">Table 28</a>:
 <a href="#name-additions-and-narrowings-to" class="selfRef">Additions and narrowings to the base specifications</a>
         </caption>
 <thead>
@@ -7264,7 +7200,7 @@ referenced sections define each requirement.<a href="#appendix-B-2" class="pilcr
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Request narrowing</td>
-            <td class="text-left" rowspan="1" colspan="1">Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode and rejected otherwise; no incoming actor chain</td>
+            <td class="text-left" rowspan="1" colspan="1">Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode for delegated issuance and rejected otherwise; no incoming actor chain</td>
             <td class="text-left" rowspan="1" colspan="1">
               <a href="#issuance-request" class="auto internal xref">Section 5.2</a>, <a href="#root-request" class="auto internal xref">Section 5.6.1</a>, <a href="#actor-inputs" class="auto internal xref">Section 5.3.5</a>
 </td>
@@ -7369,9 +7305,9 @@ referenced sections define each requirement.<a href="#appendix-B-2" class="pilcr
       </table>
 <p id="appendix-B-4">For self-acting access, this profile composes <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>, a normative
 reference for the identifiers it defines, as follows (<a href="#wag-flow" class="auto internal xref">Section 4.2</a>):<a href="#appendix-B-4" class="pilcrow">¶</a></p>
-<span id="name-governed-composition-of-wag"></span><table class="center" id="table-30">
+<span id="name-governed-composition-of-wag"></span><table class="center" id="table-29">
         <caption>
-<a href="#table-30" class="selfRef">Table 30</a>:
+<a href="#table-29" class="selfRef">Table 29</a>:
 <a href="#name-governed-composition-of-wag" class="selfRef">Governed composition of WAG</a>
         </caption>
 <thead>
