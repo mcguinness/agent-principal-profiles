@@ -4947,6 +4947,78 @@ def s40(ctx):
     check(context.get("tenant") == cfg.tenant, f"tenant: {context.get('tenant')}")
 
 
+@case("S41", "API", "Rejects an unbound bearer token at a resource that permits only DPoP-bound "
+      "tokens with HTTP 401 and a DPoP challenge",
+      "core: Error Responses (row 1); Access-Token Protection; RFC 9449 Section 7.1",
+      needs=("mint_access_token", "mint_opaque_token", "set:api.bearer_permitted",
+             "set:ras.introspection_unavailable"),
+      defeats=("api.resource_mode", "api.bearer_mode_per_resource"))
+def s41(ctx):
+    # The token is otherwise valid: the read succeeds while the resource
+    # permits bearer tokens. The resource then permits only DPoP-bound
+    # tokens, as after a configuration change, and the same token fails.
+    token = ctx.adapter.mint_access_token(bearer_claims(ctx))
+    ctx.adapter.set("api", "bearer_permitted", True)
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    check(resp.status == 200 and resp.body, f"setup: bearer read failed: {resp}")
+    ctx.adapter.set("api", "bearer_permitted", False)
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    challenge = challenge_of(resp)
+    check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+          f"expected HTTP 401 with a DPoP challenge, got {resp} {challenge!r}")
+    # Another resource's bearer policy does not change the answer. With
+    # bearer tokens permitted again at the configured resource, a bearer
+    # token for the other tenant's resource, which permits only DPoP-bound
+    # tokens, gets HTTP 401, also while introspection cannot complete: the
+    # requested resource's configuration establishes the failure.
+    ctx.adapter.set("api", "bearer_permitted", True)
+    other = bearer_claims(ctx, aud=ctx.cfg.other_resource)
+    jwt = ctx.adapter.mint_access_token(other)
+    opaque = ctx.adapter.mint_opaque_token(dict(other, token_type="Bearer"))
+    ctx.adapter.set("ras", "introspection_unavailable", "error")
+    for label, token in (("JWT access token", jwt),
+                         ("opaque token, introspection unavailable", opaque)):
+        resp = ctx.client.get_bearer(ctx.cfg.other_tenant_path, token)
+        challenge = challenge_of(resp)
+        check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+              f"other resource, {label}: expected HTTP 401 with a DPoP challenge, got "
+              f"{resp} {challenge!r}")
+
+
+@case("S42", "API", "Rejects an access token whose scope is missing, empty, not a string or "
+      "malformed with HTTP 401 invalid_token, and reports insufficient_scope only for a valid "
+      "token",
+      "core: Token Validation (Authority); Error Responses (rows 1 and 5)",
+      needs=("mint_access_token", "mint_opaque_token"), defeats=("api.token_scope",))
+def s42(ctx):
+    # The malformed values carry the read's scope token, so a validator that
+    # splits on any whitespace would let them satisfy the permission check.
+    cfg = ctx.cfg
+    for label, value in (("without scope", None), ("with an empty scope", ""),
+                         ("with a scope array", [cfg.scope]),
+                         ("with a tab between scope tokens", f"{cfg.extra_scope}\t{cfg.scope}"),
+                         ("with two spaces between scope tokens",
+                          f"{cfg.extra_scope}  {cfg.scope}")):
+        claims = minted_token_claims(ctx)
+        if value is None:
+            del claims["scope"]
+        else:
+            claims["scope"] = value
+        for form, mint in (("JWT access token", ctx.adapter.mint_access_token),
+                           ("introspected token", ctx.adapter.mint_opaque_token)):
+            resp = ctx.client.get(ctx.cfg.read_path, mint(claims))
+            challenge = challenge_of(resp)
+            check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+                  f"{form} {label}: expected HTTP 401 with a DPoP challenge, got {resp} "
+                  f"{challenge!r}")
+            error = challenge_error(resp, "DPoP")
+            check(error == "invalid_token",
+                  f"{form} {label}: expected invalid_token, got {error!r}")
+    # A valid token whose scope does not cover the read: row 5.
+    token = ctx.adapter.mint_access_token(minted_token_claims(ctx, scope=ctx.cfg.extra_scope))
+    expect_denial_code(ctx, ctx.client.get(ctx.cfg.read_path, token), "insufficient_scope")
+
+
 # Token status lists ----------------------------------------------------------
 #
 # The lifecycle profile's token status capabilities: access-token status,

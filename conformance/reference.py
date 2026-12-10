@@ -344,6 +344,15 @@ CHECKS = {
                               "rejected",
     "api.challenge_scheme": "every challenge uses the request's scheme: Bearer, with a realm, "
                             "for a bearer request",
+    "api.token_scope": "an access token or active introspection response whose scope is not "
+                       "scope tokens separated by single spaces is an invalid token, HTTP "
+                       "401 invalid_token, not insufficient_scope; the validated tokens "
+                       "decide the permission check",
+    "api.bearer_mode_per_resource": "the requested resource's own protection decides whether a "
+                                    "bearer token is accepted, not another resource's",
+    "api.resource_mode": "a token presented in a form the resource's protection does not "
+                         "accept, such as a bearer token where only DPoP-bound tokens are "
+                         "permitted, gets HTTP 401 and a challenge for a scheme it accepts",
     "api.bearer_outage": "a bearer request whose token cannot be validated gets HTTP 503; no "
                          "proof failure is established for it",
     "api.token_time": "access token iat and nbf are not in the future",
@@ -2991,7 +3000,21 @@ class API(Server):
         attributes = {k: v[0] if len(v) == 1 else v for k, v in
                       parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True).items()}
         scheme, _, token = environ.get("HTTP_AUTHORIZATION", "").partition(" ")
-        bearer = scheme == "Bearer" and bool(self.bearer_permitted)
+        # The requested resource's configured protection decides whether a
+        # bearer token is a form it accepts; another resource's does not. A
+        # bearer request to a resource that does not permit bearer tokens gets
+        # HTTP 401 with a DPoP challenge, before the token is validated, so an
+        # introspection outage cannot turn it into a 503 (core: Error
+        # Responses, row 1). A path that names no tenant identifies no resource.
+        requested = next((r for r, t in self.resource_tenants.items()
+                          if len(parts) > 1 and parts[0] == "tenants" and t == parts[1]
+                          and r not in self.registration_free_audiences), None)
+        if requested is not None and self.on("api.bearer_mode_per_resource"):
+            bearer_accepted = requested in self.bearer_permitted
+        else:
+            # Non-conforming for an identified resource: any resource's policy.
+            bearer_accepted = bool(self.bearer_permitted)
+        bearer = scheme == "Bearer" and (bearer_accepted or not self.on("api.resource_mode"))
         # Challenges use the selected scheme (core: Error Responses).
         selected = "Bearer" if bearer and self.on("api.challenge_scheme") else "DPoP"
         # Invalid arguments rank after token and token-context failures and
@@ -3005,7 +3028,7 @@ class API(Server):
                              challenge=self.challenge(selected, error="invalid_token"))
         if not (scheme == "DPoP" or bearer) or not token:
             offered = self.challenge("DPoP") + (", " + self.challenge("Bearer")
-                                                if self.bearer_permitted else "")
+                                                if bearer_accepted else "")
             raise OAuthError("invalid_request", 401, challenge=offered)
         # Token validation (RFC 9068), or introspection for an opaque token.
         introspected = token.count(".") != 2
@@ -3032,7 +3055,8 @@ class API(Server):
         if bearer:
             aud = claims.get("aud")
             aud = aud[0] if isinstance(aud, list) and len(aud) == 1 else aud
-            if (cnf and self.on("api.bound_token_scheme")) or aud not in self.bearer_permitted:
+            if (cnf and self.on("api.bound_token_scheme")) or \
+                    (aud not in self.bearer_permitted and self.on("api.resource_mode")):
                 raise OAuthError("invalid_token", 401,
                                  challenge=self.challenge("Bearer", error="invalid_token") +
                                  ", " + self.challenge("DPoP"))
@@ -3041,6 +3065,24 @@ class API(Server):
                                      status=401)
             if jkt is None or (cnf.get("jkt") != jkt and self.on("api.key_binding")):
                 raise invalid
+        # Authority: a scope string of scope tokens separated by single spaces
+        # (RFC 6749 Section 3.3), in a JWT access token or an active
+        # introspection response; without one the token is invalid (core:
+        # Token Validation; Error Responses, row 1). Row 5's
+        # insufficient_scope is only for a valid token's scope, and the
+        # validated tokens decide the permission check below.
+        raw_scope = claims.get("scope")
+        token_scopes = raw_scope.split(" ") if isinstance(raw_scope, str) else None
+        if token_scopes is not None and \
+                not all(SCOPE_TOKEN.fullmatch(t) for t in token_scopes):
+            token_scopes = None
+        if self.on("api.token_scope"):
+            if token_scopes is None:
+                raise invalid
+        else:
+            # Non-conforming: a missing or malformed scope reads as empty, and
+            # any whitespace separates scope tokens.
+            token_scopes = str(claims.get("scope", "")).split()
         # Applicability: the configured population for this client and
         # audience, or the registration-free population for its dedicated
         # audience; never the presence or absence of act or client_id.
@@ -3118,7 +3160,7 @@ class API(Server):
         # other denial. failures maps each reason to the scope it lacks.
         order = self.order()
         failures = {}
-        if "files.read" not in str(claims.get("scope", "")).split():
+        if "files.read" not in token_scopes:
             # The token's scope, which no policy permit overrides.
             failures["authority"] = ["files.read"]
         agent = self.agent_identity(population, claims, act)
