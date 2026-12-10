@@ -692,16 +692,17 @@ and issues nothing.
 
 [Error Responses][resource-errors] and [Optional Policy
 Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
-S14 to S31, S35 to S39, and S41. [Error Disclosure][security-errors]: S32 to S34.
+S14 to S31, S35 to S39, S41, and S42. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
 evaluates its checks in:
 
 1. A missing or invalid token, proof, or certificate binding, or a token
    in a form the resource does not accept, such as a bearer token where
-   only DPoP-bound tokens are permitted: HTTP 401, as the token or proof
-   specification requires, with a challenge for a scheme the resource
-   accepts.
+   only DPoP-bound tokens are permitted, or a token without a non-empty
+   `scope` string: HTTP 401, as the token or proof specification
+   requires (`invalid_token` for the scope), with a challenge for a
+   scheme the resource accepts.
 2. Ambiguous profile applicability, missing actor claims, `act` on a
    token of a self-acting population, or missing or mismatched tenant
    context: HTTP 401 `invalid_token`.
@@ -711,8 +712,8 @@ evaluates its checks in:
    API's protocol defines, such as HTTP 400 `invalid_request`, with no body that
    conveys either denial code.
 4. An actor-gate denial: HTTP 403 `actor_unauthorized`.
-5. Missing scope or authorization details: HTTP 403
-   `insufficient_scope`.
+5. Scope or authorization details that a valid token does not carry:
+   HTTP 403 `insufficient_scope`.
 6. Any other denial: HTTP 403 with no `error` attribute, and no body
    that conveys either code.
 

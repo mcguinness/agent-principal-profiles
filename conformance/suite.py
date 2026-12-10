@@ -4966,6 +4966,33 @@ def s41(ctx):
           f"expected HTTP 401 with a DPoP challenge, got {resp} {challenge!r}")
 
 
+@case("S42", "API", "Rejects an access token whose scope is missing, empty or not a string with "
+      "HTTP 401 invalid_token, and reports insufficient_scope only for a valid token",
+      "core: Token Validation (Authority); Error Responses (rows 1 and 5)",
+      needs=("mint_access_token", "mint_opaque_token"), defeats=("api.token_scope",))
+def s42(ctx):
+    for label, value in (("without scope", None), ("with an empty scope", ""),
+                         ("with a scope array", [ctx.cfg.scope])):
+        claims = minted_token_claims(ctx)
+        if value is None:
+            del claims["scope"]
+        else:
+            claims["scope"] = value
+        for form, mint in (("JWT access token", ctx.adapter.mint_access_token),
+                           ("introspected token", ctx.adapter.mint_opaque_token)):
+            resp = ctx.client.get(ctx.cfg.read_path, mint(claims))
+            challenge = challenge_of(resp)
+            check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+                  f"{form} {label}: expected HTTP 401 with a DPoP challenge, got {resp} "
+                  f"{challenge!r}")
+            error = challenge_error(resp, "DPoP")
+            check(error in (None, "invalid_token"),
+                  f"{form} {label}: expected invalid_token, got {error!r}")
+    # A valid token whose scope does not cover the read: row 5.
+    token = ctx.adapter.mint_access_token(minted_token_claims(ctx, scope=ctx.cfg.extra_scope))
+    expect_denial_code(ctx, ctx.client.get(ctx.cfg.read_path, token), "insufficient_scope")
+
+
 # Token status lists ----------------------------------------------------------
 #
 # The lifecycle profile's token status capabilities: access-token status,

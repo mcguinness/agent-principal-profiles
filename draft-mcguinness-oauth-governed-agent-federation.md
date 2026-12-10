@@ -2465,7 +2465,9 @@ and MUST enforce the following requirements:
   ({{access-token-protection}}) and all token confirmation claims.
   Validate DPoP under {{RFC9449}}, certificate binding under
   {{RFC8705}}, or permitted bearer use under {{RFC6750}}.
-* **Authority:** Require non-empty `scope` with its defined type.
+* **Authority:** Require non-empty `scope` with its defined type, in a
+  JWT access token or an active introspection response (row 1 of
+  {{resource-errors}}).
   Enforce any effective `authorization_details` under {{RFC9396}}, using
   the API's defined semantics for their combination with scope.
 * **Tenant:** Resolve exactly one authorized Target Tenant from token
@@ -2543,11 +2545,11 @@ checks in:
 
 | Order | Failure | Response |
 |---|---|---|
-| 1 | Missing or invalid access token, proof, or certificate binding, or a token presented in a form the resource's access-token protection does not accept ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
+| 1 | Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty `scope` of its defined type ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
 | 2 | Ambiguous profile applicability ({{api-applicability}}), missing or invalid required actor claims, `act` on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
 | 3 | The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed | The rejection the API's protocol defines, such as HTTP 400 with `invalid_request` ({{Section 3.1 of RFC6750}}) |
 | 4 | Actor-gate denial, including a categorical prohibition of the agent ({{actor-authorization}}) | HTTP 403, `actor_unauthorized` under {{Section 8.2 of ACTOR-PROFILE}} |
-| 5 | The operation needs scope or authorization details that the token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
+| 5 | The operation needs scope or authorization details that a valid token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
 | 6 | Any other denial of a valid token, such as the user's own permissions, a self-acting agent's own permissions, or policy for the client or tenant | HTTP 403 with a challenge that carries no `error` attribute |
 {: title="Resource server error responses"}
 
@@ -2556,6 +2558,12 @@ not accept, such as an unbound bearer token at a resource that permits
 only DPoP-bound tokens, belongs to row 1. Its challenge uses a scheme
 the resource accepts, such as `DPoP` ({{Section 7.1 of RFC9449}}), with
 the parameters that scheme's specification defines.
+
+A JWT access token or an active introspection response without a
+non-empty `scope` of its defined type is an invalid access token,
+reported under row 1 with `invalid_token` ({{Section 3.1 of RFC6750}}).
+Row 5 applies only to a valid token whose scope or authorization
+details do not cover the operation.
 
 Row 3 applies only when the API has identified the requested operation,
 its target, and its tenant without the invalid argument. A failure to
