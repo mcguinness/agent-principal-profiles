@@ -1115,6 +1115,70 @@ grants or refresh tokens.
 
 # Grant Issuance at the IdP {#issuance}
 
+The IdP processes a token exchange request for either grant in the
+steps below; the cited sections state each step's requirements, and
+{{wag-issuance}} lists the self-acting steps under the same numbers. The
+order describes processing and does not decide which failure the IdP
+reports: {{errors}} and {{issuance-errors}} assign the errors.
+
+1. **Client and inputs:** Authenticate the client ({{algorithms}}),
+   check the request ({{issuance-request}}) and the grant proof
+   ({{grant-protection}}), select the resolution mode from trusted
+   configuration, and validate its input ({{evidence}},
+   {{actor-inputs}}). For delegated access, also validate the subject
+   token ({{subject-token-validation}}).
+2. **Agent:** Resolve one active Agent Principal through an enabled
+   Identity Binding ({{identity-binding}}), and its Governance Tenant
+   ({{canonical-identity}}).
+3. **Client Association:** Verify that a Client Association permits the
+   client to use that binding, with the selected credential class, for
+   the requested acting relationship ({{identity-binding}}).
+4. **User, target, and authorization:** For delegated access, resolve
+   one user ({{idp-subject-resolution}}). Resolve the Target Tenant
+   from the resource ({{issuance-request}}) and, except for a
+   registration-free WAG ({{registration-free-idp}}), the client's
+   registration at the target RAS ({{flow-configuration}}). Then
+   authorize the acting relationship, target, and requested authority
+   ({{issuance-authorization}}).
+5. **Grant:** Apply the grant protection of {{grant-protection}} and
+   issue an ID-JAG ({{actor-construction}}, {{grant-issuance}}) or a WAG
+   ({{wag-claims}}) with the common claims and lifetime of
+   {{grant-common}}.
+
+The request differs by grant and by the resolution mode, which trusted
+configuration for the client, profile, and target selects; actor-token
+parameters never select it ({{actor-inputs}}). Every request carries
+the common parameters of {{issuance-request}}, and
+`requested_token_type` names the grant ({{root-request}},
+{{wag-request}}). The matrix below collects the mode-dependent
+parameters from those sections, which govern:
+
+| Request | Authentication-context resolution | Presented-evidence resolution |
+|---|---|---|
+| Delegated ID-JAG | `subject_token`: the user credential ({{subject-token-validation}}). No `actor_token` or `actor_token_type`. The agent is resolved from the identity validated during client authentication. | `subject_token`: the user credential. `actor_token`: the platform JWT ({{imported-jwt-input}}), with `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The client authenticates separately. |
+| Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
+{: title="Issuance request by grant and resolution mode"}
+
+Of the request errors in {{issuance-errors}}, these depend on the mode:
+under {{actor-inputs}}, the IdP rejects with `invalid_request`, without
+falling back to the other mode:
+
+* a request for which trusted configuration establishes no unambiguous
+  mode;
+* in authentication-context mode, `actor_token` or `actor_token_type`,
+  including one that repeats the authentication credential, or a client
+  authentication method inconsistent with the mode; and
+* in delegated presented-evidence mode, a missing `actor_token` or
+  `actor_token_type`, or an `actor_token_type` other than
+  `urn:ietf:params:oauth:token-type:jwt`.
+
+Missing or rejected presented evidence never leads to resolution from
+authentication context ({{actor-inputs}}). In self-acting issuance, the
+IdP also rejects with `invalid_request` an `actor_token` or
+`actor_token_type` in either mode and, in authentication-context mode,
+a subject token that is not byte-identical to the authentication
+credential ({{wag-request}}).
+
 ## Issuance Prerequisites {#flow-configuration}
 
 **Relationships:** The IdP MUST issue a grant only under the applicable
@@ -1127,9 +1191,10 @@ that client's registration at the target RAS
 ({{Section 5.1 of ID-JAG}}). This client registration association is not
 a Client Association. If the client uses one identifier at both servers,
 such as a Client ID Metadata Document (CIMD) Client Identifier URL
-{{CIMD}}, the association is the identity mapping. A client-supplied downstream client identifier MUST NOT
-select or override that association. A registration-free WAG carries no
-`client_id` ({{registration-free-idp}}).
+{{CIMD}}, the association is the identity mapping. A client-supplied
+downstream client identifier MUST NOT select or override that
+association. A registration-free WAG carries no `client_id`
+({{registration-free-idp}}).
 
 Several IdP clients MAY map to one registration at a RAS, such as the
 dedicated clients of one platform's agents, or one client registered at
@@ -1289,9 +1354,9 @@ input.
 This common shared-client input accepts existing signed platform JWTs as
 issued, with no new media type or reissuance; {{WIMSE-PRACTICES}}
 describes how workload platforms issue them and how a workload uses one
-to federate to an IdP. {{scope}} states when it
-is required, and {{input-variants}} gives an AWS STS example. The IdP MUST
-accept a platform JWT only when its issuer, credential class, and the
+to federate to an IdP. {{scope}} states when it is required, and
+{{input-variants}} gives an AWS STS example. The IdP MUST accept a
+platform JWT only when its issuer, credential class, and the
 authenticated client are explicitly configured together. Credential
 classification and rejection follow {{actor-inputs}}.
 
@@ -1531,15 +1596,23 @@ Each grant carries these claims in addition to those of its own section
   the input's profile. The dedicated-client assertion is the exception:
   it MUST be valid when the request is authenticated, but it
   authenticates one transaction and does not cap the grant.
+* **Subject credential:** An ID-JAG does not outlive its subject
+  credential ({{grant-issuance}}), whose expiration is:
+  * **ID Token:** its `exp` claim.
+  * **SAML assertion:** the earliest applicable `NotOnOrAfter` in the
+    assertion's `Conditions` and the `SubjectConfirmationData` used to
+    validate the subject. If neither the `Conditions` nor that
+    `SubjectConfirmationData` supplies an expiration bound, the IdP
+    MUST reject the subject as `invalid_request`.
+  * **Refresh token:** its expiry, if the IdP records one. Otherwise
+    the configured and agent-resolution input limits apply; absence of
+    a recorded expiry does not authorize an unlimited grant lifetime.
 
 | Input | Lifetime bound on the grant |
 |---|---|
 | Dedicated client assertion | None (the exception above) |
 | Platform JWT | The effective evidence deadline in {{imported-jwt-input}} |
 {: title="Grant lifetime bound by agent-resolution input"}
-
-The ID-JAG is also limited by its subject credential
-({{grant-issuance}}).
 
 **Response:** The response follows {{Section 4.3.4 of ID-JAG}}; for a
 WAG, `issued_token_type` is the WAG token type. For a bound grant, the
@@ -1581,9 +1654,9 @@ configuration, validating each under {{Section 4.3.3 of ID-JAG}}:
   an explicitly associated cross-domain delegation authorization,
   represented and provisioned locally by the IdP. OpenID Connect scope
   names do not themselves map to resource-specific permissions. Any
-  Identity Binding retained with the refresh token MUST be enforced rather than
-  bypassed by selecting another agent-resolution input, with conflicts
-  rejected as `invalid_grant`.
+  Identity Binding retained with the refresh token MUST be enforced
+  rather than bypassed by selecting another agent-resolution input, with
+  conflicts rejected as `invalid_grant`.
 
 **Also required:** Every subject input requires a current validated
 agent-resolution input and delegation authorization under
@@ -1660,23 +1733,13 @@ relationship.
 
 **Lifetime:** The limits of {{grant-common}} apply. The grant's
 expiration also MUST NOT exceed the subject credential's expiration,
-which is:
-
-* **ID Token:** its `exp` claim.
-* **SAML assertion:** the earliest applicable `NotOnOrAfter` in the
-  assertion's `Conditions` and the `SubjectConfirmationData` used to
-  validate the subject. If neither supplies an expiration bound, the
-  IdP MUST reject the subject as `invalid_request`.
-* **Refresh token:** its expiry, if the IdP records one. Otherwise the
-  configured and agent-resolution input limits apply; absence of a
-  recorded expiry does not authorize an unlimited grant lifetime.
+which {{grant-common}} gives for each subject credential.
 
 ## Self-Acting Issuance: WAG {#wag-issuance}
 
-Self-acting issuance is one token exchange with two resolution modes.
 The relationship and downstream client rules of {{flow-configuration}}
 and the client authentication and algorithm rules of {{algorithms}}
-apply. The IdP MUST:
+apply to self-acting issuance. The IdP MUST:
 
 1. Authenticate the client and validate the resolution input under
    {{evidence}} and {{actor-inputs}}, as presented under
@@ -1714,8 +1777,6 @@ token carries the agent-resolution input and is not processed under
 | `subject_token`, `subject_token_type` | Per resolution mode, below |
 | `actor_token`, `actor_token_type` | MUST be absent |
 {: title="WAG token exchange parameters"}
-
-**Mode selection:** Configured under {{actor-inputs}}.
 
 **Presented-evidence resolution:** The workload credential is the
 subject token, with `subject_token_type`
@@ -1783,6 +1844,7 @@ In addition to {{errors}}, the IdP uses these errors:
 | Unsupported input combination, ambiguous credential classification, or unsupported `actor_token_type` in presented-evidence mode | `invalid_request` |
 | No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode | `invalid_request`; no mode fallback |
 | Actor-token parameters in an authentication-context mode, or a method inconsistent with that mode | `invalid_request`; no mode fallback |
+| Missing DPoP proof under bound governed agent access ({{grant-protection}}) or for a registration-free WAG ({{registration-free-idp}}) | `invalid_request` |
 {: title="Request errors"}
 
 | Failure | Error |
@@ -1790,19 +1852,27 @@ In addition to {{errors}}, the IdP uses these errors:
 | Invalid subject or agent-resolution credential, or disallowed inbound actor chain | `invalid_request` |
 | Absent, disabled, or ambiguous Identity Binding, or no active Agent Principal can be resolved | `invalid_grant` |
 | Governance Tenant cannot be resolved unambiguously from trusted identity and configuration context | `invalid_grant` |
+{: title="Credential and resolution errors"}
+
+Subject and agent-resolution credential failures use `invalid_request`,
+as {{Section 2.2.2 of RFC8693}} requires and
+{{Section 4.3.4.3 of ID-JAG}} profiles. A valid credential that resolves
+no active Identity Binding, Agent Principal, or Governance Tenant, or no
+user, uses `invalid_grant` ({{errors}}).
+
+Lack of client permission (no Client Association) and denial of the
+requested authority use codes specific to each grant. Delegated issuance
+adds these errors:
+
+| Failure | Error |
+|---|---|
 | Resolved Agent Principal, but no Client Association permits the selected binding for delegated issuance | `actor_unauthorized` under Actor Profile, with HTTP 400 |
 | No applicable Delegation Authorization covers the agent, user, client, and target, or policy categorically prohibits the agent for the requested scope ({{issuance-authorization}}) | `actor_unauthorized` |
 | Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{issuance-authorization}}), a relationship local policy prohibits ({{Section 6.6.2 of ACTOR-PROFILE}}) | `actor_unauthorized` |
 | At a multi-tenant issuer, the agent's Governance Tenant is not the user's tenant ({{canonical-identity}}) | `actor_unauthorized` |
 | An applicable Delegation Authorization's scope ceiling excludes the requested scope | `invalid_scope` |
 | Approval requires a downstream lifetime condition that the selected composition cannot enforce, in delegated issuance ({{issuance-authorization}}) | `actor_unauthorized` |
-{: title="Identity resolution and delegation errors"}
-
-Subject and agent-resolution credential failures use `invalid_request`,
-as {{Section 2.2.2 of RFC8693}} requires and {{Section 4.3.4.3 of ID-JAG}}
-profiles. A valid credential that resolves no active Identity Binding,
-Agent Principal, or Governance Tenant, or no user, uses `invalid_grant`
-({{errors}}).
+{: title="Delegated issuance errors"}
 
 Self-acting issuance adds these errors:
 
