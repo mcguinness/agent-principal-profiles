@@ -373,7 +373,9 @@ The D cases fail without their check in these ways:
   (`access_denied` where an outage must leave the poll pending), and D34
   (`invalid_grant` for a refresh during an outage, which also ends the
   refresh authorization, or HTTP 503 where a passed approval expiry
-  requires `invalid_grant`);
+  requires `invalid_grant`), and D35 and D36 (an error for a refresh
+  parameter sent without a value, which is omitted, or the wrong error
+  for one sent twice);
 * it exceeds a bound: D04 and D17 (`expires_in`), D12 (`scope`), D13
   and D15 (the token's `exp`);
 * it opens one access request for two redemptions (D10), or two

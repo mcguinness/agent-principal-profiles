@@ -417,8 +417,9 @@ class Client:
 
     def refresh(self, refresh_token, dpop_key="k", resource=None, scope=None,
                 authorization_details=None):
-        """A refresh request; resource may be a list to send it more than once,
-        and authorization_details is sent as given (a JSON string)."""
+        """A refresh request; resource, scope and authorization_details may each
+        be a list to send it more than once, and an empty string sends it
+        without a value. authorization_details is sent as given (JSON)."""
         form = {"grant_type": "refresh_token", "refresh_token": refresh_token}
         if resource is not None:
             form["resource"] = resource
@@ -3482,16 +3483,22 @@ def d34(ctx):
 
 @case("D35", "RAS", "Rejects a refresh asking for more scope than the retained authorization "
       "with invalid_scope, keeps the refresh authorization, and issues the retained scope when "
-      "asked for it",
-      "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 5.2 and 6",
+      "asked for it; an empty scope is omitted, a repeated one is invalid_request",
+      "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 3.2, 3.3, 5.2 and 6",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted", "tasks", "approve"),
-      defeats=("ras.refresh_scope",))
+      defeats=("ras.refresh_scope", "ras.refresh_parameters"))
 def d35(ctx):
     # A scope error is a request error, not a failure of authorization
     # state: the same refresh token then succeeds.
     cfg = ctx.cfg
     _, body, _ = approved_refresh(ctx, ctx.now() + HOUR)
     refresh_token = body["refresh_token"]
+    expect_token_response(ctx.client.refresh(refresh_token, scope=""))
+    expect_error(ctx.client.refresh(refresh_token, scope=[cfg.scope, cfg.scope]),
+                 400, "invalid_request")
+    # A tab does not separate scope tokens (RFC 6749 Section 3.3).
+    expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope}\t{cfg.scope}"),
+                 400, "invalid_scope")
     expect_error(ctx.client.refresh(refresh_token, scope=f"{cfg.scope} {cfg.extra_scope}"),
                  400, "invalid_scope")
     body, token = expect_token(ctx.client.refresh(refresh_token, scope=cfg.scope))
@@ -3501,10 +3508,11 @@ def d35(ctx):
 
 @case("D36", "RAS", "Rejects a refresh asking for authorization details the retained "
       "authorization does not hold with invalid_authorization_details, and keeps the refresh "
-      "authorization",
-      "core: Optional RAS Refresh Tokens (step 2); RFC 9396 Section 6",
+      "authorization; an empty authorization_details is omitted and a repeated one is "
+      "invalid_request",
+      "core: Optional RAS Refresh Tokens (step 2); RFC 6749 Section 3.2; RFC 9396 Section 6",
       needs=("set:ras.approval_required", "set:ras.refresh_permitted", "tasks", "approve"),
-      defeats=("ras.refresh_authorization_details",))
+      defeats=("ras.refresh_authorization_details", "ras.refresh_parameters"))
 def d36(ctx):
     cfg = ctx.cfg
     if not cfg.authorization_details_type:
@@ -3515,6 +3523,9 @@ def d36(ctx):
                          "locations": [cfg.resource]}])
     expect_error(ctx.client.refresh(refresh_token, authorization_details=asked),
                  400, "invalid_authorization_details")
+    expect_error(ctx.client.refresh(refresh_token, authorization_details=[asked, asked]),
+                 400, "invalid_request")
+    expect_token_response(ctx.client.refresh(refresh_token, authorization_details=""))
     expect_token_response(ctx.client.refresh(refresh_token))
 
 

@@ -69,6 +69,7 @@ import hashlib
 import http.client
 import json
 import math
+import re
 import secrets
 import threading
 import time
@@ -251,6 +252,9 @@ CHECKS = {
                                   "an error and keeps the refresh authorization",
     "ras.refresh_resource_single": "a refresh with more than one resource value fails with "
                                    "invalid_target, even when every value is the retained one",
+    "ras.refresh_parameters": "a refresh treats an empty scope or authorization_details as "
+                              "omitted, refuses either sent twice with invalid_request, and "
+                              "parses scope as space-separated scope tokens",
     "ras.refresh_scope": "a refresh requesting scope beyond the retained authorization fails with "
                          "invalid_scope and keeps the refresh authorization",
     "ras.refresh_authorization_details": "a refresh requesting authorization details beyond the "
@@ -435,6 +439,21 @@ def _read_body(environ):
 
 def _form(environ):
     return parse_qs(_read_body(environ).decode("utf-8"), keep_blank_values=True)
+
+
+# A scope token: one or more NQCHAR (RFC 6749 Appendix A.4); tokens are
+# separated by single spaces (Section 3.3).
+SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5B\x5D-\x7E]+")
+
+
+def _optional(form, name):
+    """A token request parameter that may be omitted: None when it is absent
+    or sent without a value, which RFC 6749 Section 3.2 treats as omitted;
+    invalid_request when it is sent more than once (the same section)."""
+    values = form.get(name, [])
+    if len(values) > 1:
+        raise OAuthError("invalid_request", description=f"{name} sent more than once")
+    return values[0] if values and values[0] else None
 
 
 def _one(form, name, error="invalid_request"):
@@ -2485,15 +2504,30 @@ class RAS(Server):
                 values = list(dict.fromkeys(values))
             if values != [auth["resource"]]:
                 raise OAuthError("invalid_target")
+        # Count and empty values first (invalid_request; an empty value is
+        # omitted), then scope syntax and the retained ceiling (invalid_scope),
+        # then authorization details (invalid_authorization_details).
+        if self.on("ras.refresh_parameters"):
+            asked_scope = _optional(form, "scope")
+            asked_details = _optional(form, "authorization_details")
+            split = lambda value: value.split(" ")  # noqa: E731
+        else:
+            # Non-conforming: an empty value is validated, a repeated
+            # parameter is not refused, and any whitespace separates scopes.
+            asked_scope = " ".join(form["scope"]) if "scope" in form else None
+            asked_details = form["authorization_details"][0] \
+                if "authorization_details" in form else None
+            split = str.split
         scope = auth["scope"]
-        if "scope" in form and self.on("ras.refresh_scope"):
-            asked = form["scope"][0].split() if len(form["scope"]) == 1 else []
-            if not asked or not set(asked) <= set(auth["scope"].split()):
+        if asked_scope is not None and self.on("ras.refresh_scope"):
+            asked = split(asked_scope)
+            if not asked or not all(SCOPE_TOKEN.fullmatch(t) for t in asked) or \
+                    not set(asked) <= set(auth["scope"].split(" ")):
                 raise OAuthError("invalid_scope")
-            scope = " ".join(asked)
-        if "authorization_details" in form and self.on("ras.refresh_authorization_details"):
+            scope = " ".join(dict.fromkeys(asked))
+        if asked_details is not None and self.on("ras.refresh_authorization_details"):
             try:
-                asked = json.loads(_one(form, "authorization_details"))
+                asked = json.loads(asked_details)
             except ValueError:
                 asked = None
             retained = auth.get("authorization_details", [])
