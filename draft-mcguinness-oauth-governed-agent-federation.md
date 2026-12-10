@@ -1124,36 +1124,20 @@ reports: {{errors}} and {{issuance-errors}} assign the errors.
 The request differs by grant and by the resolution mode, which trusted
 configuration for the client, profile, and target selects; actor-token
 parameters never select it ({{actor-inputs}}). Every request carries
-the common parameters of {{issuance-request}}, and
-`requested_token_type` names the grant ({{root-request}},
-{{wag-request}}). The matrix below collects the mode-dependent
-parameters from those sections, which govern:
+the common parameters of {{issuance-request}} and those of its grant
+({{root-request}}, {{wag-request}}). This matrix defines the
+mode-dependent parameters: a request MUST carry the parameters it gives
+for the grant and mode, and MUST NOT carry `actor_token` or
+`actor_token_type` where it gives neither.
 
 | Request | Authentication-context resolution | Presented-evidence resolution |
 |---|---|---|
 | Delegated ID-JAG | `subject_token`: the subject credential ({{subject-token-validation}}). No `actor_token` or `actor_token_type`. The agent is resolved from the identity validated during client authentication. | `subject_token`: the subject credential. `actor_token`: the platform JWT ({{imported-jwt-input}}), with `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The client authenticates separately. |
-| Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the workload credential, such as the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
+| Self-acting WAG | `subject_token`: the JWT credential used for client authentication, repeated byte for byte ({{wag-request}}), with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. | `subject_token`: the workload credential, such as the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
 {: title="Issuance request by grant and resolution mode"}
 
-Among the request errors in {{issuance-errors}}, these depend on the
-mode: under {{actor-inputs}}, the IdP rejects with `invalid_request`,
-without falling back to the other mode:
-
-* a request for which trusted configuration establishes no unambiguous
-  mode;
-* in authentication-context mode, `actor_token` or `actor_token_type`,
-  including one that repeats the authentication credential, or a client
-  authentication method inconsistent with the mode; and
-* in delegated presented-evidence mode, a missing `actor_token` or
-  `actor_token_type`, or an `actor_token_type` other than
-  `urn:ietf:params:oauth:token-type:jwt`.
-
-Missing or rejected presented evidence never leads to resolution from
-authentication context ({{actor-inputs}}). In self-acting issuance, the
-IdP also rejects with `invalid_request` an `actor_token` or
-`actor_token_type` in either mode and, in authentication-context mode,
-a subject token that is not byte-identical to the authentication
-credential ({{wag-request}}).
+{{actor-inputs}} and {{issuance-errors}} give the IdP's rejection of a
+request that departs from the matrix.
 
 ## Issuance Prerequisites {#flow-configuration}
 
@@ -1610,8 +1594,7 @@ specifies otherwise:
 | `requested_token_type` | `urn:ietf:params:oauth:token-type:id-jag` |
 | `subject_token` | User subject credential issued for the authenticated client ({{subject-token-validation}}) |
 | `subject_token_type` | `urn:ietf:params:oauth:token-type:id_token`, `urn:ietf:params:oauth:token-type:saml2`, or `urn:ietf:params:oauth:token-type:refresh_token` |
-| `actor_token` | Omitted for authentication-context resolution; REQUIRED for a presented-evidence input under {{actor-inputs}} |
-| `actor_token_type` | Omitted when `actor_token` is omitted; REQUIRED, with value `urn:ietf:params:oauth:token-type:jwt`, whenever `actor_token` is present |
+| `actor_token`, `actor_token_type` | By resolution mode ({{issuance}}) |
 {: title="ID-JAG token exchange parameters"}
 
 ### Subject Token Validation {#subject-token-validation}
@@ -1743,24 +1726,16 @@ messages.
 Token exchange is used because only its `issued_token_type`
 ({{RFC8693}}) labels the output as an assertion for another token
 endpoint. The request carries the common parameters and rules of
-{{issuance-request}} and the parameters below, which are REQUIRED except
-where the table or the resolution mode specifies otherwise. The subject
-token carries the agent-resolution input and is not processed under
+{{issuance-request}}, a REQUIRED `requested_token_type` of
+`urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}), and the
+mode-dependent parameters of {{issuance}}. The subject token carries
+the agent-resolution input and is not processed under
 {{subject-token-validation}}.
 
-| Parameter | Value |
-|---|---|
-| `requested_token_type` | `urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}) |
-| `subject_token`, `subject_token_type` | Per resolution mode, below |
-| `actor_token`, `actor_token_type` | MUST be absent |
-{: title="WAG token exchange parameters"}
-
-**Presented-evidence resolution:** The workload credential is the
-subject token, with `subject_token_type`
-`urn:ietf:params:oauth:token-type:jwt`. The client authenticates
-separately. The existing platform JWT ({{imported-jwt-input}}) is
-presented this way. The presented-evidence, classification, and
-mutual-exclusion rules of {{actor-inputs}} apply to that subject token.
+**Presented-evidence resolution:** The presented-evidence,
+classification, and mutual-exclusion rules of {{actor-inputs}} apply to
+the workload credential in the subject token, such as the existing
+platform JWT ({{imported-jwt-input}}).
 
 **Authentication-context resolution:** The authentication-context rules
 of {{actor-inputs}} apply. In this mode:
