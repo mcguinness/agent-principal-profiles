@@ -1453,8 +1453,8 @@ class RAS(Server):
                               (IDP_ISSUER, "agent-43"): {"analysis-api"},
                               (IDP_ISSUER, "agent-44"): {"platform-api"}}
         # Self-acting policy: (issuer, agent) and Target Tenant -> the scopes
-        # RAS policy permits the agent's own access (core: Self-Acting
-        # Redemption: WAG, Local authorization). Unlike user_links, the key carries no
+        # RAS policy permits the agent's own access (core: Redemption Checks,
+        # step 6, Other RAS policy). Unlike user_links, the key carries no
         # issuer tenant: an agent identifier is unique across its issuer
         # (core: Canonical Identity and Tenant Boundaries), while a user
         # subject is unique only within its tenant.
@@ -1854,8 +1854,7 @@ class RAS(Server):
         # Replay. A grant is accepted when the RAS issues a token or defers
         # the redemption (core: Redemption Checks, step 3, Grant replay); a
         # request rejected before then records nothing. This reference
-        # accepts each grant once, bound or not (core: Common Grant
-        # Validation, Grant replay).
+        # accepts each grant once, bound or not.
         grant_key, now = (claims["iss"], claims["jti"]), self.now()
         enforced = cnf is not None and jkt == cnf["jkt"]
         if self.accepted_grants.get(grant_key, 0) > now and \
