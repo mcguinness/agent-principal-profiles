@@ -1863,8 +1863,8 @@ client, authority, and replay checks:
      `invalid_target` under {{Section 2 of RFC8707}}.
    * **Scope:** Require the grant's `scope` claim to be a non-empty
      string. Reject a missing, empty, or non-string claim with
-     `invalid_grant`. A supplied request `scope` MUST be a non-empty subset of
-     that claim, or the RAS MUST return `invalid_scope`.
+     `invalid_grant`. A supplied request `scope` MUST be a non-empty
+     subset of that claim, or the RAS MUST return `invalid_scope`.
    * **Authorization details:** Apply ID-JAG's processing for
      `authorization_details`. Reject the grant with `invalid_grant` if
           its authority extends beyond that resource.
@@ -1882,8 +1882,8 @@ the grant as accepted or change an existing record, so a client can
 correct the request, such as a missing proof or a wrong `resource`, and
 present the same grant again. A request that {{OVERSIGHT}} treats as
 recovery of a pending governed redemption is not a presentation for
-acceptance and follows that document. This applies to every ID-JAG the
-single-use option of {{Section 4.4.4 of ID-JAG}} in place of
+acceptance and follows that document. This applies the single-use
+option of {{Section 4.4.4 of ID-JAG}} to every ID-JAG, in place of
 re-submission, and settles for the WAG the replay question that
 {{Section 9 of WAG}} leaves open. A client that needs another access
 token obtains a new grant, or refreshes where {{ras-refresh}} permits.
@@ -1907,19 +1907,17 @@ identifier, carried as (`act.iss`, `act.sub`) in an ID-JAG and as
   ineligible ({{redemption-errors}}).
 
 Correlation needs neither SCIM nor an account created in advance for
-each agent: a record can be provisioned by any means or created just in
-time, and a provisioned record's local principal can be an existing
-service principal ({{sp-contract}}). An actor-gate rule that admits
-every agent an issuer asserts ({{canonical-identity}}) authorizes
-correlated agents; it does not replace correlation.
+each agent. The IdP, an authorized directory connector, or any other
+means can provision a local agent record keyed by the same pair, with no
+provisioning protocol required ({{GUIDE}}), and a provisioned record's
+local principal can be an existing service principal ({{sp-contract}}).
+Once deactivation is applied, the RAS enforces {{applied-changes}}. An
+actor-gate rule that admits every agent an issuer asserts
+({{canonical-identity}}) authorizes correlated agents; it does not
+replace correlation.
 
 A changed Identity Binding or local agent link MUST NOT transfer an
 existing delegation to a different agent.
-
-The IdP or an authorized directory connector can provision local agent
-principals, keyed by the same pair. No provisioning protocol is required
-({{GUIDE}}). Once deactivation is applied, the RAS
-enforces {{applied-changes}}.
 
 ### Optional Just-in-Time Correlation {#jit-correlation}
 
@@ -1968,10 +1966,10 @@ delegated-access checks in addition to {{redemption-common}}:
   to equal the ID-JAG issuer. Require configured trust to authorize that
   issuer to assert the agent namespace, for the grant's `tenant` at a
   multi-tenant issuer ({{canonical-identity}}).
-* **Local authorization:** Resolve the local user ({{subject-resolution}})
-  and correlate the agent ({{agent-correlation}}). Apply current RAS
-  policy for the user and actor ({{actor-authorization}}), client,
-  tenant, and resource.
+* **Local authorization:** Resolve the local user
+  ({{subject-resolution}}) and correlate the agent
+  ({{agent-correlation}}). Apply current RAS policy for the user and
+  actor ({{actor-authorization}}), client, tenant, and resource.
 
 ### User Resolution and Linking {#subject-resolution}
 
@@ -2054,8 +2052,6 @@ authenticates its own client and applies the Client Association
 ({{CONTINUATION}}), and the IdP and RAS refuse where policy requires
 approval, since {{OVERSIGHT}} records the target registration for
 deferred issuance and binds a deferral code to the authenticated client.
-The subsections below give the mode's rules for each role in turn, and
-each stage the mode changes points here.
 
 #### Issuance at the IdP {#registration-free-idp}
 
@@ -2146,10 +2142,10 @@ authenticated introspection context that the RAS and the API agree on
 bilaterally, as for other token populations
 ({{api-applicability}}); this document defines no introspection
 member for it. The absence of `client_id` or `act` alone does not
-establish them. The API MUST reject a token it recognizes as one of them that is a JWT
-access token, or whose introspection response carries `client_id` or
-lacks `cnf.jkt`, such as a token issued for the audience before it was
-dedicated.
+establish them. The API MUST reject a token it recognizes as one of
+them that is a JWT access token, or whose introspection response
+carries `client_id` or lacks `cnf.jkt`, such as a token issued for the
+audience before it was dedicated.
 
 In an evaluation request to a policy service ({{policy-services}}), a
 token from a registration-free WAG names no OAuth client, and the API
@@ -2185,7 +2181,8 @@ with these claims under {{RFC9068}}, or equivalent context through
 
 **Response:** The response follows {{Section 4.4.2 of ID-JAG}}. The
 client MUST reject an output that does not satisfy its configured
-protection requirement.
+protection requirement. Whether the response also carries a refresh
+token, and how that token is bound and used, follows {{ras-refresh}}.
 
 **Instance context:** When the client authenticates at redemption with a
 Client Attestation validated under {{INSTANCE}}, the RAS MAY include
@@ -2197,9 +2194,6 @@ or `client_id`. Instance context in an ID-JAG or WAG, or preserved
 across domains, is not defined; workload evidence resolves the agent,
 and a shared workload identity does not distinguish replicas
 {{SPIFFE-CONCEPTS}}.
-
-Whether the response also carries a refresh token, and how that token
-is bound and used, follows {{ras-refresh}}.
 
 ## Access-Token Protection {#access-token-protection}
 
@@ -2219,21 +2213,10 @@ validation failure MUST NOT trigger a weaker mode.
   any DPoP proof, including the grant proof required below.
 
 A proof never selects a protection that configuration does not permit.
-When a grant without `cnf` is redeemed without the proof that the
-access-token protection of the grant's resource requires, a DPoP proof
-or, for mutual TLS, the client certificate, the RAS MUST reject the
-request with `invalid_grant` ({{Section 9.11.1.2.4 of ID-JAG}}), for a
-WAG as for an ID-JAG. That refusal is one of the grant's checks,
-reported before replay and authority failures
-({{redemption-precedence}}). The RAS selects access-token protection
-only after the proof checks succeed, so a bound grant redeemed without
-its proof fails as {{grant-protection}} specifies, with `invalid_grant`
-or `invalid_dpop_proof`, whatever protection the resource requires.
-
 The configurations are therefore DPoP, DPoP or bearer, bearer only, and
 mutual TLS. For a grant that passes the other checks, these rules give
 the following results; a request that lacks what the third column
-requires fails as described above.
+requires fails as described below.
 
 | Grant | Configuration | Required at redemption | Access token |
 |---|---|---|---|
@@ -2250,24 +2233,33 @@ A refresh issues its access token under this table for the resource's
 current configuration, with the refresh request's proof in place of the
 redemption proof ({{ras-refresh}}).
 
+For mutual TLS with a bound grant, the client MUST also prove possession
+of the grant's DPoP key in the same redemption request. The access
+token then carries `cnf.x5t#S256` but not `cnf.jkt`, as
+{{Section 5 of RFC9449}} allows for access tokens that are not
+DPoP-bound. A native mutual-TLS-bound grant is future work: bound
+grants use DPoP. Mutual TLS can protect access tokens, except the
+access token issued at the successful poll of a deferred redemption,
+which {{OVERSIGHT}} requires to be DPoP-bound; a later refresh follows
+the resource's current configuration ({{ras-refresh}}).
+
+**Missing proof:** When a grant without `cnf` is redeemed without the
+proof that the access-token protection of the grant's resource
+requires, a DPoP proof or, for mutual TLS, the client certificate, the
+RAS MUST reject the request with `invalid_grant`
+({{Section 9.11.1.2.4 of ID-JAG}}), for a WAG as for an ID-JAG. That
+refusal is one of the grant's checks in {{redemption-precedence}}. The
+RAS selects access-token protection only after the proof checks
+succeed, so a bound grant redeemed without its proof fails as
+{{grant-protection}} specifies, with `invalid_grant` or
+`invalid_dpop_proof`, whatever protection the resource requires.
+
 | Selected protection | Access token |
 |---|---|
 | DPoP | `cnf.jkt` identifies the validated redemption proof key, which also matches the grant binding when present |
 | Mutual TLS | `cnf.x5t#S256` identifies the client certificate validated at redemption; the response uses `token_type=Bearer` |
 | Bearer | No `cnf` |
 {: title="Access-token protection modes"}
-
-For mutual TLS with a bound grant, the client MUST also prove possession
-of the grant's DPoP key in the same redemption request. Certificate
-possession alone does not redeem the grant. The access token then
-carries `cnf.x5t#S256` but not `cnf.jkt`, as {{Section 5 of RFC9449}}
-allows for access tokens that are not DPoP-bound. Receipt of the grant
-proof does not override the configured access-token protection. A native
-mutual-TLS-bound grant is future work: bound grants use DPoP. Mutual TLS
-can protect access tokens, except the access token issued at the
-successful poll of a deferred redemption, which {{OVERSIGHT}} requires
-to be DPoP-bound; a later refresh follows the resource's current
-configuration ({{ras-refresh}}).
 
 **Enforcement:** The RAS MUST NOT copy the grant's `cnf` into an access
 token whose binding will not be enforced. Clients and APIs MUST NOT
@@ -2282,9 +2274,9 @@ For an active token:
 
 * **Identity and authority:** The response MUST carry `sub`, `aud`,
   `scope`, `client_id` except for a registration-free WAG
-  ({{registration-free}}), and, for delegated access, the validated `act`
-  object unchanged, as the `act` introspection member registered by
-  {{Section 7.5 of RFC8693}}.
+  ({{registration-free}}), and, for delegated access, the validated
+  `act` object unchanged, as the `act` introspection member registered
+  by {{Section 7.5 of RFC8693}}.
 * **Context:** The response MUST preserve the Target Tenant
   representation and any effective `authorization_details` required by
   {{access-token-response}}.
@@ -2304,19 +2296,17 @@ of {{api-validation}} completes the check.
 
 ## Redemption Errors {#redemption-errors}
 
-In addition to {{errors}} and the checks of {{redemption-common}}, the
-RAS uses these errors:
+In addition to {{errors}} and the errors that {{redemption-common}},
+{{access-token-protection}}, and {{registration-free-ras}} assign with
+their checks, the RAS uses these errors:
 
 | Failure | Error |
 |---|---|
 | Invalid ID-JAG | `invalid_grant` |
-| Grant whose (`iss`, `jti`) the RAS already accepted | `invalid_grant` |
-| Grant without `cnf`, redeemed without the proof that its resource's access-token protection requires ({{access-token-protection}}) | `invalid_grant` |
-| ID-JAG whose `act` agent has no authorized correlation at the RAS, or more than one, or is subject to an applied disablement, correlation removal, or local restriction ({{applied-changes}}) | `invalid_grant` |
-| WAG whose `sub` has no authorized correlation at the RAS, or more than one, or is subject to an applied disablement, correlation removal, or local restriction | `invalid_grant` |
 | Invalid WAG, including one without `typ` `oauth-wag+jwt` or one that contains `act` | `invalid_grant` |
-| Request without client authentication for which the RAS establishes no registration-free route ({{registration-free}}) | `invalid_client` |
 | Registration-free WAG without `cnf`, or presented with valid client credentials ({{registration-free}}) | `invalid_grant` |
+| Grant whose (`iss`, `jti`) the RAS already accepted | `invalid_grant` |
+| ID-JAG whose `act` agent, or WAG whose `sub`, has no authorized correlation at the RAS, or more than one, or is subject to an applied disablement, correlation removal, or local restriction ({{applied-changes}}) | `invalid_grant` |
 | The actor gate refuses a valid ID-JAG's agent for the user ({{actor-authorization}}) | `actor_unauthorized` under Actor Profile, with HTTP 400 |
 | Other current RAS policy refuses a valid ID-JAG for the user, client, tenant, or resource | `access_denied` ({{Section 4.4.1 of ID-JAG}}) |
 | Current RAS policy refuses a valid WAG for the agent, client, tenant, or resource ({{wag-redemption}}) | `invalid_target` |
@@ -2336,9 +2326,8 @@ in:
 
 1. Client authentication (`invalid_client`), which an established
    registration-free route waives ({{registration-free}}), then the DPoP
-   proof,
-   whether one presented is invalid or one the `jwt-dpop` grant type
-   requires ({{Section 5 of JWT-DPOP-GRANT}}) is missing
+   proof, whether one presented is invalid or one the `jwt-dpop` grant
+   type requires ({{Section 5 of JWT-DPOP-GRANT}}) is missing
    (`invalid_dpop_proof`, or `use_dpop_nonce` where a nonce is required,
    except that a bound grant presented without its proof fails with
    `invalid_grant` or `invalid_dpop_proof` under {{grant-protection}}),

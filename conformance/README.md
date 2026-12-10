@@ -1056,8 +1056,8 @@ that settled it.
    ID-JAG-06, other RAS policy refusals get `access_denied`.
 2. **The RAS's error for a missing or disabled agent record.**
    Resolved. The core's Redemption Errors now assigns `invalid_grant`
-   for an ID-JAG whose `act` agent has no authorized correlation or is
-   not eligible, and widens the WAG row. N15 asserts it for a disabled
+   for an ID-JAG whose `act` agent, or a WAG whose `sub`, has no
+   authorized correlation or is not eligible. N15 asserts it for a disabled
    agent, and N27 for an uncorrelated one.
 3. **A delegation that covers none of the requested scope.** Resolved.
    The core's Issuance Errors and Issuance Authorization split
