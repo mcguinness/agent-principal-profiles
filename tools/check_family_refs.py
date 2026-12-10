@@ -14,16 +14,18 @@ is renamed or moved:
    and each source cell in conformance/README.md and
    conformance/CLAIM-TEMPLATE.md, names sections after a document prefix:
    `core: Common Grant Validation (Grant replay); oversight: ...`. Each
-   named section must be a heading of that document, the start of one
-   (`Common Grant Claims` for `Common Grant Claims, Lifetime, and
-   Response`), or a heading followed by detail (`Self-Acting Redemption:
-   WAG, step 1`). Segments citing another specification (an RFC, or a
+   named section must be a complete heading of that document, the part
+   of one before a comma (`Common Grant Claims` for `Common Grant Claims,
+   Lifetime, and Response`), or a complete heading followed by a comma
+   and a detail (`Self-Acting Redemption: WAG, step 1`); a parenthetical
+   detail is ignored. Segments citing another specification (an RFC, or a
    numbered section of a dependency) and segments under a prefix for a
    document other than a draft (PLAYBOOK) are not checked.
 3. Links. Repository documents link to the published drafts as
    `https://mcguinness.github.io/agent-principal-profiles/DRAFT.html#ANCHOR`.
-   DRAFT.md must exist and define ANCHOR, as `{#ANCHOR}` or as the
-   identifier generated for a heading without one.
+   DRAFT.md must exist and define ANCHOR, as `{#ANCHOR}`, as the
+   identifier generated for a heading without one, or in a block
+   attribute list (`{: #ANCHOR title="..."}`) on a figure or table.
 
 Usage: python3 tools/check_family_refs.py
 Exits 1 if any reference does not resolve.
@@ -51,6 +53,7 @@ LINK = re.compile(re.escape(SITE) + r"(draft-[a-z0-9-]+)\.html(?:#([A-Za-z0-9_.-
 FENCE = re.compile(r"^(~~~|```)")
 HEADING = re.compile(r"^#+\s+(.+?)\s*$")
 ANCHOR = re.compile(r"\s*\{#([A-Za-z0-9_-]+)\}\s*$")
+BLOCK_ID = re.compile(r"\{:[^}]*?(?<![\w-])#([A-Za-z0-9_-]+)")
 
 _cache = {}
 
@@ -66,10 +69,20 @@ def slug(title):
 
 
 def parse(path):
-    """(headings, anchors) of a draft's body, ignoring fenced blocks."""
-    if path in _cache:
-        return _cache[path]
-    lines = open(os.path.join(ROOT, path), encoding="utf-8").read().split("\n")
+    """(headings, anchors) of a draft's body, read once per run."""
+    if path not in _cache:
+        _cache[path] = parse_text(open(os.path.join(ROOT, path), encoding="utf-8").read())
+    return _cache[path]
+
+
+def parse_text(text):
+    """(headings, anchors) of a draft's body, ignoring fenced blocks.
+
+    Anchors are a heading's `{#anchor}` or generated identifier, an inline
+    `{#anchor}`, and the `#anchor` of a block attribute list such as
+    `{: #overview-figure title="..."}` after a figure or table.
+    """
+    lines = text.split("\n")
     start = next((i for i, l in enumerate(lines) if l.startswith("--- abstract")), 0)
     headings, anchors, fence = [], set(), None
     for line in lines[start:]:
@@ -84,6 +97,7 @@ def parse(path):
         h = HEADING.match(line)
         if not h:
             anchors.update(re.findall(r"\{#([A-Za-z0-9_-]+)\}", line))
+            anchors.update(BLOCK_ID.findall(line))
             continue
         title, a = h.group(1), ANCHOR.search(h.group(1))
         if a:
@@ -92,8 +106,7 @@ def parse(path):
         else:
             anchors.add(slug(title))
         headings.append(norm(title))
-    _cache[path] = (headings, anchors)
-    return _cache[path]
+    return headings, anchors
 
 
 def family_references(text):
@@ -123,15 +136,20 @@ def split_top(text):
 
 
 def names_heading(segment, headings):
+    """Whether a source segment names one of the headings.
+
+    A segment names a heading when, after dropping a trailing parenthetical
+    detail, it is the complete title ("Grant Validation (Actor)"), the title
+    followed by a comma and a detail ("Self-Acting Redemption: WAG, step 1"),
+    or the part of a title before one of its commas ("Common Grant Claims"
+    for "Common Grant Claims, Lifetime, and Response"). A heading followed
+    by a space is not enough: "Agent Resolution Input Validation" does not
+    name "Agent Resolution".
+    """
     segment = re.sub(r"\s*\(.*\)\s*$", "", segment).strip()
-    for h in headings:
-        if segment == h:
-            return True
-        if segment.startswith(h) and segment[len(h):len(h) + 1] in (",", " ", ":"):
-            return True
-        if h.startswith(segment) and h[len(segment):len(segment) + 1] in (",", ":"):
-            return True
-    return False
+    if segment in headings:
+        return True
+    return any(segment.startswith(h + ",") or h.startswith(segment + ",") for h in headings)
 
 
 def check_source(where, source, failures):

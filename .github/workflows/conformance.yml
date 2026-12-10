@@ -53,4 +53,6 @@ jobs:
       run: python3 tools/check_citations.py
 
     - name: "Section titles and anchors cited across the family resolve"
-      run: python3 tools/check_family_refs.py
+      run: |
+        python3 tools/test_check_family_refs.py
+        python3 tools/check_family_refs.py
