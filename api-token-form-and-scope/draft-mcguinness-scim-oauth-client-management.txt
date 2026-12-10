@@ -4,8 +4,8 @@
 
 System for Cross-domain Identity Management                K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        10 November 2026
-Expires: 14 May 2027
+Intended status: Standards Track                        10 December 2026
+Expires: 13 June 2027
 
 
               SCIM Profile for OAuth 2.0 Client Management
@@ -33,7 +33,7 @@ About This Document
    This note is to be removed before publishing as an RFC.
 
    The latest revision of this draft can be found at
-   https://mcguinness.github.io/governed-agent-profiles/draft-
+   https://mcguinness.github.io/agent-principal-profiles/draft-
    mcguinness-scim-oauth-client-management.html.  Status information for
    this document may be found at https://datatracker.ietf.org/doc/draft-
    mcguinness-scim-oauth-client-management/.
@@ -45,7 +45,7 @@ About This Document
    https://www.ietf.org/mailman/listinfo/scim/.
 
    Source for this draft and an issue tracker can be found at
-   https://github.com/mcguinness/governed-agent-profiles.
+   https://github.com/mcguinness/agent-principal-profiles.
 
 Status of This Memo
 
@@ -62,7 +62,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 May 2027.
+   This Internet-Draft will expire on 13 June 2027.
 
 Copyright Notice
 
@@ -268,7 +268,7 @@ Table of Contents
    *  *Incremental reads:* The Service Provider MUST support gt and ge
       filters on meta.lastModified, combinable with the required
       equality filters.  For example, meta.lastModified ge
-      "2026-09-18T12:00:00Z" selects records changed since a checkpoint.
+      "2026-09-16T09:00:00Z" selects records changed since a checkpoint.
       A client SHOULD overlap successive windows and deduplicate by id
       and meta.version; timestamps are not unique sequence numbers.
       Incremental queries cannot discover deletions and do not form a
@@ -957,8 +957,8 @@ A.1.  Register
        "resourceType": "OAuthClient",
        "version": "W/\"c1\"",
        "location": "https://idp.example/scim/acme/OAuthClients/oc7",
-       "created": "2026-09-18T12:00:00Z",
-       "lastModified": "2026-09-18T12:00:00Z"
+       "created": "2026-09-16T09:00:00Z",
+       "lastModified": "2026-09-16T09:00:00Z"
      },
      "clientId": "platform-client-7",
      "urn:ietf:params:scim:schemas:extension:oauth:2.0:OAuthClient": {
@@ -1038,8 +1038,8 @@ Appendix B.  Example: Admit a CIMD Client
        "resourceType": "OAuthClient",
        "version": "W/\"c1\"",
        "location": "https://idp.example/scim/acme/OAuthClients/oc8",
-       "created": "2026-09-18T12:00:00Z",
-       "lastModified": "2026-09-18T12:00:00Z"
+       "created": "2026-09-16T09:00:00Z",
+       "lastModified": "2026-09-16T09:00:00Z"
      },
      "clientId": "https://platform.example/oauth/client.json"
    }
