@@ -236,7 +236,9 @@ configuration object types are prescribed.
 **At the RAS:**
 
 * **Local principals:** local agent principals and user links,
-  provisioned or synchronized for RAS and API processing.
+  provisioned or synchronized for RAS and API processing. A local agent
+  principal can be an existing service principal ([Resource Domain
+  Contract][sp-contract]).
 * **Actor gate** (RAS policy): which agents may act for which users,
   per tenant and resource ([Delegated Actor
   Authorization][actor-authorization]).
@@ -361,7 +363,9 @@ choices. Useful controls include:
 * authenticated link changes, or verified control of both accounts in a
   user-linking flow;
 * just-in-time accounts and correlations authorized by issuer and tenant
-  ([Optional Just-in-Time Correlation][jit-correlation]);
+  ([Optional Just-in-Time Correlation][jit-correlation]), with a cap on
+  the records created per issuer, or per issuer and tenant, and removal
+  of created records that never become eligible;
 * no silent merges or reactivation of disabled accounts;
 * ownership, groups, and entitlements retained with their principal, and
   audited link and binding changes; and
@@ -1897,6 +1901,7 @@ agent cannot use the token directly.
 [resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [security-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-errors
 [actor-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
+[sp-contract]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#sp-contract
 [api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
 [registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
