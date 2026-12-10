@@ -5178,7 +5178,17 @@ A policy permit does not override the token's constraints.<a href="#section-7.5-
 and mutual-TLS tokens.<a href="#section-7.6-1" class="pilcrow">¶</a></p>
 <p id="section-7.6-2">When a request fails more than one check, the API <span class="bcp14">MUST</span> report the
 failure that comes first in this table, whatever order it evaluates the
-checks in:<a href="#section-7.6-2" class="pilcrow">¶</a></p>
+checks in.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
+<p id="section-7.6-3">If a check cannot complete, for example because a policy service or
+the introspection endpoint (<a href="#introspection" class="auto internal xref">Section 6.7</a>) is unreachable or returns
+a response the API cannot interpret, the API <span class="bcp14">MUST NOT</span> perform the
+operation. If it has established a failure and no
+check that did not complete comes earlier in this table, it reports that
+failure as the table selects. Otherwise it <span class="bcp14">MUST NOT</span> report a denial
+from this table: it responds with HTTP status code 503 (Service
+Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
+<code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
+order therefore does not change the response.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <span id="name-resource-server-error-respo"></span><table class="center" id="table-20">
           <caption>
 <a href="#table-20" class="selfRef">Table 20</a>:
@@ -5227,7 +5237,7 @@ checks in:<a href="#section-7.6-2" class="pilcrow">¶</a></p>
             </tr>
           </tbody>
         </table>
-<p id="section-7.6-4">Row 3 applies only when the API has identified the requested operation,
+<p id="section-7.6-5">Row 3 applies only when the API has identified the requested operation,
 its target, and its tenant without the invalid argument. A failure to
 present the access token or proof belongs to row 1, and a request whose
 operation, target, or tenant the API cannot identify is outside this
@@ -5236,28 +5246,18 @@ exist is within this table: the target's absence is not a failure in
 it, so it does not displace a failure the table selects. An invalid
 argument is established from the request itself; it
 is not a check that cannot complete. For a row-3 failure, the API <span class="bcp14">MUST NOT</span> perform the operation, and the response <span class="bcp14">MUST NOT</span> convey
-<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
-<p id="section-7.6-5">Actor denial <span class="bcp14">MUST NOT</span> use <code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span>
+<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.6-5" class="pilcrow">¶</a></p>
+<p id="section-7.6-6">Actor denial <span class="bcp14">MUST NOT</span> use <code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span>
 return <code>actor_unauthorized</code> for any failure other than an actor-gate
 denial. The API <span class="bcp14">MUST NOT</span> expose actor-specific rejection details outside
-the trust domain.<a href="#section-7.6-5" class="pilcrow">¶</a></p>
-<p id="section-7.6-6">The last row is this profile's restriction. <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
+the trust domain.<a href="#section-7.6-6" class="pilcrow">¶</a></p>
+<p id="section-7.6-7">The last row is this profile's restriction. <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
 requires a challenge when a token does not enable access but does not
 prescribe this response; neither error code would offer a remedy that
 can succeed. The challenge uses the selected scheme without an <code>error</code>
 attribute, and a <code>Bearer</code> challenge carries <code>realm</code>. A response body is
 application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_unauthorized</code> or
-<code>insufficient_scope</code>.<a href="#section-7.6-6" class="pilcrow">¶</a></p>
-<p id="section-7.6-7">If a check cannot complete, for example because a policy service or
-the introspection endpoint (<a href="#introspection" class="auto internal xref">Section 6.7</a>) is unreachable or returns
-a response the API cannot interpret, the API <span class="bcp14">MUST NOT</span> perform the
-operation. If it has established a failure and no
-check that did not complete comes earlier in this table, it reports that
-failure as the table selects. Otherwise it <span class="bcp14">MUST NOT</span> report a denial
-from this table: it responds with HTTP status code 503 (Service
-Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
-<code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
-order therefore does not change the response.<a href="#section-7.6-7" class="pilcrow">¶</a></p>
+<code>insufficient_scope</code>.<a href="#section-7.6-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
