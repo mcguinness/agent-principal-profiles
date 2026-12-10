@@ -3375,7 +3375,7 @@ def scopes(value):
 
 
 @case("D01", "RAS", "Refuses with access_denied, not a deferral, without the opt-in",
-      "oversight: Redemption Opt-In; core: Redemption Checks, step 6 (Other RAS policy)",
+      "oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval)",
       needs=("set:ras.approval_required",), defeats=("ras.approval_gate",))
 def d01(ctx):
     require_approval(ctx)
@@ -3387,7 +3387,7 @@ def d01(ctx):
 @case("D31", "RAS", "Refuses with access_denied, not a deferral, a redemption that opts in with a "
       "DPoP proof for a resource that permits only bearer tokens",
       "oversight: Redemption Opt-In; core: Access-Token Protection (configurations); Redemption "
-      "Checks, step 6 (Other RAS policy)",
+      "Checks, step 7 (Approval)",
       needs=("set:ras.approval_required", "set:ras.resource_protection"),
       defeats=("ras.defer_needs_dpop_token",))
 def d31(ctx):
