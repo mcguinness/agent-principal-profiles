@@ -1,9 +1,9 @@
 # Coordination Notes for OAuth 2.0 Profile for Agent Principal Federation
 
 This file keeps the coordination notes for the draft, whose
-"Differences from Base Specifications" appendix indexes only its
+"Differences from Base Specifications" appendix indexes its
 differences from ID-JAG, WAG, Actor Profile, and the grant
-specifications they build on. The notes list what the profile needs from
+specifications they build on, and one consequence of CIMD. The notes list what the profile needs from
 the specifications it depends on, the narrowings of other base
 specifications, and the compositions it defers, which the draft states
 at the decision each constrains. Backquoted names refer to
@@ -818,7 +818,7 @@ exclusion does not prevent the independently supported uses listed here.
 | Instance context carried in an ID-JAG or WAG, or preserved across domains, under `INSTANCE` | The RAS conveys only an instance it validated (`access-token-response`); instances resolve the agent only through a managed-installation binding (`agent-evidence` of `INPUTS`). Preservation would need this profile to define provenance and association under Section 7.4 of `INSTANCE` |
 | Mutual-TLS-bound ID-JAG | Bound grants use DPoP. Mutual TLS remains available for access-token protection under `access-token-protection`, except after a deferred redemption, which the oversight companion requires to be DPoP-bound |
 | Rich Authorization Requests without scope | This profile requires meaningful scope alongside any authorization details; it does not define the scope-free mode permitted by `RFC9396` |
-| Public or unattested native agents | Both grant paths authenticate the client (`scope`); a client that uses `none` and presents no attestation from a configured attester (`INPUTS`) has no governed grant path, and enrolling a key is out of scope (`overview`) |
+| Public or unattested native agents | Both grant paths authenticate the client (`grant-protection`); a client that uses `none` and presents no attestation from a configured attester (`INPUTS`) has no governed grant path, and enrolling a key is out of scope (`overview`) |
 
 `draft-kavian-agent-enrollment-protocol-05` (individual) enrolls an
 agent's key, as a DID, with one service. It creates no trust that an
@@ -1009,7 +1009,7 @@ counterpart below is the nearest mechanism here, not an equivalent.
 | The draft | Nearest counterpart here | Difference |
 |---|---|---|
 | Attributes are not encoded in identifiers (Section 3) | Exact resolution through an Identity Binding (`identity-binding`); in the lifecycle profile, names, owners, and groups do not select the governed identity or grant delegation | None in principle |
-| The Workload Identifier is the agent's identity (Sections 3.2 and 5) | The Agent Principal, which the IdP governs and an Identity Binding resolves from a workload identity (`model`) | A workload identifier is an input here. An agent can move between workloads through approved Identity Bindings (`governance-boundary`), and grants carry the Agent Principal, not the platform identity |
+| The Workload Identifier is the agent's identity (Sections 3.2 and 5) | The Agent Principal, which the IdP governs and an Identity Binding resolves from a workload identity (`model`) | A workload identifier is an input here. An agent can move between workloads through approved Identity Bindings (`canonical-identity`), and grants carry the Agent Principal, not the platform identity |
 | Workloads that need separate authorization or attribution need distinct identifiers; replicas need not (Sections 4.4 and 5) | Separate Agent Principals for actors that need independent authorization, attribution, or disablement, even on a shared runtime or credential; executions alone do not need them (`governance-boundary`) | None in principle |
 | An issuer distinguishes workloads on a shared execution credential by a means the workload does not control (Sections 4.4 and 11.2) | A shared IAM role needs distinct credential identities or additional trusted selectors; a caller-controlled claim distinguishes agents only under trusted issuance policy (`imported-jwt-input`, `input-variants`) | The draft constrains a credential issuer; here the IdP, like the exchanging issuer of Section 9, determines the agent but issues a grant naming the Agent Principal, not a Workload Identity Credential. Section 11.2 permits platform-assigned properties as selectors, as `imported-jwt-input` does |
 | An owner or operator association confers no authority to act for that principal (Section 4.2) | `owners` on the Agent resource (`SCIM-AGENT`); the lifecycle profile states that owners provide accountability and are not automatically user delegators | The draft leaves the association's representation open (Open Issue 1); here it is a provisioned attribute, not a credential claim |
@@ -1099,8 +1099,8 @@ gateways in `continuation_via`. None is cited.
 
 * `draft-mcguinness-oauth-grant-catalog-01`, cited by the core in
   `discovery`, applies only to ID-JAG, not WAG, and its grant binding
-  methods include `mtls`, which bound grants here do not use (Excluded
-  Compositions).
+  methods include `mtls`, which bound grants here do not use
+  (`access-token-protection`).
 * `draft-mcguinness-oauth-actor-receipts-01` and
   `draft-mcguinness-oauth-actor-proofs-01`, companions of the Actor
   Profile, sign each actor hop. Here the IdP is the only issuer that
@@ -1380,8 +1380,8 @@ Five questions for DTR, not yet filed:
 ### AROP
 
 The companion profiles AROP's token issuance completion at the RAS and
-not at the IdP. At the IdP, the core keeps asynchronous approval with
-AROP among its excluded compositions. AROP bounds every
+not at the IdP. At the IdP, the core does not define asynchronous approval
+with AROP (`external-approval`). AROP bounds every
 token issued under an approval by `approved_until`, including refresh
 tokens and tokens obtained by exchange, and requires a refresh or
 exchange after that time to fail. When the IdP defers governed

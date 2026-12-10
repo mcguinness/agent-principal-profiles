@@ -900,8 +900,8 @@ authorization cannot be continued.
   profile binds each approval to one pending redemption, and the AuthZEN
   [Access Request and Approval Profile][arap] (ARAP) and [Access Request
   OAuth Profile][arop] (AROP) can realize that binding. At the IdP,
-  completing an approved request as a token through AROP is an excluded
-  composition of the core: an approval there bounds only the grant, and
+  completing an approved request as a token through AROP is a
+  composition the core does not define: an approval there bounds only the grant, and
   ARAP does not yet bind an approval to a governed request's resolved
   identities.
 

@@ -308,7 +308,8 @@ each role's mandatory path.
 is in {{issuance}}, the RAS's in {{redemption}}, and the API's in
 {{api-processing}}; each covers delegated and self-acting access, with
 client requirements beside the requests and responses.
-{{continuing-access}} covers renewal and authorization changes.
+{{continuing-access}} covers renewal and the RAS's handling of
+authorization changes, and {{status-changes}} their effects.
 {{GUIDE}} adds a primer and the configuration each party maintains.
 
 This document federates an agent governed by the IdP that issues the
@@ -327,9 +328,10 @@ realizations need their own composition rules. Also out of scope:
 * authorization of individual client instances, and propagation of
   instance context across domains; and
 * enrollment or key-replacement protocols. Both grant paths authenticate
-  the client at the IdP ({{scope}}), so a public or unattested native
-  agent, one that uses `none` and presents no attestation from a
-  configured attester ({{INPUTS}}), has no governed grant path.
+  the client at the IdP ({{grant-protection}}), so a public or
+  unattested native agent, one that uses `none` and presents no
+  attestation from a configured attester ({{INPUTS}}), has no governed
+  grant path.
 
 Companion profiles define approval before governed issuance, including
 continuation, and before governed redemption at the RAS ({{OVERSIGHT}}),
@@ -1091,7 +1093,7 @@ grants or refresh tokens.
 
 The IdP processes a token exchange request for either grant in the
 steps below; the cited sections state each step's requirements, and
-{{wag-issuance}} lists the self-acting steps under the same numbers. The
+{{wag-issuance}} lists the self-acting steps in the same order. The
 order describes processing and does not decide which failure the IdP
 reports: {{errors}} and {{issuance-errors}} assign the errors.
 
@@ -1129,7 +1131,7 @@ parameters from those sections, which govern:
 
 | Request | Authentication-context resolution | Presented-evidence resolution |
 |---|---|---|
-| Delegated ID-JAG | `subject_token`: the user credential ({{subject-token-validation}}). No `actor_token` or `actor_token_type`. The agent is resolved from the identity validated during client authentication. | `subject_token`: the user credential. `actor_token`: the platform JWT ({{imported-jwt-input}}), with `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The client authenticates separately. |
+| Delegated ID-JAG | `subject_token`: the subject credential ({{subject-token-validation}}). No `actor_token` or `actor_token_type`. The agent is resolved from the identity validated during client authentication. | `subject_token`: the subject credential. `actor_token`: the platform JWT ({{imported-jwt-input}}), with `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The client authenticates separately. |
 | Self-acting WAG | `subject_token`: the JWT credential used for client authentication, not an accompanying proof-of-possession JWT, repeated byte for byte, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. A client authenticated by X.509-SVID has no self-acting issuance. | `subject_token`: the workload credential, such as the platform JWT, with `subject_token_type` `urn:ietf:params:oauth:token-type:jwt`. No `actor_token` or `actor_token_type`. The client authenticates separately. |
 {: title="Issuance request by grant and resolution mode"}
 
@@ -1653,9 +1655,10 @@ The IdP MUST:
   or from the validated refresh token's authorization context. The actor
   credential and authenticated client MUST NOT substitute for that
   identity.
-* Select the subject namespace of the target RAS's SSO relationship. A
-  client-specific pairwise subject MUST NOT be copied into another
-  relying party's namespace without resolving the same user there.
+* Select the subject namespace of the target RAS's single sign-on (SSO)
+  relationship. A client-specific pairwise subject MUST NOT be copied
+  into another relying party's namespace without resolving the same user
+  there.
 * Derive `aud_sub`, `aud_tenant`, or `sub_id`, when used, from an
   authoritative association for the target, never from a client-supplied
   account hint.
@@ -2349,7 +2352,8 @@ of {{api-validation}} completes the check.
 
 ## Redemption Errors {#redemption-errors}
 
-In addition to {{errors}} and the errors that {{redemption-common}},
+In addition to {{errors}} and the errors that {{grant-protection}},
+{{redemption-request}}, {{redemption-common}},
 {{access-token-protection}}, and {{registration-free-ras}} assign with
 their checks, the RAS uses these errors:
 
@@ -3127,22 +3131,22 @@ The profile limits that exposure without detecting it:
   {{OVERSIGHT}} lets policy require a person's decision before
   sensitive authority issues.
 
-Holding both acting relationships widens that exposure. An agent
-refused for a user, at the IdP, the RAS, or the API, can hold
-self-acting authority over the same resource. The IdP refuses
-self-acting access as a fallback from a denied delegation
-({{issuance-authorization}}), but it cannot link a later self-acting
-request to a refusal elsewhere, and a self-acting token carries no user
-whose permissions the API could apply. A client that holds both kinds
-of Client Association can therefore serve a user with the agent's own
-authority. A rule on clients would bind only clients that follow it.
-The control is separation at the IdP: a client that acts for users
-holds no self-acting Client Association, and self-acting work uses
-another IdP client with its own Client Association. A separate RAS
-registration for one IdP client's self-acting grants
-({{flow-configuration}}) tells the token populations apart but leaves
-both acting relationships with that client, so it is not this
-separation.
+Holding both acting relationships widens that exposure. An agent refused
+for a user, at the IdP, the RAS, or the API, can hold self-acting
+authority over the same resource. A client does not fall back to
+self-acting access after a denied delegation
+({{issuance-authorization}}), but the IdP evaluates each request on its
+own and cannot link a later self-acting request to a refusal elsewhere,
+and a self-acting token carries no user whose permissions the API could
+apply. A client that holds both kinds of Client Association can
+therefore serve a user with the agent's own authority. A rule on clients
+would bind only clients that follow it. The control is separation at the
+IdP: a client that acts for users holds no self-acting Client
+Association, and self-acting work uses another IdP client with its own
+Client Association. A separate RAS registration for one IdP client's
+self-acting grants ({{flow-configuration}}) tells the token populations
+apart but leaves both acting relationships with that client, so it is
+not this separation.
 
 ## Authorization Changes and Revocation {#status-changes}
 
@@ -3644,7 +3648,8 @@ with a binding for each platform it runs on.
 
 This informative appendix indexes where this document differs from
 ID-JAG, WAG, and Actor Profile, and from the token exchange, assertion
-grant, DPoP, and JWT specifications they build on. The repository's
+grant, DPoP, and JWT specifications they build on, and notes one
+consequence of {{CIMD}} for {{client-metadata}}. The repository's
 coordination notes
 (<https://github.com/mcguinness/agent-principal-profiles/blob/main/COORDINATION.md>)
 record the upstream dependencies, the revisions assessed, and narrowings
