@@ -2161,9 +2161,9 @@ than its maximum status age.<a href="#section-8.1-7.3.1" class="pilcrow">¶</a><
         </ol>
 <p id="section-8.1-8">A relying party that cannot obtain or validate a Status List Token it
 may rely on has a check that cannot complete. The RAS and the API
-follow the rules of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> for that case, in "Redemption Error
-Precedence" and "Error Responses" respectively: neither accepts the
-token, and neither reports it revoked.<a href="#section-8.1-8" class="pilcrow">¶</a></p>
+follow the rules of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> for that case, in "Redemption
+Checks" and "Error Responses" respectively: neither accepts the token,
+and neither reports it revoked.<a href="#section-8.1-8" class="pilcrow">¶</a></p>
 <p id="section-8.1-9">The Status Issuer's publication interval and the relying party's
 maximum status age bound how long after a change a token can still be
 accepted. They are part of the revocation delay that <a href="#api-enforcement" class="auto internal xref">Section 7.1</a>
@@ -2245,8 +2245,8 @@ anchored to, is another withdrawal for the chain's onward grants: the
 IdP is permitted, but not required, to set them to INVALID, as for the
 same change to a root grant.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
 <p id="section-8.3-6">The RAS applies <a href="#status-common" class="auto internal xref">Section 8.1</a> at each redemption of a grant from a
-configured issuer, as part of the grant's validation, the second step
-of "Redemption Error Precedence" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, and before it
+configured issuer, as part of the grant's validation, step 2 of
+"Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, and before it
 records the grant as accepted. A grant that fails it is rejected with
 <code>invalid_grant</code>. The RAS checks grant status once, when it accepts the
 grant. A status change after that acceptance does

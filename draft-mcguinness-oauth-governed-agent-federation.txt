@@ -135,20 +135,19 @@ Table of Contents
      5.8.  Issuance Errors
    6.  Grant Redemption at the RAS
      6.1.  Redemption Request
-     6.2.  Common Grant Validation
-     6.3.  Agent Principal Correlation
-       6.3.1.  Optional Just-in-Time Correlation
-     6.4.  Delegated Redemption: ID-JAG
-       6.4.1.  Grant Validation
-       6.4.2.  User Resolution and Linking
-       6.4.3.  Actor Preservation
-     6.5.  Self-Acting Redemption: WAG
-       6.5.1.  Optional Registration-Free Redemption
-     6.6.  Access Token Issuance and Response
-     6.7.  Access-Token Protection
-     6.8.  Optional Opaque Access Tokens and Introspection
-     6.9.  Redemption Errors
-       6.9.1.  Redemption Error Precedence
+     6.2.  Redemption Checks
+     6.3.  User Resolution and Linking
+     6.4.  Agent Principal Correlation
+     6.5.  Access Token Issuance and Response
+       6.5.1.  Actor Preservation
+       6.5.2.  Access-Token Protection
+     6.6.  Optional Just-in-Time Correlation
+     6.7.  Optional Opaque Access Tokens and Introspection
+     6.8.  Optional Registration-Free Redemption
+       6.8.1.  Issuance at the IdP
+       6.8.2.  Redemption by the Client
+       6.8.3.  Redemption at the RAS
+       6.8.4.  Access at the API
    7.  Access at the Resource Server
      7.1.  Profile Applicability
      7.2.  Token Validation
@@ -488,7 +487,7 @@ Table of Contents
    Registration-free WAG:  A WAG issued under registration-free
       configuration: it carries no client_id, and its rules require it
       to be bound to its grant proof key.  A RAS configured for it
-      redeems it without client authentication (Section 6.5.1).
+      redeems it without client authentication (Section 6.8).
 
    Governance Tenant:  The IdP's administrative scope within which an
       Agent Principal and its relationships are managed: a tenant of the
@@ -535,17 +534,17 @@ Table of Contents
       self-acting;
 
    *  the client's registration at the RAS, in client_id, unless the
-      grant is a registration-free WAG (Section 6.5.1); and
+      grant is a registration-free WAG (Section 6.8); and
 
    *  the authority the IdP approved (scope and any authorization
       details), as a ceiling for the RAS decision.
 
    The RAS correlates the Agent Principal with a local principal, which
    can be an existing service principal.  Correlation does not replace
-   the IdP-qualified identity (Section 6.3).  For delegated access, the
+   the IdP-qualified identity (Section 6.4).  For delegated access, the
    RAS translates the user into its local namespace and preserves the
-   agent (Section 6.4.2).  Correlation does not grant authority: the RAS
-   decides within the grant's ceiling (Section 3.6.4, Section 6.5).
+   agent (Section 6.3).  Correlation does not grant authority: the RAS
+   decides within the grant's ceiling (Section 3.6.4, Section 6.2).
 
 3.2.  Authentication, Resolution, and Proof
 
@@ -632,7 +631,7 @@ Table of Contents
       automatically (Section 3.6.2).
 
    *  RAS principal links held for the previous identifier MUST NOT be
-      re-keyed to the new identifier (Section 6.3).
+      re-keyed to the new identifier (Section 6.4).
 
    For example, moving an agent to another customer's governance domain
    creates a new identity.  Renaming a tenant or changing its owner or
@@ -672,7 +671,7 @@ Table of Contents
    fails closed instead of trusting every tenant of a shared issuer.
 
    A RAS's trust in a multi-tenant issuer to assert agents, including
-   just-in-time correlation (Section 6.3.1) and an actor-gate rule that
+   just-in-time correlation (Section 6.6) and an actor-gate rule that
    admits every agent an issuer asserts, is therefore trust in each
    issuer tenant the RAS trusts for the Target Tenant.  The access token
    does not carry the issuer tenant, so an API that evaluates the actor
@@ -730,9 +729,9 @@ Table of Contents
    +---------------+-----------------------------+---------------------+
    | Agent at the  | Correlated to a local       | Correlated to a     |
    | RAS           | agent principal             | local agent         |
-   |               | (Section 6.3) and kept      | principal, which    |
+   |               | (Section 6.4) and kept      | principal, which    |
    |               | in act beside the           | becomes the subject |
-   |               | local user as subject       | (Section 6.3)       |
+   |               | local user as subject       | (Section 6.4)       |
    +---------------+-----------------------------+---------------------+
    | Authorization | Delegation                  | Agent Authorization |
    |               | Authorization               | (Section 3.6.1)     |
@@ -887,8 +886,8 @@ Table of Contents
    Self-acting access is a peer realization of the federation model: the
    Agent Principal is the subject of a Workload Authorization Grant
    (WAG) [WAG] issued by the IdP (Section 5.7) and redeemed at the RAS
-   (Section 6.5).  This document specifies a governed composition of
-   WAG, including the issuance exchange, client binding, principal
+   (Section 6).  This document specifies a governed composition of WAG,
+   including the issuance exchange, client binding, principal
    correlation, and grant protection.  Generic WAG support does not
    imply these requirements.  It uses the WAG token type, the JWT type,
    and the grant profile URI that [WAG] defines and registers, so [WAG]
@@ -898,7 +897,7 @@ Table of Contents
    alignment with the evolving WAG specification.
 
    A RAS can also redeem a WAG that names no client, with proof of the
-   grant's key and no client authentication (Section 6.5.1).
+   grant's key and no client authentication (Section 6.8).
 
 4.3.  Adoption Profiles
 
@@ -943,13 +942,13 @@ Table of Contents
    Grant protection, workload-evidence protection, and access-token
    protection are separate choices.  Even bound governed agent access
    can use bearer workload evidence and, for a resource configured to
-   permit only bearer tokens, bearer access tokens (Section 6.7).
+   permit only bearer tokens, bearer access tokens (Section 6.5.2).
 
 4.4.  Grant Protection
 
    Client authentication and all governance requirements remain
    mandatory in either adoption profile, except that a RAS redeems a
-   registration-free WAG without client authentication (Section 6.5.1).
+   registration-free WAG without client authentication (Section 6.8).
 
    By profile:
 
@@ -984,7 +983,7 @@ Table of Contents
 
    *  *Unbound grant:* When policy permits a grant without cnf, the
       client MAY present a DPoP proof only at redemption to obtain a
-      DPoP-bound access token (Section 6.7).  That proof does not
+      DPoP-bound access token (Section 6.5.2).  That proof does not
       retroactively bind the grant.
 
    *  *Credential proof:* Selecting governed agent access MUST NOT
@@ -1077,7 +1076,7 @@ Table of Contents
    before authorization.  Proof, grant-binding, grant-claim, and
    authorization-detail failures use the errors specified in
    Section 4.4, Section 6.2, Section 5.2, and the applicable input
-   profile.  Section 5.8 and Section 6.9 list the failures specific to
+   profile.  Section 5.8 and Section 6.2 list the failures specific to
    each server.
 
     +=============================================+==================+
@@ -1099,7 +1098,7 @@ Table of Contents
     | No client registration association exists   | invalid_target   |
     | for the requested RAS (Section 5.1), and no |                  |
     | registration-free configuration applies to  |                  |
-    | a self-acting request (Section 6.5.1.1)     |                  |
+    | a self-acting request (Section 6.8.1)       |                  |
     +---------------------------------------------+------------------+
     | Unacceptable requested scope, invalid scope | invalid_scope    |
     | reduction, or no non-empty scope can be     |                  |
@@ -1251,7 +1250,7 @@ Table of Contents
    4.  *User, target, and authorization:* For delegated access, resolve
        one user (Section 5.6.3).  Resolve the Target Tenant from the
        resource (Section 5.2) and, except for a registration-free WAG
-       (Section 6.5.1.1), the client's registration at the target RAS
+       (Section 6.8.1), the client's registration at the target RAS
        (Section 5.1).  Then authorize the acting relationship, target,
        and requested authority (Section 5.4).
 
@@ -1312,14 +1311,14 @@ Table of Contents
    the association is the identity mapping.  A client-supplied
    downstream client identifier MUST NOT select or override that
    association.  A registration-free WAG carries no client_id
-   (Section 6.5.1.1).
+   (Section 6.8.1).
 
    Several IdP clients MAY map to one registration at a RAS, such as the
    dedicated clients of one platform's agents, or one client registered
    at several IdPs.  The RAS then cannot tell those clients apart: its
    client policy, its audit, and any restriction keyed on client_id
    apply to all of them, while a restriction of an agent follows the
-   agent (Section 6.3).  Every holder of that registration's credentials
+   agent (Section 6.4).  Every holder of that registration's credentials
    can redeem a grant that names it, and can use a refresh token bound
    only to that registration (Section 8.2), so only a grant or refresh
    token also bound to a key stays with the key that obtained it.
@@ -1378,7 +1377,7 @@ Table of Contents
    The IdP resolves the Agent Principal from validated inputs through an
    approved Identity Binding.  For delegated access, it also resolves
    the user (Section 5.6.3).  The RAS then correlates both with its
-   local principals (Section 6.3, Section 6.4.2).
+   local principals (Section 6.4, Section 6.3).
 
 5.3.1.  Agent Resolution Inputs
 
@@ -1745,7 +1744,7 @@ Table of Contents
         +===========+=============================================+
         | client_id | The client's registration identifier at the |
         |           | RAS, derived under Section 5.1; absent from |
-        |           | a registration-free WAG (Section 6.5.1.1)   |
+        |           | a registration-free WAG (Section 6.8.1)     |
         +-----------+---------------------------------------------+
         | resource  | The authorized resource URI, issued as a    |
         |           | JSON string                                 |
@@ -1975,7 +1974,7 @@ Table of Contents
    *Failures:* Section 5.8.
 
    The client redeems the WAG under Section 6.1, and the RAS processes
-   it under Section 6.5; Appendix A.1.6 shows the messages.
+   it under Section 6; Appendix A.1.6 shows the messages.
 
 5.7.1.  Issuance Request
 
@@ -2048,7 +2047,7 @@ Table of Contents
    downstream client are unambiguous.
 
    *Registration-free WAG:* Where trusted configuration selects
-   registration-free WAGs, the IdP issues them under Section 6.5.1.
+   registration-free WAGs, the IdP issues them under Section 6.8.
 
    *Lifetime:* The limits of Section 5.5 apply.
 
@@ -2084,7 +2083,7 @@ Table of Contents
      | bound governed agent access   |                               |
      | (Section 4.4) or for a        |                               |
      | registration-free WAG         |                               |
-     | (Section 6.5.1.1)             |                               |
+     | (Section 6.8.1)               |                               |
      +-------------------------------+-------------------------------+
 
                           Table 13: Request errors
@@ -2187,6 +2186,39 @@ Table of Contents
 
 6.  Grant Redemption at the RAS
 
+   The client presents a grant at the RAS token endpoint: an ID-JAG for
+   delegated access, or a WAG for self-acting access.  The RAS checks
+   the client and any proof, validates the grant as an assertion from a
+   trusted IdP, and checks that the request stays within the grant's
+   resource and scope.  A valid grant sets an authority ceiling; it does
+   not require issuance.
+
+   The RAS then maps the identities the grant names into its own
+   namespace.  For an ID-JAG, it resolves the user to one local account
+   and correlates the agent, named in act, with a local agent principal.
+   For a WAG, it correlates the agent, the grant's subject, alone.  A
+   local agent record can be provisioned by any means, or created just
+   in time where the RAS enables that; this document defines no
+   provisioning protocol.  The RAS decides under its own current policy,
+   which for delegated access includes whether the agent may act for
+   that user (the actor gate), and it accepts each grant once.
+
+   When every check passes, the RAS issues an access token for the
+   grant's resource.  For an ID-JAG, the token names the local user as
+   subject and carries the validated act unchanged.  For a WAG, it names
+   the local agent principal as subject and carries no act, and the RAS
+   issues no refresh token.  When approval is required and the
+   redemption is eligible for deferral, the RAS can defer it under
+   [OVERSIGHT].
+
+   Section 6.1 gives the request, Section 6.2 the checks in the order in
+   which the RAS reports their failures, Section 6.3 and Section 6.4 the
+   rules for resolving the user and correlating the agent, and
+   Section 6.5 what the RAS issues.  Just-in-time correlation
+   (Section 6.6), opaque access tokens with introspection (Section 6.7),
+   and registration-free redemption (Section 6.8) are optional, and each
+   is self-contained.
+
 6.1.  Redemption Request
 
    The client redeems either grant at the RAS token endpoint: an ID-JAG
@@ -2194,10 +2226,11 @@ Table of Contents
    containing cnf is redeemed with the grant type
    urn:ietf:params:oauth:grant-type:jwt-dpop ([JWT-DPOP-GRANT]), and a
    grant without cnf with the JWT bearer grant type,
-   urn:ietf:params:oauth:grant-type:jwt-bearer.  The request includes
-   the proof required by Section 4.4 and the applicable access-token
-   protection.  These additional parameters are REQUIRED unless marked
-   OPTIONAL:
+   urn:ietf:params:oauth:grant-type:jwt-bearer.  The grant is the
+   request's assertion, and the client authenticates as step 1 of
+   Section 6.2 describes.  The request includes the proof required by
+   Section 4.4 and the applicable access-token protection.  These
+   additional parameters are REQUIRED unless marked OPTIONAL:
 
        +===========+===============================================+
        | Parameter | Value                                         |
@@ -2211,161 +2244,183 @@ Table of Contents
 
                   Table 17: Redemption request parameters
 
-   A grant containing cnf presented with jwt-bearer is rejected with
-   invalid_grant, whether or not the request carries a DPoP proof
-   (Section 5.2 of [JWT-DPOP-GRANT]).
+6.2.  Redemption Checks
 
-6.2.  Common Grant Validation
+   The steps below are numbered in reporting order.  When a redemption
+   request, other than one that [OVERSIGHT] treats as recovery of, or a
+   poll for, a pending governed redemption, fails more than one check,
+   the RAS MUST report the earliest failure in this order, whatever
+   order it evaluates the checks in.  Recovery and polling follow
+   [OVERSIGHT].
 
-   Section 6.4.1 and Section 6.5 add the checks specific to an ID-JAG
-   and a WAG.  A valid grant sets an authority ceiling; it does not
-   require issuance.  Section 6.9.1 determines which failure the RAS
-   reports.  For both grant types, the RAS MUST apply these proof,
-   client, authority, and replay checks:
+   The RAS MUST NOT create a record under Section 6.6 for a request that
+   fails a check that precedes correlation in this order.
 
-   1.  *Proof and client:* Enforce Section 4.4, including the configured
-       minimum profile even when cnf is absent, and independently
-       authenticate the client identified by client_id.  A registration-
-       free WAG names no client (Section 6.5.1).
+   If a check cannot complete, for example because the state that
+   correlation or the actor gate reads is unavailable, the RAS MUST NOT
+   issue an access token or admit the request to deferral.  If it has
+   established a failure and no check that did not complete precedes it
+   in this order, it reports that failure.  Otherwise it responds with
+   HTTP status code 503 (Service Unavailable) (Section 15.6.4 of
+   [RFC9110]), SHOULD include a Retry-After header field (Section 10.2.3
+   of [RFC9110]), and MUST NOT include an error parameter, since no
+   token endpoint error code describes a check that did not complete.
+   For example, while correlation cannot complete, the RAS answers HTTP
+   503 without an error parameter even when it knows that the actor gate
+   would refuse the request, but answers invalid_grant when it has
+   already established that the grant is a replay.
 
-   2.  *Authority:*
+   Items marked "ID-JAG" or "WAG" apply only to that grant; the others
+   apply to both.  Token endpoint errors that no step assigns follow
+   Section 4.7.  The RAS MUST apply these checks:
+
+   1.  *Client and proof*, in this order:
+
+       *  *Client authentication* (the authentication method's error,
+          such as invalid_client (Section 4.7)): Independently
+          authenticate the client identified by client_id.  A
+          registration-free WAG names no client.  An established
+          registration-free route waives this check: for a request
+          without client authentication and with exactly one assertion,
+          the RAS establishes one by verifying the WAG's signature, typ,
+          and aud, that iss is trusted, and the tenant rule, finding no
+          client_id claim, and matching the issuer, any Governance
+          Tenant, and the signed resource claim to an enabled route
+          (Section 6.8.3).
+
+       *  *DPoP proof* (invalid_dpop_proof, or use_dpop_nonce where a
+          nonce is required): A presented DPoP proof that is invalid, or
+          a missing proof that the jwt-dpop grant type requires
+          (Section 5 of [JWT-DPOP-GRANT]), fails here, except that a
+          bound grant presented without its proof fails with
+          invalid_grant or invalid_dpop_proof under Section 4.4.
+
+       *  *Malformed request* (invalid_request): such as a request
+          without exactly one assertion.
+
+   2.  *Grant* (invalid_grant): the grant's validation, its own claims,
+       its binding, and a proof that its binding or its resource's
+       access-token protection requires.
+
+       *  *Validation* (ID-JAG): Validate the ID-JAG under [ID-JAG]; an
+          invalid ID-JAG fails with invalid_grant.  Require a single act
+          object under Actor Profile's rules, with non-empty iss and sub
+          and no nested act.  Require act.iss to equal the ID-JAG
+          issuer.  Require configured trust to authorize that issuer to
+          assert the agent namespace, for the grant's tenant at a multi-
+          tenant issuer (Section 3.3).
+
+       *  *Validation* (WAG): Validate the WAG under [RFC7523] with the
+          claims of Section 5.7.2.  Require the JWT typ header parameter
+          oauth-wag+jwt (Section 6.1 of [WAG]).  Require a configured
+          governing IdP as iss for the asserted agent namespace and, at
+          a multi-tenant issuer, apply the tenant rule of Section 3.3.
+          Reject a WAG containing act with invalid_grant.  An invalid
+          WAG, including one without typ oauth-wag+jwt, fails with
+          invalid_grant.
 
        *  *Resource claim:* Require resource to be one URI, encoded as a
           JSON string or a single-element JSON array (Section 3.1 of
           [ID-JAG]), and normalize it to that URI.  Reject a missing or
           invalid value, an empty array, or a multi-element array with
-          invalid_grant.
+          invalid_grant.  This check also fails with invalid_grant if
+          the RAS cannot determine one Target Tenant for the grant's
+          resource or does not govern that resource for the tenant
+          (Section 4.7).
 
-       *  *Requested resource:* The RAS MUST reject multiple resource
-          parameters, or a requested resource different from that URI,
-          with invalid_target under Section 2 of [RFC8707].
-
-       *  *Scope:* Require the grant's scope claim to be a non-empty
-          string.  Reject a missing, empty, or non-string claim with
-          invalid_grant.  A supplied request scope MUST be a non-empty
-          subset of that claim, or the RAS MUST return invalid_scope.
+       *  *Scope claim:* Require the grant's scope claim to be a non-
+          empty string.  Reject a missing, empty, or non-string claim
+          with invalid_grant.
 
        *  *Authorization details:* Apply ID-JAG's processing for
           authorization_details.  Reject the grant with invalid_grant if
-          its authority extends beyond that resource.
+          its authority extends beyond the grant's resource.
 
-   *Grant replay:* The RAS accepts a grant when every check required for
-   issuance has passed and it issues an access token, or when every
-   check required for admission to deferral has passed and it records a
-   pending governed redemption ([OVERSIGHT]).  Every grant, bound or
-   not, is accepted only once.  The RAS MUST record a grant's (iss, jti)
-   as accepted atomically with that commitment, so that of concurrent
-   presentations at most one is accepted, and MUST reject a grant whose
-   validated (iss, jti) it has already accepted while that grant remains
-   acceptable.  A request rejected before acceptance MUST NOT record the
-   grant as accepted or change an existing record, so a client can
-   correct the request, such as a missing proof or a wrong resource, and
-   present the same grant again.  A request that [OVERSIGHT] treats as
-   recovery of a pending governed redemption is not a presentation for
-   acceptance and follows that document.  This applies the single-use
-   option of Section 4.4.4 of [ID-JAG] to every ID-JAG, in place of re-
-   submission, and settles for the WAG the replay question that
-   Section 9 of [WAG] leaves open.  A client that needs another access
-   token obtains a new grant, or refreshes where Section 8.2 permits.
-   The retention rule of Section 4.6 applies to accepted identifiers.
+       *  *Binding:* Enforce Section 4.4, including the configured
+          minimum profile even when cnf is absent.  A grant containing
+          cnf presented with jwt-bearer is rejected with invalid_grant,
+          whether or not the request carries a DPoP proof (Section 5.2
+          of [JWT-DPOP-GRANT]).  For a registration-free WAG, see the
+          Binding item of Section 6.8.3.
 
-6.3.  Agent Principal Correlation
+       *  *Proof for access-token protection:* When a grant without cnf
+          is redeemed without the proof that the access-token protection
+          of the grant's resource requires, a DPoP proof or, for mutual
+          TLS, the client certificate, the RAS MUST reject the request
+          with invalid_grant (Section 9.11.1.2.4 of [ID-JAG]), for a WAG
+          as for an ID-JAG.  The RAS selects access-token protection
+          (Section 6.5.2) only after the proof checks succeed, so a
+          bound grant redeemed without its proof fails as Section 4.4
+          specifies, with invalid_grant or invalid_dpop_proof, whatever
+          protection the resource requires.
 
-   The Agent Principal identity is the pair of IdP issuer and agent
-   identifier, carried as (act.iss, act.sub) in an ID-JAG and as (iss,
-   sub) in a WAG.  The RAS MUST:
+   3.  *Grant replay:* The RAS accepts a grant when every check required
+       for issuance has passed and it issues an access token, or when
+       every check required for admission to deferral has passed and it
+       records a pending governed redemption ([OVERSIGHT]).  Every
+       grant, bound or not, is accepted only once.  The RAS MUST record
+       a grant's (iss, jti) as accepted atomically with that commitment,
+       so that of concurrent presentations at most one is accepted, and
+       MUST reject with invalid_grant a grant whose validated (iss, jti)
+       it has already accepted while that grant remains acceptable.  A
+       request rejected before acceptance MUST NOT record the grant as
+       accepted or change an existing record, so a client can correct
+       the request, such as a missing proof or a wrong resource, and
+       present the same grant again.  A request that [OVERSIGHT] treats
+       as recovery of a pending governed redemption is not a
+       presentation for acceptance and follows that document.  This
+       applies the single-use option of Section 4.4.4 of [ID-JAG] to
+       every ID-JAG, in place of re-submission, and settles for the WAG
+       the replay question that Section 9 of [WAG] leaves open.  The
+       retention rule of Section 4.6 applies to accepted identifiers.
 
-   *  Resolve that qualified identity independently of any user
-      identity; a bare subject, display name, or OAuth client identifier
-      MUST NOT replace it.
+   4.  *Requested resource, then requested scope:*
 
-   *  Before accepting an ID-JAG or a WAG, correlate that identity to
-      exactly one eligible local principal in the authorized Target
-      Tenant, through a local agent record provisioned in advance or
-      created just in time under Section 6.3.1, and reject the grant
-      with invalid_grant if the correlation is missing, ambiguous, or
-      ineligible (Section 6.9).
+       *  *Requested resource* (invalid_target): The RAS MUST reject
+          multiple resource parameters, or a requested resource
+          different from the grant's resource URI, with invalid_target
+          under Section 2 of [RFC8707].
 
-   Correlation needs neither SCIM nor an account created in advance for
-   each agent.  The IdP, an authorized directory connector, or any other
-   means can provision a local agent record keyed by the same pair, with
-   no provisioning protocol required ([GUIDE]), and a provisioned
-   record's local principal can be an existing service principal
-   (Section 3.1).  Once deactivation is applied, the RAS enforces
-   Section 8.3.  An actor-gate rule that admits every agent an issuer
-   asserts (Section 3.3) authorizes correlated agents; it does not
-   replace correlation.
+       *  *Requested scope* (invalid_scope): A supplied request scope
+          MUST be a non-empty subset of the grant's scope claim, or the
+          RAS MUST return invalid_scope.
 
-   A changed Identity Binding or local agent link MUST NOT transfer an
-   existing delegation to a different agent.
+   5.  *User resolution, then agent correlation and eligibility:*
 
-6.3.1.  Optional Just-in-Time Correlation
+       *  *User* (ID-JAG; invalid_grant): Resolve the user the ID-JAG
+          names to a local user (Section 6.3).
 
-   Where no local agent record exists for the qualified pair in the
-   authorized Target Tenant, resource policy MAY permit the RAS to
-   create one from a validated grant.  The policy is disabled by default
-   and enabled per governing issuer, or per issuer and tenant at a
-   multi-tenant issuer (Section 3.3), and Target Tenant.  When it
-   applies, the RAS:
+       *  *Agent* (invalid_grant): Correlate the Agent Principal with an
+          eligible local principal (Section 6.4).
 
-   *  MUST key the created record by that exact pair, creating one
-      record for the pair even under concurrent requests;
+   6.  *Actor gate, then other RAS policy:*
 
-   *  MUST give the created record a local principal that no other
-      qualified pair maps to, so agents of two issuers with one
-      identifier remain two principals;
+       *  *Actor gate* (ID-JAG; actor_unauthorized): Apply the actor
+          gate of Section 3.6.4.  When the actor gate refuses a valid
+          ID-JAG's agent for the user, the RAS responds with
+          actor_unauthorized under Actor Profile, with HTTP 400.
 
-   *  MUST NOT attach the pair to an existing record by name or other
-      descriptive match;
+       *  *Other RAS policy* (access_denied or invalid_target): Apply
+          the rest of current RAS policy: for the user (Section 3.6.4),
+          client, tenant, and resource, and for the agent of a WAG.
+          Other current RAS policy that refuses a valid ID-JAG for the
+          user, client, tenant, or resource fails it with access_denied
+          (Section 4.4.1 of [ID-JAG]).  Current RAS policy that refuses
+          a valid WAG for the agent, client, tenant, or resource fails
+          it with invalid_target.  For a registration-free WAG, see the
+          Policy item of Section 6.8.3; for an audience dedicated to
+          registration-free tokens, see its Dedicated audience item.
 
-   *  MUST apply local restrictions, retained revocation state under
-      Section 8.3 (which includes a correlation the RAS has removed, so
-      creating the record again does not undo a removal), and local
-      policy before issuance; and
+   7.  *Approval:* approval that RAS policy requires, as [OVERSIGHT]
+       specifies.  For a registration-free WAG, see the Approval item of
+       Section 6.8.3.
 
-   *  sets the record's initial eligibility by local policy; a record
-      created ineligible denies the triggering request with
-      invalid_grant (Section 6.9).
+6.3.  User Resolution and Linking
 
-   Creating the record is correlation, not authorization.  Resource
-   policy still applies, and for delegated access so does the actor gate
-   (Section 3.6.4).  Creation does not substitute for propagating
-   disablement, because a grant does not carry the IdP's administrative
-   status.  Without provisioning, the RAS learns of disablement only
-   through local action or another signal (Section 11.9).
-   [AGENT-LIFECYCLE], not this document, defines provisioning and
-   reconciliation of a created record for resource domains that conform
-   to it.
-
-   A RAS that enables just-in-time correlation can cap the records
-   created per issuer, or per issuer and tenant, and remove records that
-   never become eligible.  Removing such a record is clean-up, not a
-   correlation removal under Section 8.3: it revokes nothing, and the
-   record can be created again.
-
-6.4.  Delegated Redemption: ID-JAG
-
-6.4.1.  Grant Validation
-
-   The RAS MUST validate the ID-JAG under [ID-JAG] and apply these
-   delegated-access checks in addition to Section 6.2:
-
-   *  *Actor:* Require a single act object under Actor Profile's rules,
-      with non-empty iss and sub and no nested act.  Require act.iss to
-      equal the ID-JAG issuer.  Require configured trust to authorize
-      that issuer to assert the agent namespace, for the grant's tenant
-      at a multi-tenant issuer (Section 3.3).
-
-   *  *Local authorization:* Resolve the local user (Section 6.4.2) and
-      correlate the agent (Section 6.3).  Apply current RAS policy for
-      the user and actor (Section 3.6.4), client, tenant, and resource.
-
-6.4.2.  User Resolution and Linking
-
-   Subject identifiers, tenant relationships, aud_sub, aud_tenant, and
-   sub_id follow Sections 3.1, 5, and 6 of [ID-JAG], with these
-   additions.  After validating the ID-JAG and its client and proof
-   bindings, the RAS MUST:
+   For an ID-JAG, subject identifiers, tenant relationships, aud_sub,
+   aud_tenant, and sub_id follow Sections 3.1, 5, and 6 of [ID-JAG],
+   with these additions.  After validating the ID-JAG and its client and
+   proof bindings, the RAS MUST:
 
    *  Resolve exactly one local user in the authorized Target Tenant,
       qualifying sub by the validated IdP issuer, by tenant at a multi-
@@ -2380,7 +2435,7 @@ Table of Contents
    *  Reject conflicting identifiers or multiple local matches without
       retrying a weaker selector or another tenant.
 
-   *  Resolve act.iss and act.sub separately under Section 6.3; acting
+   *  Resolve act.iss and act.sub separately under Section 6.4; acting
       for a user does not link the agent to the user's account.
 
    User-account links have these constraints:
@@ -2398,172 +2453,48 @@ Table of Contents
    *  *Failure:* The RAS MUST reject issuance for a disabled user or
       missing, ambiguous, or conflicting resolution (Section 4.7).
 
-6.4.3.  Actor Preservation
+6.4.  Agent Principal Correlation
 
-   The RAS MUST preserve the complete validated act object, including
-   iss, sub, and any sub_profile, in the access token or its
-   introspection context under Section 3.6.2.2 of [ACTOR-PROFILE].
-   Preservation applies to JSON members and values, not to
-   serialization, whitespace, or member order.  The RAS:
+   The Agent Principal identity is the pair of IdP issuer and agent
+   identifier, carried as (act.iss, act.sub) in an ID-JAG and as (iss,
+   sub) in a WAG.  The RAS MUST:
 
-   *  MUST NOT add, remove, or rewrite actor members.
+   *  Resolve that qualified identity independently of any user
+      identity; a bare subject, display name, or OAuth client identifier
+      MUST NOT replace it.
 
-   *  MUST NOT translate act.sub to its local agent-principal identifier
-      or replace act.iss with its own issuer.
+   *  Before accepting an ID-JAG or a WAG, correlate that identity to
+      exactly one eligible local principal in the authorized Target
+      Tenant, through a local agent record provisioned in advance or
+      created just in time under Section 6.6, and reject the grant with
+      invalid_grant if no authorized correlation exists, if more than
+      one exists, or if the correlation is ineligible, including because
+      the agent is subject to an applied disablement, correlation
+      removal, or local restriction (Section 8.3).
 
-6.5.  Self-Acting Redemption: WAG
+   Once deactivation is applied, the RAS enforces Section 8.3.  An
+   actor-gate rule that admits every agent an issuer asserts
+   (Section 3.3) authorizes correlated agents; it does not replace
+   correlation.
 
-   In addition to Section 6.2, the RAS MUST:
+   A changed Identity Binding or local agent link MUST NOT transfer an
+   existing delegation to a different agent.
 
-   1.  *Grant:* Validate the WAG under [RFC7523] with the claims of
-       Section 5.7.2.  Require the JWT typ header parameter oauth-
-       wag+jwt (Section 6.1 of [WAG]).  Require a configured governing
-       IdP as iss for the asserted agent namespace and, at a multi-
-       tenant issuer, apply the tenant rule of Section 3.3.  Reject a
-       WAG containing act with invalid_grant.
-
-   2.  *Local authorization:* Correlate (iss, sub) to one eligible local
-       agent principal in the authorized Target Tenant under
-       Section 6.3.  For a previously unseen agent (Section 3 of [WAG]),
-       the record can be created just in time where resource policy
-       permits (Section 6.3.1).  Apply current RAS policy for the agent,
-       client, tenant, and resource.
-
-   3.  *Output:* Issue the access token under Section 6.6 and
-       Section 6.7, with the local agent principal as sub and no act.
-       The RAS MUST NOT issue a refresh token for a WAG redemption.
-
-6.5.1.  Optional Registration-Free Redemption
-
-   A RAS MAY redeem a registration-free WAG (Section 2.2) without client
-   authentication, which Section 3.1 of [RFC7523] and Section 4.1 of
-   [JWT-DPOP-GRANT] leave to the authorization server.  The signed grant
-   names, in cnf.jkt, the key that may redeem it, and the DPoP proof
-   establishes possession of that key.  The RAS gives up independent
-   authentication of the redeeming client and any policy keyed on that
-   client (Section 11.6).  The IdP still authenticates its own client
-   and applies the Client Association (Section 5.7).  A registration-
-   free WAG's authorization is not eligible for continuation
-   ([CONTINUATION]), and the IdP and RAS refuse where policy requires
-   approval, since [OVERSIGHT] records the target registration for
-   deferred issuance and binds a deferral code to the authenticated
-   client.
-
-6.5.1.1.  Issuance at the IdP
-
-   Where trusted configuration for the authenticated client, target RAS,
-   and resource selects registration-free WAGs, the IdP MUST omit
-   client_id, and MUST require a DPoP proof in either adoption profile,
-   rejecting a request without one with invalid_request, so that the
-   grant carries cnf.jkt (Section 4.4).  No client registration
-   association applies (Section 5.1), and nothing in the request selects
-   this configuration.  Where policy requires approval before issuing
-   such a WAG, the IdP MUST NOT defer the request ([OVERSIGHT]); it MUST
-   reject it with invalid_target.
-
-6.5.1.2.  Redemption by the Client
-
-   A client learns from the trusted configuration of Section 9.2.3 that
-   its WAGs for a target are registration-free.  It redeems such a WAG
-   with the jwt-dpop grant type, a DPoP proof of the grant proof key,
-   and no client credentials.
-
-6.5.1.3.  Redemption at the RAS
-
-   *Configuration:* Trusted configuration at the RAS enables this mode
-   for a route: an issuer and, at a multi-tenant issuer, a Governance
-   Tenant, together with a resource.  It is off by default.  As
-   Section 4.8 requires, neither a grant without client_id, a request
-   parameter, nor a client's choice selects it.  A resource whose
-   configuration selects mutual-TLS access tokens or permits only bearer
-   tokens (Section 6.7), or whose policy depends on a particular RAS
-   client, cannot be configured for this mode.
-
-   *Route:* For a request without client authentication, the RAS MAY use
-   the unverified iss only to select verification keys.  It MUST reject
-   the request with invalid_client, as for any request that lacks
-   required client authentication, unless it has verified the WAG's
-   signature, typ, and aud, that iss is trusted, and the tenant rule of
-   Section 3.3, found no client_id claim, and matched the issuer, any
-   Governance Tenant, and the signed resource claim to an enabled route.
-   A request without exactly one assertion establishes no route.
-
-   *Processing:* Once it has established the route, the RAS processes
-   the request under Section 6.5, reporting failures in the order of
-   Section 6.9.1 from the DPoP proof onward, with these differences:
-
-   *  *Binding:* The grant MUST contain cnf.jkt and is redeemed with the
-      jwt-dpop grant type (Section 4.4).  The RAS MUST reject a
-      registration-free WAG without cnf with invalid_grant.
-
-   *  *Client:* No client is authenticated.  A client_id request
-      parameter without client authentication MUST NOT identify a client
-      for the access token or select this mode.
-
-   *  *Policy:* Current RAS policy applies to the agent, tenant, and
-      resource.
-
-   *  *Approval:* The RAS MUST NOT defer the redemption ([OVERSIGHT]).
-      Where policy requires approval, it MUST reject the request with
-      invalid_target.
-
-   *  *Access token:* The RAS MUST issue an opaque access token
-      (Section 6.8), bound to the grant proof key under Section 6.7, and
-      no refresh token.  Its introspection response MUST NOT carry
-      client_id and, as for any self-acting token, carries no act.  The
-      RAS MUST NOT issue a JWT access token: Section 2.2 of [RFC9068]
-      requires client_id, the client that requested the token
-      (Section 4.3 of [RFC8693]), and no value names one here.
-
-   *  *Continuation:* The resulting authorization is not eligible for
-      continuation ([CONTINUATION]).
-
-   *Presented credentials:* The RAS validates client credentials
-   presented with a registration-free WAG, as Section 3.1 of [RFC7523]
-   requires.  It MUST reject invalid credentials with invalid_client
-   and, since the grant names no client, valid ones with invalid_grant.
-
-   *Dedicated audience:* Where the RAS and the API dedicate an audience
-   to registration-free tokens (Section 6.5.1.4), the RAS MUST issue no
-   other access token for it, under any grant type and whether or not a
-   route for it is enabled.  It refuses any other redemption for that
-   audience with its policy refusal (Section 6.9), rejects a refresh
-   with invalid_grant, and denies the completion of a pending redemption
-   with access_denied ([OVERSIGHT]).
-
-6.5.1.4.  Access at the API
-
-   Tokens from registration-free WAGs name no client.  The API MUST
-   recognize them from trusted configuration: an audience dedicated to
-   them, which the RAS reserves (Section 6.5.1.3), or authenticated
-   introspection context that the RAS and the API agree on bilaterally,
-   as for other token populations (Section 7.1); this document defines
-   no introspection member for it.  The absence of client_id or act
-   alone does not establish them.  The API MUST reject a token it
-   recognizes as one of them that is a JWT access token, or whose
-   introspection response carries client_id or lacks cnf.jkt, such as a
-   token issued for the audience before it was dedicated.
-
-   In an evaluation request to a policy service (Section 7.5), a token
-   from a registration-free WAG names no OAuth client, and the API MUST
-   NOT supply the agent, its issuer, or another value as one.
-
-6.6.  Access Token Issuance and Response
+6.5.  Access Token Issuance and Response
 
    After validation and authorization, the RAS MUST issue an access
    token with these claims under [RFC9068], or equivalent context
-   through Section 6.8:
+   through Section 6.7:
 
    *  *Identity:* For delegated access, the resolved user as subject and
-      the validated act unchanged under Section 6.4.3.  For self-acting
-      access, the local agent principal as subject and no act
-      (Section 6.5).
+      the validated act unchanged under Section 6.5.1.  For self-acting
+      access, the local agent principal as subject and no act.
 
    *  *Authority:* Redeemed resource as audience and non-empty
       authorized scope (otherwise invalid_scope), without broadening
       authority.
 
-   *  *Protection:* The binding selected under Section 6.7.
+   *  *Protection:* The binding selected under Section 6.5.2.
 
    *  *Tenant:* By default, the tenant-specific resource URI, which
       becomes the audience under Section 3 of [RFC8707].  A deployment
@@ -2584,6 +2515,7 @@ Table of Contents
    client MUST reject an output that does not satisfy its configured
    protection requirement.  Whether the response also carries a refresh
    token, and how that token is bound and used, follows Section 8.2.
+   The RAS MUST NOT issue a refresh token for a WAG redemption.
 
    *Instance context:* When the client authenticates at redemption with
    a Client Attestation validated under [INSTANCE], the RAS MAY include
@@ -2596,7 +2528,21 @@ Table of Contents
    shared workload identity does not distinguish replicas
    [SPIFFE-CONCEPTS].
 
-6.7.  Access-Token Protection
+6.5.1.  Actor Preservation
+
+   For an ID-JAG, the RAS MUST preserve the complete validated act
+   object, including iss, sub, and any sub_profile, in the access token
+   or its introspection context under Section 3.6.2.2 of
+   [ACTOR-PROFILE].  Preservation applies to JSON members and values,
+   not to serialization, whitespace, or member order.  For an ID-JAG,
+   the RAS:
+
+   *  MUST NOT add, remove, or rewrite actor members.
+
+   *  MUST NOT translate act.sub to its local agent-principal identifier
+      or replace act.iss with its own issuer.
+
+6.5.2.  Access-Token Protection
 
    *Selection:* The RAS MUST issue a sender-constrained access token
    unless the resource is explicitly configured to permit bearer tokens.
@@ -2618,7 +2564,8 @@ Table of Contents
    permit.  The configurations are therefore DPoP, DPoP or bearer,
    bearer only, and mutual TLS.  For a grant that passes the other
    checks, these rules give the following results; a request that lacks
-   what the third column requires fails as described below.
+   what the third column requires fails as step 2 of Section 6.2
+   describes (Proof for access-token protection).
 
    +=========+===============+=====================+===================+
    | Grant   | Configuration | Required at         | Access token      |
@@ -2662,24 +2609,12 @@ Table of Contents
    possession of the grant's DPoP key in the same redemption request.
    The access token then carries cnf.x5t#S256 but not cnf.jkt, as
    Section 5 of [RFC9449] allows for access tokens that are not DPoP-
-   bound.  A native mutual-TLS-bound grant is future work: bound grants
-   use DPoP.
+   bound.
 
    Mutual TLS can protect access tokens, except the access token issued
    at the successful poll of a deferred redemption, which [OVERSIGHT]
    requires to be DPoP-bound; a later refresh follows the resource's
    current configuration (Section 8.2).
-
-   *Missing proof:* When a grant without cnf is redeemed without the
-   proof that the access-token protection of the grant's resource
-   requires, a DPoP proof or, for mutual TLS, the client certificate,
-   the RAS MUST reject the request with invalid_grant
-   (Section 9.11.1.2.4 of [ID-JAG]), for a WAG as for an ID-JAG.  That
-   refusal is one of the grant's checks in Section 6.9.1.  The RAS
-   selects access-token protection only after the proof checks succeed,
-   so a bound grant redeemed without its proof fails as Section 4.4
-   specifies, with invalid_grant or invalid_dpop_proof, whatever
-   protection the resource requires.
 
           +============+========================================+
           | Selected   | Access token                           |
@@ -2703,20 +2638,60 @@ Table of Contents
    treat a constrained token as an unconstrained bearer token or bypass
    an unrecognized confirmation method.
 
-6.8.  Optional Opaque Access Tokens and Introspection
+6.6.  Optional Just-in-Time Correlation
+
+   Where no local agent record exists for the qualified pair in the
+   authorized Target Tenant, resource policy MAY permit the RAS to
+   create one from a validated grant.  A previously unseen agent that a
+   WAG names (Section 3 of [WAG]) is such a case.  The policy is
+   disabled by default and enabled per governing issuer, or per issuer
+   and tenant at a multi-tenant issuer (Section 3.3), and Target Tenant.
+   When it applies, the RAS:
+
+   *  MUST key the created record by that exact pair, creating one
+      record for the pair even under concurrent requests;
+
+   *  MUST give the created record a local principal that no other
+      qualified pair maps to, so agents of two issuers with one
+      identifier remain two principals;
+
+   *  MUST NOT attach the pair to an existing record by name or other
+      descriptive match;
+
+   *  MUST apply local restrictions, retained revocation state under
+      Section 8.3 (which includes a correlation the RAS has removed, so
+      creating the record again does not undo a removal), and local
+      policy before issuance; and
+
+   *  sets the record's initial eligibility by local policy; a record
+      created ineligible denies the triggering request with
+      invalid_grant (Section 6.4).
+
+   Creating the record is correlation, not authorization.  Resource
+   policy still applies, and for delegated access so does the actor gate
+   (Section 3.6.4).  Section 6.2 limits when the RAS creates a record.
+   [AGENT-LIFECYCLE], not this document, defines provisioning and
+   reconciliation of a created record for resource domains that conform
+   to it.
+
+   Removing a created record that never became eligible is clean-up, not
+   a correlation removal under Section 8.3: it revokes nothing, and the
+   record can be created again.
+
+6.7.  Optional Opaque Access Tokens and Introspection
 
    The RAS MAY issue an opaque access token instead of a JWT when the
    API obtains equivalent context through token introspection [RFC7662].
    For an active token:
 
    *  *Identity and authority:* The response MUST carry sub, aud, scope,
-      client_id except for a registration-free WAG (Section 6.5.1), and,
+      client_id except for a registration-free WAG (Section 6.8), and,
       for delegated access, the validated act object unchanged, as the
       act introspection member registered by Section 7.5 of [RFC8693].
 
    *  *Context:* The response MUST preserve the Target Tenant
       representation and any effective authorization_details required by
-      Section 6.6.
+      Section 6.5.
 
    *  *Protection:* For a bound token, the response MUST carry cnf with
       jkt under Section 6.2 of [RFC9449] or x5t#S256 under Section 3.2
@@ -2732,99 +2707,121 @@ Table of Contents
    token is invalid.  A cached active response used within the limits of
    Section 7.2 completes the check.
 
-6.9.  Redemption Errors
+6.8.  Optional Registration-Free Redemption
 
-   In addition to Section 4.7 and the errors that Section 4.4,
-   Section 6.1, Section 6.2, Section 6.7, and Section 6.5.1.3 assign
-   with their checks, the RAS uses these errors:
+   A RAS MAY redeem a registration-free WAG (Section 2.2) without client
+   authentication, which Section 3.1 of [RFC7523] and Section 4.1 of
+   [JWT-DPOP-GRANT] leave to the authorization server.  The signed grant
+   names, in cnf.jkt, the key that may redeem it, and the DPoP proof
+   establishes possession of that key.  The RAS gives up independent
+   authentication of the redeeming client and any policy keyed on that
+   client (Section 11.6).  The IdP still authenticates its own client
+   and applies the Client Association (Section 5.7).  A registration-
+   free WAG's authorization is not eligible for continuation
+   ([CONTINUATION]), and the IdP and RAS refuse where policy requires
+   approval, since [OVERSIGHT] records the target registration for
+   deferred issuance and binds a deferral code to the authenticated
+   client.
 
-    +===========================================+====================+
-    | Failure                                   | Error              |
-    +===========================================+====================+
-    | Invalid ID-JAG                            | invalid_grant      |
-    +-------------------------------------------+--------------------+
-    | Invalid WAG, including one without typ    | invalid_grant      |
-    | oauth-wag+jwt or one that contains act    |                    |
-    +-------------------------------------------+--------------------+
-    | Registration-free WAG without cnf, or     | invalid_grant      |
-    | presented with valid client credentials   |                    |
-    | (Section 6.5.1)                           |                    |
-    +-------------------------------------------+--------------------+
-    | Grant whose (iss, jti) the RAS already    | invalid_grant      |
-    | accepted                                  |                    |
-    +-------------------------------------------+--------------------+
-    | ID-JAG whose act agent, or WAG whose sub, | invalid_grant      |
-    | has no authorized correlation at the RAS, |                    |
-    | or more than one, or is subject to an     |                    |
-    | applied disablement, correlation removal, |                    |
-    | or local restriction (Section 8.3)        |                    |
-    +-------------------------------------------+--------------------+
-    | The actor gate refuses a valid ID-JAG's   | actor_unauthorized |
-    | agent for the user (Section 3.6.4)        | under Actor        |
-    |                                           | Profile, with HTTP |
-    |                                           | 400                |
-    +-------------------------------------------+--------------------+
-    | Other current RAS policy refuses a valid  | access_denied      |
-    | ID-JAG for the user, client, tenant, or   | (Section 4.4.1 of  |
-    | resource                                  | [ID-JAG])          |
-    +-------------------------------------------+--------------------+
-    | Current RAS policy refuses a valid WAG    | invalid_target     |
-    | for the agent, client, tenant, or         |                    |
-    | resource (Section 6.5)                    |                    |
-    +-------------------------------------------+--------------------+
+6.8.1.  Issuance at the IdP
 
-                       Table 20: Redemption errors
+   Where trusted configuration for the authenticated client, target RAS,
+   and resource selects registration-free WAGs, the IdP MUST omit
+   client_id, and MUST require a DPoP proof in either adoption profile,
+   rejecting a request without one with invalid_request, so that the
+   grant carries cnf.jkt (Section 4.4).  No client registration
+   association applies (Section 5.1), and nothing in the request selects
+   this configuration.  Where policy requires approval before issuing
+   such a WAG, the IdP MUST NOT defer the request ([OVERSIGHT]); it MUST
+   reject it with invalid_target.
 
-6.9.1.  Redemption Error Precedence
+6.8.2.  Redemption by the Client
 
-   This order applies to a redemption request other than one that
-   [OVERSIGHT] treats as recovery of, or a poll for, a pending governed
-   redemption, which follows that document.  The checks are specified in
-   Section 6.2, Section 6.4.1, and Section 6.5.
+   A client learns from the trusted configuration of Section 9.2.3 that
+   its WAGs for a target are registration-free.  It redeems such a WAG
+   with the jwt-dpop grant type, a DPoP proof of the grant proof key,
+   and no client credentials.
 
-   When such a request fails more than one check, the RAS MUST report
-   the earliest failure in this order, whatever order it evaluates the
-   checks in:
+6.8.3.  Redemption at the RAS
 
-   1.  Client authentication (invalid_client), which an established
-       registration-free route waives (Section 6.5.1), then the DPoP
-       proof, whether one presented is invalid or one the jwt-dpop grant
-       type requires (Section 5 of [JWT-DPOP-GRANT]) is missing
-       (invalid_dpop_proof, or use_dpop_nonce where a nonce is required,
-       except that a bound grant presented without its proof fails with
-       invalid_grant or invalid_dpop_proof under Section 4.4), then a
-       malformed request, such as one without exactly one assertion
-       (invalid_request).
+   *Configuration:* Trusted configuration at the RAS enables this mode
+   for a route: an issuer and, at a multi-tenant issuer, a Governance
+   Tenant, together with a resource.  It is off by default.  As
+   Section 4.8 requires, neither a grant without client_id, a request
+   parameter, nor a client's choice selects it.  A resource whose
+   configuration selects mutual-TLS access tokens or permits only bearer
+   tokens (Section 6.5.2), or whose policy depends on a particular RAS
+   client, cannot be configured for this mode.
 
-   2.  The grant: its validation, its own claims, its binding, and a
-       proof that its binding or its resource's access-token protection
-       requires (invalid_grant).
+   *Route:* For a request without client authentication, the RAS MAY use
+   the unverified iss only to select verification keys.  It MUST reject
+   the request with invalid_client, as for any request that lacks
+   required client authentication, unless it has verified the WAG's
+   signature, typ, and aud, that iss is trusted, and the tenant rule of
+   Section 3.3, found no client_id claim, and matched the issuer, any
+   Governance Tenant, and the signed resource claim to an enabled route.
+   A request without exactly one assertion establishes no route.
 
-   3.  Replay (invalid_grant).
+   *Processing:* Once it has established the route, the RAS processes
+   the request as a WAG under Section 6.2 and Section 6.5, reporting
+   failures in the order of Section 6.2 from the DPoP proof onward, with
+   these differences:
 
-   4.  The requested resource (invalid_target), then the requested scope
-       (invalid_scope).
+   *  *Binding:* The grant MUST contain cnf.jkt and is redeemed with the
+      jwt-dpop grant type (Section 4.4).  The RAS MUST reject a
+      registration-free WAG without cnf with invalid_grant.
 
-   5.  User resolution, then agent correlation and eligibility
-       (invalid_grant).
+   *  *Client:* No client is authenticated.  A client_id request
+      parameter without client authentication MUST NOT identify a client
+      for the access token or select this mode.
 
-   6.  The actor gate (actor_unauthorized), then other current RAS
-       policy (access_denied for an ID-JAG, invalid_target for a WAG).
+   *  *Policy:* Current RAS policy applies to the agent, tenant, and
+      resource.
 
-   7.  Approval ([OVERSIGHT]).
+   *  *Approval:* The RAS MUST NOT defer the redemption ([OVERSIGHT]).
+      Where policy requires approval, it MUST reject the request with
+      invalid_target.
 
-   The RAS MUST NOT create a record under Section 6.3.1 for a request
-   that fails a check that precedes correlation in this order.
+   *  *Access token:* The RAS MUST issue an opaque access token
+      (Section 6.7), bound to the grant proof key under Section 6.5.2,
+      and no refresh token.  Its introspection response MUST NOT carry
+      client_id and, as for any self-acting token, carries no act.  The
+      RAS MUST NOT issue a JWT access token: Section 2.2 of [RFC9068]
+      requires client_id, the client that requested the token
+      (Section 4.3 of [RFC8693]), and no value names one here.
 
-   If a check cannot complete, for example because the state that
-   correlation or the actor gate reads is unavailable, the RAS MUST NOT
-   issue an access token or admit the request to deferral.  If it has
-   established a failure and no check that did not complete precedes it
-   in this order, it reports that failure.  Otherwise it responds with
-   HTTP status code 503 (Service Unavailable) (Section 15.6.4 of
-   [RFC9110]), SHOULD include a Retry-After header field (Section 10.2.3
-   of [RFC9110]), and MUST NOT include an error parameter, since no
-   token endpoint error code describes a check that did not complete.
+   *  *Continuation:* The resulting authorization is not eligible for
+      continuation ([CONTINUATION]).
+
+   *Presented credentials:* The RAS validates client credentials
+   presented with a registration-free WAG, as Section 3.1 of [RFC7523]
+   requires.  It MUST reject invalid credentials with invalid_client
+   and, since the grant names no client, valid ones with invalid_grant.
+
+   *Dedicated audience:* Where the RAS and the API dedicate an audience
+   to registration-free tokens (Section 6.8.4), the RAS MUST issue no
+   other access token for it, under any grant type and whether or not a
+   route for it is enabled.  It refuses any other redemption for that
+   audience with its policy refusal (step 6 of Section 6.2), rejects a
+   refresh with invalid_grant, and denies the completion of a pending
+   redemption with access_denied ([OVERSIGHT]).
+
+6.8.4.  Access at the API
+
+   Tokens from registration-free WAGs name no client.  The API MUST
+   recognize them from trusted configuration: an audience dedicated to
+   them, which the RAS reserves (Section 6.8.3), or authenticated
+   introspection context that the RAS and the API agree on bilaterally,
+   as for other token populations (Section 7.1); this document defines
+   no introspection member for it.  The absence of client_id or act
+   alone does not establish them.  The API MUST reject a token it
+   recognizes as one of them that is a JWT access token, or whose
+   introspection response carries client_id or lacks cnf.jkt, such as a
+   token issued for the audience before it was dedicated.
+
+   In an evaluation request to a policy service (Section 7.5), a token
+   from a registration-free WAG names no OAuth client, and the API MUST
+   NOT supply the agent, its issuer, or another value as one.
 
 7.  Access at the Resource Server
 
@@ -2857,7 +2854,7 @@ Table of Contents
       as one from a delegated grant that names the self-acting
       registration, is not a self-acting token.  Tokens from
       registration-free WAGs also name no client; the API recognizes
-      them under Section 6.5.1.4.
+      them under Section 6.8.4.
 
    Separate client registrations, audiences, or issuers for the
    delegated and self-acting populations satisfy these rules; a client
@@ -2874,10 +2871,10 @@ Table of Contents
 7.2.  Token Validation
 
    For tokens subject to this profile, the API MUST validate access
-   tokens under [RFC9068], or obtain the same context under Section 6.8,
+   tokens under [RFC9068], or obtain the same context under Section 6.7,
    and MUST enforce the following requirements:
 
-   *  *Protection:* Enforce the configured resource mode (Section 6.7)
+   *  *Protection:* Enforce the configured resource mode (Section 6.5.2)
       and all token confirmation claims.  Validate DPoP under [RFC9449],
       certificate binding under [RFC8705], or permitted bearer use under
       [RFC6750].
@@ -2887,7 +2884,7 @@ Table of Contents
       the API's defined semantics for their combination with scope.
 
    *  *Tenant:* Resolve exactly one authorized Target Tenant from token
-      context, as represented under Section 6.6.  A request parameter
+      context, as represented under Section 6.5.  A request parameter
       alone cannot establish it.  Verify that it matches the tenant of
       the requested operation.  Missing, ambiguous, or conflicting
       tenant context MUST result in denial.
@@ -2937,7 +2934,7 @@ Table of Contents
    *  Take the user, the Agent Principal, the OAuth client, the tenant,
       and the token constraints that it supplies only from the access
       token validated under Section 7.2, or from an authenticated
-      introspection response (Section 6.8), and from trusted
+      introspection response (Section 6.7), and from trusted
       configuration, including the API's own resolution of those
       identities to local principals.  Attributes derived from the
       request, such as from a tool call's arguments, never supply or
@@ -2950,7 +2947,7 @@ Table of Contents
 
    For a self-acting token, the local principal stands for the Agent
    Principal.  For a token from a registration-free WAG, the evaluation
-   request names no client (Section 6.5.1.4).  [AUTHZEN] is one optional
+   request names no client (Section 6.8.4).  [AUTHZEN] is one optional
    evaluation interface.  This profile defines no mapping to it.  A
    policy permit does not override the token's constraints.
 
@@ -3009,7 +3006,7 @@ Table of Contents
    |       | policy for the client or tenant      |                    |
    +-------+--------------------------------------+--------------------+
 
-                 Table 21: Resource server error responses
+                 Table 20: Resource server error responses
 
    Row 3 applies only when the API has identified the requested
    operation, its target, and its tenant without the invalid argument.
@@ -3037,7 +3034,7 @@ Table of Contents
    insufficient_scope.
 
    If a check cannot complete, for example because a policy service or
-   the introspection endpoint (Section 6.8) is unreachable or returns a
+   the introspection endpoint (Section 6.7) is unreachable or returns a
    response the API cannot interpret, the API MUST NOT perform the
    operation.  If it has established a failure and no check that did not
    complete comes earlier in this table, it reports that failure as the
@@ -3075,7 +3072,7 @@ Table of Contents
    |                | without a user credential ([CONTINUATION])       |
    +----------------+--------------------------------------------------+
 
-                        Table 22: Renewal mechanisms
+                        Table 21: Renewal mechanisms
 
    Continuation with [ICA] is defined for governed grants, including
    through gateways, in [CONTINUATION]; renewal without continuation
@@ -3134,7 +3131,7 @@ Table of Contents
    |                          | fallback below                        |
    +--------------------------+---------------------------------------+
 
-                  Table 23: Refresh-token sender binding
+                  Table 22: Refresh-token sender binding
 
    Without DPoP, certificate, or authentication-method binding, the RAS
    requires explicit policy permitting client-bound refresh without
@@ -3185,9 +3182,9 @@ Table of Contents
        a fresh IdP decision.  That new ID-JAG starts a new authorization
        period and leaves the previous expiration unchanged.
 
-   5.  *Output:* Issue access tokens under Section 6.6, expiring no
+   5.  *Output:* Issue access tokens under Section 6.5, expiring no
        later than the absolute authorization expiration, with the
-       protection that Section 6.7 selects for the resource's current
+       protection that Section 6.5.2 selects for the resource's current
        configuration, using the refresh request's DPoP proof in place of
        the redemption proof.  The refresh token keeps its binding and
        rotation.  Where it is bound to the authenticated client with no
@@ -3200,7 +3197,7 @@ Table of Contents
    A required check that cannot complete, such as a lookup of the user
    or the agent, is not a failure: the RAS MUST NOT reject the refresh
    on that basis, and answers HTTP 503 (Service Unavailable) without an
-   error, as for a redemption (Section 6.9.1), unless it has established
+   error, as for a redemption (Section 6.2), unless it has established
    another failure, which it reports.
 
    The RAS can report the absolute authorization expiration and the
@@ -3249,7 +3246,7 @@ Table of Contents
      | API    | Section 7, with Section 7.4 for self-acting access  |
      +--------+-----------------------------------------------------+
 
-            Table 24: Mandatory interoperability path by role
+            Table 23: Mandatory interoperability path by role
 
    At redemption, DPoP support and use are REQUIRED for bound governed
    agent access; governed agent access follows Section 4.4.
@@ -3279,7 +3276,7 @@ Table of Contents
    its URI (Section 9.2), the realization, the implemented role,
    supported inputs, any claim of generic shared-client
    interoperability, and any claim of registration-free redemption
-   (Section 6.5.1).  An implementation supports delegated access, self-
+   (Section 6.8).  An implementation supports delegated access, self-
    acting access, or both.
 
    Each implementation MUST satisfy the requirements in the following
@@ -3419,10 +3416,10 @@ Table of Contents
    *  *RAS:* The client MUST verify the RAS's profile advertisement,
       support for the grant type it will redeem with (Section 6.1), and
       compatible access-token protection, which it learns from trusted
-      configuration of the resource (Section 6.7), as it learns whether
-      its WAGs for a target are registration-free (Section 6.5.1.2).  If
-      no supported profile satisfies the configured minimum, the client
-      MUST NOT initiate that path.
+      configuration of the resource (Section 6.5.2), as it learns
+      whether its WAGs for a target are registration-free
+      (Section 6.8.2).  If no supported profile satisfies the configured
+      minimum, the client MUST NOT initiate that path.
 
 10.  Implementation Status
 
@@ -3511,7 +3508,8 @@ Table of Contents
 
    Both grants are JWTs redeemed with the same JWT grant types, so the
    RAS tells them apart by explicit type: oauth-id-jag+jwt for an ID-JAG
-   (Section 3.1 of [ID-JAG]) and oauth-wag+jwt for a WAG (Section 6.5).
+   (Section 3.1 of [ID-JAG]) and oauth-wag+jwt for a WAG (step 2 of
+   Section 6.2).
 
 11.3.  Error Disclosure
 
@@ -3519,10 +3517,11 @@ Table of Contents
    reveals that an actor was resolved but denied, but not which binding-
    resolution check failed.  That disclosure reaches even a holder of
    stolen bearer evidence who passes the request's other authentication.
-   At the RAS, actor_unauthorized (Section 6.9) tells an authenticated
-   client holding a valid grant that the actor gate refused its agent,
-   and access_denied that other policy refused the grant, not why; an
-   uncorrelated or ineligible agent gets invalid_grant, as at the IdP.
+   At the RAS, actor_unauthorized (step 6 of Section 6.2) tells an
+   authenticated client holding a valid grant that the actor gate
+   refused its agent, and access_denied that other policy refused the
+   grant, not why; an uncorrelated or ineligible agent gets
+   invalid_grant, as at the IdP.
 
    An API that answers differently depending on whether a route, target,
    or tenant exists discloses that existence.  Within a namespace the
@@ -3594,7 +3593,7 @@ Table of Contents
 
 11.6.  Registration-Free Redemption
 
-   A registration-free WAG (Section 6.5.1) leaves its grant proof key as
+   A registration-free WAG (Section 6.8) leaves its grant proof key as
    the only possession factor at the RAS.  Client identifiers and keys
    can differ between the IdP and the RAS (Section 4.5).  Where the two
    client credentials are held in independent custody, an attacker who
@@ -3607,7 +3606,7 @@ Table of Contents
 
    Without a client, the RAS cannot attribute a token to a client,
    restrict or revoke access by client, or tell clients apart in its
-   records.  Restrictions follow the agent (Section 6.3), and the RAS
+   records.  Restrictions follow the agent (Section 6.4), and the RAS
    can disable the route through which it trusts the issuer.
 
 11.7.  Credential Authority and Key Isolation
@@ -3623,10 +3622,13 @@ Table of Contents
    Trust in one tenant does not extend to the issuer's others, but a
    compromise of the issuer's signing key reaches them all.
 
-   Just-in-time correlation (Section 6.3.1) creates RAS state for each
+   Just-in-time correlation (Section 6.6) creates RAS state for each
    previously unseen agent that a trusted issuer asserts, as Section 10
    of [WAG] notes.  A created record authorizes nothing, so the exposure
-   is state, not access.
+   is state, not access.  Nor does creating a record propagate
+   disablement: a grant does not carry the IdP's administrative status,
+   so without provisioning, the RAS learns that an agent was disabled
+   only through local action or another signal (Section 11.9).
 
    A holder of a shared private key can present any credential issued
    for that key.  Agent isolation therefore depends on issuance controls
@@ -3767,7 +3769,7 @@ Table of Contents
     |                |                       | token expires         |
     +----------------+-----------------------+-----------------------+
 
-               Table 25: Effects of administrative changes
+               Table 24: Effects of administrative changes
 
    The RAS requirements for applied changes are in Section 8.3.
 
@@ -3780,7 +3782,7 @@ Table of Contents
    so revoking what one redeemed WAG authorized is deployment-specific.
 
    Account-linking errors can grant access to another user's account.
-   Section 5.6.3 and Section 6.4.2 state the checks required before
+   Section 5.6.3 and Section 6.3 state the checks required before
    authorization.  Proof of key possession does not establish account
    ownership, and link removal does not revoke outstanding tokens.
 
@@ -4407,7 +4409,7 @@ A.1.5.  Renewal and Negative Tests
    | The RAS has no authorized     | RAS     | HTTP 400,               |
    | correlation for agent-42, or  |         | invalid_grant, not      |
    | agent-42 is disabled there    |         | actor_unauthorized      |
-   |                               |         | (Section 6.9)           |
+   |                               |         | (Section 6.4)           |
    +-------------------------------+---------+-------------------------+
    | Bound governed agent access   | RAS     | HTTP 400,               |
    | required; grant has no cnf    |         | invalid_grant; no       |
@@ -4425,8 +4427,8 @@ A.1.5.  Renewal and Negative Tests
    | resource requires DPoP-bound  |         | bearer token, and the   |
    | access tokens, and redemption |         | same grant with a       |
    | omits the proof               |         | proof can still be      |
-   |                               |         | redeemed                |
-   |                               |         | (Section 6.7)           |
+   |                               |         | redeemed (step 2 of     |
+   |                               |         | Section 6.2)            |
    +-------------------------------+---------+-------------------------+
    | Access token used in another  | API     | HTTP 401,               |
    | tenant where Alice and the    |         | invalid_token; no       |
@@ -4450,7 +4452,7 @@ A.1.5.  Renewal and Negative Tests
    | Self-acting variant           | RAS     | HTTP 400 or 401,        |
    | (Appendix A.1.6) with a       |         | invalid_client; only    |
    | registration-free route at    |         | a WAG that names no     |
-   | the RAS (Section 6.5.1): the  |         | client is redeemed      |
+   | the RAS (Section 6.8): the    |         | client is redeemed      |
    | WAG names analysis-agent-     |         | without client          |
    | client, and the redemption    |         | authentication          |
    | carries no client credentials |         |                         |
@@ -4459,12 +4461,12 @@ A.1.5.  Renewal and Negative Tests
    | signed resource has no        |         | invalid_client; the     |
    | registration-free route,      |         | unverified iss only     |
    | redeemed without client       |         | selects verification    |
-   | credentials                   |         | keys (Section 6.5.1)    |
+   | credentials                   |         | keys (Section 6.8)      |
    +-------------------------------+---------+-------------------------+
    | A registration-free WAG       | RAS     | HTTP 400,               |
    | redeemed with a valid client  |         | invalid_grant; the      |
    | assertion for analysis-agent- |         | grant names no client   |
-   | client                        |         | (Section 6.5.1)         |
+   | client                        |         | (Section 6.8)           |
    +-------------------------------+---------+-------------------------+
    | A bound ID-JAG or WAG,        | RAS     | HTTP 400,               |
    | already redeemed, presented   |         | invalid_grant; every    |
@@ -4477,14 +4479,14 @@ A.1.5.  Renewal and Negative Tests
    | client_secret that does not   |         | are validated, and      |
    | authenticate it               |         | the WAG stays           |
    |                               |         | redeemable              |
-   |                               |         | (Section 6.5.1)         |
+   |                               |         | (Section 6.8)           |
    +-------------------------------+---------+-------------------------+
    | A JWT access token for an     | API     | HTTP 401,               |
    | audience dedicated to         |         | invalid_token;          |
    | registration-free tokens,     |         | registration-free       |
    | naming analysis-agent-client  |         | tokens are opaque and   |
    | (issued before the audience   |         | name no client          |
-   | was dedicated) or no client   |         | (Section 6.5.1.4)       |
+   | was dedicated) or no client   |         | (Section 6.8.4)         |
    +-------------------------------+---------+-------------------------+
    | A refresh, or the poll of an  | RAS     | HTTP 400,               |
    | approved pending redemption,  |         | invalid_grant for the   |
@@ -4493,7 +4495,7 @@ A.1.5.  Renewal and Negative Tests
    | dedicated to registration-    |         | poll; the RAS issues    |
    | free tokens                   |         | no other access token   |
    |                               |         | for the audience        |
-   |                               |         | (Section 6.5.1.3)       |
+   |                               |         | (Section 6.8.3)         |
    +-------------------------------+---------+-------------------------+
    | Introspection of a            | RAS     | active false both       |
    | registration-free access      |         | times; reactivation     |
@@ -4577,7 +4579,7 @@ A.1.5.  Renewal and Negative Tests
    | The access token is opaque,   | API     | HTTP 503; no            |
    | the API holds no usable       |         | operation performed,    |
    | cached introspection response |         | and not invalid_token   |
-   | for it, and the introspection |         | (Section 6.8)           |
+   | for it, and the introspection |         | (Section 6.7)           |
    | endpoint cannot be reached or |         |                         |
    | returns a response without a  |         |                         |
    | boolean active                |         |                         |
@@ -4618,7 +4620,7 @@ A.1.5.  Renewal and Negative Tests
    | agent-42                      |         | (Section 3.6.4)         |
    +-------------------------------+---------+-------------------------+
 
-                       Table 26: Negative test cases
+                       Table 25: Negative test cases
 
    The grant binding is enforced regardless of access-token protection,
    even when the resource accepts bearer access tokens or policy permits
@@ -4704,7 +4706,7 @@ A.2.  Input Variants
     | STS)     | client authentication           | (Section 5.3.3)   |
     +----------+---------------------------------+-------------------+
 
-    Table 27: Platform JWT variant of the dedicated-client walkthrough
+    Table 26: Platform JWT variant of the dedicated-client walkthrough
 
    The variant uses IdP client_id platform-sso, and:
 
@@ -4789,9 +4791,9 @@ Appendix B.  Differences from Base Specifications
     | Identity and client    | Users and agents resolved | Section    |
     | binding                | separately; downstream    | 5.6.3,     |
     |                        | client_id from an         | Section    |
-    |                        | authoritative client-     | 6.4.2,     |
+    |                        | authoritative client-     | 6.3,       |
     |                        | registration association  | Section    |
-    |                        |                           | 6.3,       |
+    |                        |                           | 6.4,       |
     |                        |                           | Section    |
     |                        |                           | 5.1        |
     +------------------------+---------------------------+------------+
@@ -4833,7 +4835,7 @@ Appendix B.  Differences from Base Specifications
     |                        | except a registration-    |            |
     |                        | free WAG redeemed on a    |            |
     |                        | configured route          |            |
-    |                        | (Section 6.5.1);          |            |
+    |                        | (Section 6.8);            |            |
     |                        | Section 4.4 of [ID-JAG]   |            |
     |                        | lets a bound ID-JAG stand |            |
     |                        | in for it, and            |            |
@@ -4842,7 +4844,7 @@ Appendix B.  Differences from Base Specifications
     |                        | optional                  |            |
     +------------------------+---------------------------+------------+
     | Resource processing    | Actor and tenant context  | Section    |
-    |                        | preserved; user authority | 6.6,       |
+    |                        | preserved; user authority | 6.5,       |
     |                        | and actor gate enforced   | Section 7  |
     |                        | with the selected token   |            |
     |                        | protection                |            |
@@ -4869,7 +4871,7 @@ Appendix B.  Differences from Base Specifications
     |                        | not authorized            |            |
     +------------------------+---------------------------+------------+
     | Redemption errors      | invalid_grant for an      | Section    |
-    |                        | unresolved or disabled    | 6.9,       |
+    |                        | unresolved or disabled    | 6.2,       |
     |                        | user or an uncorrelated   | Section    |
     |                        | or disabled agent, where  | 4.4        |
     |                        | Section 4.4.3 of [ID-JAG] |            |
@@ -4921,7 +4923,7 @@ Appendix B.  Differences from Base Specifications
     |                        | response_types is empty   |            |
     +------------------------+---------------------------+------------+
 
-       Table 28: Additions and narrowings to the base specifications
+       Table 27: Additions and narrowings to the base specifications
 
    For self-acting access, this profile composes [WAG], a normative
    reference for the identifiers it defines, as follows (Section 4.2):
@@ -4944,12 +4946,12 @@ Appendix B.  Differences from Base Specifications
    |                |                    | free WAG, which carries no  |
    |                |                    | client_id and is redeemed   |
    |                |                    | with proof of its key       |
-   |                |                    | (Section 6.5.1)             |
+   |                |                    | (Section 6.8)               |
    +----------------+--------------------+-----------------------------+
    | Client         | Never required     | Required for the redeeming  |
    | registration   | per Agent          | client (Section 6.2),       |
    |                |                    | except for a registration-  |
-   |                |                    | free WAG (Section 6.5.1).   |
+   |                |                    | free WAG (Section 6.8).     |
    |                |                    | Shared clients can redeem   |
    |                |                    | grants for multiple agents, |
    |                |                    | and several dedicated       |
@@ -4981,7 +4983,7 @@ Appendix B.  Differences from Base Specifications
    |                |                    | is keyed by the exact pair, |
    |                |                    | has a local principal of    |
    |                |                    | its own, and authorizes     |
-   |                |                    | nothing (Section 6.3.1)     |
+   |                |                    | nothing (Section 6.6)       |
    +----------------+--------------------+-----------------------------+
    | Shared issuers | A claim            | tenant, set to the agent's  |
    |                | registered for     | Governance Tenant, required |
@@ -5001,7 +5003,7 @@ Appendix B.  Differences from Base Specifications
    | Refresh tokens | Prohibited         | Prohibited                  |
    +----------------+--------------------+-----------------------------+
 
-                   Table 29: Governed composition of WAG
+                   Table 28: Governed composition of WAG
 
 Appendix C.  Document History
 

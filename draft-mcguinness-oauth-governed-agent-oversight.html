@@ -2121,8 +2121,8 @@ after a request with a DPoP proof to be bound to that proof's key;
 mutual TLS applies regardless of any DPoP proof, and a bearer-only
 configuration issues a bearer token whatever proof is presented.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.1-3">When RAS policy requires approval and the RAS does not defer, it <span class="bcp14">MUST NOT</span> issue a token. It rejects the redemption with the error it returns
-when its own policy refuses a redemption ("Redemption Errors" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <code>access_denied</code> for an ID-JAG and
+when its own policy refuses a redemption (step 6 of "Redemption
+Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <code>access_denied</code> for an ID-JAG and
 <code>invalid_target</code> for a WAG. The response therefore does not reveal
 that an approval could be obtained. A client that can wait and handle a
 deferred response can include <code>deferred</code> on every redemption that RAS
@@ -2143,22 +2143,22 @@ decision:<a href="#section-5.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.2-2.1">
             <p id="section-5.2-2.1.1"><strong>Both grants:</strong> the proof and client, replay, and authority checks
-of "Common Grant Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; the effective
-eligibility of the agent and, for an ID-JAG, the user, including any
-Local Suspension (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>); and, for a grant from an
-issuer configured for grant status, the grant's status
+(steps 1 to 4 of "Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); the
+effective eligibility of the agent and, for an ID-JAG, the user,
+including any Local Suspension (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>); and, for a grant
+from an issuer configured for grant status, the grant's status
 (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>).<a href="#section-5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.2-2.2">
             <p id="section-5.2-2.2.1"><strong>ID-JAG:</strong> ID-JAG validation, including the grant's time claims; the
 actor; user resolution; correlation of the <code>act</code> agent; and the actor
-gate ("Grant Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.2-2.2.1" class="pilcrow">¶</a></p>
+gate (steps 2, 5, and 6 of "Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-5.2-2.3">
             <p id="section-5.2-2.3.1"><strong>WAG:</strong> validation of the grant, including its time claims and
 <code>typ</code>; correlation of (<code>iss</code>, <code>sub</code>) to one local agent principal; and
-RAS policy for the agent ("Self-Acting Redemption: WAG" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.2-2.3.1" class="pilcrow">¶</a></p>
+RAS policy for the agent (steps 2, 5, and 6 of "Redemption Checks"
+in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-5.2-3">A redemption that fails a check is rejected as <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> specifies
@@ -2182,8 +2182,8 @@ pending lifetime bounds only how long after receipt the token can
 issue.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
 <p id="section-5.2-4">The RAS then accepts the grant. It <span class="bcp14">MUST</span> record the grant's (<code>iss</code>,
 <code>jti</code>) as accepted, whether or not the grant is bound, and <span class="bcp14">MUST NOT</span>
-accept the grant again for another redemption. "Common Grant
-Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> accepts every grant once; this also
+accept the grant again for another redemption. Step 3 of "Redemption
+Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> accepts every grant once; this also
 narrows the parallel request of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-9.3" class="relref">Section 9.3</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>: one grant
 yields one outcome, and a denial cannot be bypassed by presenting the
 grant again. The RAS retains the
@@ -2433,11 +2433,11 @@ as evidence of approval or as authority.<a href="#section-5.5-6" class="pilcrow"
         <h3 id="name-refresh-and-continuation">
 <a href="#section-5.6" class="section-number selfRef">5.6. </a><a href="#name-refresh-and-continuation" class="section-name selfRef">Refresh and Continuation</a>
         </h3>
-<p id="section-5.6-1">A WAG redemption yields no refresh token ("Self-Acting Redemption: WAG"
-in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and an approval of a single use <span class="bcp14">SHOULD NOT</span> yield
-one. Otherwise, a refresh token for a deferred redemption follows
-"Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, with the absolute
-authorization expiration set on acceptance (<a href="#redemption-deferring" class="auto internal xref">Section 5.2</a>).
+<p id="section-5.6-1">A WAG redemption yields no refresh token ("Access Token Issuance and
+Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and an approval of a single use <span class="bcp14">SHOULD NOT</span> yield one. Otherwise, a refresh token for a deferred redemption
+follows "Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, with the
+absolute authorization expiration set on acceptance
+(<a href="#redemption-deferring" class="auto internal xref">Section 5.2</a>).
 The RAS <span class="bcp14">MUST</span> keep the approval with the refresh authorization. On every
 refresh, in addition to that section's processing, the RAS <span class="bcp14">MUST</span>
 evaluate the request again with the kept approval. It <span class="bcp14">MUST</span> reject the
@@ -3178,7 +3178,7 @@ the tenant's data steward to approve each agent redemption for
 <code>files.read</code>. The client redeems the grant as in the <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
 walkthrough, adds <code>completion_mode=deferred</code>, and proves the key in the
 grant's <code>cnf.jkt</code>.<a href="#appendix-A.5-1" class="pilcrow">¶</a></p>
-<p id="appendix-A.5-2">The RAS completes the checks of "Grant Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>:
+<p id="appendix-A.5-2">The RAS completes steps 1 to 6 of "Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>:
 it resolves <code>alice-ras</code> to <code>user-108</code>, correlates <code>agent-42</code>, and finds
 that the actor gate permits it. It accepts the grant, sets the absolute
 authorization expiration eight hours ahead, records the pending
