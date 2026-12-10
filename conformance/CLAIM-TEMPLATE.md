@@ -54,7 +54,7 @@ implementation](README.md#running-against-another-implementation)).
 | Lifecycle access-token status (API) | L01, L06, L07, L09 (where the API caches), L11 |
 | Lifecycle grant status (IdP) | L02 to L04 (the suite reads the IdP's Status List Token), L05 |
 | Lifecycle grant status (RAS) | L02 to L05, L08, L10 |
-| RAS refresh tokens | Reference-implementation tests, within a deferred redemption only: D13 to D15, D21, D22, D26 |
+| RAS refresh tokens | Reference-implementation tests, within a deferred redemption only: D13 to D15, D21, D22, D26, D34 to D36 |
 | Client ID Metadata Documents | None |
 | Mutual-TLS access tokens | None |
 
