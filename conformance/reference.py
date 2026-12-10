@@ -1176,7 +1176,7 @@ class IdP(Server):
                 raise OAuthError("invalid_target")
         # The Client Association for self-acting issuance, then Issuance
         # Authorization: the tenant pair and the Agent Authorization (core:
-        # Self-Acting Issuance; Issuance Errors).
+        # Self-Acting Issuance: WAG; Issuance Errors).
         if (client_id, binding_id, "self-acting") not in self.client_associations and \
                 self.on("idp.self_acting_association"):
             raise OAuthError("unauthorized_client",
@@ -2446,7 +2446,8 @@ class RAS(Server):
             return "issuer tenant no longer trusted", enforcement
         # The RAS issues no other access token for an audience dedicated to
         # registration-free tokens, by any grant type, refresh included
-        # (core: Dedicated audience). The audience may have been reserved
+        # (core: Optional Registration-Free Redemption, Dedicated audience).
+        # The audience may have been reserved
         # after this authorization began: its pending redemption then
         # resolves as denied, and its refresh fails. A pending or refreshed
         # authorization is never registration-free.
