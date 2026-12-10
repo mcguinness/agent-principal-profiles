@@ -5436,7 +5436,9 @@ constraint and uses rotation under <span><a href="https://rfc-editor.org/rfc/rfc
 under <span><a href="https://rfc-editor.org/rfc/rfc8707#section-2.2" class="relref">Section 2.2</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span> solely to identify the retained
 resource. If omitted, the RAS <span class="bcp14">MUST</span> use that resource. If supplied, its
 value <span class="bcp14">MUST</span> match the retained resource exactly. The RAS <span class="bcp14">MUST</span> reject
-multiple values or a different resource with <code>invalid_target</code>.<a href="#section-8.2-5" class="pilcrow">¶</a></p>
+multiple values or a different resource with <code>invalid_target</code>. The RAS
+<span class="bcp14">MUST NOT</span> consume the refresh token or terminate the refresh
+authorization solely because of this error.<a href="#section-8.2-5" class="pilcrow">¶</a></p>
 <p id="section-8.2-6"><strong>Processing:</strong> Steps 1 to 4 check the refresh request and current
 policy against the authorization state retained from the redemption.
 Step 5 issues the response under the resource's current configuration,
@@ -5454,7 +5456,12 @@ sender binding requires a new grant.<a href="#section-8.2-7.1.1" class="pilcrow"
 grant's <code>tenant</code> at a multi-tenant issuer, Target Tenant, resource,
 and authorization ceiling, including <code>authorization_details</code>. Apply
 current trust in the issuer and that tenant (<a href="#canonical-identity" class="auto internal xref">Section 3.3</a>),
-current local user and actor policy, and <span><a href="https://rfc-editor.org/rfc/rfc9396#section-6" class="relref">Section 6</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.<a href="#section-8.2-7.2.1" class="pilcrow">¶</a></p>
+current local user and actor policy, and <span><a href="https://rfc-editor.org/rfc/rfc9396#section-6" class="relref">Section 6</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.
+If the RAS determines that the retained authorization no longer
+satisfies current trust or authorization policy, it <span class="bcp14">MUST</span> reject the
+request with <code>invalid_grant</code>. An error in the requested scope or
+authorization details keeps its defined code
+(<span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>, <span><a href="https://rfc-editor.org/rfc/rfc9396#section-6" class="relref">Section 6</a> of [<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>).<a href="#section-8.2-7.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-8.2-7.3">
             <p id="section-8.2-7.3.1"><strong>Profile:</strong> Enforce current minimum-profile policy against the
@@ -5598,8 +5605,8 @@ Conformance claims <span class="bcp14">MUST</span> identify the supported profil
 any claim of generic shared-client interoperability, and any claim of
 registration-free redemption (<a href="#registration-free" class="auto internal xref">Section 6.5.1</a>). An implementation
 supports delegated access, self-acting access, or both.<a href="#section-9.1-6" class="pilcrow">¶</a></p>
-<p id="section-9.1-7">The IdP, RAS, and client <span class="bcp14">MUST</span> implement their respective
-requirements in:<a href="#section-9.1-7" class="pilcrow">¶</a></p>
+<p id="section-9.1-7">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
+sections that apply to its claimed role:<a href="#section-9.1-7" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.1-8.1">
             <p id="section-9.1-8.1.1"><a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.3</a>, <a href="#conformance-metadata" class="auto internal xref">Section 9</a>,
