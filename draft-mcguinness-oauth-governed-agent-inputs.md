@@ -283,7 +283,7 @@ These OPTIONAL inputs resolve the SPIFFE ID validated during OAuth
 client authentication for this token request, in the SVID class that the
 client and IdP configure. General non-SPIFFE Workload Identity Token
 (WIT) and Workload Identity Certificate (WIC) inputs of {{WIT}} are
-excluded ("Excluded Compositions" in {{FEDERATION}}). One shared SPIFFE
+excluded ("Agent Resolution Inputs" in {{FEDERATION}}). One shared SPIFFE
 ID cannot distinguish independently governed agents. Either input proves
 control of a credential-bound key. Assurance about a particular runtime
 or execution depends on the credential authority's issuance rules and
@@ -358,7 +358,7 @@ a new key, it obtains a new grant with each one. This limits the
 client's use, not the tokens: neither the RAS nor the API sees the
 WIT-SVID, so the tokens do not expire with it. Any subject-credential
 binding still applies and may require a new subject credential. Grant key transition is not
-defined ("Excluded Compositions" in {{FEDERATION}}).
+defined ("Grant Protection" in {{FEDERATION}}).
 
 ## Instance Keys at the RAS {#implementation-instance}
 

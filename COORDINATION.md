@@ -1,10 +1,12 @@
 # Coordination Notes for OAuth 2.0 Profile for Agent Principal Federation
 
-This file keeps the full coordination notes that the draft's
-"Differences, Dependencies, and Excluded Compositions" appendix
-summarizes. They list what the profile needs from the specifications it
-depends on, and the compositions it defers, in more detail than the
-draft carries before working-group adoption. Backquoted names refer to
+This file keeps the coordination notes for the draft, whose
+"Differences from Base Specifications" appendix indexes only its
+differences from ID-JAG, WAG, Actor Profile, and the grant
+specifications they build on. The notes list what the profile needs from
+the specifications it depends on, the narrowings of other base
+specifications, and the compositions it defers, which the draft states
+at the decision each constrains. Backquoted names refer to
 anchors and references
 in `draft-mcguinness-oauth-governed-agent-federation.md`, except where a
 note names the input profiles companion
@@ -89,9 +91,10 @@ Standards Track, the downref goes away.
 
 | Specification | What this profile needs | Consequence until resolved |
 |---|---|---|
-| WAG | Alignment on protection (`wag-gaps`) | Generic WAG support does not imply the governed composition (`wag-flow`) |
+| WAG | Alignment on protection (WAG, below) | Generic WAG support does not imply the governed composition (`wag-flow`) |
 | ID-JAG and JWT DPoP Grant | One error for a bound grant redeemed without a proof (below) | Both errors are permitted |
-| Actor Profile | A reusable principal-resolution extension point separating credential validation, identity mapping, and actor construction | The mapping is defined locally in `actor-construction` |
+| Actor Profile | A reusable principal-resolution extension point separating credential validation, identity mapping, and actor construction; Section 6.4.1.2 of ACTOR-PROFILE permits authentication-context reuse only with the same assertion as `actor_token` (Resolution from Authentication Context, below) | The mapping is defined locally in `actor-construction`; generic Token Exchange or Actor Profile support does not advertise resolution from authentication context |
+| CIMD | Section 6 of CIMD to apply its `response_types` intersection to authorization requests only (Client Authentication Drafts, below); it rejects, with `invalid_client`, any request whose document and server share no response type | A server that supports no response type, such as one without an authorization endpoint, rejects every Client ID Metadata Document client, which registers separately there (`client-metadata`, `base-differences`); every server rejects a document whose `response_types` is empty |
 | AuthZEN OAuth mapping profile (planned; openid/authzen issue 788) | Governed-profile requirements for the represented subject, the issuer-qualified agent, the client, and the path, all taken from the validated token; COAZ-MCP, the token issuance and exchange profiles, and ARAP are to build on it (below) | Governed enforcement points supply these themselves (`policy-services`); this profile defines no AuthZEN mapping |
 | COAZ-MCP error transport | Which HTTP status accompanies each JSON-RPC error on Streamable HTTP, whether a JSON-RPC error body on a non-2xx response satisfies Section 10, when the enforcement point decides, and how an actor denial is identified (below) | The implementer's guide gives a proposed interpretation: the core's status, with COAZ-MCP's error in the body. How the core's denial responses compose with COAZ-MCP is open |
 | Deferred Token Response | A statement that the token returned after a deferral carries the identities the authorization server resolved from the originating request | The oversight profile requires this for governed issuance and for deferred redemption at the RAS |
@@ -135,15 +138,28 @@ publish, those values are unregistered.
 Coordination is needed on protection: WAG-02 is a bearer grant, and
 Section 9 of WAG lists proof of possession as open. This document
 proposes DPoP binding at issuance and redemption under
-`grant-protection`.
+`grant-protection`. Registration-free redemption (`registration-free`)
+depends on it: like WAG-02, it requires no client authentication at the
+RAS, and the grant's key binding takes its place.
 
 Open in this family, with no change to WAG: `AGENT-MANAGEMENT`
 administers Client Associations for delegated issuance only, so
-self-acting permission needs a flow dimension there; and
-`AGENT-LIFECYCLE` defines no WAG wire composition beyond the `status`
-claim of its grant status, so a RAS configured for it rejects a revoked
-WAG at redemption, but revoking authorization already derived from one
-WAG is deployment-specific (`wag-gaps`).
+self-acting permission needs a flow dimension there; and selective
+revocation, from the IdP to the RAS, of the authorization derived from
+an individual WAG is undefined. Self-acting access is otherwise within
+`AGENT-LIFECYCLE`: its provisioning covers WAG subjects, applied
+disablement and Local Suspension cover the agent's sessions, and
+access-token status covers the JWT access tokens a WAG's redemption
+obtains. That profile adds no claim to WAG beyond the `status` claim of
+its grant status ("Grant Status" in `AGENT-LIFECYCLE`), with which a RAS
+rejects a WAG at redemption after the IdP disables or deletes the agent,
+withdraws a relationship the WAG was issued under, or revokes it, within
+the IdP's publication interval and the RAS's maximum status age.
+Grant-derived revocation names ID-JAGs only, so revoking what one
+redeemed WAG authorized is deployment-specific. Until these close, a
+self-acting claim has no management path for client use, and no
+selective revocation of one WAG's derived authorization, in this family
+to be tested against.
 
 Recorded differences, which need no change to WAG:
 
@@ -374,9 +390,9 @@ Two differences found in assessing the 2026-11-07 revisions:
   2026-11-10) for its Section 5, where a client lists its methods in
   `token_endpoint_auth_methods_supported`, so one document can serve an
   IdP and a RAS that accept different methods. The core makes no
-  exception to Section 6: its Upstream Dependencies table states the
-  consequence, a separate registration at such a server. Open until the
-  issue is resolved.
+  exception to Section 6: its differences appendix (`base-differences`)
+  states the consequence, a separate registration at such a server. Open
+  until the issue is resolved.
 * Not filed: CIMD-03 Section 5 says that "When using JWT-based client
   authentication methods such as private_key_jwt", the document "MUST
   include either jwks or jwks_uri". Read literally, that covers
@@ -670,6 +686,21 @@ Internet-Drafts, `draft-gazitt-oauth-authzen-issuance-01` and
 issuance draft keeps "properties and context carry advisory input only"
 (Section 1.1), and neither names the resolved agent as an input, so the
 point above about a mandatory decision input stands.
+
+### Narrowings of Other Base Specifications
+
+The draft's differences appendix indexes its differences from ID-JAG,
+WAG, Actor Profile, and the token exchange, assertion grant, DPoP, and
+JWT specifications they build on. These narrowings of other base
+specifications are defined in the sections named:
+
+| Area | Profile requirement | Defined in |
+|---|---|---|
+| Client ID Metadata Document | Listed methods include, for each server using the document, one other than `none` that it accepts; a server never selects `none`, and reads `token_endpoint_auth_method` where `token_endpoint_auth_methods_supported` is absent, which Section 5 of CIMD permits; `invalid_client` for a listed `private_key_jwt` without `jwks` or `jwks_uri` | `client-metadata` |
+| Introspection caching | A cached active response is not used beyond `exp` or the disablement freshness limit, narrowing Section 4 of RFC 7662 | `api-validation` |
+| Denials without a remedy | A challenge without an `error` attribute, a restriction of Section 3 of RFC 6750 | `resource-errors` |
+| Hidden targets | The error table's responses take precedence over the 404 that Section 15.5.4 of RFC 9110 permits | `security-errors` |
+| WISE revocation events | Applied only within what configuration trusts the sending authority for, where WISE has a receiver reject every credential of a named trust domain | `time-validation` |
 
 ### Deferred Compositions
 
@@ -1275,9 +1306,9 @@ optionally supply its task lineage.
 ### References
 
 The companion references the core and ICA normatively. The core
-references the companion informatively, from its "Continuation with
-ICA" row of Excluded Compositions, because the core does not depend on
-it. No publication cluster forms.
+references the companion informatively, including where "Continuing
+Access and Authorization Changes" places continuation with ICA,
+because the core does not depend on it. No publication cluster forms.
 
 ## Human Oversight Companion
 

@@ -323,7 +323,7 @@ delegated access, they also support ID Token subjects. Deployments may
 use other mutually supported inputs. The existing platform JWT input is
 required for generic shared-client interoperability; when used, it
 accompanies each grant-issuance request to the IdP
-({{imported-jwt-input}}; {{aws-example}} shows one). Conformance follows
+({{imported-jwt-input}}; {{input-variants}} shows one). Conformance follows
 {{scope}}.
 
 {{model}} and {{common-rules}} apply to every role. The IdP's processing
@@ -353,7 +353,7 @@ such as SPIFFE JWT Verifiable Identity Documents (JWT-SVIDs).
 This document federates an agent governed by the IdP that issues the
 grant into a resource domain. It does not define identity continuity
 across a chain of IdPs or brokers. Forwarding an actor from another
-IdP's namespace is out of scope. Also out of scope ({{upstream-gaps}}):
+IdP's namespace is out of scope. Also out of scope:
 
 * task or mission authorization;
 * asynchronous approval;
@@ -362,7 +362,15 @@ IdP's namespace is out of scope. Also out of scope ({{upstream-gaps}}):
 * multi-agent delegation chains;
 * authorization of individual client instances, and propagation of
   instance context across domains; and
-* enrollment or key-replacement protocols.
+* enrollment or key-replacement protocols. Both grant paths authenticate
+  the client at the IdP ({{scope}}), so a public or unattested native
+  agent, one that uses `none` and presents no attestation from a
+  configured attester ({{INPUTS}}), has no governed grant path.
+
+Companion profiles define approval before governed issuance, including
+continuation, and before governed redemption at the RAS ({{OVERSIGHT}}),
+continuation of governed grants ({{CONTINUATION}}), and lifecycle
+propagation ({{AGENT-LIFECYCLE}}).
 
 Each processing chapter covers delegated and self-acting access, with
 client requirements beside the requests and responses.
@@ -762,15 +770,13 @@ limits redemption, not subsequent access.
 
 The RAS MUST limit access-token and refresh-authorization lifetimes
 under its local policy ({{ras-refresh}}). {{Section 4.1 of RFC7521}},
-which both grants follow under `jwt-bearer`
-({{Section 2.1 of RFC7523}}) and `jwt-dpop`
-({{Section 4.1 of JWT-DPOP-GRANT}}), recommends that an authorization
-server not issue an access token with a lifetime that exceeds the
-validity period of the assertion by a significant period; this document
-does not change that recommendation. This profile defines no
-portable IdP-imposed deadline on downstream authorization
-({{excluded-compositions}}) and requires no shared approval record or correlated
-lifetime lookup.
+which both grants follow under `jwt-bearer` ({{Section 2.1 of RFC7523}})
+and `jwt-dpop` ({{Section 4.1 of JWT-DPOP-GRANT}}), recommends that an
+authorization server not issue an access token with a lifetime that
+exceeds the validity period of the assertion by a significant period;
+this document does not change that recommendation. This profile defines
+no portable IdP-imposed deadline on downstream authorization and
+requires no shared approval record or correlated lifetime lookup.
 
 ### Delegated Actor Authorization {#actor-authorization}
 
@@ -783,10 +789,11 @@ For delegated access, the RAS and API MUST enforce both:
   delegation. A valid signature or an `act` claim alone does not open
   the gate. Failure to establish the gate MUST result in denial.
 
-The actor gate is an authorization condition, not a protocol object
-({{implementation-resource}}). Requiring the agent to also hold
-independent permissions on each object is local policy, not a baseline
-requirement.
+The actor gate is an authorization condition, not a protocol object; it
+can be implemented through an agent registration, tenant assignment,
+consent policy, or another explicit rule. Requiring the agent to also
+hold independent permissions on each object is local policy, not a
+baseline requirement.
 
 Every operation the API permits MUST be covered by an applicable
 actor-gate authorization. The API MAY evaluate the gate directly or rely
@@ -846,7 +853,7 @@ grant profile URI that {{WAG}} defines and registers, so {{WAG}} is a
 normative reference for them. The governed issuance and redemption rules
 are defined here, {{base-differences}} states their differences from
 WAG-02, and the composition remains subject to alignment with the
-evolving WAG specification ({{wag-gaps}}).
+evolving WAG specification.
 
 A RAS can also redeem a WAG that names no client, with proof of the
 grant's key and no client authentication ({{registration-free}}).
@@ -910,7 +917,9 @@ In both profiles:
   Missing required binding, unsupported confirmation, or key mismatch
   MUST fail with `invalid_grant`. A missing proof MUST fail with
   `invalid_grant` ({{Section 9.11.1.2.2 of ID-JAG}}) or
-  `invalid_dpop_proof` ({{Section 5 of JWT-DPOP-GRANT}}).
+  `invalid_dpop_proof` ({{Section 5 of JWT-DPOP-GRANT}}). A bound
+  grant is redeemed with proof of its own key; no transition to another
+  key is defined.
 * **Unbound grant:** When policy permits a grant without `cnf`, the
   client MAY present a DPoP proof only at redemption to obtain a
   DPoP-bound access token ({{access-token-protection}}). That proof does
@@ -1009,6 +1018,64 @@ Error descriptions SHOULD NOT reveal identity, binding, or policy
 details beyond those disclosed by the error category
 ({{security-errors}}).
 
+**Client recovery:** These notes add no requirements. An error
+establishes only what the sections that assign it define:
+
+* `invalid_client`: a consumed client assertion is replaced by one
+  with a fresh `jti`, as the retry rule of {{client-assertion-input}}
+  requires. An unknown client, a wrong key, or an unsupported method
+  needs configuration, not a retry.
+* `invalid_request` at the IdP: a malformed request needs correction.
+  An invalid subject credential or agent-resolution input gets the
+  same code, so a client whose unchanged request previously succeeded
+  can make one recovery attempt with a fresh subject credential and
+  agent-resolution input of the same identity, client, and credential
+  class ({{Section 4.3.4.3 of ID-JAG}}).
+* `invalid_grant` at the IdP: a valid credential resolved no user, or
+  no active Identity Binding, Agent Principal, or Governance Tenant;
+  renewal cannot repair it.
+* `invalid_grant` at the RAS: a rejected request does not consume
+  the grant ({{redemption-common}}). After correcting what it can
+  detect itself, such as a missing proof, including one that the
+  resource's access-token protection requires, or a grant addressed to
+  another server, a client can present the same grant again.
+  Otherwise it can make one recovery attempt with a new grant for the
+  same identity and client ({{Section 4.4.4 of ID-JAG}}). The
+  code does not say which check failed ({{security-errors}}), and
+  renewal cannot repair a disabled agent, a missing proof, a resource
+  the RAS does not govern, or a malformed grant.
+* `invalid_scope`: the client corrects the requested scope using
+  authority it knows is permitted. Reducing a request helps only if
+  what remains is permitted.
+* `access_denied` at the RAS: the grant is valid, but RAS policy other
+  than the actor gate refuses it; a new grant does not help
+  ({{Section 4.4.3 of ID-JAG}}).
+* `invalid_target`: covers an unresolved target, or a tenant
+  unresolved at the IdP, a missing
+  client registration association, and the refusals of self-acting
+  issuance, including an unenforceable approval condition.
+* `actor_unauthorized`: another actor credential or grant path might
+  succeed ({{Section 9 of ACTOR-PROFILE}}); the same request will not.
+  Self-acting access in place of a refused delegation is not such a
+  path ({{issuance-authorization}}, {{security-authorized-misuse}}).
+* At an API, `insufficient_scope` calls for a token with more
+  authority, which can need a new governed grant; a 403 whose
+  challenge has no `error` attribute has no token-level remedy; a 503
+  can be retried after any `Retry-After` interval; and the rejection
+  of an invalid argument calls for a corrected request
+  ({{resource-errors}}).
+
+Apart from the `invalid_client`, `invalid_request`, and `invalid_grant`
+attempts above and a 503, a client does not retry the unchanged request
+automatically. A later change in policy or authorization makes a new
+request a new decision. After a denial in one acting relationship, a
+client does not request the other, or broader authority
+({{agent-authorization}}, {{issuance-authorization}}). {{discovery}}
+forbids retrying at a lower profile, {{actor-inputs}} forbids falling
+back from rejected evidence to authentication context, and
+{{issuance-authorization}} forbids falling back from delegated to
+self-acting access.
+
 ## Profile Applicability and Downgrade Prevention {#discovery}
 
 Profile applicability follows these rules:
@@ -1106,11 +1173,12 @@ not the IdP's Governance Tenant.
 
 **Scope and authorization details:** `authorization_details` MAY
 accompany the required non-empty `scope` and is processed under ID-JAG.
-The IdP MUST constrain all granted scope and `authorization_details` to
-the requested resource. If requested authorization details cannot be
-confined to it, the IdP MUST reject the request with
-`invalid_authorization_details` under {{Section 6 of RFC9396}} rather
-than authorize additional resources.
+The scope-free mode of {{RFC9396}} is not defined. The IdP MUST
+constrain all granted scope and `authorization_details` to the requested
+resource. If requested authorization details cannot be confined to it,
+the IdP MUST reject the request with `invalid_authorization_details`
+under {{Section 6 of RFC9396}} rather than authorize additional
+resources.
 
 {{root-request}} and {{wag-request}} add the parameters of each grant.
 
@@ -1149,8 +1217,9 @@ follows each input's credential specification and section; there is no
 universal IdP audience.
 
 This document defines the two inputs below; {{INPUTS}} defines further
-inputs. Input support follows {{scope}}; resolution mode selection and
-rejection follow {{actor-inputs}}.
+inputs. General WIMSE WIT/WIC inputs are not defined; only their SPIFFE
+forms in {{INPUTS}} are. Input support follows {{scope}}; resolution
+mode selection and rejection follow {{actor-inputs}}.
 
 | Input | Qualified identity | Reference |
 |---|---|---|
@@ -1221,7 +1290,7 @@ This common shared-client input accepts existing signed platform JWTs as
 issued, with no new media type or reissuance; {{WIMSE-PRACTICES}}
 describes how workload platforms issue them and how a workload uses one
 to federate to an IdP. {{scope}} states when it
-is required, and {{aws-example}} gives an AWS STS example. The IdP MUST
+is required, and {{input-variants}} gives an AWS STS example. The IdP MUST
 accept a platform JWT only when its issuer, credential class, and the
 authenticated client are explicitly configured together. Credential
 classification and rejection follow {{actor-inputs}}.
@@ -1389,7 +1458,7 @@ Association permissions have these limits:
   it.
 
 Policy representation and evaluation mechanisms are outside this
-profile ({{implementation-idp}}).
+profile ({{GUIDE}}).
 
 ## Issuance Authorization {#issuance-authorization}
 
@@ -1518,9 +1587,11 @@ configuration, validating each under {{Section 4.3.3 of ID-JAG}}:
 
 **Also required:** Every subject input requires a current validated
 agent-resolution input and delegation authorization under
-{{delegation-authorization}}. User access tokens are not subject inputs
-({{excluded-compositions}}). JWT encoding alone does not make an
-access token an ID Token.
+{{delegation-authorization}}. User access tokens are not subject inputs,
+as they are in deployed on-behalf-of (OBO) flows such as
+{{AWS-AGENTCORE-OBO}}; accepting one needs eligibility, audience,
+resolution, sender-constraint, and authority rules coordinated with
+ID-JAG. JWT encoding alone does not make an access token an ID Token.
 
 ### Subject Resolution {#idp-subject-resolution}
 
@@ -1973,14 +2044,18 @@ In addition to {{redemption-common}}, the RAS MUST:
 
 A RAS MAY redeem a registration-free WAG ({{terms}}) without client
 authentication, which {{Section 3.1 of RFC7523}} and
-{{Section 4.1 of JWT-DPOP-GRANT}} leave to the authorization server.
-The signed grant names, in `cnf.jkt`, the key that may redeem it, and
-the DPoP proof establishes possession of that key. The RAS gives up
+{{Section 4.1 of JWT-DPOP-GRANT}} leave to the authorization server. The
+signed grant names, in `cnf.jkt`, the key that may redeem it, and the
+DPoP proof establishes possession of that key. The RAS gives up
 independent authentication of the redeeming client and any policy keyed
 on that client ({{security-registration-free}}). The IdP still
 authenticates its own client and applies the Client Association
-({{wag-issuance}}). The subsections below give the mode's rules for
-each role in turn, and each stage the mode changes points here.
+({{wag-issuance}}). Its authorization is not eligible for continuation
+({{CONTINUATION}}), and the IdP and RAS refuse where policy requires
+approval, since {{OVERSIGHT}} records the target registration for
+deferred issuance and binds a deferral code to the authenticated client.
+The subsections below give the mode's rules for each role in turn, and
+each stage the mode changes points here.
 
 #### Issuance at the IdP {#registration-free-idp}
 
@@ -2069,7 +2144,7 @@ recognize them from trusted configuration: an audience dedicated to
 them, which the RAS reserves ({{registration-free-ras}}), or
 authenticated introspection context that the RAS and the API agree on
 bilaterally, as for other token populations
-({{implementation-resource}}); this document defines no introspection
+({{api-applicability}}); this document defines no introspection
 member for it. The absence of `client_id` or `act` alone does not
 establish them. The API MUST reject a token it recognizes as one of them that is a JWT
 access token, or whose introspection response carries `client_id` or
@@ -2118,7 +2193,10 @@ instance context for that presenting instance under
 {{Section 7 of INSTANCE}}. The RAS MUST NOT copy or remap instance
 context from the ID-JAG or WAG. Instance context identifies an execution
 of the client; it is not an actor, and it does not replace `act`, `sub`,
-or `client_id`.
+or `client_id`. Instance context in an ID-JAG or WAG, or preserved
+across domains, is not defined; workload evidence resolves the agent,
+and a shared workload identity does not distinguish replicas
+{{SPIFFE-CONCEPTS}}.
 
 Whether the response also carries a refresh token, and how that token
 is bound and used, follows {{ras-refresh}}.
@@ -2184,9 +2262,12 @@ of the grant's DPoP key in the same redemption request. Certificate
 possession alone does not redeem the grant. The access token then
 carries `cnf.x5t#S256` but not `cnf.jkt`, as {{Section 5 of RFC9449}}
 allows for access tokens that are not DPoP-bound. Receipt of the grant
-proof does not override the configured access-token protection. A
-native mutual-TLS-bound grant is future work
-({{excluded-compositions}}).
+proof does not override the configured access-token protection. A native
+mutual-TLS-bound grant is future work: bound grants use DPoP. Mutual TLS
+can protect access tokens, except the access token issued at the
+successful poll of a deferred redemption, which {{OVERSIGHT}} requires
+to be DPoP-bound; a later refresh follows the resource's current
+configuration ({{ras-refresh}}).
 
 **Enforcement:** The RAS MUST NOT copy the grant's `cnf` into an access
 token whose binding will not be enforced. Clients and APIs MUST NOT
@@ -2323,8 +2404,10 @@ accepted as self-acting.
 Tokens from registration-free WAGs name no client; the API recognizes
 them under {{registration-free-api}}.
 
-Conformance does not by itself provide a portable discriminator for
-every mixed-token deployment ({{implementation-resource}}).
+A deployment that needs one client registration and one audience for
+several populations needs an additional bilateral contract, such as
+authenticated introspection context. Conformance does not by itself
+provide a portable discriminator for every mixed-token deployment.
 
 ## Token Validation {#api-validation}
 
@@ -2471,6 +2554,10 @@ Deployments select a renewal model before scheduling unattended work:
 | Obtain a new WAG | Current agent-resolution input and a fresh IdP authorization decision ({{wag-issuance}}); a WAG redemption yields no refresh token |
 {: title="Renewal mechanisms"}
 
+Continuation with {{ICA}} is defined for governed grants, including
+through gateways, in {{CONTINUATION}}; renewal without continuation
+follows this section.
+
 ## Client Token Reuse {#client-token-reuse}
 
 The client associates each cached grant, access token, and refresh
@@ -2487,7 +2574,7 @@ authorizes the operation. A shared client identifier or matching scope
 alone MUST NOT permit reuse across agents, users, or tenants.
 
 If the client cannot establish that association, it MUST obtain a token
-or grant for the current context ({{implementation-client}}).
+or grant for the current context ({{GUIDE}}).
 
 ## Optional RAS Refresh Tokens {#ras-refresh}
 
@@ -2639,7 +2726,7 @@ ID-JAG requires support for Identity Assertions
 gives independent implementations a common subject-token format. This is
 an implementation baseline, not a requirement to deploy one client per
 agent: deployments MAY use mutually supported optional inputs
-({{implementation-idp}}).
+({{GUIDE}}).
 
 ## Authorization Server and Client Metadata {#metadata}
 
@@ -2759,105 +2846,6 @@ Before using either grant path:
   {{Section 10.1 of ACTOR-PROFILE}} is published, it MUST describe only
   the paths actually supported and agree with the ID-JAG advertisement.
 
-# Implementation Considerations {#implementation}
-
-These considerations add no requirements. They describe implementation
-and deployment choices that affect how the requirements of the sections
-cited are met.
-
-## Identity Provider {#implementation-idp}
-
-* **Bindings and associations:** For a dedicated client, deployments can
-  administer the Identity Binding and the Client Association in one
-  registration or policy object; they remain separate checks
-  ({{identity-binding}}).
-* **Dedicated clients and user sign-in:** An ID Token's audience
-  identifies the authenticated IdP client ({{subject-token-validation}}).
-  A dedicated deployment therefore needs a user authorization flow for
-  each agent's client registration, though an existing IdP session may
-  avoid another login prompt. A platform that keeps its shared single
-  sign-on (SSO) client instead uses the existing platform JWT
-  ({{imported-jwt-input}}) or an optional input.
-
-## RAS and API {#implementation-resource}
-
-* **Actor gate:** The actor gate ({{actor-authorization}}) can be
-  implemented through an agent registration, tenant assignment, consent
-  policy, or another explicit rule.
-* **Attribution:** Audit records that identify both the user and the
-  issuer-qualified actor, rather than the client identifier alone,
-  preserve attribution.
-* **Mixed token populations:** Where one issuer serves ordinary,
-  delegated, and self-acting access to one API, the RAS can use a
-  separate client registration or audience for each population, and the
-  API is configured with that mapping ({{api-applicability}}). A
-  deployment that needs one registration and one audience for several
-  populations needs an additional bilateral contract.
-
-## Client {#implementation-client}
-
-* **Cached tokens:** The association of {{client-token-reuse}} can use
-  trusted request and configuration context; clients need not parse
-  opaque tokens. A credential change alone need not invalidate cached
-  tokens when the governed principal and authorization context remain
-  the same.
-* **Denials:** After a denial in one acting relationship, a client does
-  not request the other, or broader authority
-  ({{agent-authorization}}, {{issuance-authorization}}).
-* **Recovering from errors:** An error establishes only what the
-  sections that assign it define:
-  * `invalid_client`: a consumed client assertion is replaced by one
-    with a fresh `jti`, as the retry rule of {{client-assertion-input}}
-    requires. An unknown client, a wrong key, or an unsupported method
-    needs configuration, not a retry.
-  * `invalid_request` at the IdP: a malformed request needs correction.
-    An invalid subject credential or agent-resolution input gets the
-    same code, so a client whose unchanged request previously succeeded
-    can make one recovery attempt with a fresh subject credential and
-    agent-resolution input of the same identity, client, and credential
-    class ({{Section 4.3.4.3 of ID-JAG}}).
-  * `invalid_grant` at the IdP: a valid credential resolved no user, or
-    no active Identity Binding, Agent Principal, or Governance Tenant;
-    renewal cannot repair it.
-  * `invalid_grant` at the RAS: a rejected request does not consume
-    the grant ({{redemption-common}}). After correcting what it can
-    detect itself, such as a missing proof, including one that the
-    resource's access-token protection requires, or a grant addressed to
-    another server, a client can present the same grant again.
-    Otherwise it can make one recovery attempt with a new grant for the
-    same identity and client ({{Section 4.4.4 of ID-JAG}}). The
-    code does not say which check failed ({{security-errors}}), and
-    renewal cannot repair a disabled agent, a missing proof, a resource
-    the RAS does not govern, or a malformed grant.
-  * `invalid_scope`: the client corrects the requested scope using
-    authority it knows is permitted. Reducing a request helps only if
-    what remains is permitted.
-  * `access_denied` at the RAS: the grant is valid, but RAS policy other
-    than the actor gate refuses it; a new grant does not help
-    ({{Section 4.4.3 of ID-JAG}}).
-  * `invalid_target`: covers an unresolved target, or a tenant
-    unresolved at the IdP, a missing
-    client registration association, and the refusals of self-acting
-    issuance, including an unenforceable approval condition.
-  * `actor_unauthorized`: another actor credential or grant path might
-    succeed ({{Section 9 of ACTOR-PROFILE}}); the same request will not.
-    Self-acting access in place of a refused delegation is not such a
-    path ({{issuance-authorization}}, {{security-authorized-misuse}}).
-  * At an API, `insufficient_scope` calls for a token with more
-    authority, which can need a new governed grant; a 403 whose
-    challenge has no `error` attribute has no token-level remedy; a 503
-    can be retried after any `Retry-After` interval; and the rejection
-    of an invalid argument calls for a corrected request
-    ({{resource-errors}}).
-
-  Apart from the `invalid_client`, `invalid_request`, and `invalid_grant`
-  attempts above and a 503, a client does not retry the unchanged request
-  automatically. A later change in policy or authorization makes a new
-  request a new decision. {{discovery}} forbids retrying at a lower
-  profile, {{actor-inputs}} forbids falling back from rejected
-  evidence to authentication context, and {{issuance-authorization}}
-  forbids falling back from delegated to self-acting access.
-
 # Implementation Status {#implementation-status}
 
 Note to the RFC Editor: please remove this section before publication,
@@ -2891,24 +2879,9 @@ fit".
 * **Maturity:** prototype. State is in memory, there is no TLS, and keys
   are generated at start; it exists to run the suite.
 * **Coverage:** delegated access on the mandatory interoperability path
-  ({{scope}}): dedicated-client resolution with `private_key_jwt` and ID
-  Token subjects; both delegated adoption profiles, with grants
-  redeemed under `jwt-bearer` or `jwt-dpop`; DPoP-bound and, where a
-  resource permits them, bearer access tokens; DPoP nonces; the actor
-  gate at the RAS and the API; tenant-pair authorization at the IdP;
-  optional just-in-time correlation; the error selection order and
-  optional policy services at the API; introspection of opaque tokens;
-  the existing platform JWT input for a shared client, with a
-  dedicated-issuer credential class and exact issuer-and-`sub`
-  bindings; WAG issuance from client authentication and WAG redemption,
-  with a separate self-acting registration; registration-free WAG
-  redemption, with a dedicated audience; and the deferred redemption
-  of {{OVERSIGHT}} at the RAS, for an ID-JAG. It does not implement
-  presented-evidence WAG issuance, deferred WAG redemption, platform JWT
-  selectors, the binding of key-bound platform JWTs (it refuses them),
-  the inputs of {{INPUTS}}, Client ID Metadata Documents, mutual TLS,
-  refresh tokens outside a deferred redemption, {{CONTINUATION}},
-  {{AGENT-LIFECYCLE}}, or {{AGENT-MANAGEMENT}}.
+  ({{scope}}), and the further capabilities that the suite's README
+  lists with what the suite does not cover:
+  <https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md>.
 * **Version compatibility:** the editor's copy of this document and its
   companions; no revision has been submitted.
 * **Licensing:** a Contribution under BCP 78, BCP 79, and the IETF
@@ -3187,9 +3160,12 @@ resource-local approval can satisfy an additional policy condition
 within the presented token's authority. It MUST NOT expand that
 authority or override token validity or tenant restrictions. Access
 beyond that authority requires new authorization through an applicable
-protocol. Approval before issuance or redemption follows
-{{OVERSIGHT}}; other asynchronous approval composition is deferred
-under {{excluded-compositions}}.
+protocol. Approval before issuance or redemption follows {{OVERSIGHT}}.
+Asynchronous approval with {{AROP}} is defined at the RAS for deferred
+redemption in {{OVERSIGHT}}, without continuation from the resulting
+authorization; at the IdP, external approval follows this section,
+{{authorization-lifetime}}, and {{issuance-authorization}}. Other
+asynchronous approval composition is deferred.
 
 # Privacy Considerations {#privacy}
 
@@ -3289,12 +3265,11 @@ key identifier:
 ~~~
 
 `CLIENT_ASSERTION` denotes the signed compact JWT, presented only in
-`client_assertion` under {{client-assertion-input}}. The Identity
-Binding resolves the authenticated client to `agent-42`. No actor-token
-parameters are sent, and the assertion supplies no independent workload
-identity. The assertion expires after 60 seconds but does not cap the
-grant's 300-second lifetime. Alice's ID Token remains valid for at least
-that period.
+`client_assertion` under {{client-assertion-input}}; it supplies no
+independent workload identity, and the Identity Binding resolves the
+authenticated client to `agent-42`. The assertion expires after 60
+seconds but does not cap the grant's 300-second lifetime. Alice's ID
+Token remains valid for at least that period.
 
 ### Exchange Request and Response
 
@@ -3424,8 +3399,7 @@ The access token uses `typ=at+jwt` and the following decoded payload:
 ~~~
 
 The RAS translates Alice's subject and preserves the Agent Principal
-actor, which the dedicated client identifier does not replace. The
-access token is bound to K, the key used at both token endpoints.
+actor, which the dedicated client identifier does not replace.
 
 ### Protected Resource Request
 
@@ -3468,10 +3442,9 @@ The decoded proof header and payload are:
 ASCII access-token value ({{Section 4.2 of RFC9449}}). If the API
 requires a nonce, the proof also includes it.
 
-The API validates the token and proof, including `htm`, `htu`, `ath`,
-and the match between the proof key and `cnf.jkt`. It then enforces the
-user permissions, actor gate, and tenant-specific audience. The client
-caches this token for Alice and `agent-42` in `acme-data`
+The API validates the token and proof, then enforces the user
+permissions, actor gate, and tenant-specific audience. The client caches
+this token for Alice and `agent-42` in `acme-data`
 ({{client-token-reuse}}).
 
 For explicitly configured bearer access, the response instead uses
@@ -3514,8 +3487,8 @@ last column is the required result. Token endpoint errors follow
 | Introspection of a registration-free access token after the RAS applies the agent's disablement, and again after it re-enables the agent | RAS | `active` false both times; reactivation permits new decisions only ({{applied-changes}}) |
 | Delegated access token without `act`, presented to an API configured for the governed delegated population | API | HTTP 401, `invalid_token`; a missing `act` does not make the token self-acting ({{api-applicability}}) |
 | Access token carrying `act`, presented to an API configured for the self-acting population | API | HTTP 401, `invalid_token`; a self-acting token carries no `act` ({{api-applicability}}) |
-| Platform JWT variant ({{aws-example}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |
-| Platform JWT variant ({{aws-example}}): the platform JWT fails validation | IdP | HTTP 400, `invalid_request`; no retry from authentication context or under another credential class ({{actor-inputs}}) |
+| Platform JWT variant ({{input-variants}}): the shared client `platform-sso` holds a token for `agent-42` and starts an operation for another agent with the same scope | Client | Obtains a grant for that agent; a matching `client_id` and scope do not permit reuse ({{client-token-reuse}}) |
+| Platform JWT variant ({{input-variants}}): the platform JWT fails validation | IdP | HTTP 400, `invalid_request`; no retry from authentication context or under another credential class ({{actor-inputs}}) |
 | The API delegates evaluation to a policy service; an attribute derived from the request names `agent-77` as the agent, and policy permits `agent-77` but not `agent-42` | API | HTTP 403, `actor_unauthorized`; the evaluation uses `agent-42` from the validated `act` ({{policy-services}}) |
 | The API's policy does not permit `agent-42` to act for Alice, and the operation also needs `files.write`, which the access token lacks | API | HTTP 403, `actor_unauthorized`, not `insufficient_scope`; the actor gate comes first ({{resource-errors}}) |
 | The actor gate permits `agent-42`, and the operation needs `files.write`, which the access token lacks | API | HTTP 403, `insufficient_scope` |
@@ -3528,7 +3501,7 @@ last column is the required result. Token endpoint errors follow
 | The access token is opaque, the API holds no usable cached introspection response for it, the introspection endpoint cannot be reached, and the read carries an argument outside the operation's declared contract | API | HTTP 503; the unfinished token validation comes earlier than the invalid argument |
 | The policy service denies `agent-42` under the actor gate, and its evaluation of Alice's own permissions cannot complete | API | HTTP 403, `actor_unauthorized`; no unfinished check comes earlier |
 | The policy service cannot complete the actor gate, and Alice has no permission on `report-7` | API | HTTP 503; the unfinished actor gate could come earlier than the user's denial |
-| Platform JWT variant ({{aws-example}}): Alice's access tokens for `agent-42` and for another agent carry the same `client_id`, and the API's policy permits only `agent-42` | API | HTTP 403, `actor_unauthorized` for the other agent; the client identifier does not stand in for the agent ({{actor-authorization}}) |
+| Platform JWT variant ({{input-variants}}): Alice's access tokens for `agent-42` and for another agent carry the same `client_id`, and the API's policy permits only `agent-42` | API | HTTP 403, `actor_unauthorized` for the other agent; the client identifier does not stand in for the agent ({{actor-authorization}}) |
 {: title="Negative test cases"}
 
 The grant binding is enforced regardless of access-token protection,
@@ -3539,19 +3512,14 @@ unbound grants.
 
 This non-normative variant issues a WAG to the same dedicated client
 under {{wag-issuance}}, which then holds both kinds of Client
-Association; a deployment that wants the separation of
-{{security-authorized-misuse}} issues self-acting grants to another IdP
-client. The client registration association names a separate
-registration at the RAS for the client's self-acting grants,
-`analysis-agent-client` ({{flow-configuration}}). The API's trusted
-configuration maps each registration, with the audience, to its token
-population: `analysis-api` to delegated access and
-`analysis-agent-client` to self-acting access ({{api-applicability}}).
-The separate registration tells the populations apart; it does not
-provide the separation of {{security-authorized-misuse}}. The client
-authenticates with a fresh assertion,
-`analysis-auth-3`, and repeats the same compact JWT as the subject token
-as {{wag-request}} defines:
+Association, without the separation of {{security-authorized-misuse}}.
+The client registration association names `analysis-agent-client` as the
+client's registration at the RAS for self-acting grants
+({{flow-configuration}}), and the API's trusted configuration maps it,
+with the audience, to self-acting access, as it maps `analysis-api` to
+delegated access ({{api-applicability}}). The client authenticates with
+a fresh assertion, `analysis-auth-3`, and repeats the same compact JWT
+as the subject token ({{wag-request}}):
 
 ~~~ http-message
 POST /token HTTP/1.1
@@ -3572,11 +3540,13 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
 &scope=files.read
 ~~~
 
-The IdP resolves `analysis-client` to `agent-42`. It verifies a Client
+The IdP resolves `analysis-client` to `agent-42`, verifies a Client
 Association for self-acting issuance and the agent's own authorization
-for `files.read` at the resource. It returns `issued_token_type`
-`urn:ietf:params:oauth:token-type:wag` with `token_type` `N_A`. The
-decoded WAG uses `typ=oauth-wag+jwt` and this payload:
+for `files.read` at the resource, and returns `issued_token_type`
+`urn:ietf:params:oauth:token-type:wag` with `token_type` `N_A`. The WAG
+uses `typ=oauth-wag+jwt`; unlike the ID-JAG, it names the agent as
+`sub`, carries no `act`, and names the self-acting registration as
+`client_id`:
 
 ~~~ json
 {
@@ -3593,24 +3563,19 @@ decoded WAG uses `typ=oauth-wag+jwt` and this payload:
 }
 ~~~
 
-Redemption follows {{redemption-example}}, with the client
-authenticating as `analysis-agent-client` with a fresh client
-assertion, a fresh DPoP proof, and the WAG as the `assertion`. The RAS
-correlates (`https://idp.example/`, `agent-42`) to
+Redemption follows {{redemption-example}}, with a fresh client assertion
+for `analysis-agent-client`, a fresh DPoP proof, and the WAG as the
+`assertion`. The RAS correlates (`https://idp.example/`, `agent-42`) to
 `service-principal-42` and applies its own policy for that principal.
-It issues an access token with `sub` `service-principal-42`,
-`client_id` `analysis-agent-client`, no `act`, the same audience,
-scope, and `cnf`, and no refresh token. The API selects the self-acting
-population from `analysis-agent-client` and the audience before it
-considers `act`, enforces the agent's own permissions and the tenant,
-and applies no actor gate. A token that names `analysis-api` and lacks
-`act` stays in the delegated population, where it is rejected.
-
-A deployment whose two populations share one client registration and
-audience needs the additional bilateral contract of
-{{implementation-resource}} to tell them apart, such as authenticated
-introspection context; the absence of `act` alone does not
-({{api-applicability}}).
+The access token differs from the delegated one in its `sub`,
+`service-principal-42` rather than Alice's `user-108`, in its
+`client_id`, `analysis-agent-client`, and in carrying no `act`; it has
+the same audience, scope, and `cnf`, and the response has no refresh
+token. The API selects the self-acting population from
+`analysis-agent-client` and the audience before it considers `act`,
+enforces the agent's own permissions and the tenant, and applies no
+actor gate. A token that names `analysis-api` and lacks `act` stays in
+the delegated population, where it is rejected.
 
 ## Input Variants {#input-variants}
 
@@ -3635,66 +3600,19 @@ The variant uses IdP `client_id` `platform-sso`, and:
 * **Negative tests:** The dedicated-client negative tests apply, except
   that replay rules follow the input specification.
 
-One Agent Principal can carry a binding for each platform it runs on
-({{identity-binding}}), each keyed by its own issuer and selectors:
+{{GUIDE}} shows this variant's Identity Binding for the AWS STS
+credential documented in {{AWS-TOKEN-CLAIMS}}, and one Agent Principal
+with a binding for each platform it runs on.
 
-~~~
- Agent Principal: agent-42
+# Differences from Base Specifications {#base-differences}
 
- B1  JWT-SVID, orchestrated runtime                     enabled
-     trust domain  platform.example
-     SPIFFE ID     spiffe://platform.example/accounts/acme/
-                     agents/workload-7
-
- B2  platform JWT, managed container service            enabled
-     issuer        https://sts.amazonaws.com/
-     sub           arn:aws:iam::123456789012:role/AgentRuntime
-     selector      /https:~1~1sts.amazonaws.com~1/aws_account
-                     = 123456789012
-
- B3  dedicated client, private_key_jwt                 disabled
-     assertion iss  https://idp.example/clients/c1
-     assertion sub  https://idp.example/clients/c1
-~~~
-
-B1 and B2 both resolve to agent-42, which the issued grant names
-({{aws-example}} shows B2; B1 uses the JWT-SVID input of {{INPUTS}}). Disabling B3 stops new issuance through B3
-only; an association naming B1 and B2 still authorizes them, subject to
-the remaining checks.
-
-### AWS Workload Identity Binding {#aws-example}
-
-This variant uses the AWS STS `GetWebIdentityToken` credential
-documented in {{AWS-TOKEN-CLAIMS}}. The Identity Binding names:
-
-* the configured STS issuer as credential authority;
-* the exact `sub` `arn:aws:iam::123456789012:role/AgentRuntime`;
-* the accepted audience `https://idp.example/`, the IdP's issuer
-  identifier; and
-* the selector `/https:~1~1sts.amazonaws.com~1/aws_account` equal to
-  `123456789012`.
-
-The selector addresses the string `aws_account` within the
-`https://sts.amazonaws.com/` object; `~1` escapes each slash in that
-member name.
-
-If several agents share this role, issuer and `sub` identify the shared
-IAM principal, not an individual agent. Distinct Agent Principals then
-need distinct credential identities or additional trusted selectors. A
-caller-supplied agent name does not provide that distinction. This
-variant covers evidence resolution, not a product's end-to-end
-conformance. User-access-token OBO composition remains outside the scope
-of this document ({{excluded-compositions}}).
-
-# Differences, Dependencies, and Excluded Compositions {#upstream-gaps}
-
-This informative appendix records how this document differs from its
-base specifications, what it depends on, and the compositions it does
-not define. They were assessed against WAG-02, ID-JAG-06, JWT DPoP
-Grant-02, ICA-02, Actor Profile-01, SPIFFE OAuth-03, ATTEST-12,
-CIMD-03, and Client Instance Identifiers-01.
-
-## Differences from Base Specifications {#base-differences}
+This informative appendix indexes where this document differs from
+ID-JAG, WAG, and Actor Profile, and from the token exchange, assertion
+grant, DPoP, and JWT specifications they build on. The repository's
+coordination notes
+(<https://github.com/mcguinness/agent-principal-profiles/blob/main/COORDINATION.md>)
+record the upstream dependencies, the revisions assessed, and narrowings
+of other base specifications.
 
 This profile fills the gaps of {{profile-additions}} as follows. The
 referenced sections define each requirement.
@@ -3704,6 +3622,7 @@ referenced sections define each requirement.
 | Actor extension | Identity Binding resolves the agent; a separate Client Association authorizes client use | {{identity-binding}} |
 | Dedicated-client input | Resolved from authenticated client context; issuer identifier as sole assertion audience; single-use `jti` | {{client-assertion-input}}, {{Section 4 of RFC10070}} |
 | Other authentication-context inputs | Resolved from the identity validated by SPIFFE or Client Attestation authentication | {{actor-inputs}}; the inputs are defined in {{INPUTS}} |
+| Authentication-context resolution | No `actor_token`, where {{Section 6.4.1.2 of ACTOR-PROFILE}} permits authentication-context reuse only with the same assertion as `actor_token`; generic Token Exchange or Actor Profile support does not advertise this resolution | {{actor-inputs}}, {{actor-construction}} |
 | Actor representation | One actor: Agent Principal as `act.sub`, IdP as `act.iss`; replaces Actor Profile's credential-to-actor copying | {{actor-construction}} |
 | Request narrowing | Configured resolution mode; one resource; non-empty scope; actor-token parameters required in presented-evidence mode and rejected otherwise; no incoming actor chain | {{issuance-request}}, {{root-request}}, {{actor-inputs}} |
 | Identity and client binding | Users and agents resolved separately; downstream `client_id` from an authoritative client-registration association | {{idp-subject-resolution}}, {{subject-resolution}}, {{agent-correlation}}, {{flow-configuration}} |
@@ -3714,23 +3633,19 @@ referenced sections define each requirement.
 | Resource processing | Actor and tenant context preserved; user authority and actor gate enforced with the selected token protection | {{access-token-response}}, {{api-processing}} |
 | Refresh narrowing | Explicit policy, client binding, preserved proof binding and profile, finite absolute authorization expiration | {{ras-refresh}} |
 | Error processing | `invalid_grant`, not RFC 8693's `invalid_request`, for a valid subject or actor credential that resolves no user or no active binding, agent, or tenant; `actor_unauthorized` for a denied resolved actor, where {{Section 4.3.4.3 of ID-JAG}} profiles `access_denied` for a client or user that is not authorized | {{issuance-errors}} |
-| Redemption errors | `invalid_grant` for an unresolved or disabled user or an uncorrelated or disabled agent, where {{Section 4.4.3 of ID-JAG}} profiles `access_denied` for a valid ID-JAG that is not authorized; `actor_unauthorized` for an actor-gate refusal | {{redemption-errors}} |
+| Redemption errors | `invalid_grant` for an unresolved or disabled user or an uncorrelated or disabled agent, where {{Section 4.4.3 of ID-JAG}} profiles `access_denied` for a valid ID-JAG that is not authorized; `actor_unauthorized` for an actor-gate refusal; for a bound grant redeemed without a proof, `invalid_grant` ({{Section 9.11.1.2.2 of ID-JAG}}) or `invalid_dpop_proof` ({{Section 5 of JWT-DPOP-GRANT}}), which disagree | {{redemption-errors}}, {{grant-protection}} |
 | Profile discovery | Governed profiles in existing ID-JAG metadata; trusted policy sets the minimum | {{metadata}}, {{discovery}} |
-| Client ID Metadata Document | Listed methods include, for each server using the document, one other than `none` that it accepts; a server never selects `none`, and reads `token_endpoint_auth_method` where `token_endpoint_auth_methods_supported` is absent, which {{Section 5 of CIMD}} permits; `invalid_client` for a listed `private_key_jwt` without `jwks` or `jwks_uri` | {{client-metadata}} |
 | DPoP at endpoints without DPoP | A request carrying a DPoP proof is rejected with `invalid_request`, not ignored | {{grant-protection}} |
 | Time claims | `iat` later than the current time plus permitted clock skew is rejected | {{time-validation}} |
-| Introspection caching | A cached active response is not used beyond `exp` or the disablement freshness limit, narrowing {{Section 4 of RFC7662}} | {{api-validation}} |
-| Denials without a remedy | A challenge without an `error` attribute, a restriction of {{Section 3 of RFC6750}} | {{resource-errors}} |
-| Hidden targets | The error table's responses take precedence over the 404 that {{Section 15.5.4 of RFC9110}} permits | {{security-errors}} |
-| WISE revocation events | Applied only within what configuration trusts the sending authority for, where {{WISE}} has a receiver reject every credential of a named trust domain | {{time-validation}} |
+| Client ID Metadata Document | No exception to {{Section 6 of CIMD}}, which rejects, with `invalid_client`, any request whose document and server share no response type: a server that supports no response type, such as one without an authorization endpoint, rejects every Client ID Metadata Document client, which registers separately there, and every server rejects a document whose `response_types` is empty | {{client-metadata}} |
 {: title="Additions and narrowings to the base specifications"}
 
-For self-acting access, this profile composes {{WAG}} as follows
-({{wag-flow}}):
+For self-acting access, this profile composes {{WAG}}, a normative
+reference for the identifiers it defines, as follows ({{wag-flow}}):
 
 | Area | WAG-02 | This profile |
 |---|---|---|
-| Issuer | The Workload Identity Provider of the Platform that created the agent | The governing IdP, through token exchange ({{wag-issuance}}) |
+| Issuer | The Workload Identity Provider of the Platform that created the agent | The governing IdP, as that provider ({{Section 2 of WAG}}), through token exchange ({{wag-issuance}}) |
 | Client authentication | Not required; `client_id` carries no meaning | Required at issuance. Required at redemption, where `client_id` is the client's registration at the RAS ({{redemption-common}}), except for a registration-free WAG, which carries no `client_id` and is redeemed with proof of its key ({{registration-free}}) |
 | Client registration | Never required per Agent | Required for the redeeming client ({{redemption-common}}), except for a registration-free WAG ({{registration-free}}). Shared clients can redeem grants for multiple agents, and several dedicated clients can map to one registration ({{flow-configuration}}), but a RAS can still give each agent's client its own. WAG's prohibition is not adopted |
 | Grant binding | Bearer; proof of possession open | DPoP under {{grant-protection}}, required for the bound profile; a bound WAG is redeemed with `jwt-dpop`, where {{Section 5 of WAG}} uses `jwt-bearer` ({{redemption-request}}) |
@@ -3740,65 +3655,6 @@ For self-acting access, this profile composes {{WAG}} as follows
 | Shared issuers | A claim registered for each Workload Identity Provider tells providers sharing one issuer apart; dedicated issuers, or else the ID-JAG `tenant` claim, are RECOMMENDED ({{Section 6.3 of WAG}}) | `tenant`, set to the agent's Governance Tenant, required in a WAG from a multi-tenant issuer; the RAS trusts `iss` and `tenant` together ({{canonical-identity}}) |
 | Refresh tokens | Prohibited | Prohibited |
 {: title="Governed composition of WAG"}
-
-## Upstream Dependencies
-
-| Specification | What this profile needs | Consequence until resolved |
-|---|---|---|
-| WAG | Alignment on protection ({{wag-gaps}}) | Generic WAG support does not imply the governed composition ({{wag-flow}}) |
-| ID-JAG and JWT DPoP Grant | One error for a bound grant redeemed without a proof: `invalid_grant` in {{Section 9.11.1.2.2 of ID-JAG}}, `invalid_dpop_proof` in {{Section 5 of JWT-DPOP-GRANT}} | Either error is permitted ({{grant-protection}}) |
-| Actor Profile | A reusable principal-resolution extension point; {{Section 6.4.1.2 of ACTOR-PROFILE}} permits authentication-context reuse only with the same assertion as `actor_token` | Local mapping ({{actor-construction}}); generic Token Exchange or Actor Profile support does not advertise resolution from authentication context |
-| CIMD | {{Section 6 of CIMD}} to apply its `response_types` intersection to authorization requests only; it rejects, with `invalid_client`, any request whose document and server share no response type | A server that supports no response type, such as one without an authorization endpoint, rejects every Client ID Metadata Document client, which registers separately there ({{client-metadata}}); every server rejects a document whose `response_types` is empty |
-{: title="Upstream dependencies"}
-
-### WAG {#wag-gaps}
-
-In WAG terms, the IdP is the Workload Identity Provider that issues the
-grant ({{Section 2 of WAG}}), and {{wag-issuance}} defines that issuance
-with the token exchange that {{Section 5 of WAG}} anticipates. That
-section leaves how an Agent obtains a grant otherwise out of scope, so
-the issuance details of {{wag-issuance}} need no change to WAG. The open
-item with WAG is DPoP binding ({{grant-protection}}). Registration-free
-redemption ({{registration-free}}) depends on it: like WAG-02, it
-requires no client authentication at the RAS, and the grant's key
-binding takes its place.
-
-Two items are open in this family: self-acting Client Associations
-({{AGENT-MANAGEMENT}}), and selective revocation, from the IdP to the
-RAS, of the authorization derived from an individual WAG. Self-acting
-access is otherwise within {{AGENT-LIFECYCLE}}: its provisioning covers
-WAG subjects, applied disablement and Local Suspension cover the agent's
-sessions, and access-token status covers the JWT access tokens a WAG's
-redemption obtains. That profile adds no claim to WAG beyond the
-`status` claim of its grant status ("Grant Status" in
-{{AGENT-LIFECYCLE}}), with which a RAS rejects a WAG at redemption after
-the IdP disables or deletes the agent, withdraws a relationship the WAG
-was issued under, or revokes it, within the IdP's publication interval
-and the RAS's maximum status age. Grant-derived revocation names ID-JAGs
-only, so revoking what one redeemed WAG authorized is
-deployment-specific. Until these close, a self-acting claim has no
-management path for client use, and no selective revocation of one WAG's
-derived authorization, in this family to be tested against.
-
-## Excluded Compositions {#excluded-compositions}
-
-This document does not define the following compositions:
-
-| Composition | Boundary in this document |
-|---|---|
-| Approval before issuance or redemption | Defined for governed issuance, including continuation, and for governed redemption at the RAS, in {{OVERSIGHT}} |
-| Asynchronous approval with {{AROP}} | At the RAS, defined for deferred redemption in {{OVERSIGHT}}, without continuation from the resulting authorization; at the IdP, external approval follows {{external-approval}}, {{authorization-lifetime}}, and {{issuance-authorization}} |
-| Continuation with {{ICA}} | Defined for governed grants, including through gateways, in {{CONTINUATION}}; renewal without continuation follows {{continuing-access}} |
-| Continuation or approval for a registration-free WAG | Its authorization is not eligible for continuation ({{CONTINUATION}}), and the IdP and RAS refuse where policy requires approval ({{registration-free}}), since {{OVERSIGHT}} records the target registration for deferred issuance and binds a deferral code to the authenticated client |
-| General WIMSE WIT/WIC inputs | Only the SPIFFE forms in {{INPUTS}} are defined |
-| Instance context in an ID-JAG or WAG, or preserved across domains, under {{INSTANCE}} | The RAS conveys only an instance it validated ({{access-token-response}}); workload evidence resolves the agent, and a shared workload identity does not distinguish replicas {{SPIFFE-CONCEPTS}} |
-| Mutual-TLS-bound ID-JAG | Bound grants use DPoP; mutual TLS can protect access tokens ({{access-token-protection}}), except the access token issued at the successful poll of a deferred redemption, which {{OVERSIGHT}} requires to be DPoP-bound; a later refresh follows the resource's current configuration ({{ras-refresh}}) |
-| Authorization details without scope | Scope is required; the scope-free mode of {{RFC9396}} is not defined |
-| Grant key transition | A bound grant is redeemed with proof of its own key ({{grant-protection}}); no transition to another key is defined |
-| Portable authorization deadlines | ID-JAG `exp` limits redemption only; downstream lifetimes follow RAS policy ({{authorization-lifetime}}) |
-| Public or unattested native agents | Both grant paths authenticate the client at the IdP ({{scope}}); a client that uses `none` and presents no attestation from a configured attester ({{INPUTS}}) has no governed grant path, and enrolling a key is out of scope ({{overview}}) |
-| User access tokens as subjects, as in deployed on-behalf-of (OBO) flows such as {{AWS-AGENTCORE-OBO}} | Subjects follow {{subject-token-validation}}; accepting an access token needs eligibility, audience, resolution, sender-constraint, and authority rules coordinated with ID-JAG |
-{: title="Excluded compositions"}
 
 # Document History
 

@@ -183,7 +183,18 @@ configuration object types are prescribed.
   import): qualified client or workload identity, Agent Principal, and
   Governance Tenant.
 * **Client Association** (IdP administrator): client, permitted binding
-  or binding set, acting relationship, and credential class.
+  or binding set, acting relationship, and credential class. For a
+  dedicated client, it can be administered with the Identity Binding in
+  one registration or policy object; the two remain separate checks
+  ([Identity Binding][identity-binding]).
+* **User sign-in for dedicated clients:** an ID Token's audience
+  identifies the authenticated IdP client ([Subject Token
+  Validation][subject-token-validation]), so a dedicated deployment
+  needs a user authorization flow for each agent's client registration,
+  though an existing IdP session may avoid another login prompt. A
+  platform that keeps its shared single sign-on (SSO) client instead
+  uses the existing platform JWT ([Existing Platform
+  JWT][imported-jwt-input]) or an optional input.
 * **Resolution mode and proof** (IdP policy with client configuration):
   authentication-context or presented-evidence resolution, with its
   accepted credential classes and proof requirements, per client,
@@ -232,6 +243,9 @@ configuration object types are prescribed.
 * **Just-in-time correlation** (optional RAS policy): whether a
   validated grant from a trusted issuer and tenant can create the local
   agent record ([Optional Just-in-Time Correlation][jit-correlation]).
+* **Audit** (RAS and API): records that identify both the user and the
+  issuer-qualified actor, rather than the client identifier alone,
+  preserve attribution.
 
 **At the API:** trust in the RAS's access tokens, through its keys or
 its introspection endpoint, and in the IdP namespaces it may assert in
@@ -248,6 +262,11 @@ API](#ras-and-api)).
   for client, RAS, and API use. `token_type` distinguishes DPoP, but not
   mutual TLS from bearer ([Access-Token
   Protection][access-token-protection]).
+* **Token cache** (client): the association that [Client Token
+  Reuse][client-token-reuse] requires can use trusted request and
+  configuration context; the client need not parse opaque tokens. A
+  credential change alone need not invalidate cached tokens when the
+  governed principal and authorization context remain the same.
 
 **Across the deployment:**
 
@@ -275,9 +294,64 @@ platform registries, is an administrative act outside the core profile
 [AGENT-MANAGEMENT] defines a proposed platform-to-IdP management
 interface for it.
 
-[AWS Workload Identity Binding][aws-example] applies the model to an AWS
-Security Token Service (STS) workload credential, and [INPUTS]
-illustrates a shared client with SPIFFE.
+[Platform JWT example: AWS STS](#platform-jwt-example-aws-sts) applies the
+model to an AWS Security Token Service (STS) workload credential, and
+[INPUTS] illustrates a shared client with SPIFFE.
+
+### Platform JWT example: AWS STS
+
+The core's [platform JWT variant][input-variants] of its walkthrough
+presents the AWS STS `GetWebIdentityToken` credential documented in
+[Understanding token claims][aws-token-claims]. The Identity Binding
+names:
+
+* the configured STS issuer as credential authority;
+* the exact `sub` `arn:aws:iam::123456789012:role/AgentRuntime`;
+* the accepted audience `https://idp.example/`, the IdP's issuer
+  identifier; and
+* the selector `/https:~1~1sts.amazonaws.com~1/aws_account` equal to
+  `123456789012`.
+
+The selector addresses the string `aws_account` within the
+`https://sts.amazonaws.com/` object; `~1` escapes each slash in that
+member name.
+
+If several agents share this role, issuer and `sub` identify the shared
+IAM principal, not an individual agent. Distinct Agent Principals then
+need distinct credential identities or additional trusted selectors. A
+caller-supplied agent name does not provide that distinction. This
+example covers evidence resolution, not a product's end-to-end
+conformance. User-access-token on-behalf-of (OBO) composition remains
+outside the core profile ([Subject Token
+Validation][subject-token-validation]).
+
+One Agent Principal can carry a binding for each platform it runs on
+([Identity Binding][identity-binding]), each keyed by its own issuer and
+selectors:
+
+```
+ Agent Principal: agent-42
+
+ B1  JWT-SVID, orchestrated runtime                     enabled
+     trust domain  platform.example
+     SPIFFE ID     spiffe://platform.example/accounts/acme/
+                     agents/workload-7
+
+ B2  platform JWT, managed container service            enabled
+     issuer        https://sts.amazonaws.com/
+     sub           arn:aws:iam::123456789012:role/AgentRuntime
+     selector      /https:~1~1sts.amazonaws.com~1/aws_account
+                     = 123456789012
+
+ B3  dedicated client, private_key_jwt                 disabled
+     assertion iss  https://idp.example/clients/c1
+     assertion sub  https://idp.example/clients/c1
+```
+
+B1 and B2 both resolve to agent-42, which the issued grant names (B2 is
+the binding above; B1 uses the JWT-SVID input of [INPUTS]). Disabling B3
+stops new issuance through B3 only; an association naming B1 and B2
+still authorizes them, subject to the remaining checks.
 
 ### Provisioning and linking
 
@@ -414,8 +488,8 @@ management adds the connector's authority at the IdP
 
 A sender-constrained credential requires proofs from its bound key,
 through local custody or an authorized signing arrangement. The core
-profile defines no transition to another key ([Excluded
-Compositions][excluded-compositions]), so bound-grant issuance and
+profile defines no transition to another key ([Grant
+Protection][grant-protection]), so bound-grant issuance and
 redemption require the same key holder.
 
 A DPoP access token is usable only by:
@@ -742,7 +816,7 @@ applies.
     is established and no unfinished check ranks earlier than it (L05,
     L06, L09).
 
-A client recovers as the core's [recovery list][implementation-client]
+A client recovers as the core's [recovery list][errors]
 describes: at most one bounded attempt after `invalid_client`, after an
 IdP `invalid_request` for a request that previously succeeded, or after
 a RAS `invalid_grant`; a corrected request after `invalid_scope` or the
@@ -928,8 +1002,8 @@ continuation](EXAMPLES.md#approved-continuation) shows every message.
 * **Approval that completes as a token at the IdP.** At the RAS,
   [deferred redemption][ov-redemption] completes an approval as an
   access token, which AROP can realize. At the IdP, asynchronous
-  approval with AROP stays an [excluded
-  composition][excluded-compositions] of the core. Continuation from a
+  approval with AROP stays outside the core ([External
+  Approval][external-approval]). Continuation from a
   deferred redemption is refused: the RAS does not record that
   authorization as eligible ([Refresh and
   Continuation][ov-redemption-refresh]). Whether a later revision could
@@ -1787,8 +1861,8 @@ agent cannot use the token directly.
 [ras-refresh]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#ras-refresh
 [status-changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes
 [walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
-[aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
-[excluded-compositions]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#excluded-compositions
+[input-variants]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
+[aws-token-claims]: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_token_claims.html
 [CONTINUATION]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
 [OVERSIGHT]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html
 [ov-modes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#modes
@@ -1827,7 +1901,6 @@ agent cannot use the token directly.
 [redemption-precedence]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-precedence
 [resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [security-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-errors
-[implementation-client]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#implementation-client
 [actor-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
 [api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
 [registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
@@ -1836,6 +1909,7 @@ agent cannot use the token directly.
 [wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [external-approval]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#external-approval
 [identity-binding]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity-binding
+[subject-token-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#subject-token-validation
 [security-key-compromise]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-key-compromise
 [imported-jwt-input]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#imported-jwt-input
 [inputs-jwt-svid]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#jwt-svid-input

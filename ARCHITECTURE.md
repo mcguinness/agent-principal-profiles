@@ -467,8 +467,8 @@ tests the flow.
 * **Limitations:** the client's authentication cannot tell its agents
   apart, so a token it holds for one agent is never reused for another,
   even with a matching scope. A platform JWT that fails validation is
-  rejected and is not retried under another credential class. The core's
-  [AWS example][core-aws-example] shows the input.
+  rejected and is not retried under another credential class. The guide's
+  [AWS example][guide-aws-example] shows the input.
 
 ### Self-acting access without a RAS client registration
 
@@ -1083,7 +1083,7 @@ What each draft needs from the specifications it depends on is in
 [coaz-mcp]: https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html
 [core-wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
-[core-aws-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#aws-example
+[guide-aws-example]: IMPLEMENTERS-GUIDE.md#platform-jwt-example-aws-sts
 [inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html
 [continuation-scheduled]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough-scheduled
 [oversight]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html
