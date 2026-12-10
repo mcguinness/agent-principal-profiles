@@ -692,13 +692,16 @@ and issues nothing.
 
 [Error Responses][resource-errors] and [Optional Policy
 Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
-S14 to S31, and S35 to S39. [Error Disclosure][security-errors]: S32 to S34.
+S14 to S31, S35 to S39, and S41. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
 evaluates its checks in:
 
-1. A missing or invalid token, proof, or certificate binding: HTTP 401,
-   as the token or proof specification requires.
+1. A missing or invalid token, proof, or certificate binding, or a token
+   in a form the resource does not accept, such as a bearer token where
+   only DPoP-bound tokens are permitted: HTTP 401, as the token or proof
+   specification requires, with a challenge for a scheme the resource
+   accepts.
 2. Ambiguous profile applicability, missing actor claims, `act` on a
    token of a self-acting population, or missing or mismatched tenant
    context: HTTP 401 `invalid_token`.

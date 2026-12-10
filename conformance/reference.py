@@ -344,6 +344,9 @@ CHECKS = {
                               "rejected",
     "api.challenge_scheme": "every challenge uses the request's scheme: Bearer, with a realm, "
                             "for a bearer request",
+    "api.resource_mode": "a token presented in a form the resource's protection does not "
+                         "accept, such as a bearer token where only DPoP-bound tokens are "
+                         "permitted, gets HTTP 401 and a challenge for a scheme it accepts",
     "api.bearer_outage": "a bearer request whose token cannot be validated gets HTTP 503; no "
                          "proof failure is established for it",
     "api.token_time": "access token iat and nbf are not in the future",
@@ -2991,7 +2994,11 @@ class API(Server):
         attributes = {k: v[0] if len(v) == 1 else v for k, v in
                       parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True).items()}
         scheme, _, token = environ.get("HTTP_AUTHORIZATION", "").partition(" ")
-        bearer = scheme == "Bearer" and bool(self.bearer_permitted)
+        # A bearer request where no resource permits bearer tokens is a token
+        # form the resource does not accept: HTTP 401 with a DPoP challenge
+        # (core: Error Responses, row 1).
+        bearer = scheme == "Bearer" and (bool(self.bearer_permitted) or
+                                         not self.on("api.resource_mode"))
         # Challenges use the selected scheme (core: Error Responses).
         selected = "Bearer" if bearer and self.on("api.challenge_scheme") else "DPoP"
         # Invalid arguments rank after token and token-context failures and
@@ -3032,7 +3039,8 @@ class API(Server):
         if bearer:
             aud = claims.get("aud")
             aud = aud[0] if isinstance(aud, list) and len(aud) == 1 else aud
-            if (cnf and self.on("api.bound_token_scheme")) or aud not in self.bearer_permitted:
+            if (cnf and self.on("api.bound_token_scheme")) or \
+                    (aud not in self.bearer_permitted and self.on("api.resource_mode")):
                 raise OAuthError("invalid_token", 401,
                                  challenge=self.challenge("Bearer", error="invalid_token") +
                                  ", " + self.challenge("DPoP"))

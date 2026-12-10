@@ -4947,6 +4947,25 @@ def s40(ctx):
     check(context.get("tenant") == cfg.tenant, f"tenant: {context.get('tenant')}")
 
 
+@case("S41", "API", "Rejects an unbound bearer token at a resource that permits only DPoP-bound "
+      "tokens with HTTP 401 and a DPoP challenge",
+      "core: Error Responses (row 1); Access-Token Protection; RFC 9449 Section 7.1",
+      needs=("mint_access_token", "set:api.bearer_permitted"), defeats=("api.resource_mode",))
+def s41(ctx):
+    # The token is otherwise valid: the read succeeds while the resource
+    # permits bearer tokens. The resource then permits only DPoP-bound
+    # tokens, as after a configuration change, and the same token fails.
+    token = ctx.adapter.mint_access_token(bearer_claims(ctx))
+    ctx.adapter.set("api", "bearer_permitted", True)
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    check(resp.status == 200 and resp.body, f"setup: bearer read failed: {resp}")
+    ctx.adapter.set("api", "bearer_permitted", False)
+    resp = ctx.client.get_bearer(ctx.cfg.read_path, token)
+    challenge = challenge_of(resp)
+    check(resp.status == 401 and has_challenge(challenge, "DPoP"),
+          f"expected HTTP 401 with a DPoP challenge, got {resp} {challenge!r}")
+
+
 # Token status lists ----------------------------------------------------------
 #
 # The lifecycle profile's token status capabilities: access-token status,
