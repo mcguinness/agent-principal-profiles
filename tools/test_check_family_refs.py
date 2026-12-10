@@ -121,6 +121,12 @@ class LooseTitles(unittest.TestCase):
         body = 'See "Grant Validation" and "Agent Resolution" in {{FEDERATION}}.'
         self.assertEqual(self.titles(body), [("FEDERATION", "Grant Validation")])
 
+    def test_colon_inside_a_quoted_heading(self):
+        # The colon in the first heading must not end the sentence, or the
+        # first title loses the reference its sentence cites.
+        body = 'See "Self-Acting Issuance: WAG" and "Error Responses" in {{FEDERATION}}.'
+        self.assertEqual(self.titles(body), [("FEDERATION", "Self-Acting Issuance: WAG")])
+
     def test_values_are_not_titles(self):
         body = 'Introspection answers "active": false and "Bearer" ({{FEDERATION}}).'
         self.assertEqual(self.titles(body), [])

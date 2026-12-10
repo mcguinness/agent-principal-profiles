@@ -147,6 +147,15 @@ def family_references(text):
     return refs
 
 
+def sentences(text):
+    """Split flattened text at `.`, `;` or `:` followed by a space and a
+    sentence start, outside quoted spans: the colon in a quoted heading such
+    as "Self-Acting Issuance: WAG" does not end a sentence."""
+    cuts = [m.end() for m in re.finditer(r'[.;:](?=\s+[A-Z{(\"])', text)
+            if text[:m.start()].count('"') % 2 == 0]
+    return [text[a:b].strip() for a, b in zip([0] + cuts, cuts + [len(text)])]
+
+
 def loose_titles(body, refs):
     """(reference, title) for each quoted title in a sentence that cites
     exactly one family draft, where the title is not itself followed by
@@ -154,7 +163,7 @@ def loose_titles(body, refs):
     "B" respectively` (both)."""
     for para in re.split(r"\n\s*\n", body):
         flat = re.sub(r"\s+", " ", para)
-        for sentence in re.split(r"(?<=[.;:])\s+(?=[A-Z{(\"])", flat):
+        for sentence in sentences(flat):
             cited = {r for r in FAMILY_REF.findall(sentence) if r in refs}
             if len(cited) != 1:
                 continue
