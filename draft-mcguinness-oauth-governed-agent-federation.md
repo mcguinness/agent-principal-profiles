@@ -191,22 +191,39 @@ Only the IdP needs to understand the platform's workload credential.
 
 ## Protocol Overview {#overview}
 
-{{overview-figure}} follows the client in {{walkthrough}}. The agent
-wants to read a file for Alice. In this example, the grant and the
-access token are both bound to the client's Demonstrating Proof of
-Possession (DPoP) key {{RFC9449}}.
+{{overview-figure}} shows the decisions in one transaction.
 
 ~~~
-Client -> IdP   Alice's ID Token, client authentication, and proof
-       <-       Signed grant for one resource at the RAS
-
-Client -> RAS   Grant, client authentication, and proof
-       <-       Access token for the API
-
-Client -> API   File request, access token, and proof
-       <-       File response
+ Client authentication or workload evidence
+                      |
+               Identity Binding .......... which agent?
+                      v
+       Agent Principal (IdP namespace)
+                      |
+              Client Association ........ may this client use it?
+                      |
+          +-----------+------------+
+          |                        |
+ Delegation Authorization    Agent Authorization
+   agent acts for user         agent acts for itself
+          |                        |
+ ID-JAG: sub = user          WAG: sub = agent
+         act = agent               |
+          |                        |
+          +-----------+------------+
+                      |
+                      v
+ RAS: validate grant; correlate agent with local principal
+                      |
+                      v
+ RAS and API: resource authorization; actor gate if delegated
 ~~~
 {: #overview-figure title="One governed transaction"}
+
+In {{walkthrough}}, the agent wants to read a file for Alice. The client
+makes three requests. In this example, both the grant and the access
+token are bound to the client's Demonstrating Proof of Possession
+(DPoP) key {{RFC9449}}.
 
 1. **Obtain a grant ({{issuance}}).** In an OAuth Token Exchange
    {{RFC8693}}, the IdP authenticates the client as `analysis-client`
@@ -418,7 +435,7 @@ Agent Principal.
 
 # Federation Model {#model}
 
-{{overview}} illustrates these relationships for a client acting for a user.
+{{overview-figure}} shows how the relationships compose.
 
 One Agent Principal can carry several Identity Bindings and several
 Client Associations ({{identity-binding}}).
