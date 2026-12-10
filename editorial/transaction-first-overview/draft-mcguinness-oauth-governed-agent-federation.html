@@ -1584,23 +1584,23 @@ subject.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">An enterprise may run the same agent on several platforms, or several
-agents may share one OAuth client. How can an API recognize the agent
-across those changes and decide what it may do?<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-1">An enterprise may run one agent on several platforms, or several agents
+may share one OAuth client. How can an API recognize the agent across
+those changes and decide what it may do?<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">A restriction keyed to <code>client_id</code> misses the same agent under a new
 client and applies to every agent sharing a gateway client
 (<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). OAuth can authenticate the client and carry an
-actor in <code>act</code>, but those mechanisms alone do not establish which
-agent a credential identifies or whether the client may use that
-identity (<a href="#profile-additions" class="auto internal xref">Section 4.1.1</a>).<a href="#section-1-2" class="pilcrow">¶</a></p>
+actor in <code>act</code>, but neither establishes which agent a credential
+identifies or whether the client may use that identity
+(<a href="#profile-additions" class="auto internal xref">Section 4.1.1</a>).<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">In this profile, the enterprise identity provider (IdP) gives the agent
-a stable identity in its own namespace, the <em>Agent Principal</em>. The IdP
-resolves an authenticated client or workload identity to that principal.
-It separately checks the client's permission to use the principal and
-the agent's authority for the request. The resource authorization server
+a stable identity in its own namespace, the <em>Agent Principal</em>, and
+resolves an authenticated client or workload identity to it. It
+separately checks the client's permission to use the principal and the
+agent's authority for the request. The resource authorization server
 (RAS) correlates the principal in the signed grant with a local
-principal and applies its own policy.
-Only the IdP needs to understand the platform's workload credential.<a href="#section-1-3" class="pilcrow">¶</a></p>
+principal and applies its own policy. Only the IdP needs to understand
+the platform's workload credential.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <div id="overview">
 <section id="section-1.1">
         <h3 id="name-protocol-overview">
@@ -1640,42 +1640,41 @@ Only the IdP needs to understand the platform's workload credential.<a href="#se
 <a href="#name-one-governed-transaction" class="selfRef">One governed transaction</a>
           </figcaption></figure>
 </div>
-<p id="section-1.1-3">In <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>, the agent wants to read a file for Alice. The client
-makes three requests. In this example, both the grant and the access
-token are bound to the client's Demonstrating Proof of Possession
-(DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
+<p id="section-1.1-3">In <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>, the agent reads a file for Alice in three
+requests. The grant and the access token are both bound to the client's
+Demonstrating Proof of Possession (DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-1.1-4">
 <li id="section-1.1-4.1">
             <p id="section-1.1-4.1.1"><strong>Obtain a grant (<a href="#issuance" class="auto internal xref">Section 5</a>).</strong> In an OAuth Token Exchange
-<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>, the IdP authenticates the client as <code>analysis-client</code>
-and resolves it to <code>agent-42</code>. It checks that the client may use
-that agent and that the agent may act for Alice at this resource.
-Its Identity Assertion JWT Authorization Grant (ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>
-names Alice as subject (<code>alice-ras</code>) and the IdP-qualified
-<code>agent-42</code> in the actor claim (<code>act</code>, <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>).<a href="#section-1.1-4.1.1" class="pilcrow">¶</a></p>
+<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>, the IdP authenticates the client as <code>analysis-client</code>,
+resolves it to <code>agent-42</code>, and checks that the client may use that
+agent and that the agent may act for Alice at this resource. Its
+Identity Assertion JWT Authorization Grant (ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> names
+Alice as subject (<code>alice-ras</code>) and the IdP-qualified <code>agent-42</code> in
+the actor claim (<code>act</code>, <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>).<a href="#section-1.1-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-1.1-4.2">
             <p id="section-1.1-4.2.1"><strong>Redeem the grant (<a href="#redemption" class="auto internal xref">Section 6</a>).</strong> The RAS validates the grant,
-resolves Alice to its local user <code>user-108</code>, and correlates the
-agent with a local principal. After checking local authorization,
-it issues an access token with <code>user-108</code> as subject and preserves
-the IdP's actor unchanged.<a href="#section-1.1-4.2.1" class="pilcrow">¶</a></p>
+resolves Alice to its local user <code>user-108</code>, correlates the agent
+with a local principal, and checks local authorization. Its access
+token names <code>user-108</code> as subject and carries the IdP's actor
+unchanged.<a href="#section-1.1-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-1.1-4.3">
             <p id="section-1.1-4.3.1"><strong>Call the API (<a href="#api-processing" class="auto internal xref">Section 7</a>).</strong> The API recognizes delegated
-access from trusted token context and validates the token and proof.
-It checks that Alice may read the file and that this agent may act
+access from trusted token context, validates the token and proof,
+and checks that Alice may read the file and that this agent may act
 for her in the file's tenant.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
-<p id="section-1.1-5"><strong>Self-acting access</strong> uses the same three requests. If the IdP
-authorizes the agent to act on its own behalf, it issues a Workload
+<p id="section-1.1-5"><strong>Self-acting access</strong> uses the same three requests. An IdP that
+authorizes the agent to act on its own behalf issues a Workload
 Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> with the agent as subject. The RAS
 issues an access token naming the local agent principal as subject,
-with no <code>act</code>. The API recognizes self-acting access from trusted
-token context and checks the agent's own permissions (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).
-An implementation can support either realization or both.<a href="#section-1.1-5" class="pilcrow">¶</a></p>
-<p id="section-1.1-6">The table summarizes the mandatory path for each role. <a href="#scope" class="auto internal xref">Section 9.1</a>
+with no <code>act</code>, and the API checks the agent's own permissions
+(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>). An implementation can support either realization or
+both.<a href="#section-1.1-5" class="pilcrow">¶</a></p>
+<p id="section-1.1-6"><a href="#mandatory-role-path" class="auto internal xref">Table 1</a> gives each role's mandatory path, and <a href="#scope" class="auto internal xref">Section 9.1</a>
 defines the conformance requirements.<a href="#section-1.1-6" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
 <table class="center" id="table-1">
@@ -1712,28 +1711,28 @@ defines the conformance requirements.<a href="#section-1.1-6" class="pilcrow">¶
           </tbody>
         </table>
 </div>
-<p id="section-1.1-8">Clients can find request parameters in <a href="#issuance-request" class="auto internal xref">Section 5.2</a> and
-<a href="#redemption-request" class="auto internal xref">Section 6.1</a>. <a href="#api-applicability" class="auto internal xref">Section 7.1</a> explains how an API
-distinguishes delegated and self-acting tokens. <a href="#scope" class="auto internal xref">Section 9.1</a> defines
-conformance claims, including generic shared-client interoperability.
+<p id="section-1.1-8">Request parameters are in <a href="#issuance-request" class="auto internal xref">Section 5.2</a> and
+<a href="#redemption-request" class="auto internal xref">Section 6.1</a>, and <a href="#api-applicability" class="auto internal xref">Section 7.1</a> explains how an API
+tells delegated from self-acting tokens. For generic shared-client
+interoperability, the client presents a platform JWT that lets the IdP
+resolve which agent is making the request (<a href="#imported-jwt-input" class="auto internal xref">Section 5.3.3</a>).
 <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration each party maintains.<a href="#section-1.1-8" class="pilcrow">¶</a></p>
 <p id="section-1.1-9"><strong>Scope.</strong> The IdP governs the agent named in its grant. This profile
 covers one transaction across authorization domains in the identity
-management framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. Task or mission authorization,
-multi-agent delegation chains, forwarding an actor across IdPs, and
-propagating client-instance context across domains are outside its
-scope, as are enrollment, key replacement, and authorization of
-individual client instances. Other grant realizations need their own
-composition rules.<a href="#section-1.1-9" class="pilcrow">¶</a></p>
+management framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. Outside its scope are task or
+mission authorization, multi-agent delegation chains, forwarding an
+actor across IdPs, propagating client-instance context across domains,
+enrollment, key replacement, and authorization of individual client
+instances. Other grant realizations need their own composition rules.<a href="#section-1.1-9" class="pilcrow">¶</a></p>
 <p id="section-1.1-10">Both grant paths require client authentication at the IdP
-(<a href="#grant-protection" class="auto internal xref">Section 4.4</a>). A client that uses <code>none</code> and presents no
-attestation from a configured attester has no governed grant path
-(<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-10" class="pilcrow">¶</a></p>
+(<a href="#grant-protection" class="auto internal xref">Section 4.4</a>); a client that uses <code>none</code> without an attestation
+from a configured attester has no governed grant path (<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-10" class="pilcrow">¶</a></p>
 <p id="section-1.1-11">Companions cover asynchronous approval (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>), continuation
-(<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), and account management (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>).
-Disabling an agent at the IdP stops new grants. Applying that change
-to access already issued in the resource domain requires a provisioning
-or signaling contract such as <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 11.9</a>).<a href="#section-1.1-11" class="pilcrow">¶</a></p>
+(<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), and management of agents and their bindings at the
+IdP (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>). Disabling an agent at the IdP stops new
+grants; applying that change to access already issued in the resource
+domain requires a provisioning or signaling contract such as
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 11.9</a>).<a href="#section-1.1-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
