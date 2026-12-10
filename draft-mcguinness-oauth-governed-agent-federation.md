@@ -2539,7 +2539,18 @@ and mutual-TLS tokens.
 
 When a request fails more than one check, the API MUST report the
 failure that comes first in this table, whatever order it evaluates the
-checks in:
+checks in.
+
+If a check cannot complete, for example because a policy service or
+the introspection endpoint ({{introspection}}) is unreachable or returns
+a response the API cannot interpret, the API MUST NOT perform the
+operation. If it has established a failure and no
+check that did not complete comes earlier in this table, it reports that
+failure as the table selects. Otherwise it MUST NOT report a denial
+from this table: it responds with HTTP status code 503 (Service
+Unavailable) ({{Section 15.6.4 of RFC9110}}) and SHOULD include a
+`Retry-After` header field ({{Section 10.2.3 of RFC9110}}). Evaluation
+order therefore does not change the response.
 
 | Order | Failure | Response |
 |---|---|---|
@@ -2575,17 +2586,6 @@ can succeed. The challenge uses the selected scheme without an `error`
 attribute, and a `Bearer` challenge carries `realm`. A response body is
 application-specific but MUST NOT convey `actor_unauthorized` or
 `insufficient_scope`.
-
-If a check cannot complete, for example because a policy service or
-the introspection endpoint ({{introspection}}) is unreachable or returns
-a response the API cannot interpret, the API MUST NOT perform the
-operation. If it has established a failure and no
-check that did not complete comes earlier in this table, it reports that
-failure as the table selects. Otherwise it MUST NOT report a denial
-from this table: it responds with HTTP status code 503 (Service
-Unavailable) ({{Section 15.6.4 of RFC9110}}) and SHOULD include a
-`Retry-After` header field ({{Section 10.2.3 of RFC9110}}). Evaluation
-order therefore does not change the response.
 
 # Continuing Access and Authorization Changes {#continuing-access}
 
