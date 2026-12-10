@@ -252,6 +252,10 @@ CHECKS = {
                                   "an error and keeps the refresh authorization",
     "ras.refresh_resource_single": "a refresh with more than one resource value fails with "
                                    "invalid_target, even when every value is the retained one",
+    "ras.redemption_parameters": "a redemption treats an empty scope as omitted, also when "
+                                 "matching a recovery, refuses a repeated scope with "
+                                 "invalid_request, and parses scope as space-separated scope "
+                                 "tokens",
     "ras.refresh_parameters": "a refresh treats an empty scope or authorization_details as "
                               "omitted, refuses either sent twice with invalid_request, and "
                               "parses scope as space-separated scope tokens",
@@ -1756,6 +1760,11 @@ class RAS(Server):
         if grant_type == JWT_DPOP and jkt is None and self.on("ras.require_proof"):
             raise OAuthError("invalid_dpop_proof", description="jwt-dpop requires a DPoP proof")
         assertion = _one(form, "assertion")
+        # A scope sent more than once is a malformed request, and one sent
+        # without a value is omitted (RFC 6749 Section 3.2; core: Redemption
+        # Checks, step 1).
+        asked_scope = _optional(form, "scope") if self.on("ras.redemption_parameters") \
+            else None
         deferred = "deferred" in self.completion_modes(form)
         # Recovery (oversight: Recovery) matches the byte-identical grant
         # before validating it again, so it works after the grant's exp.
@@ -1885,7 +1894,16 @@ class RAS(Server):
                 raise OAuthError("invalid_grant", description="agent not eligible")
         # The request against the grant: its resource, then its scope.
         asked = None
-        if "scope" in form:
+        if self.on("ras.redemption_parameters"):
+            # Scope tokens separated by single spaces (RFC 6749 Section 3.3);
+            # a malformed scope is invalid_scope (core: Redemption Checks, step 4).
+            if asked_scope is not None:
+                asked = asked_scope.split(" ")
+                if not all(SCOPE_TOKEN.fullmatch(t) for t in asked):
+                    asked = []
+        elif "scope" in form:
+            # Non-conforming: an empty or repeated scope is invalid_scope, and
+            # any whitespace separates scope tokens.
             values = form["scope"]
             asked = values[0].split() if len(values) == 1 else []
         excess = asked is not None and (not asked or not set(asked) <= set(grant_scope.split()))
@@ -1896,7 +1914,7 @@ class RAS(Server):
         for error, failed in failures:
             if failed:
                 raise OAuthError(error)
-        scope = " ".join(asked) if asked else grant_scope
+        scope = " ".join(dict.fromkeys(asked)) if asked else grant_scope
         # User resolution and correlation read state that may be unavailable.
         # A check that cannot complete has not failed: with no earlier
         # failure established, the response is HTTP 503 without an error
@@ -2257,10 +2275,14 @@ class RAS(Server):
         opt-in is a list that includes deferred (oversight: Redemption Opt-In)."""
         return " ".join(form.get("completion_mode", [])).split()
 
-    @staticmethod
-    def request_params(form):
-        return tuple(tuple(form.get(name, [])) for name in
-                     ("grant_type", "resource", "scope", "authorization_details"))
+    def request_params(self, form):
+        """The request parameters a recovery must match. A scope sent without a
+        value is omitted (RFC 6749 Section 3.2), so `scope=` and no scope match."""
+        params = {name: tuple(form.get(name, [])) for name in
+                  ("grant_type", "resource", "scope", "authorization_details")}
+        if self.on("ras.redemption_parameters"):
+            params["scope"] = tuple(v for v in params["scope"] if v)
+        return tuple(params.values())
 
     def defer(self, form, digest, grant_key, claims, client_id, jkt, act, user, config,
               resource, scope, now):

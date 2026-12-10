@@ -3557,6 +3557,21 @@ def d36(ctx):
     expect_token_response(ctx.client.refresh(refresh_token))
 
 
+@case("D37", "RAS", "Recovery treats an empty scope as omitted: a deferral requested with an "
+      "empty scope is recovered by a request that omits scope, and the reverse, with the same "
+      "code",
+      "oversight: Recovery; core: Redemption Request; RFC 6749 Section 3.2",
+      needs=("set:ras.approval_required",), defeats=("ras.redemption_parameters",))
+def d37(ctx):
+    require_approval(ctx)
+    for first, again, label in (({"scope": ""}, {}, "an empty scope, then none"),
+                                ({}, {"scope": ""}, "no scope, then an empty one")):
+        grant = ctx.grant()
+        code = defer(ctx, grant, **first)["deferral_code"]
+        check(defer(ctx, grant, **again)["deferral_code"] == code,
+              f"{label}: recovery returned another deferral code")
+
+
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
       "oversight: Deferring a Redemption; Redemption Resolution",
       needs=("set:ras.approval_required", "tasks", "approve"),
@@ -4156,6 +4171,32 @@ def n86(ctx):
             "client_id": cfg.self_acting_client_id, "scope": cfg.scope,
             "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}, "act": act})
         expect_challenge(ctx, ctx.client.get(cfg.read_path, token), 401, "invalid_token")
+
+
+@case("N87", "RAS", "Redemption scope: a repeated scope is invalid_request and a malformed one "
+      "invalid_scope, each leaving the grant redeemable; an empty scope is omitted",
+      "core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); "
+      "RFC 6749 Sections 3.2, 3.3 and 5.2",
+      defeats=("ras.redemption_parameters",))
+def n87(ctx):
+    # Each rejected request leaves the grant redeemable (core: Redemption
+    # Checks, step 3), so one grant serves every leg; the last redeems it.
+    cfg = ctx.cfg
+    grant = ctx.grant()
+    expect_error(ctx.client.redeem(grant, scope=[cfg.scope, cfg.scope]), 400, "invalid_request")
+    expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}\t{cfg.scope}"), 400,
+                 "invalid_scope")
+    expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}  {cfg.scope}"), 400,
+                 "invalid_scope")
+    # The last request redeems the grant, which shows the rejections left it
+    # redeemable. The grant's scope is only an upper bound when scope is
+    # omitted, so the token is compared with one for an equivalent grant
+    # redeemed under the same policy without scope.
+    _, token = expect_token(ctx.client.redeem(grant, scope=""))
+    _, omitted = expect_token(ctx.client.redeem(ctx.grant()))
+    check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
+          f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
+          f"with scope omitted {omitted.get('scope')!r}")
 
 
 def file_data(ctx, token):
