@@ -154,19 +154,18 @@ informative:
   SPIFFE-OAUTH: I-D.ietf-oauth-spiffe-client-auth-03
 --- abstract
 
-Resource domains need a stable identity for an enterprise-governed agent
-without understanding the runtime, workload credential, or OAuth client
-through which it executes. Enterprises govern such agents independently
-of those platforms, workloads, and clients.
-
-This document is an OAuth deployment profile that standardizes the
-boundary between execution identity and governed identity. An
-enterprise identity provider resolves an authenticated OAuth client or
-workload identity to a governed Agent Principal in the identity
-provider's namespace, which may reuse the execution identity's
-identifier, and conveys that principal to a resource domain. Identity resolution, client authority,
-user delegation, and resource authorization remain separate decisions.
-No new workload credential format is defined.
+This document is an OAuth deployment profile of the contract between an
+enterprise identity provider (IdP) and a resource domain for an agent
+that the enterprise governs. The IdP resolves an authenticated OAuth
+client or workload identity to a governed Agent Principal in the IdP's
+namespace, which may reuse the execution identity's identifier, and
+issues a grant that conveys that principal to the resource domain. The
+resource domain thus gets a stable identity for the agent that does not
+depend on the runtime, workload credential, or OAuth client through
+which the agent executes; it correlates that identity with a local
+principal and applies its own policy. Identity resolution, client
+authority, user delegation, and resource authorization remain separate
+decisions. No new workload credential format is defined.
 
 Two peer realizations carry the Agent Principal: delegated access
 through the Identity Assertion JWT Authorization Grant (ID-JAG), with
@@ -178,63 +177,54 @@ subject.
 
 # Introduction
 
+This document is an OAuth deployment profile of the contract between an
+enterprise identity provider (IdP) and a resource domain for an agent
+that the enterprise governs. The IdP resolves an authenticated client or
+workload identity to the agent's Agent Principal in the IdP's
+namespace, checks that the client may use that principal, authorizes
+the requested access, and issues a grant naming the principal. The
+resource domain validates the grant at its resource authorization server
+(RAS), correlates the Agent Principal with a local principal, and
+applies its own policy at the RAS and the API. It does not resolve the
+agent from the execution credential and need not know which platform,
+workload credential, or input the IdP resolved it from
+({{sp-contract}}).
+
 Enterprises run agents on platforms they do not operate. Each platform
-issues its own identity for the workload it runs, and that identity is
-not the principal the enterprise governs. A platform integration
-commonly uses one shared OAuth client, so the resource server cannot
-tell the agents behind that client apart. Individual actions cannot be
-attributed, and authorization cannot be withdrawn from one agent without
-withdrawing it from all of them.
+identifies the workloads it runs in its own way, and agents commonly
+share one OAuth client, so a resource domain cannot attribute an action
+to one agent or withdraw one agent's access without withdrawing every
+agent's. The enterprise needs a principal it can authorize once, audit
+across resources, and disable in one place, whose identity does not
+change when the agent moves between platforms or rotates credentials.
+Disabling it at the IdP stops new grants; reaching authority that
+resource domains have already issued takes a provisioning or signaling
+contract, such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
 
-What an enterprise needs instead is a principal it can authorize once,
-audit across resources, and disable in one place. That principal's
-identity does not change when the agent moves between platforms or
-rotates credentials. Disabling it at the IdP stops new grants; reaching
-authority that resource domains have already issued takes a
-provisioning or signaling contract, such as {{AGENT-LIFECYCLE}}
-({{status-changes}}).
-
-Existing OAuth mechanisms authenticate clients and carry actors. They do
-not resolve different client and workload identities to one governed
-principal, separate authority to use that principal from identity
-resolution, or correlate it across authorization domains
-({{profile-additions}}). This document is an OAuth deployment profile
-that fills those gaps.
-
-Giving each agent its own OAuth client, as some deployments do, makes
-the agent identifiable to the authorization server that registered it,
-but the client identifier is not that principal. It names a
-registration, usually assigned separately at each authorization server
-and replaced when the agent moves to another platform or client. The
-difference shows in three cases. A resource domain that restricts an
-agent by its client identifier readmits it when the agent moves to
-another client; agents behind one shared client cannot be told apart;
-and a gateway that calls further resource domains is one client for
-every agent behind it ({{CONTINUATION}}). This profile's mandatory path
-starts from such
-a dedicated client ({{scope}}) and adds what the client identifier
-lacks. The IdP resolves the client
-to an Agent Principal through an Identity Binding ({{identity}}) and
-authorizes the client to use that principal through a Client Association
-({{identity-binding}}). The grant carries the principal as the actor,
-separate from the client, and the resource domain decides whether that
-actor may act for the user ({{actor-authorization}}). A shared client
-reaches the same principal by presenting an existing platform JWT
-({{imported-jwt-input}}), under a claim of generic shared-client
-interoperability ({{scope}}).
+A client identifier cannot serve as that principal, even where each
+agent has its own OAuth client. It names a registration, usually
+assigned separately at each authorization server and replaced when the
+agent moves to another platform or client. A resource domain that
+restricts an agent by its client identifier readmits it under another
+client, and a gateway that calls further resource domains is one client
+for every agent behind it ({{CONTINUATION}}). Existing OAuth mechanisms
+authenticate clients and carry actors, but they do not resolve different
+client and workload identities to one governed principal, separate
+authority to use that principal from identity resolution, or correlate
+it across authorization domains ({{profile-additions}}).
 
 ## Protocol Overview {#overview}
 
-A platform runs several agents behind one OAuth client. Client
-authentication identifies the platform, but the resource needs to know
-which agent is acting. The identity provider (IdP) maps an authenticated
-client or workload identity to a stable Agent Principal and checks
-whether the client may use that identity. It issues a grant identifying
-the agent. The resource domain correlates that identity with its local
-principal (an account it manages) and applies its own authorization
-policy at its resource authorization server (RAS) and API. Delegated
-access identifies both the user and the agent; self-acting access
-identifies the agent as the subject.
+The federation model ({{model}}) is independent of the grant that
+carries it. Two peer realizations carry the Agent Principal, each with
+its own mandatory path, and an implementation claims one or both
+({{scope}}):
+
+* **Delegated access ({{delegated-flow}}):** the Identity Assertion JWT
+  Authorization Grant (ID-JAG) {{ID-JAG}}, with the user as subject
+  and the Agent Principal as actor.
+* **Self-acting access ({{wag-flow}}):** the Workload Authorization
+  Grant (WAG) {{WAG}}, with the Agent Principal as subject.
 
 The client makes three requests, which {{walkthrough}} shows message by
 message:
@@ -243,10 +233,12 @@ message:
    {{RFC8693}} ({{issuance-request}}). The IdP returns the grant: a
    short-lived JWT, signed by the IdP, for one resource at one RAS.
 2. To the RAS token endpoint, presenting the grant with the `jwt-dpop`
-   grant type if it is bound to the client's key, or the JWT bearer
-   grant type if not ({{redemption-request}}). The RAS returns an
-   access token.
+   grant type if it is bound to the client's Demonstrating Proof of
+   Possession (DPoP) key {{RFC9449}}, or the JWT bearer grant type if
+   not ({{redemption-request}}). The RAS returns an access token.
 3. To the API, with the access token ({{api-processing}}).
+
+{{overview-figure}} shows the decisions in one transaction.
 
 ~~~
  Client authentication or workload evidence
@@ -275,23 +267,12 @@ message:
 ~~~
 {: #overview-figure title="One governed transaction"}
 
-Each relationship answers one question:
-
-* **Identity Binding (IdP):** Which governed agent does this credential
-  identify?
-* **Client Association (IdP):** May this OAuth client use that agent's
-  identity?
-* **Agent or Delegation Authorization (IdP):** What authority (scope
-  and any authorization details for one resource) may the agent
-  request, on its own or for a user?
-* **Correlation and resource policy (RAS and API):** What access will
-  the resource domain permit? For delegated access, this includes the
-  actor gate: may this agent act for this user?
-
 For example, an Identity Binding maps the platform identity
 `workload-7`, qualified by its issuer, to the Agent Principal
 (`https://idp.example/`, `agent-42`). Grants carry that IdP-qualified
-principal, not the platform identity:
+principal, not the platform identity: in an ID-JAG as the actor, named
+in the Token Exchange actor claim `act` ({{Section 4.1 of RFC8693}}),
+and in a WAG as the subject.
 
 ~~~
 Platform identity:  https://platform.example/  workload-7
@@ -308,52 +289,35 @@ Self-acting WAG (excerpt):
 ~~~
 {: title="One identity transformation"}
 
-The `act` claim is the actor claim of Token Exchange
-({{Section 4.1 of RFC8693}}): it names the party acting for the subject.
+The relationships do not imply one another: mapping an identity grants
+no permission, and owning an agent does not establish a user's
+delegation to it.
 
-The relationships do not imply one another. Mapping an identity grants
-no permission, owning an agent does not establish a user's delegation to
-it, and how far and how fast disablement propagates depends on the
-lifecycle mechanism a deployment selects, such as {{AGENT-LIFECYCLE}}.
-
-Clients and IdPs support dedicated-client resolution: one OAuth client
-per agent, authenticating with `private_key_jwt`, so that client
-authentication identifies the agent ({{client-assertion-input}}). For
-delegated access, they also support ID Token subjects. Deployments may
-use other mutually supported inputs. The existing platform JWT input is
-required for generic shared-client interoperability; when used, it
-accompanies each grant-issuance request to the IdP
-({{imported-jwt-input}}; {{input-variants}} shows one). Conformance follows
-{{scope}}.
+The mandatory path starts from a dedicated client: one OAuth client per
+agent, authenticating with `private_key_jwt`, so that client
+authentication identifies the agent ({{client-assertion-input}}). An
+Identity Binding still maps that client to an Agent Principal, and the
+grant carries the principal separate from the client. Clients and IdPs
+support this path and, for delegated access, ID Token subjects. Generic
+shared-client interoperability adds the existing platform JWT input
+({{imported-jwt-input}}), and {{INPUTS}} defines further inputs, such as
+SPIFFE JWT Verifiable Identity Documents (JWT-SVIDs). {{scope}} sets out
+each role's mandatory path.
 
 {{model}} and {{common-rules}} apply to every role. The IdP's processing
 is in {{issuance}}, the RAS's in {{redemption}}, and the API's in
-{{api-processing}}. {{GUIDE}} adds a primer and the configuration each
-party maintains.
-
-The profile sits within the agent identity management framework that
-AIMS {{AIMS}} describes and defines how the identities in one
-transaction relate across authorization domains.
-
-The federation model ({{model}}) is independent of the grant that
-carries it. Two peer realizations carry it, each with its own mandatory
-path, and an implementation claims one or both ({{scope}}):
-
-* **Delegated access ({{delegated-flow}}):** the Identity Assertion JWT
-  Authorization Grant (ID-JAG) {{ID-JAG}}, with the user as subject
-  and the Agent Principal as actor.
-* **Self-acting access ({{wag-flow}}):** the Workload Authorization
-  Grant (WAG) {{WAG}}, with the Agent Principal as subject.
-
-Other grant realizations need their own composition rules.
-Dedicated-client assertions and existing platform JWTs supply inputs to
-this identity model ({{evidence}}). {{INPUTS}} defines further inputs,
-such as SPIFFE JWT Verifiable Identity Documents (JWT-SVIDs).
+{{api-processing}}; each covers delegated and self-acting access, with
+client requirements beside the requests and responses.
+{{continuing-access}} covers renewal and authorization changes.
+{{GUIDE}} adds a primer and the configuration each party maintains.
 
 This document federates an agent governed by the IdP that issues the
-grant into a resource domain. It does not define identity continuity
-across a chain of IdPs or brokers. Forwarding an actor from another
-IdP's namespace is out of scope. Also out of scope:
+grant into a resource domain; within the agent identity management
+framework that {{AIMS}} describes, it defines how the identities in one
+transaction relate across authorization domains. It does not define
+identity continuity across a chain of IdPs or brokers. Forwarding an
+actor from another IdP's namespace is out of scope, and other grant
+realizations need their own composition rules. Also out of scope:
 
 * task or mission authorization;
 * asynchronous approval;
@@ -371,9 +335,6 @@ Companion profiles define approval before governed issuance, including
 continuation, and before governed redemption at the RAS ({{OVERSIGHT}}),
 continuation of governed grants ({{CONTINUATION}}), and lifecycle
 propagation ({{AGENT-LIFECYCLE}}).
-
-Each processing chapter covers delegated and self-acting access, with
-client requirements beside the requests and responses.
 
 # Conventions and Terminology
 
@@ -442,6 +403,12 @@ Shared client:
   client identity alone cannot distinguish those agents; resolution
   requires independently validated workload identity.
 
+The IdP keeps three separate mappings. An Identity Binding answers
+which agent a credential identifies; a Client Association answers
+whether this client may exercise that agent through the binding; and a
+client registration association supplies the client's identifier at the
+target RAS.
+
 Identity Binding:
 : An approved association from an exact client or workload identity,
   qualified by its registration context or credential authority, to one
@@ -484,17 +451,6 @@ Agent Principal Correlation:
 : The RAS's authoritative association of an IdP-qualified Agent
   Principal with a local principal.
 
-Issuer-bound presenter key:
-: A key the credential issuer has attested belongs to the workload, such
-  as a Client Attestation's confirmation key. It shows that the
-  credential authority authorized the key.
-
-Request proof key:
-: A key the presenter proves in the request without issuer attestation,
-  as with Demonstrating Proof of Possession (DPoP) {{RFC9449}}
-  accompanying bearer evidence. It shows possession alone
-  ({{credential-requirements}}).
-
 Grant proof key:
 : The DPoP key proven when requesting an ID-JAG or WAG and bound into
   that grant for redemption ({{credential-requirements}}).
@@ -520,6 +476,7 @@ Target Tenant:
   is, where authority is exercised. It can differ from the Governance
   Tenant.
 
+{{inputs}} defines issuer-bound presenter key and request proof key.
 Where the meaning is clear, this document uses agent as shorthand for
 Agent Principal.
 
@@ -536,12 +493,12 @@ another.
 ## Resource Domain Contract {#sp-contract}
 
 The mapping from execution identity to Agent Principal is local to the
-IdP. The security contract across the boundary between the IdP and the
+IdP; the security contract across the boundary between the IdP and the
 resource domain is interoperable. The RAS does not resolve the agent
-from the execution credential; the grant carries the resolved Agent
-Principal instead. The RAS performs no platform-specific credential
-validation or workload resolution and need not know which input the
-agent authenticated with. From a validated grant it receives:
+from the execution credential, performs no platform-specific credential
+validation or workload resolution, and need not know which input the
+agent authenticated with: the grant carries the resolved Agent
+Principal. From a validated grant it receives:
 
 * the Agent Principal, qualified by its governing issuer: `act.iss` and
   `act.sub` in an ID-JAG ({{actor-construction}}), or `iss` and `sub` in
@@ -591,9 +548,19 @@ Up to three identities meet in one request:
 
 None of them is inferred from another. With a dedicated client, the
 authenticated client identity is itself the resolution input, and no
-separate workload identity exists. The distinction between an
-issuer-bound presenter key and a request proof key ({{terms}})
-determines what a proof establishes.
+separate workload identity exists. For key possession, the kind of key
+determines what a proof establishes:
+
+Issuer-bound presenter key:
+: A key the credential issuer has attested belongs to the workload, such
+  as a Client Attestation's confirmation key. It shows that the
+  credential authority authorized the key.
+
+Request proof key:
+: A key the presenter proves in the request without issuer attestation,
+  as with Demonstrating Proof of Possession (DPoP) {{RFC9449}}
+  accompanying bearer evidence. It shows possession alone
+  ({{credential-requirements}}).
 
 The same credential can serve client authentication and agent resolution
 without making the client and agent the same principal. Successful
@@ -678,23 +645,19 @@ Agent Principal identifier remains unique across the issuer, and
 
 Clients, workloads, or other actors that require independently managed
 authorization, delegation, attribution, resource correlation, or
-disablement as principals need separate Agent Principal identities. This
-holds even when they share a runtime, OAuth client, workload credential,
-or deployment. Differences in process, replica, session, worker, or
-credential alone do not require distinct identities.
+disablement as principals need separate Agent Principal identities, even
+when they share a runtime, OAuth client, workload credential, or
+deployment. An execution that shares its authorization, delegation,
+attribution, resource correlation, and disablement with an Agent
+Principal can run as that Agent Principal: a sub-agent working entirely
+within its parent's authority and attributed to it is an example.
+Differences in process, replica, session, worker, or credential alone
+do not require distinct identities.
 
-An execution that shares its authorization, delegation, attribution,
-resource correlation, and disablement with an Agent Principal can run as
-that Agent Principal. A sub-agent working entirely within its parent's
-authority and attributed to it is an example. An execution that needs
-any of these separately needs its own identity.
-
-Multiple executions can operate as the same Agent Principal. An agent
-can move between workloads or execution environments through approved
-Identity Bindings. Conversely, one environment can host multiple Agent
-Principals. The validated resolution input and its Identity Binding
-therefore need to distinguish exactly one Agent Principal for each
-authorization transaction. The IdP rejects an ambiguous mapping
+Because multiple executions can operate as the same Agent Principal and
+one environment can host several, the validated resolution input and
+its Identity Binding need to distinguish exactly one Agent Principal for
+each authorization transaction. The IdP rejects an ambiguous mapping
 ({{identity-binding}}), and a shared workload identity alone cannot
 select among agents.
 
@@ -811,6 +774,15 @@ The client identifier MUST NOT stand in for the actor in authorization.
 
 # Profiles and Common Rules {#common-rules}
 
+The acting relationship and the governed adoption profile are
+independent choices. Each authorization transaction determines the
+acting relationship ({{paths}}): delegated access ({{delegated-flow}})
+or self-acting access ({{wag-flow}}). Trusted configuration for the
+client, issuer trust relationship, and resource establishes the
+adoption profile ({{discovery}}), which sets the required grant
+protection ({{adoption-profiles}}). The sections from
+{{grant-protection}} onward cover both acting relationships.
+
 ## Delegated Access with ID-JAG {#delegated-flow}
 
 This document profiles ID-JAG issuance and redemption through the actor
@@ -860,10 +832,11 @@ grant's key and no client authentication ({{registration-free}}).
 
 ## Adoption Profiles {#adoption-profiles}
 
-The adoption path preserves existing Enterprise-Managed Authorization
-{{EMA}} deployments, which need no changes to continue, and adds agent
-governance before requiring grant binding. The names identify deployment
-profiles, not assurance ratings.
+Enterprise access, existing Enterprise-Managed Authorization {{EMA}}
+with base ID-JAG, is the migration baseline: existing deployments need
+no changes to continue. The adoption path adds agent governance before
+requiring grant binding. The names identify deployment profiles, not
+assurance ratings.
 
 | Adoption profile | Required addition | Grant protection |
 |---|---|---|
@@ -872,10 +845,10 @@ profiles, not assurance ratings.
 | Bound governed agent access | All governed agent requirements plus DPoP at grant issuance and redemption | `cnf.jkt` and same-key continuity required |
 {: title="Adoption profiles"}
 
-Enterprise access is a migration baseline, not conformance to this
-document's governed profiles. Adding `act` alone does not establish
-governed agent conformance: identity resolution and actor authorization
-are also required. The adoption profiles apply to both realizations,
+Enterprise access is not conformance to this document's governed
+profiles. Adding `act` alone does not establish governed agent
+conformance: identity resolution and actor authorization are also
+required. The governed adoption profiles apply to both realizations,
 each under its own URIs ({{metadata}}).
 
 "Bound" refers to sender constraint on the grant, ID-JAG or WAG, between
