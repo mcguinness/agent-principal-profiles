@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        11 November 2026
-Expires: 15 May 2027
+Intended status: Standards Track                        11 December 2026
+Expires: 14 June 2027
 
 
          Agent Resolution Inputs for Agent Principal Federation
@@ -56,7 +56,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 15 May 2027.
+   This Internet-Draft will expire on 14 June 2027.
 
 Copyright Notice
 
@@ -93,7 +93,9 @@ Table of Contents
    8.  Security Considerations
    9.  Privacy Considerations
    10. IANA Considerations
-   11. Normative References
+   11. References
+     11.1.  Normative References
+     11.2.  Informative References
    Appendix A.  Input Variants
      A.1.  Identity Mapping Example
      A.2.  Shared Platform Client with SPIFFE
@@ -184,6 +186,18 @@ Table of Contents
    The source is a bundle or bundle endpoint configured as Section 6 of
    [SPIFFE-OAUTH] describes, or, for one client only, that client's
    Client ID Metadata Document (Section 3.2).
+
+   SPIFFE comparisons follow Section 2.4 of [SPIFFE-ID]: the scheme and
+   the trust domain name are case-insensitive, and the path is case-
+   sensitive.  A server finds a validated SPIFFE ID's approved trust
+   domain by comparing the SPIFFE ID's trust domain name with each
+   configured trust domain name; it MUST compare them without regard to
+   case.  The IdP matches an exact SPIFFE ID to an Identity Binding by
+   comparing complete SPIFFE IDs; it MUST compare the scheme and the
+   trust domain name without regard to case and the path exactly.  A
+   server MUST NOT apply any other normalization in either comparison.
+   A valid SPIFFE ID has no percent-encoded characters or dot segments
+   to normalize (Sections 2.1 and 2.2 of [SPIFFE-ID]).
 
 3.2.  Trust Bundles from Client Metadata
 
@@ -350,7 +364,7 @@ Table of Contents
    client authentication for this token request, in the SVID class that
    the client and IdP configure.  General non-SPIFFE Workload Identity
    Token (WIT) and Workload Identity Certificate (WIC) inputs of [WIT]
-   are excluded ("Excluded Compositions" in [FEDERATION]).  One shared
+   are excluded ("Agent Resolution Inputs" in [FEDERATION]).  One shared
    SPIFFE ID cannot distinguish independently governed agents.  Either
    input proves control of a credential-bound key.  Assurance about a
    particular runtime or execution depends on the credential authority's
@@ -424,9 +438,17 @@ Table of Contents
    the case for WIT-SVID or Client Attestation when DPoP is used.
    Continued use requires retaining the corresponding proof key.
    Otherwise, the client obtains a new grant with the replacement key
-   and new RAS authorization.  Any subject-credential binding still
-   applies and may require a new subject credential.  Grant key
-   transition is not defined ("Excluded Compositions" in [FEDERATION]).
+   and new RAS authorization.  For a WIT-SVID, retention ends with the
+   credential: Section 9.5 of [WIT] forbids the workload to use the key
+   once the WIT-SVID has expired.  A client that follows it therefore
+   uses a grant, access token, or refresh token bound to that key only
+   while an unexpired WIT-SVID carries the same key; where each new WIT-
+   SVID carries a new key, it obtains a new grant with each one.  This
+   limits the client's use, not the tokens: neither the RAS nor the API
+   sees the WIT-SVID, so the tokens do not expire with it.  Any subject-
+   credential binding still applies and may require a new subject
+   credential.  Grant key transition is not defined ("Grant Protection"
+   in [FEDERATION]).
 
 7.2.  Instance Keys at the RAS
 
@@ -447,6 +469,12 @@ Table of Contents
    Managed-installation resolution relies on the attester's continuity
    evidence and enrollment controls (Section 9 of [INSTANCE]).
 
+   An Identity Binding resolves an exact SPIFFE ID to an Agent
+   Principal, whichever workload holds that identifier.  It therefore
+   relies on the trust domain not reassigning the identifier to a
+   different workload, which Section 4.5 of [WIMSE-ID] recommends
+   against unless the trust domain's policy intends it.
+
 9.  Privacy Considerations
 
    The privacy considerations of [FEDERATION] apply.  Client instance
@@ -456,7 +484,9 @@ Table of Contents
 
    This document has no IANA actions.
 
-11.  Normative References
+11.  References
+
+11.1.  Normative References
 
    [FEDERATION]
               McGuinness, K., "OAuth 2.0 Profile for Agent Principal
@@ -512,6 +542,12 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-ietf-wimse-
               workload-creds-03>.
 
+   [SPIFFE-ID]
+              SPIFFE Project, "The SPIFFE Identity and Verifiable
+              Identity Document",
+              <https://github.com/spiffe/spiffe/blob/main/standards/
+              SPIFFE-ID.md>.
+
    [BCP14]    Best Current Practice 14,
               <https://www.rfc-editor.org/info/bcp14>.
               At the time of writing, this BCP comprises the following:
@@ -524,6 +560,14 @@ Table of Contents
               Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
+
+11.2.  Informative References
+
+   [WIMSE-ID] Rosomakho, Y. and J. A. Salowey, "Workload Identifier",
+              Work in Progress, Internet-Draft, draft-ietf-wimse-
+              identifier-04, 23 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-wimse-
+              identifier-04>.
 
 Appendix A.  Input Variants
 

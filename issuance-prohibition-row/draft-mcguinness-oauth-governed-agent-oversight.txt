@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        11 November 2026
-Expires: 15 May 2027
+Intended status: Standards Track                        11 December 2026
+Expires: 14 June 2027
 
 
          Human Oversight Profile for Agent Principal Federation
@@ -69,7 +69,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 15 May 2027.
+   This Internet-Draft will expire on 14 June 2027.
 
 Copyright Notice
 
@@ -242,6 +242,12 @@ Table of Contents
    *  the approval channel or its user interface;
 
    *  the format or transport of notices to overseers;
+
+   *  deferral of a registration-free WAG's issuance or redemption,
+      which [FEDERATION] refuses where policy requires approval
+      ("Optional Registration-Free Redemption" in [FEDERATION]):
+      deferred issuance records the target RAS registration, and a
+      deferral code is bound to the authenticated client;
 
    *  completion of an approved access request as a token under [AROP]
       at the IdP (Appendix C); or
@@ -453,11 +459,17 @@ Table of Contents
    whatever its client authentication method.  This narrows Section 11.1
    of [DTR], which lets a confidential client using private_key_jwt omit
    DPoP: under this document the deferral code and the grant it yields
-   are bound to one key.
+   are bound to one key, so the client redeems that grant with jwt-dpop
+   ("Grant Protection" in [FEDERATION]).
 
    When policy requires human in the loop and the request does not
-   include deferred, the IdP MUST NOT return a deferred response
-   (Section 5.3 of [DTR]) and MUST NOT issue the grant.  It rejects the
+   include deferred or does not present a DPoP proof, the IdP MUST NOT
+   return a deferred response (Section 5.3 of [DTR]) and MUST NOT issue
+   the grant.  A request that fails a check that [FEDERATION] requires,
+   or that [CONTINUATION] requires for a continuation, is rejected as
+   that document specifies: under bound governed agent access, for
+   example, a request without a DPoP proof fails with invalid_request
+   ("Grant Protection" in [FEDERATION]).  Otherwise, the IdP rejects the
    request (Section 5.2 of [RFC6749]) with actor_unauthorized for
    delegated root issuance, and with invalid_target for self-acting root
    issuance and for any continuation.  These are the errors [FEDERATION]
@@ -758,23 +770,25 @@ Table of Contents
 
    The RAS MUST NOT return a deferred response to a redemption request
    that does not include deferred or does not present a DPoP proof.  It
-   MUST NOT defer a redemption for a resource whose configuration
-   selects mutual-TLS access tokens ("Access-Token Protection" in
-   [FEDERATION]): Section 11.1 of [DTR] requires the token issued after
-   a request with a DPoP proof to be bound to that proof's key, and that
-   configuration applies mutual TLS regardless of any DPoP proof.
+   MUST NOT defer a redemption for a resource whose configuration cannot
+   yield a DPoP-bound access token: one that selects mutual-TLS access
+   tokens, or permits only bearer tokens ("Access-Token Protection" in
+   [FEDERATION]).  Section 11.1 of [DTR] requires the token issued after
+   a request with a DPoP proof to be bound to that proof's key; mutual
+   TLS applies regardless of any DPoP proof, and a bearer-only
+   configuration issues a bearer token whatever proof is presented.
 
    When RAS policy requires approval and the RAS does not defer, it MUST
    NOT issue a token.  It rejects the redemption with the error it
-   returns when its own policy refuses a redemption ("Redemption Errors"
-   in [FEDERATION]): access_denied for an ID-JAG and invalid_target for
-   a WAG.  The response therefore does not reveal that an approval could
-   be obtained.  A client that can wait and handle a deferred response
-   can include deferred on every redemption that RAS policy might hold,
-   as at the IdP (Section 4.1).  A RAS that defers redemptions
-   advertises deferred_token_response_supported in its own metadata
-   (Section 5.1 of [DTR]); the IdP's metadata says nothing about the
-   RAS.
+   returns when its own policy refuses a redemption (step 6 of
+   "Redemption Checks" in [FEDERATION]): access_denied for an ID-JAG and
+   invalid_target for a WAG.  The response therefore does not reveal
+   that an approval could be obtained.  A client that can wait and
+   handle a deferred response can include deferred on every redemption
+   that RAS policy might hold, as at the IdP (Section 4.1).  A RAS that
+   defers redemptions advertises deferred_token_response_supported in
+   its own metadata (Section 5.1 of [DTR]); the IdP's metadata says
+   nothing about the RAS.
 
 5.2.  Deferring a Redemption
 
@@ -783,17 +797,20 @@ Table of Contents
    approver's decision:
 
    *  *Both grants:* the proof and client, replay, and authority checks
-      of "Common Grant Validation" in [FEDERATION], and the effective
-      eligibility of the agent and, for an ID-JAG, the user, including
-      any Local Suspension ([AGENT-LIFECYCLE]).
+      (steps 1 to 4 of "Redemption Checks" in [FEDERATION]); the
+      effective eligibility of the agent and, for an ID-JAG, the user,
+      including any Local Suspension ([AGENT-LIFECYCLE]); and, for a
+      grant from an issuer configured for grant status, the grant's
+      status ([AGENT-LIFECYCLE]).
 
    *  *ID-JAG:* ID-JAG validation, including the grant's time claims;
       the actor; user resolution; correlation of the act agent; and the
-      actor gate ("Grant Validation" in [FEDERATION]).
+      actor gate (steps 2, 5, and 6 of "Redemption Checks" in
+      [FEDERATION]).
 
    *  *WAG:* validation of the grant, including its time claims and typ;
       correlation of (iss, sub) to one local agent principal; and RAS
-      policy for the agent ("Self-Acting Redemption: WAG" in
+      policy for the agent (steps 2, 5, and 6 of "Redemption Checks" in
       [FEDERATION]).
 
    A redemption that fails a check is rejected as [FEDERATION] specifies
@@ -817,13 +834,13 @@ Table of Contents
 
    The RAS then accepts the grant.  It MUST record the grant's (iss,
    jti) as accepted, whether or not the grant is bound, and MUST NOT
-   accept the grant again for another redemption.  This narrows the re-
-   acceptance of a bound grant that "Common Grant Validation" in
-   [FEDERATION] permits and the parallel request of Section 9.3 of
-   [DTR]: one grant yields one outcome, and a denial cannot be bypassed
-   by presenting the grant again.  The RAS retains the record until the
-   later of the pending redemption's end and the retention of "Time,
-   Replay, and Key Validation" in [FEDERATION].
+   accept the grant again for another redemption.  Step 3 of "Redemption
+   Checks" in [FEDERATION] accepts every grant once; this also narrows
+   the parallel request of Section 9.3 of [DTR]: one grant yields one
+   outcome, and a denial cannot be bypassed by presenting the grant
+   again.  The RAS retains the record until the later of the pending
+   redemption's end and the retention of "Time, Replay, and Key
+   Validation" in [FEDERATION].
 
    On acceptance, the RAS MUST set the absolute authorization expiration
    of "Optional RAS Refresh Tokens" in [FEDERATION], whether or not it
@@ -831,10 +848,6 @@ Table of Contents
    redemption that outlives it.  That section sets the expiration at
    issuance.  Without deferral the two coincide; with deferral, a later
    start would extend reliance on one IdP decision by the pending time.
-   Where the RAS already set an absolute authorization expiration for
-   the grant, that expiration applies, and deferral does not extend it.
-   If it has passed, the RAS does not defer: access beyond it requires a
-   new grant, and the RAS rejects the redemption with invalid_grant.
 
    The RAS records a pending governed redemption bound to the values
    that the checks established:
@@ -946,10 +959,11 @@ Table of Contents
    approval request, and changes neither the maximum pending lifetime,
    the absolute authorization expiration, nor the approval expiry.  The
    RAS MUST record an acceptance and its pending governed redemption
-   atomically, so that identical requests received together create one
-   pending governed redemption and one approval request.  Recovery
-   issues no token, so it cannot yield a second token while a poll
-   succeeds.
+   atomically, so that requests received together that present the same
+   grant and parameters, each with its own fresh client authentication
+   and proof, create one pending governed redemption and one approval
+   request.  Recovery issues no token, so it cannot yield a second token
+   while a poll succeeds.
 
    The RAS rejects any other presentation of an accepted grant under the
    replay rule of Section 5.2, with invalid_grant.  This includes a
@@ -985,10 +999,14 @@ Table of Contents
       [FEDERATION]);
 
    *  for a WAG, (iss, sub) correlates to the same local agent
-      principal; and
+      principal;
 
-   *  current RAS policy permits the approved authority for the client,
-      Target Tenant, and resource.
+   *  the resource's configuration still yields a DPoP-bound access
+      token, as Section 5.1 requires at admission ("Access-Token
+      Protection" in [FEDERATION]); and
+
+   *  current RAS policy permits the approved authority for the agent,
+      client, Target Tenant, and resource.
 
    If any check fails, the RAS returns access_denied and issues no
    token, as Section 11.7 of [DTR] requires.  As at the IdP
@@ -998,13 +1016,17 @@ Table of Contents
    pending governed redemption expires.  A denial resolves to
    access_denied, and a pending governed redemption that outlives
    expires_in resolves to expired_token (Section 6.6 of [DTR]).  Grant-
-   derived revocation of the grant reaches "all redemptions" of it
-   ([AGENT-LIFECYCLE]), so a participating RAS ends the pending governed
-   redemption when the event arrives, and the next poll gets
+   derived revocation of the grant reaches its redemption, pending or
+   complete ([AGENT-LIFECYCLE]), so a participating RAS ends the pending
+   governed redemption when the event arrives, and the next poll gets
    access_denied.  Other changes made at the IdP after receipt reach the
-   RAS only through such signals or provisioning.  The maximum pending
-   lifetime bounds the rest, and an intervention bound (Section 6)
-   counts it.
+   RAS only through such signals or provisioning.  The RAS does not
+   check grant status ([AGENT-LIFECYCLE]) again at resolution: a status
+   change after receipt does not by itself end the pending governed
+   redemption, and the IdP need not serve the grant's status after the
+   grant's acceptance period, which an approval can follow.  The maximum
+   pending lifetime bounds the rest, and an intervention bound
+   (Section 6) counts it.
 
    On success, the RAS MUST issue what the redemption would have
    produced without deferral, for the approved authority:
@@ -1030,9 +1052,9 @@ Table of Contents
 
 5.6.  Refresh and Continuation
 
-   A WAG redemption yields no refresh token ("Self-Acting Redemption:
-   WAG" in [FEDERATION]), and an approval of a single use SHOULD NOT
-   yield one.  Otherwise, a refresh token for a deferred redemption
+   A WAG redemption yields no refresh token ("Access Token Issuance and
+   Response" in [FEDERATION]), and an approval of a single use SHOULD
+   NOT yield one.  Otherwise, a refresh token for a deferred redemption
    follows "Optional RAS Refresh Tokens" in [FEDERATION], with the
    absolute authorization expiration set on acceptance (Section 5.2).
    The RAS MUST keep the approval with the refresh authorization.  On
@@ -1045,12 +1067,14 @@ Table of Contents
    token and for the refresh authorization.  An access token issued on
    refresh expires no later than the approval expiry, any enforcement
    deadline, and the absolute authorization expiration.  When the RAS
-   rejects a refresh after authenticating the client and its proof,
+   rejects a refresh for an established failure of authorization state,
    under this paragraph or under "Optional RAS Refresh Tokens" in
    [FEDERATION], it MUST end the refresh authorization, so that a later
    change in policy or approval does not revive it.  A request that
-   fails client authentication or proof does not end it.  Access after
-   an ended refresh authorization needs a new grant, since this one is
+   fails client authentication or proof, one whose resource does not
+   match the retained resource (invalid_target), and one that a required
+   check could not complete (HTTP 503) do not end it.  Access after an
+   ended refresh authorization needs a new grant, since this one is
    consumed.
 
    The RAS MUST NOT record an authorization from a deferred redemption
@@ -1096,8 +1120,11 @@ Table of Contents
 
       -  disabling the agent, once the target applies it.
 
-   Revoking one WAG is deployment-specific ([AGENT-LIFECYCLE]), so
-   supervised self-acting issuance rests on the other interventions.
+   Revoking authorization already derived from one WAG is deployment-
+   specific ([AGENT-LIFECYCLE]): grant-derived revocation names ID-JAGs
+   only, and grant status, where configured, stops a WAG only before its
+   redemption.  Supervised self-acting issuance therefore rests on the
+   other interventions.
 
    The intervention bound includes what an intervention leaves usable:
    grants issued and not yet redeemed, the tokens a later redemption
@@ -1410,11 +1437,11 @@ Table of Contents
 13.2.  Informative References
 
    [AGENT-LIFECYCLE]
-              McGuinness, K., "Agent Principal Lifecycle Profile for
-              SCIM and OAuth", Work in Progress, Internet-Draft, draft-
-              mcguinness-oauth-governed-agent-lifecycle,
-              <https://mcguinness.github.io/agent-principal-profiles/
-              draft-mcguinness-oauth-governed-agent-lifecycle.html>.
+              McGuinness, K., "Agent Principal Lifecycle Profile", Work
+              in Progress, Internet-Draft, draft-mcguinness-oauth-
+              governed-agent-lifecycle, <https://mcguinness.github.io/
+              agent-principal-profiles/draft-mcguinness-oauth-governed-
+              agent-lifecycle.html>.
 
    [AIMS]     Kasselman, P., Lombardo, J., Rosomakho, Y., Campbell, B.,
               Steele, N., and A. Parecki, "AI Identity Management
@@ -1572,6 +1599,17 @@ A.4.  Negative Tests
    | completion_mode=deferred  |       | no grant and no deferred      |
    |                           |       | response                      |
    +---------------------------+-------+-------------------------------+
+   | The request includes      |IdP    | HTTP 400, actor_unauthorized; |
+   | completion_mode=deferred  |       | no grant and no deferred      |
+   | but no DPoP proof, under  |       | response                      |
+   | governed agent access     |       |                               |
+   +---------------------------+-------+-------------------------------+
+   | The request includes      |IdP    | HTTP 400, invalid_request     |
+   | completion_mode=deferred  |       | ("Grant Protection" in        |
+   | but no DPoP proof, under  |       | [FEDERATION]); no grant and   |
+   | bound governed agent      |       | no deferred response          |
+   | access                    |       |                               |
+   +---------------------------+-------+-------------------------------+
    | The poll proves a key     |IdP    | HTTP 400, invalid_dpop_proof  |
    | other than K              |       |                               |
    +---------------------------+-------+-------------------------------+
@@ -1631,10 +1669,10 @@ A.5.  Deferred Redemption
    walkthrough, adds completion_mode=deferred, and proves the key in the
    grant's cnf.jkt.
 
-   The RAS completes the checks of "Grant Validation" in [FEDERATION]:
-   it resolves alice-ras to user-108, correlates agent-42, and finds
-   that the actor gate permits it.  It accepts the grant, sets the
-   absolute authorization expiration eight hours ahead, records the
+   The RAS completes steps 1 to 6 of "Redemption Checks" in
+   [FEDERATION]: it resolves alice-ras to user-108, correlates agent-42,
+   and finds that the actor gate permits it.  It accepts the grant, sets
+   the absolute authorization expiration eight hours ahead, records the
    pending governed redemption, opens one approval request, and returns
    the deferred response with expires_in 3600.  The steward approves
    through the RAS's access request service, with an approval expiry two
@@ -1659,8 +1697,13 @@ A.5.  Deferred Redemption
    |                                  |         | deferred response    |
    +----------------------------------+---------+----------------------+
    | The resource is configured for   | RAS     | HTTP 400,            |
-   | mutual-TLS access tokens         |         | access_denied; no    |
-   |                                  |         | deferral             |
+   | mutual-TLS access tokens, or     |         | access_denied; no    |
+   | permits only bearer tokens       |         | deferral             |
+   +----------------------------------+---------+----------------------+
+   | The resource is reconfigured to  | RAS     | HTTP 400,            |
+   | permit only bearer tokens while  |         | access_denied at     |
+   | the redemption is pending, and   |         | the next poll; no    |
+   | the steward then approves        |         | token                |
    +----------------------------------+---------+----------------------+
    | A poll proves another key        | RAS     | HTTP 400,            |
    |                                  |         | invalid_dpop_proof   |
@@ -1668,6 +1711,12 @@ A.5.  Deferred Redemption
    | The grant's exp passes while the | RAS     | The access token     |
    | redemption is pending, and the   |         | issues at the next   |
    | steward then approves            |         | poll                 |
+   +----------------------------------+---------+----------------------+
+   | With grant status configured,    | RAS     | The access token     |
+   | the IdP sets the grant to        |         | issues at the next   |
+   | INVALID while the redemption is  |         | poll                 |
+   | pending, and the steward then    |         |                      |
+   | approves                         |         |                      |
    +----------------------------------+---------+----------------------+
    | The maximum pending lifetime is  | RAS     | expires_in was at    |
    | 24 hours, and the steward        |         | most eight hours;    |
@@ -1787,12 +1836,12 @@ Appendix B.  Relationship to Other Specifications
    |                    | a deferred grant is accepted once, the      |
    |                    | absolute authorization expiration starts on |
    |                    | acceptance, and no deferral where mutual-   |
-   |                    | TLS access tokens are configured.  Meets    |
-   |                    | the profile obligations of Section 4.2 of   |
-   |                    | [DTR]: an approval of narrower authority is |
-   |                    | the narrowing-only update, and recovery re- |
-   |                    | delivers the deferral code without          |
-   |                    | advancing the request                       |
+   |                    | TLS or bearer-only access tokens are        |
+   |                    | configured.  Meets the profile obligations  |
+   |                    | of Section 4.2 of [DTR]: an approval of     |
+   |                    | narrower authority is the narrowing-only    |
+   |                    | update, and recovery re-delivers the        |
+   |                    | deferral code without advancing the request |
    +--------------------+---------------------------------------------+
    | [AROP]             | Token issuance completion profiled at the   |
    |                    | RAS (Section 5): the approval expiry bounds |
