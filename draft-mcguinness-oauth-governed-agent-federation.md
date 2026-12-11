@@ -1891,7 +1891,10 @@ apply to both. Token endpoint errors that no step assigns follow
      WAG's signature, `typ`, and `aud`, that `iss` is trusted, and the
      `tenant` rule, finding no `client_id` claim, and matching the
      issuer, any Governance Tenant, and the signed `resource` claim to
-     an enabled route ({{registration-free-ras}}).
+     an enabled route ({{registration-free-ras}}). A request without
+     client authentication for which the RAS establishes no route fails
+     with `invalid_client`. {{registration-free}} gives the complete
+     registration-free contract for the IdP, client, RAS, and API.
    * **DPoP proof** (`invalid_dpop_proof`, or `use_dpop_nonce` where a
      nonce is required): A presented DPoP proof that is invalid, or a
      missing proof that the `jwt-dpop` grant type requires
