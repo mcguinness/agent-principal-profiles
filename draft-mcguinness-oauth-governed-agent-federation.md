@@ -2099,6 +2099,12 @@ with these claims under {{RFC9068}}, or equivalent context through
   {{authorization-lifetime}} and any applicable refresh-authorization
   limit.
 
+**Dedicated audience:** For an audience that the RAS and the API
+dedicate to registration-free tokens, the RAS issues no access token
+other than a registration-free one, under any grant type and whether or
+not a route for the audience is enabled (the Dedicated audience item of
+{{registration-free-ras}}).
+
 **Response:** The response follows {{Section 4.4.2 of ID-JAG}}. The
 client MUST reject an output that does not satisfy its configured
 protection requirement. Whether the response also carries a refresh
