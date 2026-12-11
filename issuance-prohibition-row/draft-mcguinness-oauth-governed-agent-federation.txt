@@ -1347,7 +1347,8 @@ Table of Contents
      +------------------------------------------+--------------------+
      | An applicable Delegation Authorization's | invalid_scope      |
      | scope ceiling excludes the requested     |                    |
-     | scope                                    |                    |
+     | scope, except where Section 5.5 assigns  |                    |
+     | actor_unauthorized                       |                    |
      +------------------------------------------+--------------------+
      | Approval requires a downstream lifetime  | actor_unauthorized |
      | condition that the selected composition  |                    |
