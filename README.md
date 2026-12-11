@@ -2,27 +2,102 @@
 
 # Agent Principal Profiles
 
-**Two agents use the same app. How can a file service allow one to
-read a report for Alice and block the other?**
+This repository contains proposed OAuth and SCIM profiles for managing
+agent identities across platforms. They let an enterprise give an
+agent a stable identity. Each application can then decide what the agent
+may do and audit its actions.
 
-Alice can read `report-7`. Both agents use the same OAuth client.
-In the [local demo](conformance/demo.py), the file API receives two
-access tokens for the same user, client and scope.
+A company runs several agents on one platform. They all use the same
+OAuth client to call a file service. The client ID tells the service
+which app made a request. How can the service tell **which agent** read
+a report for Alice? How can it recognize the same agent after a move to
+another platform?
+
+The enterprise identity provider (IdP) assigns the agent an identity
+called an **Agent Principal**. The file service knows the agent by the
+pair of IdP issuer and agent identifier, for example
+(`https://idp.example/`, `agent-44`). The enterprise can link a new
+platform credential to that same principal. The file service can keep
+its policy and audit history for the agent across the move.
+
+The [core OAuth profile][core] defines how that identity travels from
+the enterprise to an application. The [companion drafts](#the-drafts)
+cover how to register agents, propagate changes, involve a human
+approver, and carry the agent's identity through a gateway.
+
+## How it works
+
+Alice asks an agent to read `report-7`. The platform's OAuth client
+makes three requests. First it obtains a signed **grant** from the IdP
+that says what the enterprise approved. It exchanges that grant at the
+file service for an **access token**, which it presents to the API.
+
+```mermaid
+sequenceDiagram
+    participant C as Platform client
+    participant I as Enterprise IdP
+    participant R as Authorization server
+    participant A as Files API
+    C->>I: Present user and workload credentials
+    I-->>C: Signed grant naming Alice and the agent
+    C->>R: Redeem the grant
+    R-->>C: Access token for the files API
+    C->>A: Read report-7 with the access token
+    A-->>C: Report or denial
+```
+
+1. **The IdP identifies the agent and checks its authority.** The
+   client authenticates and presents Alice's ID token. Because this
+   client serves several agents, it also presents a token signed by
+   the platform that identifies the workload running the agent. The IdP
+   verifies the credentials and uses a configured mapping (an *Identity
+   Binding*) to find the Agent Principal. It checks whether the client
+   may use that identity and whether the agent may read files for Alice.
+2. **The file service decides what access to issue.** Its resource
+   authorization server (RAS) validates the grant from an IdP it trusts,
+   matches Alice and the agent to local accounts, and applies local
+   policy. It can issue less access than the grant allows or refuse
+   the request. Only the IdP needs to understand the platform's credential.
+3. **The API decides whether to return the report.** It validates the
+   access token and the client's proof of key possession. It checks
+   that the token covers the read, that Alice may read this report,
+   and that this agent may act for Alice here.
+
+With [one client per agent](EXAMPLES.md#first-delegated-transaction),
+the IdP can identify the agent from the client's own authentication.
+The client can omit the platform token. The file service handles the
+grant the same way.
+
+## What the API sees
+
+Here are selected fields from the access token for a successful read.
+The file service uses its own account ID for Alice and preserves the
+agent identity from the enterprise grant.
+
+```json
+{
+  "sub": "user-108",
+  "client_id": "platform-api",
+  "act": { "iss": "https://idp.example/", "sub": "agent-44" },
+  "scope": "files.read"
+}
+```
+
+`sub` identifies **whose permissions** apply. `client_id` identifies
+**which application** obtained the token. `act` identifies **which
+agent** is acting for Alice.
+
+In the [local demo](conformance/demo.py), two agents obtain tokens for
+the same user, client, and scope. Of the two, only `agent-44` may act for
+Alice at this API. A rule based on client ID alone would treat both
+agents alike.
 
 | User | Client | Scope | Agent | API response |
 |---|---|---|---|---|
 | `user-108` | `platform-api` | `files.read` | `agent-43` | 403 · Denied |
 | `user-108` | `platform-api` | `files.read` | `agent-44` | 200 · Report returned |
 
-Only `agent-44` may act for Alice at this API. A rule based on the
-client ID alone would treat both agents alike.
-
-The enterprise gives each agent a stable identity called an **Agent
-Principal**. The API identifies the agent by its issuer and agent ID,
-here `https://idp.example/` and `agent-44`. The enterprise can keep that
-identity when it moves the agent to another platform.
-
-## Try it locally
+### Try it locally
 
 With Python 3 on macOS or Linux, run these commands from the repository root.
 
@@ -36,28 +111,42 @@ The demo starts local test servers, makes both requests, checks the
 results above and shuts down. It uses test identities and keys. You
 don't need a cloud account or a running agent.
 
-## How the API knows
+## What if the agent acts on its own?
 
-1. **Who is asking?** The platform signs a statement identifying each
-   workload. The enterprise identity provider checks it, identifies the
-   agent and checks two permissions. May the client use this agent?
-   May the agent read files for Alice?
-   It gives the client a signed grant naming Alice and the agent.
-2. **Will the application issue a token?** The application's authorization
-   server checks the grant against its own records and policy. It issues
-   an access token that keeps the agent's identity in the `act` field.
-3. **May this agent read this file for Alice?** The API validates the
-   token and proof, checks Alice's access to the file and checks which
-   agent may act for her. That last check explains the two results.
+The same agent might run a nightly job on its own behalf. The IdP
+checks a separate authorization for that work. Alice's delegation
+covers only the work the agent does for her.
 
-[See how shared clients work](ARCHITECTURE.md#shared-platform-clients).
-For a first implementation, [follow one agent with its own
-client](EXAMPLES.md#first-delegated-transaction). In that example the
-identity provider identifies the agent through the client’s own
-authentication.
+| The agent acts | Grant from the IdP | Identity in the access token |
+|---|---|---|
+| [For a user](ARCHITECTURE.md#delegated-access) | Identity Assertion JWT Authorization Grant (ID-JAG) | The user is the subject. The agent is the actor in `act`. |
+| [For itself](EXAMPLES.md#self-acting-transaction) | Workload Authorization Grant (WAG) | The local agent account is the subject. There is no user or `act`. |
+
+An application can support either or both. If it accepts both, it
+uses trusted configuration or authenticated token context to tell
+them apart. A missing `act` on a delegated token is an error.
+
+## How agents are managed
+
+A deployment can configure agents and their relationships locally.
+For larger deployments, the System for Cross-domain Identity Management
+(SCIM) profiles let a platform register agents at the IdP and let the
+IdP provision agents and their status into applications.
+
+**What happens when the enterprise disables an agent?** Once the IdP
+applies the change, it stops issuing new grants. A service can learn
+of the change through provisioning updates. Shared Signals can notify
+it to retrieve the latest state. An API that validates tokens offline
+without checking their status may still accept an existing token
+until it expires. The [lifecycle profile][lifecycle] defines how to
+check the status of grants and access tokens.
 
 ## Where to start
 
+* **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
+  or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
+* **Building an agent platform?** [See how shared clients identify agents](ARCHITECTURE.md#shared-platform-clients)
+  and [how a platform registers them](IMPLEMENTERS-GUIDE.md#platform-hosted-agents).
 * **Building one component?** [Find your role](IMPLEMENTERS-GUIDE.md#what-each-role-builds)
   and [see the configuration you exchange](IMPLEMENTERS-GUIDE.md#configuration-exchanged-between-implementations).
 * **Planning a pilot?** [Pick a recipe](PLAYBOOK.md#recipes) or
@@ -69,27 +158,24 @@ authentication.
 
 ## The drafts
 
-These are individual Internet-Drafts under development. The
-[core OAuth profile][core] ([source](draft-mcguinness-oauth-governed-agent-federation.md))
-covers both examples above. It also covers [an agent acting on its own
-authority](ARCHITECTURE.md#self-acting-access).
+Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]
+([source](draft-mcguinness-oauth-governed-agent-federation.md)). The
+core covers delegated and self-acting access, including dedicated
+clients and shared clients that present a platform-signed JWT. You can
+implement the file example with the core alone.
 
-<details>
-<summary>Which other drafts do I need?</summary>
+| When you need to… | Companion profile | Source |
+|---|---|---|
+| Identify a workload using SPIFFE or client attestation | [Agent Resolution Inputs][inputs] | [OAuth](draft-mcguinness-oauth-governed-agent-inputs.md) |
+| Carry the agent's identity through a gateway to another service | [Identity Continuation][continuation] | [OAuth](draft-mcguinness-oauth-governed-agent-continuation.md) |
+| Require human approval or supervise access | [Human Oversight][oversight] | [OAuth](draft-mcguinness-oauth-governed-agent-oversight.md) |
+| Register agents and their relationships at the IdP | [Agent Principal Management][management] | [SCIM](draft-mcguinness-scim-agent-federation.md) |
+| Manage OAuth client registrations | [OAuth Client Management][oauth-client] | [SCIM](draft-mcguinness-scim-oauth-client-management.md) |
+| Provision agents, propagate disablement, or check token status | [Agent Principal Lifecycle][lifecycle] | [SCIM](draft-mcguinness-oauth-governed-agent-lifecycle.md) |
 
-| When you need to… | Read |
-|---|---|
-| Identify a workload with SPIFFE or client attestation | [Agent Resolution Inputs][inputs] |
-| Call another application through a gateway | [Identity Continuation][continuation] |
-| Ask for approval or supervise access | [Human Oversight][oversight] |
-| Register agents and their relationships | [SCIM Agent Management][management] |
-| Manage OAuth client registrations | [SCIM OAuth Client Management][oauth-client] |
-| Provision agents, propagate disablement or check token status | [Agent Principal Lifecycle][lifecycle] |
-
-[See how the pieces connect](ARCHITECTURE.md#how-they-connect) or
-[review dependencies](COORDINATION.md).
-
-</details>
+All seven are individual Internet-Drafts under development. The profile
+names link to the editors' copies. [See how the profiles connect](ARCHITECTURE.md#how-they-connect)
+or [review their dependencies](COORDINATION.md).
 
 [Contribute](CONTRIBUTING.md) · [Build and check the drafts](CONTRIBUTING.md#building-the-drafts-and-checking-changes)
 
