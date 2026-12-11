@@ -132,7 +132,9 @@ resource authorization server (RAS) blocks new authorization and
 revokes the agent's existing sessions. An API that introspects the
 token on each request learns that it is inactive at its next check.
 An API using a cached response can still accept the token within
-its cache limits ({{api-enforcement}}).
+its cache limits ({{api-enforcement}}). An API that validates a JWT
+access token offline, without access-token status
+({{access-token-status}}), can accept it until it expires.
 
 At 12:03 the RAS can consider new requests. The revoked sessions stay
 revoked. If the service was unreachable during both changes, a check
