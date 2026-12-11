@@ -693,7 +693,7 @@ and issues nothing.
 
 [Error Responses][resource-errors] and [Optional Policy
 Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
-S14 to S31, S35 to S39, S41, and S42. [Error Disclosure][security-errors]: S32 to S34.
+S14 to S31, S35 to S39, and S41 to S43. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
 evaluates its checks in:

@@ -203,6 +203,12 @@ class Config:
     # the tokens the RAS issues. Empty, the default, leaves those cases not
     # run.
     grant_authorization_detail: str = ""
+    # Two authorization details (RFC 9396), as JSON objects, for `resource`:
+    # one that the API's semantics for details with scope read as permitting
+    # the read of `read_path`, and one they read as not permitting it, though
+    # the token's scope does (S43). Empty, the default, leaves S43 not run.
+    read_permitting_detail: str = ""
+    read_denying_detail: str = ""
 
 
 class Response:
@@ -5222,6 +5228,42 @@ def s42(ctx):
     # A valid token whose scope does not cover the read: row 5.
     token = ctx.adapter.mint_access_token(minted_token_claims(ctx, scope=ctx.cfg.extra_scope))
     expect_denial_code(ctx, ctx.client.get(ctx.cfg.read_path, token), "insufficient_scope")
+
+
+@case("S43", "API", "Refuses with insufficient_scope a token whose authorization_details do not "
+      "permit the read, though its scope does, also through the policy service, which receives "
+      "them; serves the read where a detail permits it",
+      "core: Token Validation (Authority); Error Responses (row 5); Optional Policy Services; "
+      "RFC 9396 Section 9",
+      needs=("mint_access_token", "mint_opaque_token", "set:api.policy_service", "set_policy",
+             "evaluations"),
+      defeats=("api.authorization_details", "api.policy_details"))
+def s43(ctx):
+    cfg = ctx.cfg
+    if not (cfg.read_permitting_detail and cfg.read_denying_detail):
+        raise NotRun("no authorization details for the read (Config.read_permitting_detail "
+                     "and Config.read_denying_detail)")
+    permitting = json.loads(cfg.read_permitting_detail)
+    denying = json.loads(cfg.read_denying_detail)
+    for form, mint in (("JWT access token", ctx.adapter.mint_access_token),
+                       ("introspected token", ctx.adapter.mint_opaque_token)):
+        token = mint(minted_token_claims(ctx, authorization_details=[denying]))
+        expect_denial_code(ctx, ctx.client.get(cfg.read_path, token), "insufficient_scope")
+        for label, details in (("a permitting detail", [permitting]),
+                               ("a denying and a permitting detail", [denying, permitting])):
+            token = mint(minted_token_claims(ctx, authorization_details=details))
+            resp = ctx.client.get(cfg.read_path, token)
+            check(resp.status == 200, f"{form} with {label}: the read was refused: {resp}")
+    # Through the policy service: the API supplies the details among the
+    # token constraints, and the token's authority still decides.
+    use_policy(ctx, policy(ctx))
+    token = ctx.adapter.mint_access_token(minted_token_claims(ctx, authorization_details=[denying]))
+    expect_denial_code(ctx, ctx.client.get(cfg.read_path, token), "insufficient_scope")
+    _, context = last_evaluation(ctx)
+    supplied = (context.get("constraints") or {}).get("authorization_details")
+    check(supplied == [denying],
+          f"the evaluation request's token constraints carry authorization_details "
+          f"{supplied!r}, not the token's {[denying]!r}")
 
 
 # Token status lists ----------------------------------------------------------

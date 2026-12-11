@@ -358,6 +358,11 @@ CHECKS = {
                               "rejected",
     "api.challenge_scheme": "every challenge uses the request's scheme: Bearer, with a realm, "
                             "for a bearer request",
+    "api.authorization_details": "the API enforces a token's authorization_details with its "
+                                 "scope: a read also needs a detail that permits it, and "
+                                 "otherwise fails with insufficient_scope",
+    "api.policy_details": "the API supplies a token's authorization_details to its policy "
+                          "service among the token constraints",
     "api.token_scope": "an access token or active introspection response whose scope is not "
                        "scope tokens separated by single spaces is an invalid token, HTTP "
                        "401 invalid_token, not insufficient_scope; the validated tokens "
@@ -2824,6 +2829,28 @@ WRONG_ORDER = ("other", "authority", "actor")
 RETRY_AFTER = 5   # seconds, on a 503 for an evaluation that could not complete
 
 
+def details_permit(details, action, resource):
+    """The reference API's semantics for authorization details with scope (core:
+    Token Validation, Authority). Scope sets what a token may do, and its
+    authorization details, when it carries any, narrow that; they never add
+    authority. An operation needs its scope and, for a token with details, an
+    AUTHORIZATION_DETAILS_TYPE detail whose actions include the operation and
+    whose locations, where present, include the token's resource. A detail of
+    another type permits nothing here."""
+    if details is None or details == []:
+        return True
+    if not isinstance(details, list):
+        return False
+    for detail in details:
+        if not isinstance(detail, dict) or detail.get("type") != AUTHORIZATION_DETAILS_TYPE:
+            continue
+        actions, locations = detail.get("actions"), detail.get("locations", [resource])
+        if isinstance(actions, list) and action in actions and \
+                isinstance(locations, list) and resource in locations:
+            return True
+    return False
+
+
 def _positive_integer(value):
     """One positive integer, as a query parameter carries it."""
     return isinstance(value, str) and value.isascii() and value.isdigit() and \
@@ -2873,7 +2900,9 @@ class PolicyService:
          "context": {"agent": {"iss": ..., "sub": ...},   delegated access only
                      "client": ..., "tenant": ...,         no client for registration-free
                                                            access
-                     "constraints": {"scope": ..., "aud": ...},
+                     "constraints": {"scope": ..., "aud": ...,
+                                     "authorization_details": [...]},   where the token
+                                                                        carries any
                      "request": {...}}}                    request attributes, verbatim
 
     The policy is a document whose members each list what policy permits:
@@ -2963,7 +2992,9 @@ class PolicyService:
                        for p in policy.get("actor_gate", []))
 
         def authority():
-            return required is None or required in scope
+            constraints = context.get("constraints") or {}
+            return (required is None or required in scope) and details_permit(
+                constraints.get("authorization_details"), action, constraints.get("aud"))
 
         def other():
             if context.get("client") not in policy.get("allowed_clients", []) or \
@@ -2990,7 +3021,8 @@ class PolicyService:
             return {"incomplete": incomplete}
         if failure:
             decision = {"decision": False, "reason": failure}
-            if failure == "authority":
+            if failure == "authority" and required is not None and required not in scope:
+                # The scope it lacks; none when only the details fall short.
                 decision["scope"] = required
             return decision
         return {"incomplete": incomplete} if incomplete else {"decision": True}
@@ -3283,6 +3315,13 @@ class API(Server):
         if "files.read" not in token_scopes:
             # The token's scope, which no policy permit overrides.
             failures["authority"] = ["files.read"]
+        elif self.on("api.authorization_details") and \
+                not details_permit(claims.get("authorization_details"), "read", aud):
+            # Authorization details that do not permit the read: token
+            # authority, which no policy permit overrides either (core: Token
+            # Validation, Authority; Error Responses, row 5). The scope the
+            # read needs is present, so the challenge names none.
+            failures["authority"] = []
         agent = self.agent_identity(population, claims, act)
         incomplete = None
         if self.policy_service:
@@ -3429,6 +3468,11 @@ class API(Server):
         context = {"client": claims.get("client_id"), "tenant": tenant,
                    "constraints": {"scope": claims.get("scope"), "aud": aud},
                    "request": copy.deepcopy(attributes)}
+        if claims.get("authorization_details") and self.on("api.policy_details"):
+            # Token constraints the evaluation needs (core: Optional Policy
+            # Services).
+            context["constraints"]["authorization_details"] = \
+                copy.deepcopy(claims["authorization_details"])
         if population == "delegated":
             context["agent"] = copy.deepcopy(agent)
         elif population == "registration-free":
@@ -3497,7 +3541,8 @@ class API(Server):
         """HTTP 403 for a valid token, by the first failing condition (core: Error Responses).
 
         The actor gate gets actor_unauthorized, and token authority gets
-        insufficient_scope with the scope the operation needs. Any other
+        insufficient_scope with the scope the operation needs, or with no
+        scope when the token's authorization details fall short. Any other
         denial gets a DPoP challenge without an error attribute, and an
         empty body.
         """
@@ -3511,8 +3556,11 @@ class API(Server):
                               challenge=self.challenge(scheme, error="actor_unauthorized"))
         if reason == "authority":
             scope = " ".join(dict.fromkeys(scopes))
+            params = {"error": "insufficient_scope"}
+            if scope:
+                params["scope"] = scope
             return OAuthError("insufficient_scope", 403, challenge=self.challenge(
-                scheme, error="insufficient_scope", scope=scope))
+                scheme, **params))
         return OAuthError(None, 403, challenge=self.challenge(scheme))
 
 

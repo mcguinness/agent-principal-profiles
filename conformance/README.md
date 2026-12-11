@@ -274,6 +274,7 @@ single-tenant issuer omits.
 | S40 | API | An opaque token for the dedicated audience naming `service-principal-42` is served through the policy service, whose evaluation has the local agent principal as subject and names no client and no user | core: Optional Registration-Free Redemption; Optional Policy Services; Self-Acting Access | Mint an opaque token; turn on the policy service; set its policy; read its evaluations |
 | S41 | API | An unbound bearer token that the API serves while the resource permits bearer tokens gets HTTP 401 with a `DPoP` challenge once the resource permits only DPoP-bound tokens. With bearer tokens permitted at that resource, a bearer token for the other tenant's resource, which permits only DPoP-bound tokens, also gets HTTP 401 with a `DPoP` challenge, as a JWT and as an opaque token while introspection cannot complete | core: Error Responses (row 1); Access-Token Protection; RFC 9449 Section 7.1 | Mint access tokens and opaque tokens without `cnf`; permit, then stop permitting, bearer tokens at the API; make introspection fail |
 | S42 | API | An access token without `scope`, with an empty `scope`, with a `scope` array, or with scope tokens separated by a tab or by two spaces gets HTTP 401 `invalid_token`, as a JWT and through introspection; a valid token whose scope lacks `files.read` gets HTTP 403 `insufficient_scope` | core: Token Validation (Authority); Error Responses (rows 1 and 5); RFC 6749 Section 3.3 | Mint access tokens and opaque tokens |
+| S43 | API | A minted token whose scope covers the read but whose `authorization_details` hold only `read_denying_detail` gets HTTP 403 `insufficient_scope`, as a JWT access token and as an introspected token; with `read_permitting_detail`, alone or beside the denying one, the read is served. With the policy service on, the denying token is still refused, and the evaluation request's token constraints carry its `authorization_details` | core: Token Validation (Authority); Error Responses (row 5); Optional Policy Services; RFC 9396 Section 9 | Mint an access token; mint an opaque token; turn on the policy service; set its policy; read its evaluations; `read_permitting_detail` and `read_denying_detail` |
 | L01 | API | With access-token status configured, the access token carries `status.status_list` with an integer `idx` and a string `uri`, its Status List Token marks it VALID, and the read is served; after the RAS applies the agent's disablement and the publication interval passes, the list marks it INVALID; once the maximum status age has also passed, so that no list the API may have cached is usable, the read gets 401 `invalid_token`; after the RAS re-enables the agent, both stay so | lifecycle: Common Rules; Access-Token Status | Configure access-token status at the RAS and the API; disable and re-enable the agent at the RAS; advance the clock |
 | L02 | RAS | With grant status configured, the ID-JAG's Status List Token marks it VALID; the IdP disables and then re-enables the agent, which the RAS never observes; after the publication interval, the list marks the grant INVALID, the RAS, which has retrieved no list before, rejects it with `invalid_grant`, and a grant issued after the reactivation is redeemed | lifecycle: Grant Status; Missed Transitions and Reactivation | Configure grant status at the IdP and the RAS; disable and re-enable the agent at the IdP; advance the clock where the publication interval is not zero |
 | L03 | RAS | L02 for a WAG, redeemed under the self-acting registration | lifecycle: Grant Status; Missed Transitions and Reactivation | As L02; the self-acting registration's key |
@@ -459,6 +460,9 @@ Without these, they fail on the response the API selects:
 * S42 (`api.token_scope`): the API reads a missing or non-string scope
   as empty and answers HTTP 403 `insufficient_scope`, and serves the
   read for the scope whose tokens a tab separates;
+* S43 (`api.authorization_details`): the API serves the read to the
+  token whose details do not permit it; (`api.policy_details`): the
+  evaluation request carries no `authorization_details`;
 * S23, S24 and S31 (`api.argument_rank`), with the arguments checked
   first: the API reports the invalid argument as soon as it finds it,
   HTTP 400, before the proof (S23), the tenant (S24) or the unfinished
@@ -965,7 +969,11 @@ another IdP, RAS or API:
    with its `locations` changed to name `other_resource`. P23, P24, D38
    and D39 also need it, and need the RAS to grant it unchanged in an
    ID-JAG or a WAG: they expect it in the tokens the RAS issues. Without
-   it, these cases are not run.
+   it, these cases are not run. S43 needs `read_permitting_detail` and
+   `read_denying_detail`, two authorization details for `resource`
+   that the API's semantics for details with scope read as permitting
+   and as not permitting the read of `read_path`; without them, S43 is
+   not run.
 2. Implement `suite.Adapter` for the deployment. Every case whose grant
    the IdP issues needs `id_token`; the "Test control" column lists the
    other capabilities. A case whose capability the deployment cannot
