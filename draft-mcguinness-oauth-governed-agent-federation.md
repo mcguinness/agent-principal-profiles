@@ -2412,9 +2412,9 @@ is applied at the RAS, the RAS MUST:
 
 Each capability in this part is optional and outside the mandatory
 interoperability path ({{mandatory-role-path}}). Its section states its
-rules for every role it involves. Where a check in {{issuance}},
-{{redemption}}, {{api-processing}}, or {{continuing-access}} depends on
-one of these capabilities, the check points to its section.
+rules for every role it involves. Where a capability changes a check in
+{{issuance}}, {{redemption}}, {{api-processing}}, or
+{{continuing-access}}, that chapter points to the capability's section.
 
 ## Optional Just-in-Time Correlation {#jit-correlation}
 
