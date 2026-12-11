@@ -154,24 +154,23 @@ informative:
   SPIFFE-OAUTH: I-D.ietf-oauth-spiffe-client-auth-03
 --- abstract
 
-This document is an OAuth deployment profile of the contract between an
-enterprise identity provider (IdP) and a resource domain for an agent
-that the enterprise governs. The IdP resolves an authenticated OAuth
-client or workload identity to a governed Agent Principal in the IdP's
-namespace, which may reuse the execution identity's identifier, and
-issues a grant that conveys that principal to the resource domain. The
-resource domain thus gets a stable identity for the agent that does not
-depend on the runtime, workload credential, or OAuth client through
-which the agent executes; it correlates that identity with a local
-principal and applies its own policy. Identity resolution, client
-authority, user delegation, and resource authorization remain separate
-decisions. No new workload credential format is defined.
+Several agents can share one OAuth client, and one agent can use
+different clients over time. A resource server needs to know which
+agent is acting so it can apply policy to that agent and audit its
+actions.
 
-Two peer realizations carry the Agent Principal: delegated access
-through the Identity Assertion JWT Authorization Grant (ID-JAG), with
-the user as subject and the agent as actor, and self-acting access
-through the Workload Authorization Grant (WAG), with the agent as
-subject.
+This OAuth 2.0 profile defines how an enterprise identity provider
+identifies the agent from a client or workload credential and conveys
+its stable identity, the Agent Principal, in a signed grant. The
+resource domain matches that identity to a local principal and decides
+what access to allow. Only the identity provider needs to understand
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions.
+
+For delegated access, an Identity Assertion JWT Authorization Grant
+(ID-JAG) names the user as subject and the agent as actor. For
+self-acting access, a Workload Authorization Grant (WAG) names the
+agent as subject. The profile defines no new workload credential format.
 
 --- middle
 
@@ -199,63 +198,50 @@ the platform's workload credential.
 
 ## Protocol Overview {#overview}
 
-{{overview-figure}} shows the decisions in one transaction.
+Alice asks an agent to read `report-7` for her. In {{walkthrough}},
+the agent has its own OAuth client. The client makes three requests.
+
+1. **Obtain a grant.** The client authenticates as `analysis-client`
+   and presents Alice's ID Token in an OAuth Token Exchange
+   {{RFC8693}}. The IdP identifies the agent as `agent-42`. It checks
+   that this client may use the agent and that the agent may act for
+   Alice at the file service. The IdP returns a signed Identity
+   Assertion JWT Authorization Grant (ID-JAG) {{ID-JAG}} for that
+   service's RAS ({{issuance}}).
+2. **Redeem the grant.** The client presents the grant to the RAS.
+   The RAS validates it, looks up Alice and the agent, and applies
+   local policy. It issues an access token for the files API
+   ({{redemption}}).
+3. **Read the file.** The client presents the access token to the API.
+   The API validates the token and proof. It checks that the token
+   covers the read, that Alice may read the file and that this agent
+   may act for her in the file's tenant ({{api-processing}}).
+
+In this example both the grant and the access token are bound to the
+client's Demonstrating Proof of Possession (DPoP) key {{RFC9449}}.
+
+The RAS translates Alice's identifier to her local account. It
+preserves the agent's issuer and identifier in the actor claim
+(`act`, {{Section 4.1 of RFC8693}}).
 
 ~~~
- Client authentication or workload evidence
-                      |
-               Identity Binding .......... which agent?
-                      v
-       Agent Principal (IdP namespace)
-                      |
-              Client Association ........ may this client use it?
-                      |
-          +-----------+------------+
-          |                        |
- Delegation Authorization    Agent Authorization
-   agent acts for user         agent acts for itself
-          |                        |
- ID-JAG: sub = user          WAG: sub = agent
-         act = agent               |
-          |                        |
-          +-----------+------------+
-                      |
-                      v
- RAS: validate grant; correlate agent with local principal
-                      |
-                      v
- RAS and API: resource authorization; actor gate if delegated
+Field        Grant from the IdP      Access token from the RAS
+sub          alice-ras               user-108
+act.iss      https://idp.example/    https://idp.example/
+act.sub      agent-42                agent-42
+client_id    analysis-api            analysis-api
 ~~~
-{: #overview-figure title="One governed transaction"}
+{: #example-identities title="Alice, the agent, and the client in the two tokens"}
 
-In {{walkthrough}}, the agent reads a file for Alice in three
-requests. The grant and the access token are both bound to the client's
-Demonstrating Proof of Possession (DPoP) key {{RFC9449}}.
+The client has a registration at each server. Both tokens name its
+registration at the RAS, `analysis-api` ({{flow-configuration}}).
 
-1. **Obtain a grant ({{issuance}}).** In an OAuth Token Exchange
-   {{RFC8693}}, the IdP authenticates the client as `analysis-client`,
-   resolves it to `agent-42`, and checks that the client may use that
-   agent and that the agent may act for Alice at this resource. Its
-   Identity Assertion JWT Authorization Grant (ID-JAG) {{ID-JAG}} names
-   Alice as subject (`alice-ras`) and the IdP-qualified `agent-42` in
-   the actor claim (`act`, {{Section 4.1 of RFC8693}}).
-2. **Redeem the grant ({{redemption}}).** The RAS validates the grant,
-   resolves Alice to its local user `user-108`, correlates the agent
-   with a local principal, and checks local authorization. Its access
-   token names `user-108` as subject and carries the IdP's actor
-   unchanged.
-3. **Call the API ({{api-processing}}).** The API recognizes delegated
-   access from trusted token context, validates the token and proof,
-   and checks that Alice may read the file and that this agent may act
-   for her in the file's tenant.
-
-**Self-acting access** uses the same three requests. An IdP that
-authorizes the agent to act on its own behalf issues a Workload
-Authorization Grant (WAG) {{WAG}} with the agent as subject. The RAS
-issues an access token naming the local agent principal as subject,
-with no `act`, and the API checks the agent's own permissions
-({{wag-example}}). An implementation can support either realization or
-both.
+**Self-acting access.** If the agent acts on its own behalf, the client
+makes the same three requests under a separate authorization. The IdP
+issues a Workload Authorization Grant (WAG) {{WAG}} with the agent as
+subject. The RAS issues an access token with the local agent principal
+as subject and no `act`. The API checks the agent's own permissions
+({{wag-example}}). An implementation can support either form or both.
 
 {{mandatory-role-path}} gives each role's mandatory path, and {{scope}}
 defines the conformance requirements.
@@ -440,7 +426,37 @@ Agent Principal.
 
 # Federation Model {#model}
 
-{{overview-figure}} shows how the relationships compose.
+The IdP makes three decisions before it issues a grant. Which agent
+does the credential identify? May this client use the agent? What
+may the agent request, for a user or on its own behalf? The resource
+domain then decides what access to allow ({{overview-figure}}).
+
+~~~
+ Client authentication or workload evidence
+                      |
+               Identity Binding .......... which agent?
+                      v
+       Agent Principal (IdP namespace)
+                      |
+              Client Association ........ may this client use it?
+                      |
+          +-----------+------------+
+          |                        |
+ Delegation Authorization    Agent Authorization
+   agent acts for user         agent acts for itself
+          |                        |
+ ID-JAG: sub = user          WAG: sub = agent
+         act = agent               |
+          |                        |
+          +-----------+------------+
+                      |
+                      v
+ RAS: validate grant; correlate agent with local principal
+                      |
+                      v
+ RAS and API: resource authorization; actor gate if delegated
+~~~
+{: #overview-figure title="One governed transaction"}
 
 One Agent Principal can carry several Identity Bindings and several
 Client Associations ({{identity-binding}}).
@@ -1796,39 +1812,27 @@ registration-free WAGs, the IdP issues them under {{registration-free}}.
 
 # Grant Redemption at the RAS {#redemption}
 
-The client presents a grant at the RAS token endpoint: an ID-JAG for
-delegated access, or a WAG for self-acting access. The RAS checks the
-client and any proof, validates the grant as an assertion from a
-trusted IdP, and checks that the request stays within the grant's
-resource and scope. A valid grant sets an authority ceiling; it does not
-require issuance.
+The client presents a signed grant to the RAS and asks for an access
+token for one resource. The grant limits what the RAS can issue.
+The RAS can refuse the request or grant less access.
 
-The RAS then maps the identities the grant names into its own
-namespace. For an ID-JAG, it resolves the user to one local account and
-correlates the agent, named in `act`, with a local agent principal. For
-a WAG, it correlates the agent, the grant's subject, alone. A local
-agent record can be provisioned by any means, or created just in time
-where the RAS enables that; this document defines no provisioning
-protocol. The RAS decides under its own current policy, which for
-delegated access includes whether the agent may act for that user (the
-actor gate), and it accepts each grant once.
+The RAS applies the client and proof checks for the grant and
+validates the grant and request. For delegated access it resolves
+the user ({{subject-resolution}}). For both grants it matches the
+agent to a local principal ({{agent-correlation}}).
 
-When every check passes, the RAS issues an access token for the grant's
-resource. For an ID-JAG, the token names the local user as subject and
-carries the validated `act` unchanged. For a WAG, it names the local
-agent principal as subject and carries no `act`, and the RAS issues no
-refresh token. When approval is required and the redemption is
-eligible for deferral, the RAS can defer it under {{OVERSIGHT}}.
+* **ID-JAG.** May this agent act for this user here? The RAS applies
+  this check (the actor gate) as well as its other local policy. The
+  access token names the local user and preserves the grant's `act`.
+* **WAG.** What may the agent do on its own? The access token names
+  the local agent as subject and carries no `act`. The RAS issues no
+  refresh token.
 
+The RAS accepts a grant only once, when it issues a token or records
+an eligible redemption pending approval under {{OVERSIGHT}}.
 {{redemption-request}} gives the request, {{redemption-common}} the
-checks in the order in which the RAS reports their failures,
-{{subject-resolution}} and {{agent-correlation}} the rules for
-resolving the user and correlating the agent, and
-{{access-token-response}} what the RAS issues. Just-in-time correlation
-({{jit-correlation}}), opaque access tokens with introspection
-({{introspection}}), registration-free redemption
-({{registration-free}}), and RAS refresh tokens ({{ras-refresh}}) are
-optional capabilities ({{optional-capabilities}}).
+checks in failure reporting order, and {{access-token-response}} the
+result. {{optional-capabilities}} lists the optional paths.
 
 ## Redemption Request {#redemption-request}
 
@@ -1852,29 +1856,34 @@ OPTIONAL:
 
 ## Redemption Checks {#redemption-common}
 
-The steps below are numbered in reporting order. When a redemption
-request, other than one that {{OVERSIGHT}} treats as recovery of, or a
-poll for, a pending governed redemption, fails more than one check, the
-RAS MUST report the earliest failure in this order, whatever order it
-evaluates the checks in. Recovery and polling follow {{OVERSIGHT}}.
+Recovery and polling for a pending governed redemption follow
+{{OVERSIGHT}}. For other redemption requests, the numbered steps below
+give the order for reporting failures. If such a request fails several
+checks, the RAS MUST report the earliest failure in that order,
+regardless of the order in which it evaluates the checks.
 
 The RAS MUST NOT create a record under {{jit-correlation}} for a
 request that fails a check that precedes correlation in this order.
 
-If a check cannot complete, for example because the state that
-correlation or the actor gate reads is unavailable, the RAS MUST NOT
-issue an access token or admit the request to deferral. If it has
-established a failure and no check that did not complete precedes it in
-this order, it reports that failure. Otherwise it responds with HTTP
-status code 503 (Service Unavailable) ({{Section 15.6.4 of RFC9110}}),
-SHOULD include a `Retry-After` header field
-({{Section 10.2.3 of RFC9110}}), and MUST NOT include an `error`
-parameter, since no token endpoint error code describes a check that
-did not complete. For example, while correlation cannot complete, the
-RAS answers HTTP 503 without an `error` parameter even when it knows
-that the actor gate would refuse the request, but answers
-`invalid_grant` when it has already established that the grant is a
-replay.
+If a check cannot complete, the RAS MUST NOT issue an access token
+or admit the request to deferral. It selects the response as follows.
+
+* If the RAS has established a failure and no incomplete check comes
+  before it in reporting order, it reports the earliest established
+  failure.
+* Otherwise it responds with HTTP status code 503 (Service Unavailable)
+  ({{Section 15.6.4 of RFC9110}}). It SHOULD include a `Retry-After`
+  header field ({{Section 10.2.3 of RFC9110}}) and MUST NOT include
+  an `error` parameter. No token endpoint error code describes a
+  check that could not complete.
+
+For example, suppose the RAS resolves the user in step 5 but cannot
+look up the agent.
+
+* A replay established in step 3 takes precedence. The RAS returns
+  `invalid_grant` if all earlier checks completed successfully.
+* An actor-gate denial in step 6 comes later. If steps 1 to 4 passed,
+  the RAS returns HTTP 503 without an `error` parameter.
 
 Items marked "ID-JAG" or "WAG" apply only to that grant; the others
 apply to both. Token endpoint errors that no step assigns follow
@@ -2199,7 +2208,13 @@ unrecognized confirmation method.
 
 ## Profile Applicability {#api-applicability}
 
-This profile defines no in-band discriminator.
+In {{walkthrough}}, the API expects a delegated token for client
+`analysis-api` and the file service audience. If the token lacks
+`act`, the API rejects it. Treating it as self-acting would let a
+malformed token change whose permissions the API checks.
+
+How does the API know which form to expect? This profile defines no
+in-band discriminator.
 
 * The RAS and API MUST establish profile applicability through trusted
   issuer, client, and resource configuration or authoritative
@@ -2227,9 +2242,7 @@ not establish governed issuance. Each population has one token form:
 Separate client registrations, audiences, or issuers for the delegated
 and self-acting populations satisfy these rules; a client registration
 association can name a separate registration for a client's self-acting
-grants ({{flow-configuration}}). The absence of `act` alone does not: a
-delegated token lacking `act` would otherwise be accepted as
-self-acting.
+grants ({{flow-configuration}}).
 
 A deployment that needs one client registration and one audience for
 several populations needs an additional bilateral contract, such as

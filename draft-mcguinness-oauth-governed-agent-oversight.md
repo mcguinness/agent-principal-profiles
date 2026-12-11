@@ -113,43 +113,52 @@ informative:
 
 --- abstract
 
-The OAuth 2.0 Profile for Agent Principal Federation decides which
-enterprise-governed agent acts, for whom, and under what authorization,
-and an identity provider issues the resulting grant without a person
-present.
-It bounds what an external approval can do but leaves asynchronous
-approval undefined.
+An enterprise can require a person to approve an agent's request
+before an identity provider issues a grant, before a resource
+authorization server issues an access token, or before an API performs
+an action. Each approval covers one request at one of these points.
 
-This document defines three oversight modes for governed agent access.
-With a human in the loop, an authenticated person decides on the exact
-governed request before a grant issues or an action executes. With a
-human on the loop, grants issue at once, but each can be observed and
-ended with a defined effect within a documented bound. With the human
-out of the loop, standing authorization applies with no per-request
-decision. The document profiles OAuth Deferred Token Response so that
-an identity provider can hold a governed grant until a person decides,
-binds that decision to the resolved agent, user, client, target,
-authority, and proof key, and requires the grant that follows to be the
-one the request would have produced. A resource authorization server
-can likewise hold the redemption of a governed grant, binding the
-approval to that one redemption and bounding what it issues by the
-approval's expiry. The document also describes how Model Context
-Protocol servers hold tool calls under these modes.
+This document extends the OAuth 2.0 Profile for Agent Principal
+Federation. It profiles OAuth Deferred Token Response for grant
+issuance and redemption. It defines what an approval covers, how the
+server checks the request again, and how the approval limits the
+authority the server can issue.
+
+Under supervised issuance, grants issue immediately and a person can
+observe and end them within a documented intervention bound. Where
+standing authorization suffices, no person needs to decide on each
+request. The document also describes oversight of Model Context
+Protocol tool calls.
 
 --- middle
 
 # Introduction
 
-Under {{FEDERATION}}, an identity provider (IdP) issues a governed grant
-when a Delegation Authorization or an Agent Authorization permits the
-request. The basis of those authorizations is a deployment choice:
-administrator assignment, organizational policy, task authorization, or
-user consent ("Authorization Relationships" in {{FEDERATION}}). Each is
-decided before the request arrives. Many deployments also need a person
-to decide at the moment an agent asks for something sensitive, or at
-least to see each grant as it issues and be able to stop it.
+An agent can read files for Alice. A request to write files needs
+approval. What would the person approving it authorize? That depends
+on where the request waits.
 
-The pieces for that exist separately. OAuth Deferred Token Response
+* **At the identity provider (IdP),** Alice approves the agent's
+  request for a grant to write files at the target service. This is
+  the example in {{overview}} and {{walkthrough}}.
+* **At the resource authorization server (RAS),** the client already
+  has a grant. The approver decides whether the client may redeem
+  that grant for access. In a separate example
+  ({{walkthrough-redemption}}), the tenant's data steward must
+  approve even a request to read files.
+* **At the API,** the client already has an access token. A person
+  might approve one proposed edit to `report-7` within the authority
+  of that token ({{per-action}}).
+
+Each party applies its own policy. Approval at one point gives no
+approval at another. An approval can narrow what the agent requested.
+It cannot expand the agent's authority under {{FEDERATION}}.
+
+{{modes}} also covers access under standing authorization and
+supervised issuance ({{supervised}}), where a person can observe
+and end a grant after issuance.
+
+The pieces for this exist separately. OAuth Deferred Token Response
 {{DTR}} lets a token endpoint answer later. OpenID Client-Initiated
 Backchannel Authentication {{CIBA}} reaches a person out of band.
 AuthZEN's access request profiles route an approval and complete it as
@@ -159,34 +168,18 @@ and authority an approval covers when the requester is a governed
 agent, or what grant follows it. {{DTR}} does not say that the token it
 eventually returns keeps the original subject, actor, or client.
 
-{{FEDERATION}} answers who acts, for whom, and under what authorization.
-{{DTR}} answers how a token endpoint waits. This document answers when
-a person must decide, what the decision binds to, and what grant follows
-it. It defines:
-
-* three oversight modes, and how policy selects them
-  ({{modes}});
-* deferred governed issuance: the pending request, who may approve it,
-  what an approval can change, and the checks and grant at resolution
-  ({{deferred-issuance}});
-* deferred redemption: holding the redemption of a governed grant at
-  the RAS until an approver decides, the approval's binding to that
-  redemption, recovery, and the tokens that follow
-  ({{deferred-redemption}});
-* supervised issuance: what an IdP and a deployment must provide before
-  claiming that a person can observe and end each grant
-  ({{supervised}});
-* per-action oversight at a resource, within the authority of the
-  access token ({{per-action}}).
-
-{{mcp}} describes how Model Context Protocol servers realize these
-modes; that section is informative.
+This profile uses {{DTR}} to hold a request at either token endpoint.
+It binds the decision to the request and defines what the server can
+issue when the wait ends ({{deferred-issuance}},
+{{deferred-redemption}}). {{relationships}}
+describes the roles of approval channels and access request services.
+{{mcp}} illustrates oversight at a Model Context Protocol server.
 
 ## Protocol Overview {#overview}
 
-An agent acting for Alice asks for authority that policy says Alice must
-approve. The client opts in to deferral, and the IdP holds the request
-until Alice decides.
+In {{walkthrough}}, policy requires Alice to approve a request for
+`files.write` at the IdP. The client opts in to deferral. The IdP
+holds the request until Alice decides.
 
 ~~~
 Client          IdP              Alice            RAS
@@ -526,18 +519,20 @@ that:
 * no change applied within the IdP's freshness limit ("Issuance
   Authorization" in {{FEDERATION}}) withdraws any of these.
 
-If any check fails, the IdP returns `access_denied` and issues no grant,
-as {{Section 11.7 of DTR}} requires. A check that cannot be completed,
-because state it depends on is unavailable, has not failed: the IdP
-MUST NOT resolve the request on that basis, and answers the poll with a
-pending response ({{Section 6.6 of DTR}}) until it can complete the
-check or the request expires, as {{CONTINUATION}} answers a
-continuation exchange it cannot confirm with HTTP 503 rather than
-ending the chain. A denial resolves to
-`access_denied`, and a pending request that outlives `expires_in`
-resolves to `expired_token` ({{Section 6.6 of DTR}}). A client cancels
-a pending request by revoking its deferral code ({{Section 8 of DTR}},
-{{RFC7009}}).
+The IdP answers the poll according to the outcome.
+
+* **Failed check.** If any check fails, the IdP returns
+  `access_denied` and issues no grant ({{Section 11.7 of DTR}}).
+* **Unavailable state.** If the IdP cannot complete a check because
+  required state is unavailable, it MUST NOT resolve the request on
+  that basis. It returns a pending response until it can complete
+  the check or the request expires ({{Section 6.6 of DTR}}).
+* **Denial or expiry.** A denial resolves to `access_denied`. A
+  pending request that outlives `expires_in` resolves to
+  `expired_token` ({{Section 6.6 of DTR}}).
+
+A client cancels a pending request by revoking its deferral code
+({{Section 8 of DTR}}, {{RFC7009}}).
 
 On success, the IdP MUST issue the governed grant that the request
 would have produced without deferral, with the approved authority:
