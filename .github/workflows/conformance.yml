@@ -37,6 +37,9 @@ jobs:
         python3 -m venv .venv-conformance
         .venv-conformance/bin/pip install -r conformance/requirements.txt
 
+    - name: "Check the README demo"
+      run: .venv-conformance/bin/python conformance/demo.py
+
     - name: "Conformance suite, with vacuity check"
       run: .venv-conformance/bin/python conformance/run.py --vacuity
 

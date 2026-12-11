@@ -54,3 +54,37 @@ technical issues needs to occur on the mailing list.
 
 You might also like to familiarize yourself with other
 [Working Group documents](https://datatracker.ietf.org/wg/oauth/documents/).
+
+## Building the drafts and checking changes
+
+[Install the build tools](https://github.com/martinthomson/i-d-template/blob/main/doc/SETUP.md)
+and run `make` to build text and HTML versions of the drafts.
+
+The [conformance workflow](.github/workflows/conformance.yml) runs the
+[local demo](conformance/demo.py), the [conformance suite](conformance/README.md#run)
+in full and RAS-only modes, the reference tests and the
+[shared-issuer experiment](experiments/shared-issuer/README.md).
+
+For documentation changes, run these checks from the repository root.
+
+```sh
+python3 tools/check_examples.py
+python3 tools/check_family_refs.py
+python3 tools/check_citations.py
+```
+
+They compare copied examples with draft text, check references between
+documents and verify that cited sections appear in the records for the
+pinned versions of external specifications.
+
+After changing a pin or citing a new section, run
+`python3 tools/check_citations.py --fetch --update` and review what it
+prints. This records the heading of each newly cited section. Use
+`--fetch` alone to compare every recorded heading with the text of the
+pinned revision. Check for yourself that the section supports the claim.
+The tool reads only citations written as
+`{{Section N of REF}}` or `{{Appendix N of REF}}` of IETF documents. A
+prose citation such as "Section 2.3 of {{WISE}}", and the references
+the drafts define inline, such as the OpenID specifications, are not
+checked. Nor does it notice that a pinned Internet-Draft has been
+published as an RFC; idnits reports that.
