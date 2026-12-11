@@ -1883,18 +1883,13 @@ apply to both. Token endpoint errors that no step assigns follow
 
    * **Client authentication** (the authentication method's error, such
      as `invalid_client` ({{errors}})): Independently authenticate the
-     client identified by `client_id`. A
-     registration-free WAG names no client. An established
-     registration-free route waives this check: for a request without
-     client authentication and with exactly one `assertion`, the RAS
-     establishes one by verifying the
-     WAG's signature, `typ`, and `aud`, that `iss` is trusted, and the
-     `tenant` rule, finding no `client_id` claim, and matching the
-     issuer, any Governance Tenant, and the signed `resource` claim to
-     an enabled route ({{registration-free-ras}}). A request without
-     client authentication for which the RAS establishes no route fails
-     with `invalid_client`. {{registration-free}} gives the complete
-     registration-free contract for the IdP, client, RAS, and API.
+     client identified by `client_id`. A registration-free WAG names no
+     client: an established registration-free route waives this check,
+     and the Route item of {{registration-free-ras}} specifies how the
+     RAS establishes one. A request with neither client authentication
+     nor an established route fails with `invalid_client`.
+     {{registration-free}} gives the complete registration-free contract
+     for the IdP, client, RAS, and API.
    * **DPoP proof** (`invalid_dpop_proof`, or `use_dpop_nonce` where a
      nonce is required): A presented DPoP proof that is invalid, or a
      missing proof that the `jwt-dpop` grant type requires
