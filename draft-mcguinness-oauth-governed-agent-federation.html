@@ -7,23 +7,21 @@
 <title>OAuth 2.0 Profile for Agent Principal Federation</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This document is an OAuth deployment profile of the contract between an
-enterprise identity provider (IdP) and a resource domain for an agent
-that the enterprise governs. The IdP resolves an authenticated OAuth
-client or workload identity to a governed Agent Principal in the IdP's
-namespace, which may reuse the execution identity's identifier, and
-issues a grant that conveys that principal to the resource domain. The
-resource domain thus gets a stable identity for the agent that does not
-depend on the runtime, workload credential, or OAuth client through
-which the agent executes; it correlates that identity with a local
-principal and applies its own policy. Identity resolution, client
-authority, user delegation, and resource authorization remain separate
-decisions. No new workload credential format is defined. 
-       Two peer realizations carry the Agent Principal: delegated access
-through the Identity Assertion JWT Authorization Grant (ID-JAG), with
-the user as subject and the agent as actor, and self-acting access
-through the Workload Authorization Grant (WAG), with the agent as
-subject. 
+       Several agents can share one OAuth client, and one agent can use
+different clients over time. A resource server needs to know which
+agent is acting so it can apply policy to that agent and audit its
+actions. 
+       This OAuth 2.0 profile defines how an enterprise identity provider
+identifies the agent from a client or workload credential and conveys
+its stable identity, the Agent Principal, in a signed grant. The
+resource domain matches that identity to a local principal and decides
+what access to allow. Only the identity provider needs to understand
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions. 
+       For delegated access, an Identity Assertion JWT Authorization Grant
+(ID-JAG) names the user as subject and the agent as actor. For
+self-acting access, a Workload Authorization Grant (WAG) names the
+agent as subject. The profile defines no new workload credential format. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="OAuth" name="keyword">
@@ -1096,23 +1094,21 @@ svg {
 <h1 id="title">OAuth 2.0 Profile for Agent Principal Federation</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This document is an OAuth deployment profile of the contract between an
-enterprise identity provider (IdP) and a resource domain for an agent
-that the enterprise governs. The IdP resolves an authenticated OAuth
-client or workload identity to a governed Agent Principal in the IdP's
-namespace, which may reuse the execution identity's identifier, and
-issues a grant that conveys that principal to the resource domain. The
-resource domain thus gets a stable identity for the agent that does not
-depend on the runtime, workload credential, or OAuth client through
-which the agent executes; it correlates that identity with a local
-principal and applies its own policy. Identity resolution, client
-authority, user delegation, and resource authorization remain separate
-decisions. No new workload credential format is defined.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">Two peer realizations carry the Agent Principal: delegated access
-through the Identity Assertion JWT Authorization Grant (ID-JAG), with
-the user as subject and the agent as actor, and self-acting access
-through the Workload Authorization Grant (WAG), with the agent as
-subject.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">Several agents can share one OAuth client, and one agent can use
+different clients over time. A resource server needs to know which
+agent is acting so it can apply policy to that agent and audit its
+actions.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This OAuth 2.0 profile defines how an enterprise identity provider
+identifies the agent from a client or workload credential and conveys
+its stable identity, the Agent Principal, in a signed grant. The
+resource domain matches that identity to a local principal and decides
+what access to allow. Only the identity provider needs to understand
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">For delegated access, an Identity Assertion JWT Authorization Grant
+(ID-JAG) names the user as subject and the agent as actor. For
+self-acting access, a Workload Authorization Grant (WAG) names the
+agent as subject. The profile defines no new workload credential format.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1604,76 +1600,61 @@ the platform's workload credential.<a href="#section-1-3" class="pilcrow">¶</a>
         <h3 id="name-protocol-overview">
 <a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-protocol-overview" class="section-name selfRef">Protocol Overview</a>
         </h3>
-<p id="section-1.1-1"><a href="#overview-figure" class="auto internal xref">Figure 1</a> shows the decisions in one transaction.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
-<span id="name-one-governed-transaction"></span><div id="overview-figure">
+<p id="section-1.1-1">Alice asks an agent to read <code>report-7</code> for her. In <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>,
+the agent has its own OAuth client. The client makes three requests.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-1.1-2">
+<li id="section-1.1-2.1">
+            <p id="section-1.1-2.1.1"><strong>Obtain a grant.</strong> The client authenticates as <code>analysis-client</code>
+and presents Alice's ID Token in an OAuth Token Exchange
+<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. The IdP identifies the agent as <code>agent-42</code>. It checks
+that this client may use the agent and that the agent may act for
+Alice at the file service. The IdP returns a signed Identity
+Assertion JWT Authorization Grant (ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> for that
+service's RAS (<a href="#issuance" class="auto internal xref">Section 5</a>).<a href="#section-1.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-1.1-2.2">
+            <p id="section-1.1-2.2.1"><strong>Redeem the grant.</strong> The client presents the grant to the RAS.
+The RAS validates it, looks up Alice and the agent, and applies
+local policy. It issues an access token for the files API
+(<a href="#redemption" class="auto internal xref">Section 6</a>).<a href="#section-1.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-1.1-2.3">
+            <p id="section-1.1-2.3.1"><strong>Read the file.</strong> The client presents the access token to the API.
+The API validates the token and proof. It checks that the token
+covers the read, that Alice may read the file and that this agent
+may act for her in the file's tenant (<a href="#api-processing" class="auto internal xref">Section 7</a>).<a href="#section-1.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-1.1-3">In this example both the grant and the access token are bound to the
+client's Demonstrating Proof of Possession (DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
+<p id="section-1.1-4">The RAS translates Alice's identifier to her local account. It
+preserves the agent's issuer and identifier in the actor claim
+(<code>act</code>, <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>).<a href="#section-1.1-4" class="pilcrow">¶</a></p>
+<span id="name-alice-the-agent-and-the-cli"></span><div id="example-identities">
 <figure id="figure-1">
-          <div class="alignLeft art-text artwork" id="section-1.1-2.1">
+          <div class="alignLeft art-text artwork" id="section-1.1-5.1">
 <pre>
- Client authentication or workload evidence
-                      |
-               Identity Binding .......... which agent?
-                      v
-       Agent Principal (IdP namespace)
-                      |
-              Client Association ........ may this client use it?
-                      |
-          +-----------+------------+
-          |                        |
- Delegation Authorization    Agent Authorization
-   agent acts for user         agent acts for itself
-          |                        |
- ID-JAG: sub = user          WAG: sub = agent
-         act = agent               |
-          |                        |
-          +-----------+------------+
-                      |
-                      v
- RAS: validate grant; correlate agent with local principal
-                      |
-                      v
- RAS and API: resource authorization; actor gate if delegated
+Field        Grant from the IdP      Access token from the RAS
+sub          alice-ras               user-108
+act.iss      https://idp.example/    https://idp.example/
+act.sub      agent-42                agent-42
+client_id    analysis-api            analysis-api
 </pre>
 </div>
 <figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
-<a href="#name-one-governed-transaction" class="selfRef">One governed transaction</a>
+<a href="#name-alice-the-agent-and-the-cli" class="selfRef">Alice, the agent, and the client in the two tokens</a>
           </figcaption></figure>
 </div>
-<p id="section-1.1-3">In <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>, the agent reads a file for Alice in three
-requests. The grant and the access token are both bound to the client's
-Demonstrating Proof of Possession (DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-1.1-4">
-<li id="section-1.1-4.1">
-            <p id="section-1.1-4.1.1"><strong>Obtain a grant (<a href="#issuance" class="auto internal xref">Section 5</a>).</strong> In an OAuth Token Exchange
-<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>, the IdP authenticates the client as <code>analysis-client</code>,
-resolves it to <code>agent-42</code>, and checks that the client may use that
-agent and that the agent may act for Alice at this resource. Its
-Identity Assertion JWT Authorization Grant (ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> names
-Alice as subject (<code>alice-ras</code>) and the IdP-qualified <code>agent-42</code> in
-the actor claim (<code>act</code>, <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>).<a href="#section-1.1-4.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-1.1-4.2">
-            <p id="section-1.1-4.2.1"><strong>Redeem the grant (<a href="#redemption" class="auto internal xref">Section 6</a>).</strong> The RAS validates the grant,
-resolves Alice to its local user <code>user-108</code>, correlates the agent
-with a local principal, and checks local authorization. Its access
-token names <code>user-108</code> as subject and carries the IdP's actor
-unchanged.<a href="#section-1.1-4.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li id="section-1.1-4.3">
-            <p id="section-1.1-4.3.1"><strong>Call the API (<a href="#api-processing" class="auto internal xref">Section 7</a>).</strong> The API recognizes delegated
-access from trusted token context, validates the token and proof,
-and checks that Alice may read the file and that this agent may act
-for her in the file's tenant.<a href="#section-1.1-4.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ol>
-<p id="section-1.1-5"><strong>Self-acting access</strong> uses the same three requests. An IdP that
-authorizes the agent to act on its own behalf issues a Workload
-Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> with the agent as subject. The RAS
-issues an access token naming the local agent principal as subject,
-with no <code>act</code>, and the API checks the agent's own permissions
-(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>). An implementation can support either realization or
-both.<a href="#section-1.1-5" class="pilcrow">¶</a></p>
-<p id="section-1.1-6"><a href="#mandatory-role-path" class="auto internal xref">Table 1</a> gives each role's mandatory path, and <a href="#scope" class="auto internal xref">Section 10.1</a>
-defines the conformance requirements.<a href="#section-1.1-6" class="pilcrow">¶</a></p>
+<p id="section-1.1-6">The client has a registration at each server. Both tokens name its
+registration at the RAS, <code>analysis-api</code> (<a href="#flow-configuration" class="auto internal xref">Section 5.2</a>).<a href="#section-1.1-6" class="pilcrow">¶</a></p>
+<p id="section-1.1-7"><strong>Self-acting access.</strong> If the agent acts on its own behalf, the client
+makes the same three requests under a separate authorization. The IdP
+issues a Workload Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> with the agent as
+subject. The RAS issues an access token with the local agent principal
+as subject and no <code>act</code>. The API checks the agent's own permissions
+(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>). An implementation can support either form or both.<a href="#section-1.1-7" class="pilcrow">¶</a></p>
+<p id="section-1.1-8"><a href="#mandatory-role-path" class="auto internal xref">Table 1</a> gives each role's mandatory path, and <a href="#scope" class="auto internal xref">Section 10.1</a>
+defines the conformance requirements.<a href="#section-1.1-8" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
 <table class="center" id="table-1">
           <caption>
@@ -1709,28 +1690,28 @@ defines the conformance requirements.<a href="#section-1.1-6" class="pilcrow">¶
           </tbody>
         </table>
 </div>
-<p id="section-1.1-8">Request parameters are in <a href="#issuance-request" class="auto internal xref">Section 5.3</a> and
+<p id="section-1.1-10">Request parameters are in <a href="#issuance-request" class="auto internal xref">Section 5.3</a> and
 <a href="#redemption-request" class="auto internal xref">Section 6.1</a>, and <a href="#api-applicability" class="auto internal xref">Section 7.1</a> explains how an API
 tells delegated from self-acting tokens. For generic shared-client
 interoperability, the client presents a platform JWT that lets the IdP
 resolve which agent is making the request (<a href="#imported-jwt-input" class="auto internal xref">Section 5.4.3</a>).
-<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration each party maintains.<a href="#section-1.1-8" class="pilcrow">¶</a></p>
-<p id="section-1.1-9"><strong>Scope.</strong> The IdP governs the agent named in its grant. This profile
+<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration each party maintains.<a href="#section-1.1-10" class="pilcrow">¶</a></p>
+<p id="section-1.1-11"><strong>Scope.</strong> The IdP governs the agent named in its grant. This profile
 covers one transaction across authorization domains in the identity
 management framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. Outside its scope are task or
 mission authorization, multi-agent delegation chains, forwarding an
 actor across IdPs, propagating client-instance context across domains,
 enrollment, key replacement, and authorization of individual client
-instances. Other grant realizations need their own composition rules.<a href="#section-1.1-9" class="pilcrow">¶</a></p>
-<p id="section-1.1-10">Both grant paths require client authentication at the IdP
+instances. Other grant realizations need their own composition rules.<a href="#section-1.1-11" class="pilcrow">¶</a></p>
+<p id="section-1.1-12">Both grant paths require client authentication at the IdP
 (<a href="#grant-protection" class="auto internal xref">Section 4.4</a>); a client that uses <code>none</code> without an attestation
-from a configured attester has no governed grant path (<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-10" class="pilcrow">¶</a></p>
-<p id="section-1.1-11">Companions cover asynchronous approval (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>), continuation
+from a configured attester has no governed grant path (<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>).<a href="#section-1.1-12" class="pilcrow">¶</a></p>
+<p id="section-1.1-13">Companions cover asynchronous approval (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>), continuation
 (<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), and management of agents and their bindings at the
 IdP (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>). Disabling an agent at the IdP stops new
 grants; applying that change to access already issued in the resource
 domain requires a provisioning or signaling contract such as
-<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 12.9</a>).<a href="#section-1.1-11" class="pilcrow">¶</a></p>
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> (<a href="#status-changes" class="auto internal xref">Section 12.9</a>).<a href="#section-1.1-13" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1946,11 +1927,47 @@ Agent Principal.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
       <h2 id="name-federation-model">
 <a href="#section-3" class="section-number selfRef">3. </a><a href="#name-federation-model" class="section-name selfRef">Federation Model</a>
       </h2>
-<p id="section-3-1"><a href="#overview-figure" class="auto internal xref">Figure 1</a> shows how the relationships compose.<a href="#section-3-1" class="pilcrow">¶</a></p>
-<p id="section-3-2">One Agent Principal can carry several Identity Bindings and several
-Client Associations (<a href="#identity-binding" class="auto internal xref">Section 5.4.6</a>).<a href="#section-3-2" class="pilcrow">¶</a></p>
-<p id="section-3-3">Establishing one relationship <span class="bcp14">MUST NOT</span> be treated as establishing
-another. Owning an agent does not establish a user's delegation to it.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-1">The IdP makes three decisions before it issues a grant. Which agent
+does the credential identify? May this client use the agent? What
+may the agent request, for a user or on its own behalf? The resource
+domain then decides what access to allow (<a href="#overview-figure" class="auto internal xref">Figure 2</a>).<a href="#section-3-1" class="pilcrow">¶</a></p>
+<span id="name-one-governed-transaction"></span><div id="overview-figure">
+<figure id="figure-2">
+        <div class="alignLeft art-text artwork" id="section-3-2.1">
+<pre>
+ Client authentication or workload evidence
+                      |
+               Identity Binding .......... which agent?
+                      v
+       Agent Principal (IdP namespace)
+                      |
+              Client Association ........ may this client use it?
+                      |
+          +-----------+------------+
+          |                        |
+ Delegation Authorization    Agent Authorization
+   agent acts for user         agent acts for itself
+          |                        |
+ ID-JAG: sub = user          WAG: sub = agent
+         act = agent               |
+          |                        |
+          +-----------+------------+
+                      |
+                      v
+ RAS: validate grant; correlate agent with local principal
+                      |
+                      v
+ RAS and API: resource authorization; actor gate if delegated
+</pre>
+</div>
+<figcaption><a href="#figure-2" class="selfRef">Figure 2</a>:
+<a href="#name-one-governed-transaction" class="selfRef">One governed transaction</a>
+        </figcaption></figure>
+</div>
+<p id="section-3-3">One Agent Principal can carry several Identity Bindings and several
+Client Associations (<a href="#identity-binding" class="auto internal xref">Section 5.4.6</a>).<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-4">Establishing one relationship <span class="bcp14">MUST NOT</span> be treated as establishing
+another. Owning an agent does not establish a user's delegation to it.<a href="#section-3-4" class="pilcrow">¶</a></p>
 <div id="sp-contract">
 <section id="section-3.1">
         <h3 id="name-resource-domain-contract">
@@ -4147,36 +4164,30 @@ registration-free WAGs, the IdP issues them under <a href="#registration-free" c
       <h2 id="name-grant-redemption-at-the-ras">
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-grant-redemption-at-the-ras" class="section-name selfRef">Grant Redemption at the RAS</a>
       </h2>
-<p id="section-6-1">The client presents a grant at the RAS token endpoint: an ID-JAG for
-delegated access, or a WAG for self-acting access. The RAS checks the
-client and any proof, validates the grant as an assertion from a
-trusted IdP, and checks that the request stays within the grant's
-resource and scope. A valid grant sets an authority ceiling; it does not
-require issuance.<a href="#section-6-1" class="pilcrow">¶</a></p>
-<p id="section-6-2">The RAS then maps the identities the grant names into its own
-namespace. For an ID-JAG, it resolves the user to one local account and
-correlates the agent, named in <code>act</code>, with a local agent principal. For
-a WAG, it correlates the agent, the grant's subject, alone. A local
-agent record can be provisioned by any means, or created just in time
-where the RAS enables that; this document defines no provisioning
-protocol. The RAS decides under its own current policy, which for
-delegated access includes whether the agent may act for that user (the
-actor gate), and it accepts each grant once.<a href="#section-6-2" class="pilcrow">¶</a></p>
-<p id="section-6-3">When every check passes, the RAS issues an access token for the grant's
-resource. For an ID-JAG, the token names the local user as subject and
-carries the validated <code>act</code> unchanged. For a WAG, it names the local
-agent principal as subject and carries no <code>act</code>, and the RAS issues no
-refresh token. When approval is required and the redemption is
-eligible for deferral, the RAS can defer it under <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>.<a href="#section-6-3" class="pilcrow">¶</a></p>
-<p id="section-6-4"><a href="#redemption-request" class="auto internal xref">Section 6.1</a> gives the request, <a href="#redemption-common" class="auto internal xref">Section 6.2</a> the
-checks in the order in which the RAS reports their failures,
-<a href="#subject-resolution" class="auto internal xref">Section 6.3</a> and <a href="#agent-correlation" class="auto internal xref">Section 6.4</a> the rules for
-resolving the user and correlating the agent, and
-<a href="#access-token-response" class="auto internal xref">Section 6.5</a> what the RAS issues. Just-in-time correlation
-(<a href="#jit-correlation" class="auto internal xref">Section 9.1</a>), opaque access tokens with introspection
-(<a href="#introspection" class="auto internal xref">Section 9.2</a>), registration-free redemption
-(<a href="#registration-free" class="auto internal xref">Section 9.3</a>), and RAS refresh tokens (<a href="#ras-refresh" class="auto internal xref">Section 9.5</a>) are
-optional capabilities (<a href="#optional-capabilities" class="auto internal xref">Section 9</a>).<a href="#section-6-4" class="pilcrow">¶</a></p>
+<p id="section-6-1">The client presents a signed grant to the RAS and asks for an access
+token for one resource. The grant limits what the RAS can issue.
+The RAS can refuse the request or grant less access.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">The RAS applies the client and proof checks for the grant and
+validates the grant and request. For delegated access it resolves
+the user (<a href="#subject-resolution" class="auto internal xref">Section 6.3</a>). For both grants it matches the
+agent to a local principal (<a href="#agent-correlation" class="auto internal xref">Section 6.4</a>).<a href="#section-6-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6-3.1">
+          <p id="section-6-3.1.1"><strong>ID-JAG.</strong> May this agent act for this user here? The RAS applies
+this check (the actor gate) as well as its other local policy. The
+access token names the local user and preserves the grant's <code>act</code>.<a href="#section-6-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-6-3.2">
+          <p id="section-6-3.2.1"><strong>WAG.</strong> What may the agent do on its own? The access token names
+the local agent as subject and carries no <code>act</code>. The RAS issues no
+refresh token.<a href="#section-6-3.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-6-4">The RAS accepts a grant only once, when it issues a token or records
+an eligible redemption pending approval under <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>.
+<a href="#redemption-request" class="auto internal xref">Section 6.1</a> gives the request, <a href="#redemption-common" class="auto internal xref">Section 6.2</a> the
+checks in failure reporting order, and <a href="#access-token-response" class="auto internal xref">Section 6.5</a> the
+result. <a href="#optional-capabilities" class="auto internal xref">Section 9</a> lists the optional paths.<a href="#section-6-4" class="pilcrow">¶</a></p>
 <div id="redemption-request">
 <section id="section-6.1">
         <h3 id="name-redemption-request">
@@ -4227,36 +4238,50 @@ protection. These additional parameters are <span class="bcp14">REQUIRED</span> 
         <h3 id="name-redemption-checks">
 <a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-redemption-checks" class="section-name selfRef">Redemption Checks</a>
         </h3>
-<p id="section-6.2-1">The steps below are numbered in reporting order. When a redemption
-request, other than one that <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span> treats as recovery of, or a
-poll for, a pending governed redemption, fails more than one check, the
-RAS <span class="bcp14">MUST</span> report the earliest failure in this order, whatever order it
-evaluates the checks in. Recovery and polling follow <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+<p id="section-6.2-1">Recovery and polling for a pending governed redemption follow
+<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>. For other redemption requests, the numbered steps below
+give the order for reporting failures. If such a request fails several
+checks, the RAS <span class="bcp14">MUST</span> report the earliest failure in that order,
+regardless of the order in which it evaluates the checks.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
 <p id="section-6.2-2">The RAS <span class="bcp14">MUST NOT</span> create a record under <a href="#jit-correlation" class="auto internal xref">Section 9.1</a> for a
 request that fails a check that precedes correlation in this order.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
-<p id="section-6.2-3">If a check cannot complete, for example because the state that
-correlation or the actor gate reads is unavailable, the RAS <span class="bcp14">MUST NOT</span>
-issue an access token or admit the request to deferral. If it has
-established a failure and no check that did not complete precedes it in
-this order, it reports that failure. Otherwise it responds with HTTP
-status code 503 (Service Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>),
-<span class="bcp14">SHOULD</span> include a <code>Retry-After</code> header field
-(<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>), and <span class="bcp14">MUST NOT</span> include an <code>error</code>
-parameter, since no token endpoint error code describes a check that
-did not complete. For example, while correlation cannot complete, the
-RAS answers HTTP 503 without an <code>error</code> parameter even when it knows
-that the actor gate would refuse the request, but answers
-<code>invalid_grant</code> when it has already established that the grant is a
-replay.<a href="#section-6.2-3" class="pilcrow">¶</a></p>
-<p id="section-6.2-4">Items marked "ID-JAG" or "WAG" apply only to that grant; the others
-apply to both. Token endpoint errors that no step assigns follow
-<a href="#errors" class="auto internal xref">Section 4.7</a>. The RAS <span class="bcp14">MUST</span> apply these checks:<a href="#section-6.2-4" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-6.2-5">
-<li id="section-6.2-5.1">
-            <p id="section-6.2-5.1.1"><strong>Client and proof</strong>, in this order:<a href="#section-6.2-5.1.1" class="pilcrow">¶</a></p>
+<p id="section-6.2-3">If a check cannot complete, the RAS <span class="bcp14">MUST NOT</span> issue an access token
+or admit the request to deferral. It selects the response as follows.<a href="#section-6.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.2-5.1.2.1">
-                <p id="section-6.2-5.1.2.1.1"><strong>Client authentication</strong> (the authentication method's error, such
+<li class="normal" id="section-6.2-4.1">
+            <p id="section-6.2-4.1.1">If the RAS has established a failure and no incomplete check comes
+before it in reporting order, it reports the earliest established
+failure.<a href="#section-6.2-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-4.2">
+            <p id="section-6.2-4.2.1">Otherwise it responds with HTTP status code 503 (Service Unavailable)
+(<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). It <span class="bcp14">SHOULD</span> include a <code>Retry-After</code>
+header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">MUST NOT</span> include
+an <code>error</code> parameter. No token endpoint error code describes a
+check that could not complete.<a href="#section-6.2-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-6.2-5">For example, suppose the RAS resolves the user in step 5 but cannot
+look up the agent.<a href="#section-6.2-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2-6.1">
+            <p id="section-6.2-6.1.1">A replay established in step 3 takes precedence. The RAS returns
+<code>invalid_grant</code> if all earlier checks completed successfully.<a href="#section-6.2-6.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-6.2">
+            <p id="section-6.2-6.2.1">An actor-gate denial in step 6 comes later. If steps 1 to 4 passed,
+the RAS returns HTTP 503 without an <code>error</code> parameter.<a href="#section-6.2-6.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-6.2-7">Items marked "ID-JAG" or "WAG" apply only to that grant; the others
+apply to both. Token endpoint errors that no step assigns follow
+<a href="#errors" class="auto internal xref">Section 4.7</a>. The RAS <span class="bcp14">MUST</span> apply these checks:<a href="#section-6.2-7" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-6.2-8">
+<li id="section-6.2-8.1">
+            <p id="section-6.2-8.1.1"><strong>Client and proof</strong>, in this order:<a href="#section-6.2-8.1.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2-8.1.2.1">
+                <p id="section-6.2-8.1.2.1.1"><strong>Client authentication</strong> (the authentication method's error, such
 as <code>invalid_client</code> (<a href="#errors" class="auto internal xref">Section 4.7</a>)): Independently authenticate the
 client identified by <code>client_id</code>. A registration-free WAG names no
 client: an established registration-free route waives this check,
@@ -4264,76 +4289,76 @@ and the Route item of <a href="#registration-free-ras" class="auto internal xref
 RAS establishes one. A request with neither client authentication
 nor an established route fails with <code>invalid_client</code>.
 <a href="#registration-free" class="auto internal xref">Section 9.3</a> gives the complete registration-free contract
-for the IdP, client, RAS, and API.<a href="#section-6.2-5.1.2.1.1" class="pilcrow">¶</a></p>
+for the IdP, client, RAS, and API.<a href="#section-6.2-8.1.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.1.2.2">
-                <p id="section-6.2-5.1.2.2.1"><strong>DPoP proof</strong> (<code>invalid_dpop_proof</code>, or <code>use_dpop_nonce</code> where a
+              <li class="normal" id="section-6.2-8.1.2.2">
+                <p id="section-6.2-8.1.2.2.1"><strong>DPoP proof</strong> (<code>invalid_dpop_proof</code>, or <code>use_dpop_nonce</code> where a
 nonce is required): A presented DPoP proof that is invalid, or a
 missing proof that the <code>jwt-dpop</code> grant type requires
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-5" class="relref">Section 5</a> of [<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>), fails here, except that a bound
 grant presented without its proof fails with <code>invalid_grant</code> or
-<code>invalid_dpop_proof</code> under <a href="#grant-protection" class="auto internal xref">Section 4.4</a>.<a href="#section-6.2-5.1.2.2.1" class="pilcrow">¶</a></p>
+<code>invalid_dpop_proof</code> under <a href="#grant-protection" class="auto internal xref">Section 4.4</a>.<a href="#section-6.2-8.1.2.2.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.1.2.3">
-                <p id="section-6.2-5.1.2.3.1"><strong>Malformed request</strong> (<code>invalid_request</code>): such as a request
-without exactly one <code>assertion</code>.<a href="#section-6.2-5.1.2.3.1" class="pilcrow">¶</a></p>
+              <li class="normal" id="section-6.2-8.1.2.3">
+                <p id="section-6.2-8.1.2.3.1"><strong>Malformed request</strong> (<code>invalid_request</code>): such as a request
+without exactly one <code>assertion</code>.<a href="#section-6.2-8.1.2.3.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
-          <li id="section-6.2-5.2">
-            <p id="section-6.2-5.2.1"><strong>Grant</strong> (<code>invalid_grant</code>): the grant's validation, its own claims,
+          <li id="section-6.2-8.2">
+            <p id="section-6.2-8.2.1"><strong>Grant</strong> (<code>invalid_grant</code>): the grant's validation, its own claims,
 its binding, and a proof that its binding or its resource's
-access-token protection requires.<a href="#section-6.2-5.2.1" class="pilcrow">¶</a></p>
+access-token protection requires.<a href="#section-6.2-8.2.1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.2-5.2.2.1">
-                <p id="section-6.2-5.2.2.1.1"><strong>Validation</strong> (ID-JAG): Validate the ID-JAG under <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>; an
+<li class="normal" id="section-6.2-8.2.2.1">
+                <p id="section-6.2-8.2.2.1.1"><strong>Validation</strong> (ID-JAG): Validate the ID-JAG under <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>; an
 invalid ID-JAG fails with <code>invalid_grant</code>. Require a single <code>act</code>
 object under Actor Profile's rules, with non-empty <code>iss</code> and <code>sub</code>
 and no nested <code>act</code>. Require <code>act.iss</code> to equal the ID-JAG issuer.
 Require configured trust to authorize that issuer to assert the
 agent namespace, for the grant's <code>tenant</code> at a multi-tenant issuer
-(<a href="#canonical-identity" class="auto internal xref">Section 3.3</a>).<a href="#section-6.2-5.2.2.1.1" class="pilcrow">¶</a></p>
+(<a href="#canonical-identity" class="auto internal xref">Section 3.3</a>).<a href="#section-6.2-8.2.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.2">
-                <p id="section-6.2-5.2.2.2.1"><strong>Validation</strong> (WAG): Validate the WAG under <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> with the
+              <li class="normal" id="section-6.2-8.2.2.2">
+                <p id="section-6.2-8.2.2.2.1"><strong>Validation</strong> (WAG): Validate the WAG under <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> with the
 claims of <a href="#wag-claims" class="auto internal xref">Section 5.8.2</a>. Require the JWT <code>typ</code> header parameter
 <code>oauth-wag+jwt</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>). Require a configured
 governing IdP as <code>iss</code> for the asserted agent namespace and, at a
 multi-tenant issuer, apply the <code>tenant</code> rule of
 <a href="#canonical-identity" class="auto internal xref">Section 3.3</a>. Reject a WAG containing <code>act</code> with
 <code>invalid_grant</code>. An invalid WAG, including one without <code>typ</code>
-                  <code>oauth-wag+jwt</code>, fails with <code>invalid_grant</code>.<a href="#section-6.2-5.2.2.2.1" class="pilcrow">¶</a></p>
+                  <code>oauth-wag+jwt</code>, fails with <code>invalid_grant</code>.<a href="#section-6.2-8.2.2.2.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.3">
-                <p id="section-6.2-5.2.2.3.1"><strong>Resource claim:</strong> Require <code>resource</code> to be one URI, encoded as a
+              <li class="normal" id="section-6.2-8.2.2.3">
+                <p id="section-6.2-8.2.2.3.1"><strong>Resource claim:</strong> Require <code>resource</code> to be one URI, encoded as a
 JSON string or a single-element JSON array
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>), and normalize it to that URI. Reject
 a missing or invalid value, an empty array, or a multi-element
 array with <code>invalid_grant</code>. This check also fails with
 <code>invalid_grant</code> if the RAS cannot determine one Target Tenant for
 the grant's resource or does not govern that resource for the
-tenant (<a href="#errors" class="auto internal xref">Section 4.7</a>).<a href="#section-6.2-5.2.2.3.1" class="pilcrow">¶</a></p>
+tenant (<a href="#errors" class="auto internal xref">Section 4.7</a>).<a href="#section-6.2-8.2.2.3.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.4">
-                <p id="section-6.2-5.2.2.4.1"><strong>Scope claim:</strong> Require the grant's <code>scope</code> claim to be a
+              <li class="normal" id="section-6.2-8.2.2.4">
+                <p id="section-6.2-8.2.2.4.1"><strong>Scope claim:</strong> Require the grant's <code>scope</code> claim to be a
 non-empty string. Reject a missing, empty, or non-string claim with
-<code>invalid_grant</code>.<a href="#section-6.2-5.2.2.4.1" class="pilcrow">¶</a></p>
+<code>invalid_grant</code>.<a href="#section-6.2-8.2.2.4.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.5">
-                <p id="section-6.2-5.2.2.5.1"><strong>Authorization details:</strong> Apply ID-JAG's processing for
+              <li class="normal" id="section-6.2-8.2.2.5">
+                <p id="section-6.2-8.2.2.5.1"><strong>Authorization details:</strong> Apply ID-JAG's processing for
 <code>authorization_details</code>. Reject the grant with <code>invalid_grant</code> if
-its authority extends beyond the grant's resource.<a href="#section-6.2-5.2.2.5.1" class="pilcrow">¶</a></p>
+its authority extends beyond the grant's resource.<a href="#section-6.2-8.2.2.5.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.6">
-                <p id="section-6.2-5.2.2.6.1"><strong>Binding:</strong> Enforce <a href="#grant-protection" class="auto internal xref">Section 4.4</a>, including the configured
+              <li class="normal" id="section-6.2-8.2.2.6">
+                <p id="section-6.2-8.2.2.6.1"><strong>Binding:</strong> Enforce <a href="#grant-protection" class="auto internal xref">Section 4.4</a>, including the configured
 minimum profile even when <code>cnf</code> is absent. A grant containing <code>cnf</code>
 presented with <code>jwt-bearer</code> is rejected with <code>invalid_grant</code>,
 whether or not the request carries a DPoP proof
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>). For a registration-free WAG,
-see the Binding item of <a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>.<a href="#section-6.2-5.2.2.6.1" class="pilcrow">¶</a></p>
+see the Binding item of <a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>.<a href="#section-6.2-8.2.2.6.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.2.2.7">
-                <p id="section-6.2-5.2.2.7.1"><strong>Proof for access-token protection:</strong> When a grant without <code>cnf</code>
+              <li class="normal" id="section-6.2-8.2.2.7">
+                <p id="section-6.2-8.2.2.7.1"><strong>Proof for access-token protection:</strong> When a grant without <code>cnf</code>
 is redeemed without the proof that the access-token protection of
 the grant's resource requires, a DPoP proof or, for mutual TLS, the
 client certificate, the RAS <span class="bcp14">MUST</span> reject the request with
@@ -4342,12 +4367,12 @@ for an ID-JAG. The RAS selects access-token protection
 (<a href="#access-token-protection" class="auto internal xref">Section 6.5.2</a>) only after the proof checks succeed,
 so a bound grant redeemed without its proof fails as
 <a href="#grant-protection" class="auto internal xref">Section 4.4</a> specifies, with <code>invalid_grant</code> or
-<code>invalid_dpop_proof</code>, whatever protection the resource requires.<a href="#section-6.2-5.2.2.7.1" class="pilcrow">¶</a></p>
+<code>invalid_dpop_proof</code>, whatever protection the resource requires.<a href="#section-6.2-8.2.2.7.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
-          <li id="section-6.2-5.3">
-            <p id="section-6.2-5.3.1"><strong>Grant replay:</strong> The RAS accepts a grant when every check required
+          <li id="section-6.2-8.3">
+            <p id="section-6.2-8.3.1"><strong>Grant replay:</strong> The RAS accepts a grant when every check required
 for issuance has passed and it issues an access token, or when every
 check required for admission to deferral has passed and it records a
 pending governed redemption (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). Every grant, bound or
@@ -4365,48 +4390,48 @@ that document. This applies the single-use option of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4.4" class="relref">Section 4.4.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> to every ID-JAG, in place of
 re-submission, and settles for the WAG the replay question that
 <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-9" class="relref">Section 9</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span> leaves open. The retention rule of
-<a href="#time-validation" class="auto internal xref">Section 4.6</a> applies to accepted identifiers.<a href="#section-6.2-5.3.1" class="pilcrow">¶</a></p>
+<a href="#time-validation" class="auto internal xref">Section 4.6</a> applies to accepted identifiers.<a href="#section-6.2-8.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-6.2-5.4">
-            <p id="section-6.2-5.4.1"><strong>Requested resource, then requested scope:</strong><a href="#section-6.2-5.4.1" class="pilcrow">¶</a></p>
+          <li id="section-6.2-8.4">
+            <p id="section-6.2-8.4.1"><strong>Requested resource, then requested scope:</strong><a href="#section-6.2-8.4.1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.2-5.4.2.1">
-                <p id="section-6.2-5.4.2.1.1"><strong>Requested resource</strong> (<code>invalid_target</code>): The RAS <span class="bcp14">MUST</span> reject
+<li class="normal" id="section-6.2-8.4.2.1">
+                <p id="section-6.2-8.4.2.1.1"><strong>Requested resource</strong> (<code>invalid_target</code>): The RAS <span class="bcp14">MUST</span> reject
 multiple <code>resource</code> parameters, or a requested resource different
 from the grant's resource URI, with <code>invalid_target</code> under
-<span><a href="https://rfc-editor.org/rfc/rfc8707#section-2" class="relref">Section 2</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>.<a href="#section-6.2-5.4.2.1.1" class="pilcrow">¶</a></p>
+<span><a href="https://rfc-editor.org/rfc/rfc8707#section-2" class="relref">Section 2</a> of [<a href="#RFC8707" class="cite xref">RFC8707</a>]</span>.<a href="#section-6.2-8.4.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.4.2.2">
-                <p id="section-6.2-5.4.2.2.1"><strong>Requested scope</strong> (<code>invalid_scope</code>): A supplied request <code>scope</code>
+              <li class="normal" id="section-6.2-8.4.2.2">
+                <p id="section-6.2-8.4.2.2.1"><strong>Requested scope</strong> (<code>invalid_scope</code>): A supplied request <code>scope</code>
                   <span class="bcp14">MUST</span> be a non-empty subset of the grant's <code>scope</code> claim, or the RAS
-<span class="bcp14">MUST</span> return <code>invalid_scope</code>.<a href="#section-6.2-5.4.2.2.1" class="pilcrow">¶</a></p>
+<span class="bcp14">MUST</span> return <code>invalid_scope</code>.<a href="#section-6.2-8.4.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
-          <li id="section-6.2-5.5">
-            <p id="section-6.2-5.5.1"><strong>User resolution, then agent correlation and eligibility:</strong><a href="#section-6.2-5.5.1" class="pilcrow">¶</a></p>
+          <li id="section-6.2-8.5">
+            <p id="section-6.2-8.5.1"><strong>User resolution, then agent correlation and eligibility:</strong><a href="#section-6.2-8.5.1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.2-5.5.2.1">
-                <p id="section-6.2-5.5.2.1.1"><strong>User</strong> (ID-JAG; <code>invalid_grant</code>): Resolve the user the ID-JAG
-names to a local user (<a href="#subject-resolution" class="auto internal xref">Section 6.3</a>).<a href="#section-6.2-5.5.2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-6.2-8.5.2.1">
+                <p id="section-6.2-8.5.2.1.1"><strong>User</strong> (ID-JAG; <code>invalid_grant</code>): Resolve the user the ID-JAG
+names to a local user (<a href="#subject-resolution" class="auto internal xref">Section 6.3</a>).<a href="#section-6.2-8.5.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.5.2.2">
-                <p id="section-6.2-5.5.2.2.1"><strong>Agent</strong> (<code>invalid_grant</code>): Correlate the Agent Principal with an
-eligible local principal (<a href="#agent-correlation" class="auto internal xref">Section 6.4</a>).<a href="#section-6.2-5.5.2.2.1" class="pilcrow">¶</a></p>
+              <li class="normal" id="section-6.2-8.5.2.2">
+                <p id="section-6.2-8.5.2.2.1"><strong>Agent</strong> (<code>invalid_grant</code>): Correlate the Agent Principal with an
+eligible local principal (<a href="#agent-correlation" class="auto internal xref">Section 6.4</a>).<a href="#section-6.2-8.5.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
-          <li id="section-6.2-5.6">
-            <p id="section-6.2-5.6.1"><strong>Actor gate, then other RAS policy:</strong><a href="#section-6.2-5.6.1" class="pilcrow">¶</a></p>
+          <li id="section-6.2-8.6">
+            <p id="section-6.2-8.6.1"><strong>Actor gate, then other RAS policy:</strong><a href="#section-6.2-8.6.1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.2-5.6.2.1">
-                <p id="section-6.2-5.6.2.1.1"><strong>Actor gate</strong> (ID-JAG; <code>actor_unauthorized</code>): Apply the actor
+<li class="normal" id="section-6.2-8.6.2.1">
+                <p id="section-6.2-8.6.2.1.1"><strong>Actor gate</strong> (ID-JAG; <code>actor_unauthorized</code>): Apply the actor
 gate of <a href="#actor-authorization" class="auto internal xref">Section 3.6.4</a>. When the actor gate refuses a
 valid ID-JAG's agent for the user, the RAS responds with
-<code>actor_unauthorized</code> under Actor Profile, with HTTP 400.<a href="#section-6.2-5.6.2.1.1" class="pilcrow">¶</a></p>
+<code>actor_unauthorized</code> under Actor Profile, with HTTP 400.<a href="#section-6.2-8.6.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-6.2-5.6.2.2">
-                <p id="section-6.2-5.6.2.2.1"><strong>Other RAS policy</strong> (<code>access_denied</code> or <code>invalid_target</code>): Apply
+              <li class="normal" id="section-6.2-8.6.2.2">
+                <p id="section-6.2-8.6.2.2.1"><strong>Other RAS policy</strong> (<code>access_denied</code> or <code>invalid_target</code>): Apply
 the rest of current RAS policy: for the user
 (<a href="#actor-authorization" class="auto internal xref">Section 3.6.4</a>), client, tenant, and resource, and for
 the agent of a WAG. Other current RAS policy that refuses a valid
@@ -4416,14 +4441,14 @@ that refuses a valid WAG for the agent, client, tenant, or resource
 fails it with <code>invalid_target</code>. For a registration-free WAG, see
 the Policy item of <a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>; for an audience
 dedicated to registration-free tokens, see its Dedicated audience
-item.<a href="#section-6.2-5.6.2.2.1" class="pilcrow">¶</a></p>
+item.<a href="#section-6.2-8.6.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
-          <li id="section-6.2-5.7">
-            <p id="section-6.2-5.7.1"><strong>Approval:</strong> approval that RAS policy requires, as <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>
+          <li id="section-6.2-8.7">
+            <p id="section-6.2-8.7.1"><strong>Approval:</strong> approval that RAS policy requires, as <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>
 specifies. For a registration-free WAG, see the Approval item of
-<a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>.<a href="#section-6.2-5.7.1" class="pilcrow">¶</a></p>
+<a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>.<a href="#section-6.2-8.7.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
 </section>
@@ -4751,51 +4776,54 @@ unrecognized confirmation method.<a href="#section-6.5.2-9" class="pilcrow">¶</
         <h3 id="name-profile-applicability">
 <a href="#section-7.1" class="section-number selfRef">7.1. </a><a href="#name-profile-applicability" class="section-name selfRef">Profile Applicability</a>
         </h3>
-<p id="section-7.1-1">This profile defines no in-band discriminator.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.1-1">In <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>, the API expects a delegated token for client
+<code>analysis-api</code> and the file service audience. If the token lacks
+<code>act</code>, the API rejects it. Treating it as self-acting would let a
+malformed token change whose permissions the API checks.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.1-2">How does the API know which form to expect? This profile defines no
+in-band discriminator.<a href="#section-7.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.1-2.1">
-            <p id="section-7.1-2.1.1">The RAS and API <span class="bcp14">MUST</span> establish profile applicability through trusted
+<li class="normal" id="section-7.1-3.1">
+            <p id="section-7.1-3.1.1">The RAS and API <span class="bcp14">MUST</span> establish profile applicability through trusted
 issuer, client, and resource configuration or authoritative
-token-issuance context.<a href="#section-7.1-2.1.1" class="pilcrow">¶</a></p>
+token-issuance context.<a href="#section-7.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.1-2.2">
-            <p id="section-7.1-2.2.1">The RAS <span class="bcp14">MUST NOT</span> issue governed and ordinary tokens for the same
+          <li class="normal" id="section-7.1-3.2">
+            <p id="section-7.1-3.2.1">The RAS <span class="bcp14">MUST NOT</span> issue governed and ordinary tokens for the same
 client and resource unless the API can distinguish them through
-validated claims or authenticated introspection context.<a href="#section-7.1-2.2.1" class="pilcrow">¶</a></p>
+validated claims or authenticated introspection context.<a href="#section-7.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.1-2.3">
-            <p id="section-7.1-2.3.1">The RAS <span class="bcp14">MUST</span> issue tokens such that the API can determine, from
+          <li class="normal" id="section-7.1-3.3">
+            <p id="section-7.1-3.3.1">The RAS <span class="bcp14">MUST</span> issue tokens such that the API can determine, from
 trusted token context, whether this profile governs them and which
-acting relationship authorized them.<a href="#section-7.1-2.3.1" class="pilcrow">¶</a></p>
+acting relationship authorized them.<a href="#section-7.1-3.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.1-3">The API <span class="bcp14">MUST</span> reject ambiguous applicability, reject missing or malformed
+<p id="section-7.1-4">The API <span class="bcp14">MUST</span> reject ambiguous applicability, reject missing or malformed
 <code>act</code> for a configured governed delegated population, and reject a token
 that carries <code>act</code> for a configured self-acting population,
 registration-free tokens included. An ordinary <code>act</code> claim alone does
-not establish governed issuance. Each population has one token form:<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+not establish governed issuance. Each population has one token form:<a href="#section-7.1-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.1-4.1">
-            <p id="section-7.1-4.1.1"><strong>Delegated:</strong> one valid <code>act</code> names the agent (<a href="#api-delegated" class="auto internal xref">Section 7.3</a>).<a href="#section-7.1-4.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-7.1-5.1">
+            <p id="section-7.1-5.1.1"><strong>Delegated:</strong> one valid <code>act</code> names the agent (<a href="#api-delegated" class="auto internal xref">Section 7.3</a>).<a href="#section-7.1-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.1-4.2">
-            <p id="section-7.1-4.2.1"><strong>Self-acting:</strong> no <code>act</code> (<a href="#wag-api" class="auto internal xref">Section 7.4</a>). A token with <code>act</code> there,
+          <li class="normal" id="section-7.1-5.2">
+            <p id="section-7.1-5.2.1"><strong>Self-acting:</strong> no <code>act</code> (<a href="#wag-api" class="auto internal xref">Section 7.4</a>). A token with <code>act</code> there,
 such as one from a delegated grant that names the self-acting
 registration, is not a self-acting token. Tokens from
 registration-free WAGs also name no client; the API recognizes them
-under <a href="#registration-free-api" class="auto internal xref">Section 9.3.4</a>.<a href="#section-7.1-4.2.1" class="pilcrow">¶</a></p>
+under <a href="#registration-free-api" class="auto internal xref">Section 9.3.4</a>.<a href="#section-7.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.1-5">Separate client registrations, audiences, or issuers for the delegated
+<p id="section-7.1-6">Separate client registrations, audiences, or issuers for the delegated
 and self-acting populations satisfy these rules; a client registration
 association can name a separate registration for a client's self-acting
-grants (<a href="#flow-configuration" class="auto internal xref">Section 5.2</a>). The absence of <code>act</code> alone does not: a
-delegated token lacking <code>act</code> would otherwise be accepted as
-self-acting.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
-<p id="section-7.1-6">A deployment that needs one client registration and one audience for
+grants (<a href="#flow-configuration" class="auto internal xref">Section 5.2</a>).<a href="#section-7.1-6" class="pilcrow">¶</a></p>
+<p id="section-7.1-7">A deployment that needs one client registration and one audience for
 several populations needs an additional bilateral contract, such as
 authenticated introspection context. Conformance does not by itself
-provide a portable discriminator for every mixed-token deployment.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
+provide a portable discriminator for every mixed-token deployment.<a href="#section-7.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="api-validation">

@@ -7,19 +7,18 @@
 <title>Agent Principal Lifecycle Profile</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This document defines how a resource domain applies the administrative
-state of issuer-qualified, enterprise-governed Agent Principals to OAuth
-authorization. It profiles SCIM for provisioning those principals into
-a resource domain and applying administrative disablement. Existing
-SCIM Events can accelerate reconciliation; existing session-revocation
-events can invalidate identified authorization sessions independently
-of principal state. Independently of SCIM, Token Status Lists let an
-API reject revoked access tokens that it validates offline, and a RAS
-reject grants whose authority the IdP has withdrawn. 
-       The profile defines identity correlation, receiver actions, and the
-limits of propagation and resource enforcement. It defines no new SCIM
-schema, event type, eligibility lease, or authorization timestamp.
-Current administrative state does not establish a history of revocation. 
+       When an enterprise disables an agent, a service may still hold an
+active authorization session for it. An API may still accept an access
+token issued before the change. 
+       This companion to Agent Principal Federation defines how a service
+learns of a change, what authorization it invalidates, and when an API
+can enforce that decision. It profiles SCIM for provisioning agents
+and applying administrative changes. Existing events can prompt
+reconciliation or revoke identified sessions. 
+       Independently of SCIM, Token Status Lists let an authorization server
+check a grant at redemption and an API check an access token at use.
+The profile defines no new SCIM schema, event type, eligibility lease,
+or authorization timestamp. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="OAuth" name="keyword">
@@ -1093,19 +1092,18 @@ svg {
 <h1 id="title">Agent Principal Lifecycle Profile</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This document defines how a resource domain applies the administrative
-state of issuer-qualified, enterprise-governed Agent Principals to OAuth
-authorization. It profiles SCIM for provisioning those principals into
-a resource domain and applying administrative disablement. Existing
-SCIM Events can accelerate reconciliation; existing session-revocation
-events can invalidate identified authorization sessions independently
-of principal state. Independently of SCIM, Token Status Lists let an
-API reject revoked access tokens that it validates offline, and a RAS
-reject grants whose authority the IdP has withdrawn.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">The profile defines identity correlation, receiver actions, and the
-limits of propagation and resource enforcement. It defines no new SCIM
-schema, event type, eligibility lease, or authorization timestamp.
-Current administrative state does not establish a history of revocation.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">When an enterprise disables an agent, a service may still hold an
+active authorization session for it. An API may still accept an access
+token issued before the change.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This companion to Agent Principal Federation defines how a service
+learns of a change, what authorization it invalidates, and when an API
+can enforce that decision. It profiles SCIM for provisioning agents
+and applying administrative changes. Existing events can prompt
+reconciliation or revoke identified sessions.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">Independently of SCIM, Token Status Lists let an authorization server
+check a grant at redemption and an API check an access token at use.
+The profile defines no new SCIM schema, event type, eligibility lease,
+or authorization timestamp.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1382,62 +1380,59 @@ Current administrative state does not establish a history of revocation.<a href=
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> separates agent identity,
-client authority, user delegation, and resource authorization. It
-identifies an Agent Principal by the pair (IdP issuer, agent
-identifier), independently of the client or workload credential used to
-resolve it.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">For delegated access, the Identity Assertion JWT Authorization Grant
-(ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> carries that principal as the actor. The resource
-domain correlates the actor with its local agent record.<a href="#section-1-2" class="pilcrow">¶</a></p>
-<p id="section-1-3">Across the family, <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span> establishes the relationships
-at the IdP, <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> exercises them to obtain authorization, and
-this document carries the principal's administrative state into the
-resource domain and revokes what depends on it.<a href="#section-1-3" class="pilcrow">¶</a></p>
-<p id="section-1-4">This companion defines how a resource domain provisions that principal
-by SCIM and applies changes to its administrative status (<a href="#scim" class="auto internal xref">Section 5</a>),
-which Shared Signals events can accelerate (<a href="#signals" class="auto internal xref">Appendix A</a>), and how the
-RAS and the IdP publish the status of access tokens and grants in Token
-Status Lists (<a href="#token-status" class="auto internal xref">Section 8</a>). A deployment can claim provisioning,
-token status, or both (<a href="#conformance" class="auto internal xref">Section 3</a>). The responsibilities are:<a href="#section-1-4" class="pilcrow">¶</a></p>
-<table class="center" id="table-1">
-        <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
-<thead>
-          <tr>
-            <th class="text-left" rowspan="1" colspan="1">Mechanism</th>
-            <th class="text-left" rowspan="1" colspan="1">Responsibility</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">SCIM Agent <span>[<a href="#SCIM-AGENT" class="cite xref">SCIM-AGENT</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1">Provision and update the local representation, including <code>active</code>
-</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">SCIM Events <span>[<a href="#RFC9967" class="cite xref">RFC9967</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1">Notify the receiver that authoritative provisioning state changed</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">Session revocation</td>
-            <td class="text-left" rowspan="1" colspan="1">Invalidate identified authorization sessions without changing the principal's administrative status</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">OAuth enforcement</td>
-            <td class="text-left" rowspan="1" colspan="1">Apply local eligibility and revocation at issuance, refresh, introspection, and API access</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">Token Status List <span>[<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1">Publish the status of access tokens to the API, and of grants to the RAS</td>
-          </tr>
-        </tbody>
-      </table>
+<p id="section-1-1">At 12:01, an agent obtains an access token to read files for Alice.
+At 12:02, the enterprise disables the agent. At 12:03, it enables the
+agent again. Can the agent still use the access token from 12:01?<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">The answer depends on two things. Did the service apply the
+disablement? How does the API check the token?<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">In <a href="#example" class="auto internal xref">Appendix B</a>, the service applies the disablement at 12:02. Its
+resource authorization server (RAS) blocks new authorization and
+revokes the agent's existing sessions. An API that introspects the
+token on each request learns that it is inactive at its next check.
+An API using a cached response can still accept the token within
+its cache limits (<a href="#api-enforcement" class="auto internal xref">Section 7.1</a>). An API that validates a JWT
+access token offline, without access-token status
+(<a href="#access-token-status" class="auto internal xref">Section 8.2</a>), can accept it until it expires.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-4">At 12:03 the RAS can consider new requests. The revoked sessions stay
+revoked. If the service was unreachable during both changes, a check
+of current state alone would miss the disablement. The identity
+provider (IdP) delivers the disablement before the activation
+(<a href="#delivery" class="auto internal xref">Section 3.1</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5"><strong>Which decision needs to change?</strong><a href="#section-1-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1-6.1">
+          <p id="section-1-6.1.1"><strong>Can this agent obtain access here?</strong> The IdP provisions the agent
+and its administrative state with SCIM (<a href="#scim" class="auto internal xref">Section 5</a>). The service
+matches the IdP issuer and agent identifier from <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> to
+its local principal (<a href="#identity" class="auto internal xref">Section 4</a>). A Local Suspension still applies
+if the IdP reactivates the agent (<a href="#eligibility" class="auto internal xref">Section 5.3</a>).<a href="#section-1-6.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-6.2">
+          <p id="section-1-6.2.1"><strong>Can the RAS accept this grant?</strong> With grant status, the RAS
+checks the status published by the IdP when the client presents
+the grant (<a href="#grant-status" class="auto internal xref">Section 8.3</a>). A change to grant status alone leaves
+tokens already issued from the grant unaffected.<a href="#section-1-6.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-6.3">
+          <p id="section-1-6.3.1"><strong>Can the API accept this access token?</strong> With access-token status,
+the API checks the status published by the RAS (<a href="#access-token-status" class="auto internal xref">Section 8.2</a>).
+Publication and caching affect how soon the API sees a revocation.<a href="#section-1-6.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-6.4">
+          <p id="section-1-6.4.1"><strong>Which sessions came from a particular grant?</strong> The optional
+revocation event for an Identity Assertion JWT Authorization Grant
+(ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> targets authorization derived from that grant
+(<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>). The agent can remain active.<a href="#section-1-6.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-1-7">A deployment can use provisioning, token status, or both
+(<a href="#conformance" class="auto internal xref">Section 3</a>). <a href="#lifecycle-model" class="auto internal xref">Figure 1</a> shows provisioning and
+optional Shared Signals (<a href="#signals" class="auto internal xref">Appendix A</a>). A change notice prompts the
+service to retrieve current state. Token status works independently
+of both mechanisms.<a href="#section-1-7" class="pilcrow">¶</a></p>
 <span id="name-administrative-state-and-au"></span><div id="lifecycle-model">
 <figure id="figure-1">
-        <div class="alignLeft art-text artwork" id="section-1-6.1">
+        <div class="alignLeft art-text artwork" id="section-1-8.1">
 <pre>
  Enterprise IdP / connector                  Resource domain
  +------------------------+                 +----------------------+
@@ -1457,33 +1452,9 @@ token status, or both (<a href="#conformance" class="auto internal xref">Section
 <a href="#name-administrative-state-and-au" class="selfRef">Administrative state and authorization revocation</a>
         </figcaption></figure>
 </div>
-<p id="section-1-7">SCIM is the provisioning baseline. Shared Signals is an optional
-addition, profiled in <a href="#signals" class="auto internal xref">Appendix A</a> using existing event types. Token
-status lists (<a href="#token-status" class="auto internal xref">Section 8</a>) are a separate capability that needs
-neither. A
-deployment can use direct SCIM updates, event-driven reconciliation, or
-both, provided that they apply the same authoritative administrative
-decisions. Events trigger retrieval of current state rather than
-carrying it: a late notice resolves to the current decision, whereas a
-late activation applied as an instruction would revive a principal that
-was since disabled. That asymmetry is the design's safety property.
-Current state alone would lose a disablement that a reactivation has
-since superseded, so the IdP delivers that disablement first, by a SCIM
-write, and it invalidates the authorization issued before it
-(<a href="#delivery" class="auto internal xref">Section 3.1</a>).<a href="#section-1-7" class="pilcrow">¶</a></p>
-<p id="section-1-8">Disabling a principal and revoking a session are separate actions. Once
-applied, disablement prevents new authorization and invalidates existing
-RAS authorization for that principal. Re-enablement permits new
-decisions; it does not restore revoked sessions. Neither an event
-acknowledgment nor a SCIM response proves that every API has stopped
-accepting issued tokens.<a href="#section-1-8" class="pilcrow">¶</a></p>
-<p id="section-1-9">Disablement is one of several revocation boundaries. Disabling the
-principal, disabling an Identity Binding, withdrawing a Client
-Association or a delegation, revoking a workload credential, and
-revoking one grant each reach different authorization
-(<a href="#relationship-changes" class="auto internal xref">Section 9</a>). The resource domain also keeps its own
-authority: a Local Suspension denies the agent there regardless of
-upstream state, and upstream activation cannot clear it.<a href="#section-1-9" class="pilcrow">¶</a></p>
+<p id="section-1-9"><a href="#relationship-changes" class="auto internal xref">Section 9</a> compares the effects of disabling an agent,
+disabling a binding, withdrawing an authorization, and revoking a
+credential or grant.<a href="#section-1-9" class="pilcrow">¶</a></p>
 <div id="scope">
 <section id="section-1.1">
         <h3 id="name-scope">
@@ -1647,57 +1618,74 @@ from those grants.<a href="#section-3-6" class="pilcrow">¶</a></p>
         <h3 id="name-delivering-administrative-s">
 <a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-delivering-administrative-s" class="section-name selfRef">Delivering Administrative Status</a>
         </h3>
-<p id="section-3.1-1">Where a Receiver permits just-in-time correlation, an agent can hold
-authorization in its domain before the Governing IdP has provisioned it
-there. Once the IdP has issued a grant for an Agent Principal, as the
-<code>act</code> agent of an ID-JAG or the subject of a WAG, for a resource in the
-Target Tenant of a Provisioning Domain whose Receiver permits
-just-in-time correlation, the IdP <span class="bcp14">MUST</span> provision that principal in the
-domain (<a href="#jit" class="auto internal xref">Section 4.1</a>). It <span class="bcp14">MUST</span> do so even if it fails between issuing the
-grant and starting to provision. Recording the obligation durably
-before issuing the grant meets this; an obligation recorded for a grant
-that was never issued only provisions the agent early.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
-<p id="section-3.1-2">A disablement that a later reactivation supersedes still has to take
-effect at the Receiver, because it invalidates the authorization issued
-before it (<a href="#application" class="auto internal xref">Section 5.2</a>); delivering only the current status would
-lose it. For an Agent Principal and a Receiver, a pending invalidation
-exists from a decision to disable the principal, made once the IdP has
-provisioned the principal in that domain or owes provisioning there,
-until the Receiver returns success for a disablement that the IdP
-delivered after the decision.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
-<p id="section-3.1-3">When it delivers a principal's administrative status to a Receiver, the
-IdP:<a href="#section-3.1-3" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-3.1-4">
-<li id="section-3.1-4.1">
-            <p id="section-3.1-4.1.1"><span class="bcp14">MUST</span> first deliver any pending invalidation as an applied
+<p id="section-3.1-1"><strong>When provisioning becomes due.</strong> A Receiver that permits
+just-in-time correlation can authorize an agent before the Governing
+IdP provisions it (<a href="#jit" class="auto internal xref">Section 4.1</a>).<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">For a Receiver that permits just-in-time correlation, the IdP <span class="bcp14">MUST</span>
+provision the Agent Principal in the Provisioning Domain once it issues
+either of the following grants for a resource in that domain's Target
+Tenant.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.1-3.1">
+            <p id="section-3.1-3.1.1">An ID-JAG naming the agent in <code>act</code>.<a href="#section-3.1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.1-3.2">
+            <p id="section-3.1-3.2.1">A WAG naming the agent as subject.<a href="#section-3.1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-3.1-4">The IdP <span class="bcp14">MUST</span> fulfill this obligation even if it fails between issuing
+the grant and starting to provision. One way is to record the
+obligation durably before issuing the grant. If the IdP never issues
+that grant, the record only causes early provisioning.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
+<p id="section-3.1-5"><strong>Pending invalidation.</strong> Applying a disablement revokes the
+principal's existing authorization sessions at the RAS
+(<a href="#application" class="auto internal xref">Section 5.2</a>). The Receiver still needs to apply the disablement
+even if the IdP has since reactivated the principal.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+<p id="section-3.1-6">A pending invalidation applies to one Agent Principal at one Receiver.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.1-7.1">
+            <p id="section-3.1-7.1.1">It <strong>begins</strong> when the IdP decides to disable the principal, provided
+the IdP has already provisioned the principal in that domain or
+owes provisioning there.<a href="#section-3.1-7.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.1-7.2">
+            <p id="section-3.1-7.2.1">It <strong>ends</strong> when the Receiver returns success for a disablement the
+IdP delivered after that decision.<a href="#section-3.1-7.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-3.1-8">When it delivers a principal's administrative status to a Receiver, the
+IdP:<a href="#section-3.1-8" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-3.1-9">
+<li id="section-3.1-9.1">
+            <p id="section-3.1-9.1.1"><span class="bcp14">MUST</span> first deliver any pending invalidation as an applied
 disablement: a SCIM write that sets <code>active</code> to false or, when it
-provisions the principal, a create with <code>active</code> false.<a href="#section-3.1-4.1.1" class="pilcrow">¶</a></p>
+provisions the principal, a create with <code>active</code> false.<a href="#section-3.1-9.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-3.1-4.2">
-            <p id="section-3.1-4.2.1"><span class="bcp14">MUST NOT</span> deliver an activation that a later decision superseded.<a href="#section-3.1-4.2.1" class="pilcrow">¶</a></p>
+          <li id="section-3.1-9.2">
+            <p id="section-3.1-9.2.1"><span class="bcp14">MUST NOT</span> deliver an activation that a later decision superseded.<a href="#section-3.1-9.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-3.1-4.3">
-            <p id="section-3.1-4.3.1"><span class="bcp14">MUST</span> serialize delivery for the principal and the Receiver, and <span class="bcp14">MUST NOT</span> lose a pending invalidation when one writer replaces another. A
-single writer per principal is one way to meet this.<a href="#section-3.1-4.3.1" class="pilcrow">¶</a></p>
+          <li id="section-3.1-9.3">
+            <p id="section-3.1-9.3.1"><span class="bcp14">MUST</span> serialize delivery for the principal and the Receiver, and <span class="bcp14">MUST NOT</span> lose a pending invalidation when one writer replaces another. A
+single writer per principal is one way to meet this.<a href="#section-3.1-9.3.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
-<p id="section-3.1-5">An event that only triggers reconciliation does not discharge a pending
+<p id="section-3.1-10">An event that only triggers reconciliation does not discharge a pending
 invalidation: the Receiver retrieves current state, in which the
 principal can be active again. After the applied disablement, the IdP
-delivers the current status by either means.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
-<p id="section-3.1-6">A disablement and a reactivation that both occur while delivery is
+delivers the current status by either means.<a href="#section-3.1-10" class="pilcrow">¶</a></p>
+<p id="section-3.1-11">A disablement and a reactivation that both occur while delivery is
 down therefore reach the Receiver as <code>active</code> false and then <code>active</code>
 true: the disablement invalidates the earlier authorization, and the
 reactivation permits new decisions only. A disablement, a reactivation,
 and a second disablement reach it as one disablement, with no
-activation.<a href="#section-3.1-6" class="pilcrow">¶</a></p>
-<p id="section-3.1-7">A retried disablement can cost availability. If the success response
+activation.<a href="#section-3.1-11" class="pilcrow">¶</a></p>
+<p id="section-3.1-12">A retried disablement can cost availability. If the success response
 to a disablement write is lost, the IdP still holds the pending
 invalidation and retries the write. When the Receiver's own
 reconciliation has meanwhile found the principal active, the retry
 invalidates the authorization issued in between. It restores no
 revoked authority, and once it succeeds the IdP delivers the current
-status, so new decisions follow.<a href="#section-3.1-7" class="pilcrow">¶</a></p>
+status, so new decisions follow.<a href="#section-3.1-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1859,8 +1847,8 @@ cutoffs under this profile.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
 permission to edit descriptive attributes. It <span class="bcp14">MUST</span> preserve Local
 Suspension and resource permissions independently of upstream
 administrative updates.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
-<table class="center" id="table-2">
-          <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
+<table class="center" id="table-1">
+          <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Applied action</th>
@@ -1992,8 +1980,8 @@ this profile.<a href="#section-7-1" class="pilcrow">¶</a></p>
 sender-constraint rules. The following are deployment choices, not new
 conformance levels; access-token status is also a capability that a
 deployment can claim (<a href="#access-token-status" class="auto internal xref">Section 8.2</a>):<a href="#section-7.1-1" class="pilcrow">¶</a></p>
-<table class="center" id="table-3">
-          <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
+<table class="center" id="table-2">
+          <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Resource processing</th>
@@ -2049,9 +2037,9 @@ which an issuer publishes the status of the tokens it issued, and which
 a relying party retrieves and caches instead of asking about each
 token. This profile defines two capabilities that use it. Each is
 optional and claimed separately:<a href="#section-8-1" class="pilcrow">¶</a></p>
-<span id="name-token-status-capabilities"></span><table class="center" id="table-4">
+<span id="name-token-status-capabilities"></span><table class="center" id="table-3">
         <caption>
-<a href="#table-4" class="selfRef">Table 4</a>:
+<a href="#table-3" class="selfRef">Table 3</a>:
 <a href="#name-token-status-capabilities" class="selfRef">Token status capabilities</a>
         </caption>
 <thead>
@@ -2271,8 +2259,8 @@ derived from the grant.<a href="#section-8.3-7" class="pilcrow">¶</a></p>
       <h2 id="name-revocation-boundaries">
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-revocation-boundaries" class="section-name selfRef">Revocation Boundaries</a>
       </h2>
-<table class="center" id="table-5">
-        <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
+<table class="center" id="table-4">
+        <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
           <tr>
             <th class="text-left" rowspan="1" colspan="1">Change</th>
@@ -2402,9 +2390,9 @@ and a Receiver meet the requirements of the sections cited.<a href="#section-11-
         </h3>
 <p id="section-11.1-1">When the source uses <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>, the connector maps the
 interfaces as follows; it does not copy the source Agent unchanged:<a href="#section-11.1-1" class="pilcrow">¶</a></p>
-<span id="name-mapping-from-the-idp-side-a"></span><table class="center" id="table-6">
+<span id="name-mapping-from-the-idp-side-a"></span><table class="center" id="table-5">
           <caption>
-<a href="#table-6" class="selfRef">Table 6</a>:
+<a href="#table-5" class="selfRef">Table 5</a>:
 <a href="#name-mapping-from-the-idp-side-a" class="selfRef">Mapping from the IdP-side Agent</a>
           </caption>
 <thead>
@@ -2753,7 +2741,10 @@ new event type or subject format. SCIM event reconciliation
 and CAEP revocation are independently optional capabilities. A deployment
 <span class="bcp14">MAY</span> use either or both; it <span class="bcp14">MUST</span> apply the requirements for each enabled
 capability. Direct SCIM provisioning with CAEP revocation does not
-require SCIM event subscription or source-resource retrieval.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+require SCIM event subscription or source-resource retrieval. A
+deployment can use direct SCIM updates, event-driven reconciliation, or
+both, provided that they apply the same authoritative administrative
+decisions.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
 <div id="signal-trust">
 <section id="appendix-A.1">
         <h3 id="name-trust-and-delivery">
@@ -2805,8 +2796,8 @@ establish event delivery. These lists do not authorize a provisioning action
 or establishes the grant-revocation composition. This profile adds no
 discovery field. The table uses suffixes under
 <code>urn:ietf:params:scim:event:</code>.<a href="#appendix-A.2-1" class="pilcrow">¶</a></p>
-<table class="center" id="table-7">
-          <caption><a href="#table-7" class="selfRef">Table 7</a></caption>
+<table class="center" id="table-6">
+          <caption><a href="#table-6" class="selfRef">Table 6</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Event suffix</th>
@@ -3000,8 +2991,8 @@ against grant <code>iat</code>. No new claims are introduced.<a href="#appendix-
         <h3 id="name-unit-of-revocation">
 <a href="#appendix-A.5" class="section-number selfRef">A.5. </a><a href="#name-unit-of-revocation" class="section-name selfRef">Unit of Revocation</a>
         </h3>
-<table class="center" id="table-8">
-          <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
+<table class="center" id="table-7">
+          <caption><a href="#table-7" class="selfRef">Table 7</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Action</th>
@@ -3129,8 +3120,8 @@ validation, not a new lifecycle cutoff.<a href="#appendix-B.3-3" class="pilcrow"
         <h3 id="name-acceptance-checklist">
 <a href="#appendix-B.4" class="section-number selfRef">B.4. </a><a href="#name-acceptance-checklist" class="section-name selfRef">Acceptance Checklist</a>
         </h3>
-<table class="center" id="table-9">
-          <caption><a href="#table-9" class="selfRef">Table 9</a></caption>
+<table class="center" id="table-8">
+          <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Case</th>
@@ -3337,9 +3328,9 @@ bound (<a href="#recovery" class="auto internal xref">Section 6</a>), so the pla
 applied state while the IdP is unreachable. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> shows that setup,
 and the agent's later federation and retirement. Signatures,
 credentials, and tokens are omitted or shown as placeholders.<a href="#appendix-D-1" class="pilcrow">¶</a></p>
-<span id="name-example-identifiers"></span><table class="center" id="table-10">
+<span id="name-example-identifiers"></span><table class="center" id="table-9">
         <caption>
-<a href="#table-10" class="selfRef">Table 10</a>:
+<a href="#table-9" class="selfRef">Table 9</a>:
 <a href="#name-example-identifiers" class="selfRef">Example identifiers</a>
         </caption>
 <thead>
