@@ -659,7 +659,8 @@ The RAS and API determine effective resource and operation
 authorization, including the actor gate ({{actor-authorization}}). The
 IdP need not interpret every tool argument or business object. An
 issuance decision that depends on those semantics requires authoritative
-resource-domain evaluation, locally or through a trusted policy service.
+resource-domain evaluation, locally or through a trusted policy service
+({{policy-services}}).
 
 ### Agent Authorization {#agent-authorization}
 
@@ -1006,7 +1007,6 @@ establishes only what the sections that assign it define:
   can be retried after any `Retry-After` interval; and the rejection
   of an invalid argument calls for a corrected request
   ({{resource-errors}}).
-
 
 ## Profile Applicability and Downgrade Prevention {#discovery}
 
@@ -1826,8 +1826,9 @@ checks in the order in which the RAS reports their failures,
 resolving the user and correlating the agent, and
 {{access-token-response}} what the RAS issues. Just-in-time correlation
 ({{jit-correlation}}), opaque access tokens with introspection
-({{introspection}}), and registration-free redemption
-({{registration-free}}) are optional, and each is self-contained.
+({{introspection}}), registration-free redemption
+({{registration-free}}), and RAS refresh tokens ({{ras-refresh}}) are
+optional capabilities ({{optional-capabilities}}).
 
 ## Redemption Request {#redemption-request}
 
@@ -1883,15 +1884,13 @@ apply to both. Token endpoint errors that no step assigns follow
 
    * **Client authentication** (the authentication method's error, such
      as `invalid_client` ({{errors}})): Independently authenticate the
-     client identified by `client_id`. A
-     registration-free WAG names no client. An established
-     registration-free route waives this check: for a request without
-     client authentication and with exactly one `assertion`, the RAS
-     establishes one by verifying the
-     WAG's signature, `typ`, and `aud`, that `iss` is trusted, and the
-     `tenant` rule, finding no `client_id` claim, and matching the
-     issuer, any Governance Tenant, and the signed `resource` claim to
-     an enabled route ({{registration-free-ras}}).
+     client identified by `client_id`. A registration-free WAG names no
+     client: an established registration-free route waives this check,
+     and the Route item of {{registration-free-ras}} specifies how the
+     RAS establishes one. A request with neither client authentication
+     nor an established route fails with `invalid_client`.
+     {{registration-free}} gives the complete registration-free contract
+     for the IdP, client, RAS, and API.
    * **DPoP proof** (`invalid_dpop_proof`, or `use_dpop_nonce` where a
      nonce is required): A presented DPoP proof that is invalid, or a
      missing proof that the `jwt-dpop` grant type requires
@@ -2096,11 +2095,19 @@ with these claims under {{RFC9068}}, or equivalent context through
   {{authorization-lifetime}} and any applicable refresh-authorization
   limit.
 
+**Dedicated audience:** For an audience that the RAS and the API
+dedicate to registration-free tokens, the RAS issues no access token
+other than a registration-free one, under any grant type and whether or
+not a route for the audience is enabled (the Dedicated audience item of
+{{registration-free-ras}}).
+
 **Response:** The response follows {{Section 4.4.2 of ID-JAG}}. The
 client MUST reject an output that does not satisfy its configured
-protection requirement. Whether the response also carries a refresh
-token, and how that token is bound and used, follows {{ras-refresh}}.
-The RAS MUST NOT issue a refresh token for a WAG redemption.
+protection requirement. The RAS SHOULD NOT issue refresh tokens,
+retaining {{Section 4.4.4 of ID-JAG}}, but MAY do so for authorized
+long-running work under explicit policy. How such a token is bound and
+used follows {{ras-refresh}}. The RAS MUST NOT issue a refresh token
+for a WAG redemption.
 
 **Instance context:** When the client authenticates at redemption with a
 Client Attestation validated under {{INSTANCE}}, the RAS MAY include
@@ -2187,6 +2194,223 @@ current configuration ({{ras-refresh}}).
 token whose binding will not be enforced. Clients and APIs MUST NOT
 treat a constrained token as an unconstrained bearer token or bypass an
 unrecognized confirmation method.
+
+# Access at the Resource Server {#api-processing}
+
+## Profile Applicability {#api-applicability}
+
+This profile defines no in-band discriminator.
+
+* The RAS and API MUST establish profile applicability through trusted
+  issuer, client, and resource configuration or authoritative
+  token-issuance context.
+* The RAS MUST NOT issue governed and ordinary tokens for the same
+  client and resource unless the API can distinguish them through
+  validated claims or authenticated introspection context.
+* The RAS MUST issue tokens such that the API can determine, from
+  trusted token context, whether this profile governs them and which
+  acting relationship authorized them.
+
+The API MUST reject ambiguous applicability, reject missing or malformed
+`act` for a configured governed delegated population, and reject a token
+that carries `act` for a configured self-acting population,
+registration-free tokens included. An ordinary `act` claim alone does
+not establish governed issuance. Each population has one token form:
+
+* **Delegated:** one valid `act` names the agent ({{api-delegated}}).
+* **Self-acting:** no `act` ({{wag-api}}). A token with `act` there,
+  such as one from a delegated grant that names the self-acting
+  registration, is not a self-acting token. Tokens from
+  registration-free WAGs also name no client; the API recognizes them
+  under {{registration-free-api}}.
+
+Separate client registrations, audiences, or issuers for the delegated
+and self-acting populations satisfy these rules; a client registration
+association can name a separate registration for a client's self-acting
+grants ({{flow-configuration}}). The absence of `act` alone does not: a
+delegated token lacking `act` would otherwise be accepted as
+self-acting.
+
+A deployment that needs one client registration and one audience for
+several populations needs an additional bilateral contract, such as
+authenticated introspection context. Conformance does not by itself
+provide a portable discriminator for every mixed-token deployment.
+
+## Token Validation {#api-validation}
+
+For tokens subject to this profile, the API MUST validate access tokens
+under {{RFC9068}}, or obtain the same context under {{introspection}},
+and MUST enforce the following requirements:
+
+* **Protection:** Enforce the configured resource mode
+  ({{access-token-protection}}) and all token confirmation claims.
+  Validate DPoP under {{RFC9449}}, certificate binding under
+  {{RFC8705}}, or permitted bearer use under {{RFC6750}}.
+* **Authority:** Require non-empty `scope` with its defined type, in a
+  JWT access token or an active introspection response (row 1 of
+  {{resource-errors}}).
+  Enforce any effective `authorization_details` under {{RFC9396}}, using
+  the API's defined semantics for their combination with scope.
+* **Tenant:** Resolve exactly one authorized Target Tenant from token
+  context, as represented under {{access-token-response}}. A request
+  parameter alone cannot establish it. Verify that it matches the
+  tenant of the requested operation. Missing, ambiguous, or conflicting
+  tenant context MUST result in denial.
+* **Introspection caching:** A cached active response MUST NOT be used
+  beyond `exp` or the freshness limit of the resource's disablement
+  policy. Without `exp`, the API MUST introspect again for subsequent
+  requests rather than reuse an active response. This narrows
+  {{Section 4 of RFC7662}} so cached authorization cannot outlive an
+  expiration unknown to the API.
+
+**Instance context:** An API that uses instance context applies
+{{Section 7.5 of INSTANCE}}. It MUST NOT treat instance context as
+satisfying the actor gate or the agent's own permissions. Attributing a
+request to an instance requires the sender constraint of
+{{Section 7.3 of INSTANCE}}.
+
+## Delegated Access {#api-delegated}
+
+For delegated tokens, the API MUST also:
+
+* **Identity:** Require one `act` object with non-empty `iss` and `sub`
+  and no nested `act`. Trust configuration MUST authorize the RAS to
+  assert that IdP-qualified agent identity; `act.iss` need not equal the
+  access-token issuer.
+* **Authority:** Enforce user permissions and the actor gate under
+  {{actor-authorization}} and {{Section 8 of ACTOR-PROFILE}}.
+
+## Self-Acting Access {#wag-api}
+
+For self-acting tokens, the API enforces the agent's own permissions
+together with the requirements of {{api-validation}}. No actor gate
+applies, and a governed self-acting token has no `act`.
+
+## Error Responses {#resource-errors}
+
+Challenges and scope errors use the selected scheme: `DPoP` under
+{{Section 7.1 of RFC9449}}, or `Bearer` under {{RFC6750}} for bearer
+and mutual-TLS tokens.
+
+When a request fails more than one check, the API MUST report the
+failure that comes first in this table, whatever order it evaluates the
+checks in.
+
+If a check cannot complete, for example because a policy service
+({{policy-services}}) or the introspection endpoint ({{introspection}})
+is unreachable or returns
+a response the API cannot interpret, the API MUST NOT perform the
+operation. If it has established a failure and no
+check that did not complete comes earlier in this table, it reports that
+failure as the table selects. Otherwise it MUST NOT report a denial
+from this table: it responds with HTTP status code 503 (Service
+Unavailable) ({{Section 15.6.4 of RFC9110}}) and SHOULD include a
+`Retry-After` header field ({{Section 10.2.3 of RFC9110}}). Evaluation
+order therefore does not change the response.
+
+| Order | Failure | Response |
+|---|---|---|
+| 1 | Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty `scope` of its defined type ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
+| 2 | Ambiguous profile applicability ({{api-applicability}}), missing or invalid required actor claims, `act` on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
+| 3 | The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed | The rejection the API's protocol defines, such as HTTP 400 with `invalid_request` ({{Section 3.1 of RFC6750}}) |
+| 4 | Actor-gate denial, including a categorical prohibition of the agent ({{actor-authorization}}) | HTTP 403, `actor_unauthorized` under {{Section 8.2 of ACTOR-PROFILE}} |
+| 5 | The operation needs scope or authorization details that a valid token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
+| 6 | Any other denial of a valid token, such as the user's own permissions, a self-acting agent's own permissions, or policy for the client or tenant | HTTP 403 with a challenge that carries no `error` attribute |
+{: title="Resource server error responses"}
+
+A token presented in a form the resource's access-token protection does
+not accept, such as an unbound bearer token at a resource that permits
+only DPoP-bound tokens, belongs to row 1. Its challenge uses a scheme
+the resource accepts, such as `DPoP` ({{Section 7.1 of RFC9449}}), with
+the parameters that scheme's specification defines.
+
+A JWT access token or an active introspection response without a
+non-empty `scope` of its defined type is an invalid access token,
+reported under row 1 with `invalid_token` ({{Section 3.1 of RFC6750}}).
+Row 5 applies only to a valid token whose scope or authorization
+details do not cover the operation.
+
+Row 3 applies only when the API has identified the requested operation,
+its target, and its tenant without the invalid argument. A failure to
+present the access token or proof belongs to row 1, and a request whose
+operation, target, or tenant the API cannot identify is outside this
+table ({{security-errors}}). A request that names a target that does not
+exist is within this table: the target's absence is not a failure in
+it, so it does not displace a failure the table selects. An invalid
+argument is established from the request itself; it
+is not a check that cannot complete. For a row-3 failure, the API MUST
+NOT perform the operation, and the response MUST NOT convey
+`actor_unauthorized` or `insufficient_scope`.
+
+Actor denial MUST NOT use `insufficient_scope`, and the API MUST NOT
+return `actor_unauthorized` for any failure other than an actor-gate
+denial. The API MUST NOT expose actor-specific rejection details outside
+the trust domain.
+
+The last row is this profile's restriction. {{Section 3 of RFC6750}}
+requires a challenge when a token does not enable access but does not
+prescribe this response; neither error code would offer a remedy that
+can succeed. The challenge uses the selected scheme without an `error`
+attribute, and a `Bearer` challenge carries `realm`. A response body is
+application-specific but MUST NOT convey `actor_unauthorized` or
+`insufficient_scope`.
+
+# Continuing Access and Authorization Changes {#continuing-access}
+
+Reuse of a cached grant or token follows {{client-token-reuse}}.
+Deployments select a renewal model before scheduling unattended work:
+
+| Mechanism | Conditions |
+|---|---|
+| Obtain a new ID-JAG | Valid subject credential, current agent-resolution input, and a fresh IdP authorization decision ({{exchange-request}}) |
+| Obtain a new WAG | Current agent-resolution input and a fresh IdP authorization decision ({{wag-issuance}}); a WAG redemption yields no refresh token |
+| RAS refresh (delegated access) | Preserves authorization at the same RAS within its lifetime and policy limits ({{ras-refresh}}) |
+| Continue a grant-anchored chain (delegated access) | The IdP supports grant anchors, the Delegation Authorization permits continuation, a refresh-token subject roots the chain at a continuation-aware RAS, and each run obtains a new ID-JAG without a user credential ({{CONTINUATION}}) |
+{: title="Renewal mechanisms"}
+
+Continuation with {{ICA}} is defined for governed grants, including
+through gateways, in {{CONTINUATION}}; renewal without continuation
+follows this section and, for RAS refresh, {{ras-refresh}}.
+
+## Client Token Reuse {#client-token-reuse}
+
+The client associates each cached grant, access token, and refresh
+token with its authorized context:
+
+* Agent Principal and, for delegated access, user;
+* Governance and Target Tenants;
+* OAuth client registrations and target RAS;
+* resource, authority, and applicable profile; and
+* proof binding.
+
+The client MUST reuse a token or grant only when that context
+authorizes the operation. A shared client identifier or matching scope
+alone MUST NOT permit reuse across agents, users, or tenants.
+
+If the client cannot establish that association, it MUST obtain a token
+or grant for the current context ({{GUIDE}}).
+
+## Applied Disablement and Revocation {#applied-changes}
+
+When a principal disablement, correlation removal, or local restriction
+is applied at the RAS, the RAS MUST:
+
+* Check current locally applied eligibility at grant redemption and
+  refresh, in addition to grant validation and the actor gate.
+* Invalidate authorization derived from grants for that qualified agent
+  and Target Tenant, including refresh tokens, when the principal is
+  disabled or its correlation is removed. The RAS retains enough
+  association for this from the time it issues that authorization.
+* Not let refresh bypass a principal restriction or restore revoked
+  authorization; reactivation permits new decisions only.
+
+# Optional Capabilities {#optional-capabilities}
+
+Each capability in this part is optional and outside the mandatory
+interoperability path ({{mandatory-role-path}}). Its section states its
+rules for every role it involves. Where a capability changes a check in
+{{issuance}}, {{redemption}}, {{api-processing}}, or
+{{continuing-access}}, that chapter points to the capability's section.
 
 ## Optional Just-in-Time Correlation {#jit-correlation}
 
@@ -2370,97 +2594,6 @@ In an evaluation request to a policy service ({{policy-services}}), a
 token from a registration-free WAG names no OAuth client, and the API
 MUST NOT supply the agent, its issuer, or another value as one.
 
-# Access at the Resource Server {#api-processing}
-
-## Profile Applicability {#api-applicability}
-
-This profile defines no in-band discriminator.
-
-* The RAS and API MUST establish profile applicability through trusted
-  issuer, client, and resource configuration or authoritative
-  token-issuance context.
-* The RAS MUST NOT issue governed and ordinary tokens for the same
-  client and resource unless the API can distinguish them through
-  validated claims or authenticated introspection context.
-* The RAS MUST issue tokens such that the API can determine, from
-  trusted token context, whether this profile governs them and which
-  acting relationship authorized them.
-
-The API MUST reject ambiguous applicability, reject missing or malformed
-`act` for a configured governed delegated population, and reject a token
-that carries `act` for a configured self-acting population,
-registration-free tokens included. An ordinary `act` claim alone does
-not establish governed issuance. Each population has one token form:
-
-* **Delegated:** one valid `act` names the agent ({{api-delegated}}).
-* **Self-acting:** no `act` ({{wag-api}}). A token with `act` there,
-  such as one from a delegated grant that names the self-acting
-  registration, is not a self-acting token. Tokens from
-  registration-free WAGs also name no client; the API recognizes them
-  under {{registration-free-api}}.
-
-Separate client registrations, audiences, or issuers for the delegated
-and self-acting populations satisfy these rules; a client registration
-association can name a separate registration for a client's self-acting
-grants ({{flow-configuration}}). The absence of `act` alone does not: a
-delegated token lacking `act` would otherwise be accepted as
-self-acting.
-
-A deployment that needs one client registration and one audience for
-several populations needs an additional bilateral contract, such as
-authenticated introspection context. Conformance does not by itself
-provide a portable discriminator for every mixed-token deployment.
-
-## Token Validation {#api-validation}
-
-For tokens subject to this profile, the API MUST validate access tokens
-under {{RFC9068}}, or obtain the same context under {{introspection}},
-and MUST enforce the following requirements:
-
-* **Protection:** Enforce the configured resource mode
-  ({{access-token-protection}}) and all token confirmation claims.
-  Validate DPoP under {{RFC9449}}, certificate binding under
-  {{RFC8705}}, or permitted bearer use under {{RFC6750}}.
-* **Authority:** Require non-empty `scope` with its defined type, in a
-  JWT access token or an active introspection response (row 1 of
-  {{resource-errors}}).
-  Enforce any effective `authorization_details` under {{RFC9396}}, using
-  the API's defined semantics for their combination with scope.
-* **Tenant:** Resolve exactly one authorized Target Tenant from token
-  context, as represented under {{access-token-response}}. A request
-  parameter alone cannot establish it. Verify that it matches the
-  tenant of the requested operation. Missing, ambiguous, or conflicting
-  tenant context MUST result in denial.
-* **Introspection caching:** A cached active response MUST NOT be used
-  beyond `exp` or the freshness limit of the resource's disablement
-  policy. Without `exp`, the API MUST introspect again for subsequent
-  requests rather than reuse an active response. This narrows
-  {{Section 4 of RFC7662}} so cached authorization cannot outlive an
-  expiration unknown to the API.
-
-**Instance context:** An API that uses instance context applies
-{{Section 7.5 of INSTANCE}}. It MUST NOT treat instance context as
-satisfying the actor gate or the agent's own permissions. Attributing a
-request to an instance requires the sender constraint of
-{{Section 7.3 of INSTANCE}}.
-
-## Delegated Access {#api-delegated}
-
-For delegated tokens, the API MUST also:
-
-* **Identity:** Require one `act` object with non-empty `iss` and `sub`
-  and no nested `act`. Trust configuration MUST authorize the RAS to
-  assert that IdP-qualified agent identity; `act.iss` need not equal the
-  access-token issuer.
-* **Authority:** Enforce user permissions and the actor gate under
-  {{actor-authorization}} and {{Section 8 of ACTOR-PROFILE}}.
-
-## Self-Acting Access {#wag-api}
-
-For self-acting tokens, the API enforces the agent's own permissions
-together with the requirements of {{api-validation}}. No actor gate
-applies, and a governed self-acting token has no `act`.
-
 ## Optional Policy Services {#policy-services}
 
 If the API delegates authorization evaluation to a policy decision
@@ -2489,115 +2622,10 @@ request names no client ({{registration-free-api}}). {{AUTHZEN}} is one
 optional evaluation interface. This profile defines no mapping to it.
 A policy permit does not override the token's constraints.
 
-## Error Responses {#resource-errors}
-
-Challenges and scope errors use the selected scheme: `DPoP` under
-{{Section 7.1 of RFC9449}}, or `Bearer` under {{RFC6750}} for bearer
-and mutual-TLS tokens.
-
-When a request fails more than one check, the API MUST report the
-failure that comes first in this table, whatever order it evaluates the
-checks in.
-
-If a check cannot complete, for example because a policy service or
-the introspection endpoint ({{introspection}}) is unreachable or returns
-a response the API cannot interpret, the API MUST NOT perform the
-operation. If it has established a failure and no
-check that did not complete comes earlier in this table, it reports that
-failure as the table selects. Otherwise it MUST NOT report a denial
-from this table: it responds with HTTP status code 503 (Service
-Unavailable) ({{Section 15.6.4 of RFC9110}}) and SHOULD include a
-`Retry-After` header field ({{Section 10.2.3 of RFC9110}}). Evaluation
-order therefore does not change the response.
-
-| Order | Failure | Response |
-|---|---|---|
-| 1 | Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty `scope` of its defined type ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
-| 2 | Ambiguous profile applicability ({{api-applicability}}), missing or invalid required actor claims, `act` on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
-| 3 | The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed | The rejection the API's protocol defines, such as HTTP 400 with `invalid_request` ({{Section 3.1 of RFC6750}}) |
-| 4 | Actor-gate denial, including a categorical prohibition of the agent ({{actor-authorization}}) | HTTP 403, `actor_unauthorized` under {{Section 8.2 of ACTOR-PROFILE}} |
-| 5 | The operation needs scope or authorization details that a valid token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
-| 6 | Any other denial of a valid token, such as the user's own permissions, a self-acting agent's own permissions, or policy for the client or tenant | HTTP 403 with a challenge that carries no `error` attribute |
-{: title="Resource server error responses"}
-
-A token presented in a form the resource's access-token protection does
-not accept, such as an unbound bearer token at a resource that permits
-only DPoP-bound tokens, belongs to row 1. Its challenge uses a scheme
-the resource accepts, such as `DPoP` ({{Section 7.1 of RFC9449}}), with
-the parameters that scheme's specification defines.
-
-A JWT access token or an active introspection response without a
-non-empty `scope` of its defined type is an invalid access token,
-reported under row 1 with `invalid_token` ({{Section 3.1 of RFC6750}}).
-Row 5 applies only to a valid token whose scope or authorization
-details do not cover the operation.
-
-Row 3 applies only when the API has identified the requested operation,
-its target, and its tenant without the invalid argument. A failure to
-present the access token or proof belongs to row 1, and a request whose
-operation, target, or tenant the API cannot identify is outside this
-table ({{security-errors}}). A request that names a target that does not
-exist is within this table: the target's absence is not a failure in
-it, so it does not displace a failure the table selects. An invalid
-argument is established from the request itself; it
-is not a check that cannot complete. For a row-3 failure, the API MUST
-NOT perform the operation, and the response MUST NOT convey
-`actor_unauthorized` or `insufficient_scope`.
-
-Actor denial MUST NOT use `insufficient_scope`, and the API MUST NOT
-return `actor_unauthorized` for any failure other than an actor-gate
-denial. The API MUST NOT expose actor-specific rejection details outside
-the trust domain.
-
-The last row is this profile's restriction. {{Section 3 of RFC6750}}
-requires a challenge when a token does not enable access but does not
-prescribe this response; neither error code would offer a remedy that
-can succeed. The challenge uses the selected scheme without an `error`
-attribute, and a `Bearer` challenge carries `realm`. A response body is
-application-specific but MUST NOT convey `actor_unauthorized` or
-`insufficient_scope`.
-
-# Continuing Access and Authorization Changes {#continuing-access}
-
-Reuse of a cached grant or token follows {{client-token-reuse}}.
-Deployments select a renewal model before scheduling unattended work:
-
-| Mechanism | Conditions |
-|---|---|
-| Obtain a new ID-JAG | Valid subject credential, current agent-resolution input, and a fresh IdP authorization decision ({{exchange-request}}) |
-| Obtain a new WAG | Current agent-resolution input and a fresh IdP authorization decision ({{wag-issuance}}); a WAG redemption yields no refresh token |
-| RAS refresh (delegated access) | Preserves authorization at the same RAS within its lifetime and policy limits ({{ras-refresh}}) |
-| Continue a grant-anchored chain (delegated access) | The IdP supports grant anchors, the Delegation Authorization permits continuation, a refresh-token subject roots the chain at a continuation-aware RAS, and each run obtains a new ID-JAG without a user credential ({{CONTINUATION}}) |
-{: title="Renewal mechanisms"}
-
-Continuation with {{ICA}} is defined for governed grants, including
-through gateways, in {{CONTINUATION}}; renewal without continuation
-follows this section.
-
-## Client Token Reuse {#client-token-reuse}
-
-The client associates each cached grant, access token, and refresh
-token with its authorized context:
-
-* Agent Principal and, for delegated access, user;
-* Governance and Target Tenants;
-* OAuth client registrations and target RAS;
-* resource, authority, and applicable profile; and
-* proof binding.
-
-The client MUST reuse a token or grant only when that context
-authorizes the operation. A shared client identifier or matching scope
-alone MUST NOT permit reuse across agents, users, or tenants.
-
-If the client cannot establish that association, it MUST obtain a token
-or grant for the current context ({{GUIDE}}).
-
 ## Optional RAS Refresh Tokens {#ras-refresh}
 
-**Issuance:** The RAS SHOULD NOT issue refresh tokens, retaining
-{{Section 4.4.4 of ID-JAG}}, but MAY do so for authorized long-running
-work under explicit policy. A WAG redemption never yields a refresh
-token ({{access-token-response}}).
+**Issuance:** {{access-token-response}} sets whether the RAS issues a
+refresh token; it issues none for a WAG redemption.
 
 **Binding:** The RAS MUST bind each refresh token to the authenticated
 client and apply the first applicable additional sender-binding rule
@@ -2682,20 +2710,6 @@ inactivity limit to the client with the token response parameters of
 token in place (step 4). For a refresh after a deferred redemption,
 {{OVERSIGHT}} adds the approval expiry and any enforcement deadline.
 
-## Applied Disablement and Revocation {#applied-changes}
-
-When a principal disablement, correlation removal, or local restriction
-is applied at the RAS, the RAS MUST:
-
-* Check current locally applied eligibility at grant redemption and
-  refresh, in addition to grant validation and the actor gate.
-* Invalidate authorization derived from grants for that qualified agent
-  and Target Tenant, including refresh tokens, when the principal is
-  disabled or its correlation is removed. The RAS retains enough
-  association for this from the time it issues that authorization.
-* Not let refresh bypass a principal restriction or restore revoked
-  authorization; reactivation permits new decisions only.
-
 # Conformance and Capability Advertisement {#conformance-metadata}
 
 ## Conformance Claims {#scope}
@@ -2739,8 +2753,9 @@ sections that apply to its claimed role:
 
 * {{model}}, {{common-rules}}, {{identity}}, {{conformance-metadata}},
   and {{security}}; and
-* the parts of {{issuance}}, {{redemption}}, {{api-processing}}, and
-  {{continuing-access}} that apply to each supported realization.
+* the parts of {{issuance}}, {{redemption}}, {{api-processing}},
+  {{continuing-access}}, and {{optional-capabilities}} that apply to
+  each supported realization.
 
 An input defined in another input profile, such as {{INPUTS}}, adds that
 profile's requirements for implementations that claim it.
@@ -3505,13 +3520,13 @@ last column is the required result. Token endpoint errors follow
 | The actor gate permits `agent-42`, and the operation needs `files.write`, which the access token lacks | API | HTTP 403, `insufficient_scope` |
 | The actor gate permits `agent-42`, the token's scope covers the read, and Alice has no permission on `report-7` | API | HTTP 403 with a challenge that carries no `error` attribute |
 | The read carries an argument outside the operation's declared contract, and the API's policy does not permit `agent-42` to act for Alice | API | The rejection of the invalid argument, such as HTTP 400 `invalid_request`, not `actor_unauthorized`; invalid arguments come before the actor gate |
-| The API delegates evaluation to a policy service, which cannot be reached | API | HTTP 503; no operation performed and no denial reported |
+| The API delegates evaluation to a policy service, which cannot be reached | API | HTTP 503; no operation performed and no denial reported ({{policy-services}}, {{resource-errors}}) |
 | The read carries an argument outside the operation's declared contract, and the policy service cannot be reached | API | The rejection of the invalid argument, not HTTP 503; no unfinished check comes earlier ({{resource-errors}}) |
 | The access token is opaque, the API holds no usable cached introspection response for it, and the introspection endpoint cannot be reached or returns a response without a boolean `active` | API | HTTP 503; no operation performed, and not `invalid_token` ({{introspection}}) |
 | The introspection endpoint cannot be reached, and the DPoP proof's `ath` does not match the access token | API | HTTP 401 for the proof; the unfinished token validation is in the same row, not earlier ({{resource-errors}}) |
-| The access token is opaque, the API holds no usable cached introspection response for it, the introspection endpoint cannot be reached, and the read carries an argument outside the operation's declared contract | API | HTTP 503; the unfinished token validation comes earlier than the invalid argument |
-| The policy service denies `agent-42` under the actor gate, and its evaluation of Alice's own permissions cannot complete | API | HTTP 403, `actor_unauthorized`; no unfinished check comes earlier |
-| The policy service cannot complete the actor gate, and Alice has no permission on `report-7` | API | HTTP 503; the unfinished actor gate could come earlier than the user's denial |
+| The access token is opaque, the API holds no usable cached introspection response for it, the introspection endpoint cannot be reached, and the read carries an argument outside the operation's declared contract | API | HTTP 503; the unfinished token validation comes earlier than the invalid argument ({{introspection}}, {{resource-errors}}) |
+| The policy service denies `agent-42` under the actor gate, and its evaluation of Alice's own permissions cannot complete | API | HTTP 403, `actor_unauthorized`; no unfinished check comes earlier ({{policy-services}}, {{resource-errors}}) |
+| The policy service cannot complete the actor gate, and Alice has no permission on `report-7` | API | HTTP 503; the unfinished actor gate could come earlier than the user's denial ({{policy-services}}, {{resource-errors}}) |
 | Platform JWT variant ({{input-variants}}): Alice's access tokens for `agent-42` and for another agent carry the same `client_id`, and the API's policy permits only `agent-42` | API | HTTP 403, `actor_unauthorized` for the other agent; the client identifier does not stand in for the agent ({{actor-authorization}}) |
 {: title="Negative test cases"}
 
