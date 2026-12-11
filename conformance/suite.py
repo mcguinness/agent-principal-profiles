@@ -192,7 +192,8 @@ class Config:
     # One authorization detail (RFC 9396), as a JSON object, that the RAS
     # accepts as well formed for `resource` and that the test grant does not
     # include, so a refresh asking for it exceeds the retained authorization
-    # (D36). Empty, the default, leaves D36 not run.
+    # (D36). N88 sets its locations to build grants. Empty, the default,
+    # leaves D36 and N88 not run.
     authorization_detail: str = ""
 
 
@@ -4197,6 +4198,32 @@ def n87(ctx):
     check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
           f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
           f"with scope omitted {omitted.get('scope')!r}")
+
+
+@case("N88", "RAS", "Rejects with invalid_grant, opening no access request, a grant whose "
+      "authorization_details name a location beyond its resource",
+      "core: Redemption Checks, step 2 (Authorization details); RFC 9396 Section 2.2",
+      needs=("set:ras.approval_required", "mint_grant", "tasks"),
+      defeats=("ras.grant_authorization_details",))
+def n88(ctx):
+    # Each redemption opts in to deferral and needs approval, so a grant the
+    # RAS failed to reject would open an access request for its details.
+    cfg = ctx.cfg
+    if not cfg.authorization_detail:
+        raise NotRun("no authorization detail (Config.authorization_detail)")
+    require_approval(ctx)
+    detail = json.loads(cfg.authorization_detail)
+    beyond = dict(detail, locations=[cfg.other_resource])
+    also_beyond = dict(detail, locations=[cfg.resource, cfg.other_resource])
+    within = dict(detail, locations=[cfg.resource])
+    for details in ([beyond], [also_beyond], [within, beyond]):
+        grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=details))
+        expect_error(ctx.client.redeem(grant, deferred=True), 400, "invalid_grant")
+    found = tasks(ctx, status=None)
+    check(not found, f"rejected grants opened {len(found)} access request(s)")
+    # Details within the grant's resource are admitted to deferral.
+    defer(ctx, ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=[within])))
+    only_task(ctx)
 
 
 def file_data(ctx, token):

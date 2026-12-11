@@ -221,6 +221,9 @@ CHECKS = {
                               "with jwt-bearer",
     "ras.resource_match": "the resource parameter equals the grant's resource",
     "ras.scope_claim": "the grant's scope claim is a non-empty string",
+    "ras.grant_authorization_details": "the grant's authorization_details claim is an array "
+                                       "of typed objects that names no location beyond the "
+                                       "grant's resource",
     "ras.agent_eligibility": "the correlated agent record exists and is active",
     "ras.tenant_trust": "a grant from a multi-tenant issuer names a tenant trusted with the "
                         "issuer for the Target Tenant",
@@ -1829,6 +1832,13 @@ class RAS(Server):
                 raise OAuthError("invalid_grant", description="scope claim")
             # Non-conforming: the resource's default scope stands in.
             grant_scope = (self.resources.get(resource) or {}).get("default_scope", "")
+        # Authorization details whose authority extends beyond the grant's
+        # resource fail here (core: Redemption Checks, step 2).
+        details = claims.get("authorization_details", [])
+        if not self.details_within(details, resource) and \
+                self.on("ras.grant_authorization_details"):
+            raise OAuthError("invalid_grant", description="authorization details beyond the "
+                             "grant's resource")
         requested = form.get("resource", [])
         wrong_target = len(requested) != 1 or \
             (requested[0] != resource and self.on("ras.resource_match"))
@@ -1959,14 +1969,13 @@ class RAS(Server):
         if self.on("ras.approval_gate") and set(scope.split()) & self.approval_required:
             if not deferred or jkt is None or not self.defers_for(config):
                 raise OAuthError("access_denied", description="RAS policy requires approval")
-            # The pending redemption binds the authorization details the
-            # checks established: the grant's claim, which this reference
-            # neither narrows nor translates (core: Redemption Checks, step
-            # 2). The redemption request carries none (core: Redemption
-            # Request).
-            details = copy.deepcopy(claims.get("authorization_details", []))
+            # The pending redemption binds the authorization details that
+            # step 2 established: the grant's claim, which this reference
+            # neither narrows nor translates. The redemption request carries
+            # none (core: Redemption Request).
             raise Deferred(self.defer(form, digest, grant_key, claims, client_id, jkt, act,
-                                      user, config, resource, scope, now, details=details))
+                                      user, config, resource, scope, now,
+                                      details=copy.deepcopy(details)))
         bind = self.binds(config, jkt)
         issued_act = dict(act)
         if not self.on("ras.actor_preservation"):
@@ -2100,6 +2109,28 @@ class RAS(Server):
             # Non-conforming with ras.defer_needs_dpop_token off.
             return not self.on("ras.defer_needs_dpop_token")
         return config["protection"] == "dpop"
+
+    @staticmethod
+    def details_within(details, resource):
+        """Whether a grant's authorization_details stay within its resource.
+
+        The claim is a JSON array of authorization detail objects (ID-JAG
+        Section 4.4.1), each with a string type (RFC 9396 Section 2). A
+        detail's locations, where present, name the resource or resource
+        server it applies to (RFC 9396 Section 2.2), so a location other
+        than the grant's resource extends the grant's authority beyond it.
+        A claim this reference cannot read as such an array does not show
+        that its authority stays within the resource, and fails too.
+        """
+        if not isinstance(details, list):
+            return False
+        for detail in details:
+            if not isinstance(detail, dict) or not isinstance(detail.get("type"), str):
+                return False
+            locations = detail.get("locations", [resource])
+            if not isinstance(locations, list) or any(loc != resource for loc in locations):
+                return False
+        return True
 
     def dedicated(self, resource):
         """Whether the resource's audience is dedicated to registration-free tokens,

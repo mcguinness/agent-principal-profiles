@@ -188,6 +188,7 @@ single-tenant issuer omits.
 | N85 | RAS | A bound ID-JAG redeems once; presented again with a fresh proof of its key, it fails with `invalid_grant`: every grant is accepted once | core: Redemption Checks, step 3 (Grant replay) | None |
 | N86 | API | A JWT access token naming `analysis-agent-client`, the self-acting registration, for `https://api.example/tenants/acme-data/` with `act` naming `agent-42`, or with a null `act`, fails with 401 `invalid_token`; the same token without `act` is served | core: Profile Applicability; Self-Acting Access | Mint an access token |
 | N87 | RAS | One grant: a redemption with `scope` sent twice fails with `invalid_request`, and one whose scope tokens a tab or two spaces separate fails with `invalid_scope`, each leaving the grant redeemable; a redemption with an empty `scope` then redeems it, with the scope an equivalent grant redeemed without `scope` gets | core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); RFC 6749 Sections 3.2, 3.3 and 5.2 | None |
+| N88 | RAS | With approval required and the redemption opting in to deferral, a grant whose `authorization_details` include a detail naming in `locations` `https://api.example/tenants/beta-data/`, alone or beside the grant's resource, fails with `invalid_grant` and opens no access request; a grant whose detail names only the grant's resource is deferred | core: Redemption Checks, step 2 (Authorization details); RFC 9396 Section 2.2 | Require approval; mint a grant; `authorization_detail` |
 | D01 | RAS | Without `completion_mode=deferred`, a redemption that needs approval fails with `access_denied` and carries no deferral code | oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval) | Require approval |
 | D02 | RAS | A deferred redemption stays pending until approved, then issues an access token like P2's, expiring within `approved_until`, that the API accepts; a second poll fails with `invalid_grant` | oversight: Deferring a Redemption; Redemption Resolution | Require approval; approve |
 | D03 | RAS | A poll proven with another key fails with `invalid_dpop_proof` | oversight: Deferring a Redemption | Require approval |
@@ -946,8 +947,9 @@ another IdP, RAS or API:
    `authorization_detail`, one authorization detail (RFC 9396) as a
    JSON object that the RAS accepts as well formed for `resource` and
    that the test grant does not include, so the case tests the retained
-   authorization and not the detail's schema; without it, the default,
-   D36 is not run.
+   authorization and not the detail's schema. N88 also needs it, and
+   sets its `locations` to build each grant's details. Without it, the
+   default, D36 and N88 are not run.
 2. Implement `suite.Adapter` for the deployment. Every case whose grant
    the IdP issues needs `id_token`; the "Test control" column lists the
    other capabilities. A case whose capability the deployment cannot
