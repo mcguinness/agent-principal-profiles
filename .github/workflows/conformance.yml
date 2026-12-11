@@ -43,6 +43,9 @@ jobs:
     - name: "RAS-only mode: the suite signs the grants"
       run: .venv-conformance/bin/python conformance/run.py --ras-only --vacuity
 
+    - name: "Reference behavior the suite cannot observe over HTTP"
+      run: .venv-conformance/bin/python conformance/test_reference.py
+
     - name: "Shared-issuer experiment matches its recorded outcomes"
       run: .venv-conformance/bin/python experiments/shared-issuer/shared_issuer.py
 

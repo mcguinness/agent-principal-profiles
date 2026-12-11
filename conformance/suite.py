@@ -194,6 +194,13 @@ class Config:
     # include, so a refresh asking for it exceeds the retained authorization
     # (D36). Empty, the default, leaves D36 not run.
     authorization_detail: str = ""
+    # One authorization detail (RFC 9396), as a JSON object, that the
+    # deployment's grants can carry for `resource` and the RAS client: its
+    # type supports `locations`, its `locations` name only `resource`, and
+    # the RAS admits a grant carrying it to deferred approval. N88 redeems
+    # it as given, and with `locations` naming `other_resource`. Empty, the
+    # default, leaves N88 not run.
+    grant_authorization_detail: str = ""
 
 
 class Response:
@@ -4197,6 +4204,57 @@ def n87(ctx):
     check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
           f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
           f"with scope omitted {omitted.get('scope')!r}")
+
+
+@case("N88", "RAS", "Rejects with invalid_grant, opening no access request, a grant whose "
+      "authorization_details name a location beyond its resource",
+      "core: Redemption Checks, step 2 (Authorization details); RFC 9396 Section 2.2",
+      needs=("set:ras.approval_required", "mint_grant", "tasks"),
+      defeats=("ras.grant_authorization_details",))
+def n88(ctx):
+    # Each redemption opts in to deferral and needs approval, so a grant the
+    # RAS failed to reject would open an access request for its details.
+    # The deployment's detail is redeemed as given, and with only its
+    # locations changed.
+    cfg = ctx.cfg
+    if not cfg.grant_authorization_detail:
+        raise NotRun("no grant authorization detail (Config.grant_authorization_detail)")
+    within = json.loads(cfg.grant_authorization_detail)
+    check(within.get("locations") == [cfg.resource],
+          "setup: Config.grant_authorization_detail's locations must name only resource")
+    require_approval(ctx)
+    beyond = dict(within, locations=[cfg.other_resource])
+    also_beyond = dict(within, locations=[cfg.resource, cfg.other_resource])
+    for details in ([beyond], [also_beyond], [within, beyond]):
+        grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=details))
+        expect_error(ctx.client.redeem(grant, deferred=True), 400, "invalid_grant")
+    found = tasks(ctx, status=None)
+    check(not found, f"rejected grants opened {len(found)} access request(s)")
+    # The deployment's detail, within the grant's resource, is admitted.
+    defer(ctx, ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=[within])))
+    only_task(ctx)
+
+
+@case("N89", "RAS", "Rejects with invalid_grant, opening no access request, a grant whose "
+      "authorization_details carry a type the RAS does not support",
+      "core: Redemption Checks, step 2 (Authorization details); ID-JAG Section 4.4.1; "
+      "RFC 9396 Section 5",
+      needs=("set:ras.approval_required", "mint_grant", "tasks"),
+      defeats=("ras.grant_authorization_details",))
+def n89(ctx):
+    # The redemption opts in to deferral and needs approval, so a grant the
+    # RAS failed to reject would open an access request for its details. The
+    # detail names no locations, so only its type makes it unprocessable.
+    require_approval(ctx)
+    unknown = {"type": "urn:example:conformance:unsupported-" + uuid.uuid4().hex[:8],
+               "actions": ["read"]}
+    grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=[unknown]))
+    expect_error(ctx.client.redeem(grant, deferred=True), 400, "invalid_grant")
+    found = tasks(ctx, status=None)
+    check(not found, f"the rejected grant opened {len(found)} access request(s)")
+    # The same grant without authorization_details is deferred.
+    defer(ctx, ctx.adapter.mint_grant(grant_claims(ctx)))
+    only_task(ctx)
 
 
 def file_data(ctx, token):

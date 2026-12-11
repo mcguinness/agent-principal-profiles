@@ -633,7 +633,8 @@ N44, and N45.
 ### At the RAS
 
 [Redemption Checks][redemption-common]; cases N10 to N16, N23, N26,
-N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, N85, and N87.
+N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, N85, and N87 to
+N89.
 
 * `invalid_grant`:
   * an invalid grant, including one with a missing, empty, or

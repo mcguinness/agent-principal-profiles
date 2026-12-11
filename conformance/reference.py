@@ -136,10 +136,14 @@ OTHER_RESOURCE = "https://api.example/tenants/beta-data/"
 # API configures as the registration-free population (core: Optional
 # Registration-Free Redemption; Profile Applicability).
 REGISTRATION_FREE_RESOURCE = "https://api.example/registration-free/acme-data/"
-# The one authorization details type (RFC 9396) the RAS processes. Grants
-# here carry none, so a refresh that requests one exceeds the retained
-# authorization (core: Optional RAS Refresh Tokens, step 2).
+# The one authorization details type (RFC 9396) the RAS processes. Its
+# definition: `actions`, a non-empty array of strings, REQUIRED;
+# `locations`, an array of strings, OPTIONAL; no other field. The suite's
+# grants carry none unless a case adds one, so a refresh that requests one
+# exceeds the retained authorization (core: Optional RAS Refresh Tokens,
+# step 2).
 AUTHORIZATION_DETAILS_TYPE = "file_access"
+AUTHORIZATION_DETAILS_FIELDS = {"type", "actions", "locations"}
 SELF_ACTING_CLIENT = "analysis-agent-client"   # the self-acting population's registration
 INTROSPECTION_CLIENT = "api-introspector"      # the API's credential at the RAS
 
@@ -221,6 +225,10 @@ CHECKS = {
                               "with jwt-bearer",
     "ras.resource_match": "the resource parameter equals the grant's resource",
     "ras.scope_claim": "the grant's scope claim is a non-empty string",
+    "ras.grant_authorization_details": "the grant's authorization_details claim is an array "
+                                       "of details of the supported type, each conforming to "
+                                       "it and naming no location beyond the grant's resource",
+
     "ras.agent_eligibility": "the correlated agent record exists and is active",
     "ras.tenant_trust": "a grant from a multi-tenant issuer names a tenant trusted with the "
                         "issuer for the Target Tenant",
@@ -1829,6 +1837,14 @@ class RAS(Server):
                 raise OAuthError("invalid_grant", description="scope claim")
             # Non-conforming: the resource's default scope stands in.
             grant_scope = (self.resources.get(resource) or {}).get("default_scope", "")
+        # Authorization details the RAS cannot process, or whose authority
+        # extends beyond the grant's resource, fail here (core: Redemption
+        # Checks, step 2).
+        details = claims.get("authorization_details", [])
+        if not self.details_within(details, resource) and \
+                self.on("ras.grant_authorization_details"):
+            raise OAuthError("invalid_grant", description="authorization details not "
+                             "processable or beyond the grant's resource")
         requested = form.get("resource", [])
         wrong_target = len(requested) != 1 or \
             (requested[0] != resource and self.on("ras.resource_match"))
@@ -1959,8 +1975,13 @@ class RAS(Server):
         if self.on("ras.approval_gate") and set(scope.split()) & self.approval_required:
             if not deferred or jkt is None or not self.defers_for(config):
                 raise OAuthError("access_denied", description="RAS policy requires approval")
+            # The pending redemption binds the authorization details that
+            # step 2 established: the grant's claim, which this reference
+            # neither narrows nor translates. The redemption request carries
+            # none (core: Redemption Request).
             raise Deferred(self.defer(form, digest, grant_key, claims, client_id, jkt, act,
-                                      user, config, resource, scope, now))
+                                      user, config, resource, scope, now,
+                                      details=copy.deepcopy(details)))
         bind = self.binds(config, jkt)
         issued_act = dict(act)
         if not self.on("ras.actor_preservation"):
@@ -2094,6 +2115,35 @@ class RAS(Server):
             # Non-conforming with ras.defer_needs_dpop_token off.
             return not self.on("ras.defer_needs_dpop_token")
         return config["protection"] == "dpop"
+
+    @staticmethod
+    def details_within(details, resource):
+        """Whether the RAS can process a grant's authorization_details and they
+        stay within its resource.
+
+        The claim is a JSON array of authorization detail objects, each
+        processed under RFC 9396 (ID-JAG Section 4.4.1). The RAS refuses an
+        unknown type, and a detail with unknown fields, fields of the wrong
+        type or with invalid values, or missing required fields for its
+        type (RFC 9396 Section 5). It supports only AUTHORIZATION_DETAILS_TYPE.
+        A detail's locations, where present, name the resource or resource
+        server it applies to (RFC 9396 Section 2.2), so a location other
+        than the grant's resource extends the grant's authority beyond it.
+        """
+        def strings(value):
+            return isinstance(value, list) and all(isinstance(s, str) and s for s in value)
+
+        if not isinstance(details, list):
+            return False
+        for detail in details:
+            if not isinstance(detail, dict) or detail.get("type") != AUTHORIZATION_DETAILS_TYPE \
+                    or not set(detail) <= AUTHORIZATION_DETAILS_FIELDS:
+                return False
+            actions, locations = detail.get("actions"), detail.get("locations", [resource])
+            if not strings(actions) or not actions or not strings(locations) or \
+                    any(loc != resource for loc in locations):
+                return False
+        return True
 
     def dedicated(self, resource):
         """Whether the resource's audience is dedicated to registration-free tokens,
@@ -2285,7 +2335,7 @@ class RAS(Server):
         return tuple(params.values())
 
     def defer(self, form, digest, grant_key, claims, client_id, jkt, act, user, config,
-              resource, scope, now):
+              resource, scope, now, *, details):
         """Deferring a Redemption: every receipt check has passed.
 
         The grant's acceptance and the pending redemption are recorded in
@@ -2312,6 +2362,7 @@ class RAS(Server):
                    "agent_local": (self.agents.get((act["iss"], act["sub"])) or {}).get("local"),
                    "profile": "bound" if claims.get("cnf") is not None else "governed",
                    "tenant": config["tenant"], "resource": resource, "scope": scope,
+                   "authorization_details": details,
                    "abs_exp": abs_exp, "deadline": now + lifetime, "state": "pending"}
         # A client that opted in with deferred_interactive can present an
         # interaction_uri (DTR Section 5.1), so the reference waits on that
@@ -2329,20 +2380,20 @@ class RAS(Server):
 
     def open_task(self, pending):
         """One access request per pending redemption, from its bound values (Approval Binding)."""
-        ad = pending["params"][2]
+        bound = ("client_id", "resource", "scope", "authorization_details")
         if not self.on("ras.task_per_redemption"):
             # AROP's idempotent submission applied across redemptions: the
             # same client, resource, scope and authorization_details reuse a
             # task, whichever agent asks.
             for other in self.pending_by_code.values():
-                if other["state"] == "pending" and other["params"][2] == ad and \
-                        (other["client_id"], other["resource"], other["scope"]) == \
-                        (pending["client_id"], pending["resource"], pending["scope"]):
+                if other["state"] == "pending" and \
+                        all(other[name] == pending[name] for name in bound):
                     return other["task"]
         return self.ars.open({"user": pending["user"], "agent": pending["act"],
                               "client_id": pending["client_id"], "tenant": pending["tenant"],
                               "resource": pending["resource"], "scope": pending["scope"],
-                              "authorization_details": list(ad)})
+                              "authorization_details":
+                                  copy.deepcopy(pending["authorization_details"])})
 
     def deferred_body(self, pending):
         return dict(self.pending_body(pending), deferral_code=pending["code"],
