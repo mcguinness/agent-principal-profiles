@@ -2107,9 +2107,11 @@ not a route for the audience is enabled (the Dedicated audience item of
 
 **Response:** The response follows {{Section 4.4.2 of ID-JAG}}. The
 client MUST reject an output that does not satisfy its configured
-protection requirement. Whether the response also carries a refresh
-token, and how that token is bound and used, follows {{ras-refresh}}.
-The RAS MUST NOT issue a refresh token for a WAG redemption.
+protection requirement. The RAS SHOULD NOT issue refresh tokens,
+retaining {{Section 4.4.4 of ID-JAG}}, but MAY do so for authorized
+long-running work under explicit policy. How such a token is bound and
+used follows {{ras-refresh}}. The RAS MUST NOT issue a refresh token
+for a WAG redemption.
 
 **Instance context:** When the client authenticates at redemption with a
 Client Attestation validated under {{INSTANCE}}, the RAS MAY include
@@ -2625,10 +2627,8 @@ A policy permit does not override the token's constraints.
 
 ## Optional RAS Refresh Tokens {#ras-refresh}
 
-**Issuance:** The RAS SHOULD NOT issue refresh tokens, retaining
-{{Section 4.4.4 of ID-JAG}}, but MAY do so for authorized long-running
-work under explicit policy. A WAG redemption never yields a refresh
-token ({{access-token-response}}).
+**Issuance:** {{access-token-response}} sets whether the RAS issues a
+refresh token; it issues none for a WAG redemption.
 
 **Binding:** The RAS MUST bind each refresh token to the authenticated
 client and apply the first applicable additional sender-binding rule
