@@ -2,165 +2,182 @@
 
 # Agent Principal Profiles
 
-Profiles for enterprise-governed agent identity across platforms and
-resource domains.
+This repository contains proposed OAuth and SCIM profiles for managing
+agent identities across platforms. They let an enterprise give an
+agent a stable identity. Each application can then decide what the agent
+may do and audit its actions.
 
-These Internet-Drafts let an enterprise identify and authorize an agent
-independently of the platform, workload credential, or OAuth client it
-uses. An enterprise identity provider (IdP) resolves each agent's
-execution identity, its OAuth client or workload credential, to a
-governed Agent Principal. Resource domains
-recognize, authorize, and audit that principal without knowing the
-platform. Today's common alternative, one shared OAuth client per
-platform, makes every agent behind it look the same: attribution is lost
-and revocation is all or nothing.
+A company runs several agents on one platform. They all use the same
+OAuth client to call a file service. The client ID tells the service
+which app made a request. How can the service tell **which agent** read
+a report for Alice? How can it recognize the same agent after a move to
+another platform?
 
-The family covers federation, agent resolution inputs, identity
-continuation, human oversight, lifecycle, and System for Cross-domain
-Identity Management (SCIM) management of agents and OAuth clients, for
-agents acting for users and for themselves.
+The enterprise identity provider (IdP) assigns the agent an identity
+called an **Agent Principal**. The file service knows the agent by the
+pair of IdP issuer and agent identifier, for example
+(`https://idp.example/`, `agent-44`). The enterprise can link a new
+platform credential to that same principal. The file service can keep
+its policy and audit history for the agent across the move.
+
+The [core OAuth profile][core] defines how that identity travels from
+the enterprise to an application. The [companion drafts](#the-drafts)
+cover how to register agents, propagate changes, involve a human
+approver, and carry the agent's identity through a gateway.
 
 ## How it works
 
-Three parties decide. The enterprise IdP identifies the agent and
-authorizes a grant naming it; the resource domain's authorization server
-(RAS) decides what access to issue; and the API enforces that access
-with its own checks. The agent runs on an agent platform, whose OAuth
-client carries the grant between them. The grant depends on whom the
-agent acts for:
-
-| The agent acts | Grant | The resource domain sees |
-|---|---|---|
-| For a user | Identity Assertion JWT Authorization Grant (ID-JAG) | The user as subject and the agent as actor |
-| For itself | Workload Authorization Grant (WAG) | The agent as subject |
+Alice asks an agent to read `report-7`. The platform's OAuth client
+makes three requests. First it obtains a signed **grant** from the IdP
+that says what the enterprise approved. It exchanges that grant at the
+file service for an **access token**, which it presents to the API.
 
 ```mermaid
-flowchart TB
-  subgraph platform["Agent platform"]
-    agent["Agent<br/>identified by a client key,<br/>platform JWT, SVID,<br/>or attestation"]
-    client["OAuth client<br/>one per agent, or shared"]
-  end
-  idp["Governing IdP<br/>resolves the Agent Principal<br/>and authorizes the grant"]
-  subgraph domain["Resource domain"]
-    ras["RAS<br/>decides what access<br/>to issue"]
-    api["API<br/>enforces access"]
-  end
-  agent -->|"its credential"| client
-  client <-->|"token exchange,<br/>ID-JAG or WAG"| idp
-  client <-->|"redeem the grant,<br/>access token"| ras
-  client -->|"call"| api
+sequenceDiagram
+    participant C as Platform client
+    participant I as Enterprise IdP
+    participant R as Authorization server
+    participant A as Files API
+    C->>I: Present user and workload credentials
+    I-->>C: Signed grant naming Alice and the agent
+    C->>R: Redeem the grant
+    R-->>C: Access token for the files API
+    C->>A: Read report-7 with the access token
+    A-->>C: Report or denial
 ```
 
-Around that path, optional connections keep the parties in step: SCIM
-registers agents at the IdP and provisions them into resource domains,
-and Shared Signals Framework (SSF) streams carry events between them:
+1. **The IdP identifies the agent and checks its authority.** The
+   client authenticates and presents Alice's ID token. Because this
+   client serves several agents, it also presents a token signed by
+   the platform that identifies the workload running the agent. The IdP
+   verifies the credentials and uses a configured mapping (an *Identity
+   Binding*) to find the Agent Principal. It checks whether the client
+   may use that identity and whether the agent may read files for Alice.
+2. **The file service decides what access to issue.** Its resource
+   authorization server (RAS) validates the grant from an IdP it trusts,
+   matches Alice and the agent to local accounts, and applies local
+   policy. It can issue less access than the grant allows or refuse
+   the request. Only the IdP needs to understand the platform's credential.
+3. **The API decides whether to return the report.** It validates the
+   access token and the client's proof of key possession. It checks
+   that the token covers the read, that Alice may read this report,
+   and that this agent may act for Alice here.
 
-```mermaid
-flowchart LR
-  platform["Agent platform<br/>SCIM connector"]
-  idp["Governing IdP"]
-  domain["Resource domain<br/>RAS and API"]
-  platform -.->|"SCIM: register agents,<br/>bindings, client associations"| idp
-  idp -.->|"SCIM: status of the<br/>agents it hosts"| platform
-  platform <-.->|"SSF: WISE and CAEP events, SCIM<br/>change notices, about the agents it hosts"| idp
-  idp -.->|"SCIM: provision agents<br/>and their status"| domain
-  idp -.->|"SSF: SCIM events,<br/>CAEP session revocation"| domain
+With [one client per agent](EXAMPLES.md#first-delegated-transaction),
+the IdP can identify the agent from the client's own authentication.
+The client can omit the platform token. The file service handles the
+grant the same way.
+
+## What the API sees
+
+Here are selected fields from the access token for a successful read.
+The file service uses its own account ID for Alice and preserves the
+agent identity from the enterprise grant.
+
+```json
+{
+  "sub": "user-108",
+  "client_id": "platform-api",
+  "act": { "iss": "https://idp.example/", "sub": "agent-44" },
+  "scope": "files.read"
+}
 ```
 
-| Connection | What happens | Defined in |
+`sub` identifies **whose permissions** apply. `client_id` identifies
+**which application** obtained the token. `act` identifies **which
+agent** is acting for Alice.
+
+In the [local demo](conformance/demo.py), two agents obtain tokens for
+the same user, client, and scope. Of the two, only `agent-44` may act for
+Alice at this API. A rule based on client ID alone would treat both
+agents alike.
+
+| User | Client | Scope | Agent | API response |
+|---|---|---|---|---|
+| `user-108` | `platform-api` | `files.read` | `agent-43` | `403 actor_unauthorized` |
+| `user-108` | `platform-api` | `files.read` | `agent-44` | `200 report returned` |
+
+### Try it locally
+
+With Python 3 on macOS or Linux, run these commands from the repository root.
+
+```sh
+python3 -m venv .venv-conformance
+.venv-conformance/bin/python -m pip install -r conformance/requirements.txt
+.venv-conformance/bin/python conformance/demo.py
+```
+
+The demo starts local test servers, makes both requests, checks the
+results above and shuts down. It uses test identities and keys. You
+don't need a cloud account or a running agent.
+
+## What if the agent acts on its own?
+
+The same agent might run a nightly job on its own behalf. The IdP
+checks a separate authorization for that work. Alice's delegation
+covers only the work the agent does for her.
+
+| The agent acts | Grant from the IdP | Identity in the access token |
 |---|---|---|
-| Token exchange (OAuth) | The platform's OAuth client presents the agent's identity: its own client authentication when it serves one agent, the platform's JWT for the agent when it is shared, or a SPIFFE Verifiable Identity Document (SVID) or Client Attestation. The IdP trusts only issuers and key sources configured in advance, and resolves the identity to the Agent Principal through an enabled Identity Binding | [Core][core]; [input profiles][inputs] for SVIDs and Client Attestation |
-| Registration (SCIM, platform to IdP, optional) | The platform's SCIM connector registers each agent at the IdP. For an agent that obtains grants, the connector also binds the agent's identity to the agent and, for delegated access, associates the OAuth clients that may use the agent; client use for self-acting access is configured at the IdP. Each is a separate permission the IdP grants the connector. Without the connector, the IdP manages the same relationships locally | [SCIM management][management]; [SCIM OAuth client management][oauth-client] for the clients themselves |
-| Provisioning (SCIM, from the IdP, optional) | Agents and their status are provisioned to each resource domain, and a platform obtains the status of the agents it hosts, pushed or retrieved on a change notice. Each applies a disablement to the authorization it issued. Where resource policy permits, the RAS can create a local agent record from a validated grant; if SCIM provisioning follows, the resource domain links it to the same local principal. A grant does not carry the IdP's administrative status, so without provisioning the RAS learns of a disablement only through local action or another signal | [Lifecycle][lifecycle]; [core][core] for just-in-time correlation |
-| Signals (SSF, optional) | Resource domains receive SCIM change notices and Continuous Access Evaluation Profile (CAEP) session revocation. A platform can send credential and posture events of the OpenID WISE profile and CAEP session revocation about the agents it hosts, and receive SCIM change notices and CAEP risk changes. No event activates an agent: a SCIM change notice triggers retrieval of the current state | [Lifecycle][lifecycle] |
+| [For a user](ARCHITECTURE.md#delegated-access) | Identity Assertion JWT Authorization Grant (ID-JAG) | The user is the subject. The agent is the actor in `act`. |
+| [For itself](EXAMPLES.md#self-acting-transaction) | Workload Authorization Grant (WAG) | The local agent account is the subject. There is no user or `act`. |
 
-Companion profiles also add gateways that call further resource domains,
-and human oversight, without changing this path; the architecture
-overview shows [how they all connect](ARCHITECTURE.md#how-they-connect).
+An application can support either or both. If it accepts both, it
+uses trusted configuration or authenticated token context to tell
+them apart. A missing `act` on a delegated token is an error.
+
+## How agents are managed
+
+A deployment can configure agents and their relationships locally.
+For larger deployments, the System for Cross-domain Identity Management
+(SCIM) profiles let a platform register agents at the IdP and let the
+IdP provision agents and their status into applications.
+
+**What happens when the enterprise disables an agent?** Once the IdP
+applies the change, it stops issuing new grants. A service can learn
+of the change through provisioning updates. Shared Signals can notify
+it to retrieve the latest state. An API that validates tokens offline
+without checking their status may still accept an existing token
+until it expires. The [lifecycle profile][lifecycle] defines how to
+check the status of grants and access tokens.
+
+## Where to start
+
+* **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
+  or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
+* **Building an agent platform?** [See how shared clients identify agents](ARCHITECTURE.md#shared-platform-clients)
+  and [how a platform registers them](IMPLEMENTERS-GUIDE.md#platform-hosted-agents).
+* **Building one component?** [Find your role](IMPLEMENTERS-GUIDE.md#what-each-role-builds)
+  and [see the configuration you exchange](IMPLEMENTERS-GUIDE.md#configuration-exchanged-between-implementations).
+* **Planning a pilot?** [Pick a recipe](PLAYBOOK.md#recipes) or
+  [ask a vendor to demonstrate it](PLAYBOOK.md#capability-worksheet).
+* **Investigating access?** [Trace a read back to its authorization](PLAYBOOK.md#a-worked-trace)
+  or [stop one agent at one application](PLAYBOOK.md#cut-one-agent-off-from-one-application).
+* **Testing a product?** [Run the suite](conformance/README.md#run)
+  and [record what you tested](conformance/CLAIM-TEMPLATE.md).
 
 ## The drafts
 
 Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]
-([source](draft-mcguinness-oauth-governed-agent-federation.md), OAuth
-working group). A client, IdP, RAS, and API can implement
-dedicated-client federation, one OAuth client per agent, from it alone.
-The core also supports shared clients that present an existing platform
-JWT identifying the agent and, optionally, self-acting access at a RAS
-where the agent's client has no registration. Add a companion when you
-need what it addresses:
+([source](draft-mcguinness-oauth-governed-agent-federation.md)). The
+core covers delegated and self-acting access, including dedicated
+clients and shared clients that present a platform-signed JWT. You can
+implement the file example with the core alone.
 
-| When you need | Add | Working group |
-|---|---|---|
-| SPIFFE or Client Attestation evidence, including several managed installations behind one client | [Agent Resolution Inputs][inputs] ([source](draft-mcguinness-oauth-governed-agent-inputs.md)) | OAuth |
-| A gateway that calls further resource domains for the agent | [Identity Continuation Profile][continuation] ([source](draft-mcguinness-oauth-governed-agent-continuation.md)) | OAuth |
-| Platforms that register agents and their relationships at the IdP | [SCIM Profile for Agent Principal Management][management] ([source](draft-mcguinness-scim-agent-federation.md)) | SCIM |
-| OAuth client registrations managed through SCIM | [SCIM Profile for OAuth 2.0 Client Management][oauth-client] ([source](draft-mcguinness-scim-oauth-client-management.md)) | SCIM |
-| Resource domains provisioned with agents and their disablement, or status lists for access tokens and grants | [Agent Principal Lifecycle Profile][lifecycle] ([source](draft-mcguinness-oauth-governed-agent-lifecycle.md)) | SCIM |
-| A person to approve, or to observe and end, an agent's grants, redemptions, and actions | [Human Oversight Profile][oversight] ([source](draft-mcguinness-oauth-governed-agent-oversight.md)) | OAuth |
+| When you need to… | Companion profile | Working group | Source |
+|---|---|---|---|
+| Identify a workload using SPIFFE or client attestation | [Agent Resolution Inputs][inputs] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-inputs.md) |
+| Carry the agent's identity through a gateway to another service | [Identity Continuation][continuation] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-continuation.md) |
+| Require human approval or supervise access | [Human Oversight][oversight] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-oversight.md) |
+| Register agents and their relationships at the IdP | [Agent Principal Management][management] | SCIM | [Source](draft-mcguinness-scim-agent-federation.md) |
+| Manage OAuth client registrations | [OAuth Client Management][oauth-client] | SCIM | [Source](draft-mcguinness-scim-oauth-client-management.md) |
+| Provision agents, propagate disablement, or check token status | [Agent Principal Lifecycle][lifecycle] | SCIM | [Source](draft-mcguinness-oauth-governed-agent-lifecycle.md) |
 
-The draft names link to the editor's copies. All seven are individual
-drafts under development. An implementation that claims none of the
-optional inputs needs only the core; the core and the input profiles
-reference each other normatively and are published together.
+All seven are individual Internet-Drafts under development. The profile
+names link to the editors' copies. [See how the profiles connect](ARCHITECTURE.md#how-they-connect)
+or [review their dependencies](COORDINATION.md).
 
-## Where to start
-
-| You are | Start with | Then |
-|---|---|---|
-| Evaluating the approach | The [architecture overview](ARCHITECTURE.md) | The [first transaction](EXAMPLES.md#first-delegated-transaction) of the end-to-end examples |
-| An enterprise identity team | The [playbook for identity teams](PLAYBOOK.md): owners, exit checks, recipes, and runbooks | The architecture overview |
-| Building an IdP, RAS, API, or client | The [implementer's guide](IMPLEMENTERS-GUIDE.md): what each role builds and configures, and the errors it returns | The core, and the [end-to-end examples](EXAMPLES.md) for the messages |
-| Adding an optional capability | The guide's chapter for it: continuation, for gateways and scheduled work; human oversight, for approval at the IdP, the RAS, or an action; AuthZEN, for policy services; registration-free redemption, for self-acting access without a client registration at the RAS | The companion profile that defines it, or the core |
-| Building an agent platform | The guide, then [SCIM management][management] to register agents | [Lifecycle][lifecycle] for agents the platform hosts |
-| Building a SCIM service for OAuth clients | [SCIM OAuth client management][oauth-client] | |
-| Testing an implementation | The [conformance suite](conformance/README.md): cases for the delegated path, self-acting issuance and redemption, registration-free redemption, the shared-client input, deferred redemption at the RAS, and an API's policy service, each listing the control of the implementation it needs, with a test-only reference IdP, RAS, and API | |
-| Tracking dependencies | The [coordination notes](COORDINATION.md): what the drafts need from the specifications they depend on | |
-
-## Contributing
-
-See the
-[guidelines for contributions](https://github.com/mcguinness/agent-principal-profiles/blob/main/CONTRIBUTING.md).
-
-The contributing file also has tips on how to make contributions, if you
-don't already know how to do that.
-
-## Command Line Usage
-
-Formatted text and HTML versions of all drafts can be built using `make`.
-
-```sh
-$ make
-```
-
-Command line usage requires that you have the necessary software installed.  See
-[the instructions](https://github.com/martinthomson/i-d-template/blob/main/doc/SETUP.md).
-
-Continuous integration also runs:
-
-* the conformance suite with its vacuity check, in full and RAS-only
-  modes (`conformance/run.py --vacuity`, with and without `--ras-only`;
-  setup in [conformance/README.md](conformance/README.md));
-* the [shared-issuer experiment](experiments/shared-issuer/README.md),
-  which fails if an outcome differs from the one it records;
-* `tools/check_examples.py`, which checks the messages EXAMPLES.md copies
-  from the drafts; and
-* `tools/check_citations.py`, which fails when an Internet-Draft
-  reference is not pinned to a revision, or when a draft cites a section
-  of another specification that `tools/cited-sections.json` does not
-  record at the referenced revision.
-
-After changing a pin or citing a new section, run
-`python3 tools/check_citations.py --fetch --update` and review what it
-prints: it records the heading of each newly cited section at the
-referenced revision, and `--fetch` alone compares every recorded heading
-with that revision's text. The check finds renumbered, missing and
-unverified sections; it cannot tell that a real section does not
-support the sentence citing it. It reads only citations written as
-`{{Section N of REF}}` or `{{Appendix N of REF}}` of IETF documents: a
-prose citation such as "Section 2.3 of {{WISE}}", and the references
-the drafts define inline, such as the OpenID specifications, are not
-checked. Nor does it notice that a pinned Internet-Draft has been
-published as an RFC; idnits reports that.
+[Contribute](CONTRIBUTING.md) · [Build and check the drafts](CONTRIBUTING.md#building-the-drafts-and-checking-changes)
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
 [inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html

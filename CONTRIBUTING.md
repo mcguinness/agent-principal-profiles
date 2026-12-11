@@ -54,3 +54,42 @@ technical issues needs to occur on the mailing list.
 
 You might also like to familiarize yourself with other
 [Working Group documents](https://datatracker.ietf.org/wg/oauth/documents/).
+
+## Building the drafts and checking changes
+
+[Install the build tools](https://github.com/martinthomson/i-d-template/blob/main/doc/SETUP.md)
+and run `make` to build text and HTML versions of the drafts.
+
+The [conformance workflow](.github/workflows/conformance.yml) runs the
+[conformance suite](conformance/README.md#run) in full and RAS-only
+modes. Both runs use `--vacuity` to check that each case fails when a
+reference check it cites is switched off. The workflow also runs the
+[reference tests](conformance/test_reference.py), the
+[shared-issuer experiment](experiments/shared-issuer/README.md), the
+documentation checks below and the [README demo](conformance/demo.py).
+
+To run the same documentation checks locally, use these commands from
+the repository root.
+
+```sh
+python3 tools/check_examples.py
+python3 tools/check_citations.py
+python3 tools/test_check_family_refs.py
+python3 tools/check_family_refs.py
+```
+
+These checks compare copied examples with draft text, look up cited
+sections in the records for pinned revisions of external specifications,
+and check section titles and anchors across the draft family.
+
+After changing a pin or citing a new section, run
+`python3 tools/check_citations.py --fetch --update` and review what it
+prints. This records the heading of each newly cited section. Use
+`--fetch` alone to compare every recorded heading with the text of the
+pinned revision. Check for yourself that the section supports the claim.
+The tool reads only citations written as
+`{{Section N of REF}}` or `{{Appendix N of REF}}` of IETF documents. A
+prose citation such as "Section 2.3 of {{WISE}}", and the references
+the drafts define inline, such as the OpenID specifications, are not
+checked. Nor does it notice that a pinned Internet-Draft has been
+published as an RFC; idnits reports that.
