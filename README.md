@@ -94,8 +94,8 @@ agents alike.
 
 | User | Client | Scope | Agent | API response |
 |---|---|---|---|---|
-| `user-108` | `platform-api` | `files.read` | `agent-43` | 403 · Denied |
-| `user-108` | `platform-api` | `files.read` | `agent-44` | 200 · Report returned |
+| `user-108` | `platform-api` | `files.read` | `agent-43` | `403 actor_unauthorized` |
+| `user-108` | `platform-api` | `files.read` | `agent-44` | `200 report returned` |
 
 ### Try it locally
 
@@ -164,14 +164,14 @@ core covers delegated and self-acting access, including dedicated
 clients and shared clients that present a platform-signed JWT. You can
 implement the file example with the core alone.
 
-| When you need to… | Companion profile | Source |
-|---|---|---|
-| Identify a workload using SPIFFE or client attestation | [Agent Resolution Inputs][inputs] | [OAuth](draft-mcguinness-oauth-governed-agent-inputs.md) |
-| Carry the agent's identity through a gateway to another service | [Identity Continuation][continuation] | [OAuth](draft-mcguinness-oauth-governed-agent-continuation.md) |
-| Require human approval or supervise access | [Human Oversight][oversight] | [OAuth](draft-mcguinness-oauth-governed-agent-oversight.md) |
-| Register agents and their relationships at the IdP | [Agent Principal Management][management] | [SCIM](draft-mcguinness-scim-agent-federation.md) |
-| Manage OAuth client registrations | [OAuth Client Management][oauth-client] | [SCIM](draft-mcguinness-scim-oauth-client-management.md) |
-| Provision agents, propagate disablement, or check token status | [Agent Principal Lifecycle][lifecycle] | [SCIM](draft-mcguinness-oauth-governed-agent-lifecycle.md) |
+| When you need to… | Companion profile | Working group | Source |
+|---|---|---|---|
+| Identify a workload using SPIFFE or client attestation | [Agent Resolution Inputs][inputs] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-inputs.md) |
+| Carry the agent's identity through a gateway to another service | [Identity Continuation][continuation] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-continuation.md) |
+| Require human approval or supervise access | [Human Oversight][oversight] | OAuth | [Source](draft-mcguinness-oauth-governed-agent-oversight.md) |
+| Register agents and their relationships at the IdP | [Agent Principal Management][management] | SCIM | [Source](draft-mcguinness-scim-agent-federation.md) |
+| Manage OAuth client registrations | [OAuth Client Management][oauth-client] | SCIM | [Source](draft-mcguinness-scim-oauth-client-management.md) |
+| Provision agents, propagate disablement, or check token status | [Agent Principal Lifecycle][lifecycle] | SCIM | [Source](draft-mcguinness-oauth-governed-agent-lifecycle.md) |
 
 All seven are individual Internet-Drafts under development. The profile
 names link to the editors' copies. [See how the profiles connect](ARCHITECTURE.md#how-they-connect)
