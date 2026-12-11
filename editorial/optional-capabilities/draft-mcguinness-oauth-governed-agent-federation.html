@@ -5086,9 +5086,9 @@ authorization; reactivation permits new decisions only.<a href="#section-8.2-2.3
       </h2>
 <p id="section-9-1">Each capability in this part is optional and outside the mandatory
 interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 1</a>). Its section states its
-rules for every role it involves. Where a check in <a href="#issuance" class="auto internal xref">Section 5</a>,
-<a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, or <a href="#continuing-access" class="auto internal xref">Section 8</a> depends on
-one of these capabilities, the check points to its section.<a href="#section-9-1" class="pilcrow">¶</a></p>
+rules for every role it involves. Where a capability changes a check in
+<a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, or
+<a href="#continuing-access" class="auto internal xref">Section 8</a>, that chapter points to the capability's section.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <div id="jit-correlation">
 <section id="section-9.1">
         <h3 id="name-optional-just-in-time-corre">
@@ -6884,7 +6884,7 @@ last column is the required result. Token endpoint errors follow
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The API delegates evaluation to a policy service, which cannot be reached</td>
                 <td class="text-left" rowspan="1" colspan="1">API</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 503; no operation performed and no denial reported</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 503; no operation performed and no denial reported (<a href="#policy-services" class="auto internal xref">Section 9.4</a>, <a href="#resource-errors" class="auto internal xref">Section 7.5</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The read carries an argument outside the operation's declared contract, and the policy service cannot be reached</td>
@@ -6905,18 +6905,18 @@ last column is the required result. Token endpoint errors follow
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The access token is opaque, the API holds no usable cached introspection response for it, the introspection endpoint cannot be reached, and the read carries an argument outside the operation's declared contract</td>
                 <td class="text-left" rowspan="1" colspan="1">API</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 503; the unfinished token validation comes earlier than the invalid argument</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 503; the unfinished token validation comes earlier than the invalid argument (<a href="#introspection" class="auto internal xref">Section 9.2</a>, <a href="#resource-errors" class="auto internal xref">Section 7.5</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The policy service denies <code>agent-42</code> under the actor gate, and its evaluation of Alice's own permissions cannot complete</td>
                 <td class="text-left" rowspan="1" colspan="1">API</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>actor_unauthorized</code>; no unfinished check comes earlier</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>actor_unauthorized</code>; no unfinished check comes earlier (<a href="#policy-services" class="auto internal xref">Section 9.4</a>, <a href="#resource-errors" class="auto internal xref">Section 7.5</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The policy service cannot complete the actor gate, and Alice has no permission on <code>report-7</code>
 </td>
                 <td class="text-left" rowspan="1" colspan="1">API</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 503; the unfinished actor gate could come earlier than the user's denial</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 503; the unfinished actor gate could come earlier than the user's denial (<a href="#policy-services" class="auto internal xref">Section 9.4</a>, <a href="#resource-errors" class="auto internal xref">Section 7.5</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">Platform JWT variant (<a href="#input-variants" class="auto internal xref">Appendix A.2</a>): Alice's access tokens for <code>agent-42</code> and for another agent carry the same <code>client_id</code>, and the API's policy permits only <code>agent-42</code>

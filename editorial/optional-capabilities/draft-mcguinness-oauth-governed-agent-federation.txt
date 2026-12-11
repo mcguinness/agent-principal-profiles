@@ -2893,9 +2893,9 @@ Table of Contents
 
    Each capability in this part is optional and outside the mandatory
    interoperability path (Table 1).  Its section states its rules for
-   every role it involves.  Where a check in Section 5, Section 6,
-   Section 7, or Section 8 depends on one of these capabilities, the
-   check points to its section.
+   every role it involves.  Where a capability changes a check in
+   Section 5, Section 6, Section 7, or Section 8, that chapter points to
+   the capability's section.
 
 9.1.  Optional Just-in-Time Correlation
 
@@ -4545,6 +4545,8 @@ A.1.5.  Renewal and Negative Tests
    | to a policy service, which    |         | operation performed     |
    | cannot be reached             |         | and no denial           |
    |                               |         | reported                |
+   |                               |         | (Section 9.4,           |
+   |                               |         | Section 7.5)            |
    +-------------------------------+---------+-------------------------+
    | The read carries an argument  | API     | The rejection of the    |
    | outside the operation's       |         | invalid argument, not   |
@@ -4572,21 +4574,23 @@ A.1.5.  Renewal and Negative Tests
    | cached introspection response |         | validation comes        |
    | for it, the introspection     |         | earlier than the        |
    | endpoint cannot be reached,   |         | invalid argument        |
-   | and the read carries an       |         |                         |
-   | argument outside the          |         |                         |
+   | and the read carries an       |         | (Section 9.2,           |
+   | argument outside the          |         | Section 7.5)            |
    | operation's declared contract |         |                         |
    +-------------------------------+---------+-------------------------+
    | The policy service denies     | API     | HTTP 403,               |
    | agent-42 under the actor      |         | actor_unauthorized;     |
    | gate, and its evaluation of   |         | no unfinished check     |
    | Alice's own permissions       |         | comes earlier           |
-   | cannot complete               |         |                         |
+   | cannot complete               |         | (Section 9.4,           |
+   |                               |         | Section 7.5)            |
    +-------------------------------+---------+-------------------------+
    | The policy service cannot     | API     | HTTP 503; the           |
    | complete the actor gate, and  |         | unfinished actor gate   |
    | Alice has no permission on    |         | could come earlier      |
    | report-7                      |         | than the user's         |
-   |                               |         | denial                  |
+   |                               |         | denial (Section 9.4,    |
+   |                               |         | Section 7.5)            |
    +-------------------------------+---------+-------------------------+
    | Platform JWT variant          | API     | HTTP 403,               |
    | (Appendix A.2): Alice's       |         | actor_unauthorized      |
