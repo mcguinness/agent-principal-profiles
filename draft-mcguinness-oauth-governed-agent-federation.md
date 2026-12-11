@@ -1857,9 +1857,9 @@ OPTIONAL:
 
 Recovery and polling for a pending governed redemption follow
 {{OVERSIGHT}}. For other redemption requests, the numbered steps below
-give the order for reporting failures. If several checks fail, the RAS
-MUST report the earliest failure in that order, regardless of the order
-in which it evaluates the checks.
+give the order for reporting failures. If such a request fails several
+checks, the RAS MUST report the earliest failure in that order,
+regardless of the order in which it evaluates the checks.
 
 The RAS MUST NOT create a record under {{jit-correlation}} for a
 request that fails a check that precedes correlation in this order.
