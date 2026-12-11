@@ -2300,8 +2300,9 @@ When a request fails more than one check, the API MUST report the
 failure that comes first in this table, whatever order it evaluates the
 checks in.
 
-If a check cannot complete, for example because a policy service or
-the introspection endpoint ({{introspection}}) is unreachable or returns
+If a check cannot complete, for example because a policy service
+({{policy-services}}) or the introspection endpoint ({{introspection}})
+is unreachable or returns
 a response the API cannot interpret, the API MUST NOT perform the
 operation. If it has established a failure and no
 check that did not complete comes earlier in this table, it reports that
