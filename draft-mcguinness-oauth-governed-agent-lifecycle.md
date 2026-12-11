@@ -1035,7 +1035,10 @@ new event type or subject format. SCIM event reconciliation
 and CAEP revocation are independently optional capabilities. A deployment
 MAY use either or both; it MUST apply the requirements for each enabled
 capability. Direct SCIM provisioning with CAEP revocation does not
-require SCIM event subscription or source-resource retrieval.
+require SCIM event subscription or source-resource retrieval. A
+deployment can use direct SCIM updates, event-driven reconciliation, or
+both, provided that they apply the same authoritative administrative
+decisions.
 
 ## Trust and Delivery {#signal-trust}
 
