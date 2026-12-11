@@ -164,7 +164,8 @@ identifies the agent from a client or workload credential and conveys
 its stable identity, the Agent Principal, in a signed grant. The
 resource domain matches that identity to a local principal and decides
 what access to allow. Only the identity provider needs to understand
-the workload credential.
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions.
 
 For delegated access, an Identity Assertion JWT Authorization Grant
 (ID-JAG) names the user as subject and the agent as actor. For
