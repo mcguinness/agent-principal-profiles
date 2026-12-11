@@ -59,7 +59,10 @@ case that cites reference checks once for each check, with that check
 switched off, prints why the case failed, and fails if it still passes. `--list` prints each case's source and
 the test-control capabilities it needs. `--ras-only` runs the suite in
 RAS-only mode ([below](#ras-only-mode)). The exit status is non-zero
-on any failure.
+on any failure. [test_reference.py](test_reference.py) checks reference
+behavior that test control does not return, such as the
+`authorization_details` of the access request a deferred redemption
+opens.
 
 The reference servers use the example identifiers: `https://idp.example/`,
 `https://ras.example/` and `https://api.example` are the issuer and

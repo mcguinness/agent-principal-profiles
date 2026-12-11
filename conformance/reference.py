@@ -1959,8 +1959,14 @@ class RAS(Server):
         if self.on("ras.approval_gate") and set(scope.split()) & self.approval_required:
             if not deferred or jkt is None or not self.defers_for(config):
                 raise OAuthError("access_denied", description="RAS policy requires approval")
+            # The pending redemption binds the authorization details the
+            # checks established: the grant's claim, which this reference
+            # neither narrows nor translates (core: Redemption Checks, step
+            # 2). The redemption request carries none (core: Redemption
+            # Request).
+            details = copy.deepcopy(claims.get("authorization_details", []))
             raise Deferred(self.defer(form, digest, grant_key, claims, client_id, jkt, act,
-                                      user, config, resource, scope, now))
+                                      user, config, resource, scope, now, details=details))
         bind = self.binds(config, jkt)
         issued_act = dict(act)
         if not self.on("ras.actor_preservation"):
@@ -2285,7 +2291,7 @@ class RAS(Server):
         return tuple(params.values())
 
     def defer(self, form, digest, grant_key, claims, client_id, jkt, act, user, config,
-              resource, scope, now):
+              resource, scope, now, *, details):
         """Deferring a Redemption: every receipt check has passed.
 
         The grant's acceptance and the pending redemption are recorded in
@@ -2312,6 +2318,7 @@ class RAS(Server):
                    "agent_local": (self.agents.get((act["iss"], act["sub"])) or {}).get("local"),
                    "profile": "bound" if claims.get("cnf") is not None else "governed",
                    "tenant": config["tenant"], "resource": resource, "scope": scope,
+                   "authorization_details": details,
                    "abs_exp": abs_exp, "deadline": now + lifetime, "state": "pending"}
         # A client that opted in with deferred_interactive can present an
         # interaction_uri (DTR Section 5.1), so the reference waits on that
@@ -2329,20 +2336,20 @@ class RAS(Server):
 
     def open_task(self, pending):
         """One access request per pending redemption, from its bound values (Approval Binding)."""
-        ad = pending["params"][3]   # grant_type, resource, scope, authorization_details
+        bound = ("client_id", "resource", "scope", "authorization_details")
         if not self.on("ras.task_per_redemption"):
             # AROP's idempotent submission applied across redemptions: the
             # same client, resource, scope and authorization_details reuse a
             # task, whichever agent asks.
             for other in self.pending_by_code.values():
-                if other["state"] == "pending" and other["params"][3] == ad and \
-                        (other["client_id"], other["resource"], other["scope"]) == \
-                        (pending["client_id"], pending["resource"], pending["scope"]):
+                if other["state"] == "pending" and \
+                        all(other[name] == pending[name] for name in bound):
                     return other["task"]
         return self.ars.open({"user": pending["user"], "agent": pending["act"],
                               "client_id": pending["client_id"], "tenant": pending["tenant"],
                               "resource": pending["resource"], "scope": pending["scope"],
-                              "authorization_details": list(ad)})
+                              "authorization_details":
+                                  copy.deepcopy(pending["authorization_details"])})
 
     def deferred_body(self, pending):
         return dict(self.pending_body(pending), deferral_code=pending["code"],
