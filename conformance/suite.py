@@ -196,10 +196,12 @@ class Config:
     authorization_detail: str = ""
     # One authorization detail (RFC 9396), as a JSON object, that the
     # deployment's grants can carry for `resource` and the RAS client: its
-    # type supports `locations`, its `locations` name only `resource`, and
-    # the RAS admits a grant carrying it to deferred approval. N88 redeems
-    # it as given, and with `locations` naming `other_resource`. Empty, the
-    # default, leaves N88 not run.
+    # type supports `locations`, its `locations` name only `resource`, the
+    # RAS admits a grant carrying it to deferred approval, and the RAS grants
+    # it unchanged in an ID-JAG or a WAG. N88 redeems it as given, and with
+    # `locations` naming `other_resource`; P23, P24, D38 and D39 expect it in
+    # the tokens the RAS issues. Empty, the default, leaves those cases not
+    # run.
     grant_authorization_detail: str = ""
 
 
@@ -3579,6 +3581,51 @@ def d37(ctx):
               f"{label}: recovery returned another deferral code")
 
 
+def approved_with_details(ctx, refresh=False):
+    """Defer a grant carrying Config.grant_authorization_detail, approve it and poll;
+    return the granted details, the token response and the access token's claims."""
+    granted = [grant_detail(ctx)]
+    require_approval(ctx)
+    if refresh:
+        ctx.adapter.set("ras", "refresh_permitted", True)
+    grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=granted))
+    code = defer(ctx, grant)["deferral_code"]
+    ctx.adapter.approve(only_task(ctx), ctx.now() + HOUR)
+    body, token = expect_token(ctx.client.poll(code))
+    return granted, body, token
+
+
+@case("D38", "RAS", "After an approved deferred redemption, carries the grant's "
+      "authorization_details in the token response and, unchanged, in the access token",
+      "oversight: Redemption Resolution; core: Access Token Issuance and Response "
+      "(Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1",
+      needs=("set:ras.approval_required", "mint_grant", "tasks", "approve"),
+      defeats=("ras.granted_details",))
+def d38(ctx):
+    granted, body, token = approved_with_details(ctx)
+    expect_granted_details(body, token, granted, "poll")
+
+
+@case("D39", "RAS", "A refresh keeps the retained authorization_details in the token response "
+      "and the access token, whether it omits authorization_details or asks for the retained "
+      "ones",
+      "core: Optional RAS Refresh Tokens (step 2; Output); Access Token Issuance and Response "
+      "(Authorization details); RFC 9396 Sections 6 and 7",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "mint_grant", "tasks",
+             "approve"),
+      defeats=("ras.granted_details",))
+def d39(ctx):
+    granted, body, _ = approved_with_details(ctx, refresh=True)
+    refresh_token = body.get("refresh_token")
+    check(isinstance(refresh_token, str), "setup: no refresh token with refresh permitted")
+    refreshed, token = expect_token(ctx.client.refresh(refresh_token))
+    expect_granted_details(refreshed, token, granted, "refresh without authorization_details")
+    refresh_token = refreshed.get("refresh_token", refresh_token)
+    refreshed, token = expect_token(ctx.client.refresh(
+        refresh_token, authorization_details=json.dumps(granted)))
+    expect_granted_details(refreshed, token, granted, "refresh asking for the retained details")
+
+
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",
       "oversight: Deferring a Redemption; Redemption Resolution",
       needs=("set:ras.approval_required", "tasks", "approve"),
@@ -4204,6 +4251,65 @@ def n87(ctx):
     check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
           f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
           f"with scope omitted {omitted.get('scope')!r}")
+
+
+def grant_detail(ctx):
+    """Config.grant_authorization_detail as an object; the case is not run without it."""
+    if not ctx.cfg.grant_authorization_detail:
+        raise NotRun("no grant authorization detail (Config.grant_authorization_detail)")
+    return json.loads(ctx.cfg.grant_authorization_detail)
+
+
+def shown_within(shown, granted):
+    """Whether a detail in a token response is a granted detail with, at most, values
+    omitted (RFC 9396 Section 7)."""
+    if not isinstance(shown, dict) or shown.get("type") != granted.get("type"):
+        return False
+    for name, value in shown.items():
+        held = granted.get(name)
+        if value != held and not (isinstance(value, list) and isinstance(held, list) and
+                                  all(v in held for v in value)):
+            return False
+    return True
+
+
+def expect_granted_details(body, token, granted, label):
+    """The token response carries the granted authorization details, with values
+    omitted at most (ID-JAG Section 4.4.1; RFC 9396 Section 7), and the access
+    token carries them unchanged (core: Access Token Issuance and Response)."""
+    shown = body.get("authorization_details")
+    check(isinstance(shown, list) and shown and
+          all(any(shown_within(d, g) for g in granted) for d in shown),
+          f"{label}: the token response's authorization_details {shown!r} are not the "
+          f"granted {granted!r}")
+    check(token.get("authorization_details") == granted,
+          f"{label}: the access token's authorization_details "
+          f"{token.get('authorization_details')!r} are not the granted {granted!r}")
+
+
+@case("P23", "RAS", "Carries an ID-JAG's authorization_details in the token response and, "
+      "unchanged, in the access token",
+      "core: Access Token Issuance and Response (Authorization details); ID-JAG Section "
+      "4.4.1; RFC 9396 Sections 7 and 9.1",
+      needs=("mint_grant",), defeats=("ras.granted_details",))
+def p23(ctx):
+    granted = [grant_detail(ctx)]
+    grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=granted))
+    body, token = expect_token(ctx.client.redeem(grant))
+    expect_granted_details(body, token, granted, "redemption")
+
+
+@case("P24", "RAS", "Carries a WAG's authorization_details in the token response and, "
+      "unchanged, in the access token",
+      "core: Access Token Issuance and Response (Authorization details); ID-JAG Section "
+      "4.4.1; RFC 9396 Sections 7 and 9.1",
+      needs=("self_acting", "mint_wag"), defeats=("ras.granted_details",))
+def p24(ctx):
+    self_acting(ctx)
+    granted = [grant_detail(ctx)]
+    grant = ctx.adapter.mint_wag(wag_claims(ctx, authorization_details=granted))
+    body, token = expect_token(ctx.client.redeem(grant, as_self_acting=True))
+    expect_granted_details(body, token, granted, "WAG redemption")
 
 
 @case("N88", "RAS", "Rejects with invalid_grant, opening no access request, a grant whose "

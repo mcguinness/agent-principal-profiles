@@ -88,6 +88,8 @@ single-tenant issuer omits.
 | P6 | API | That bearer token, presented with the `Bearer` scheme, reads the file | core: Access-Token Protection; Token Validation; RFC 6750 | As P5; permit bearer tokens at the API |
 | P7 | RAS | With the same configuration, a redemption with a valid proof gets `token_type` DPoP and an access token bound to the proof key | core: Access-Token Protection (DPoP or bearer) | As P5 |
 | P22 | RAS | With `resource_protection` `bearer`, a resource that permits only bearer tokens, `grant-1` redeemed without a proof still fails with `invalid_grant` or `invalid_dpop_proof`; redeemed with its proof, it gets `token_type` Bearer and an access token without `cnf`, which the API serves with the `Bearer` scheme; and an unbound grant redeemed with a proof also gets a bearer token, which the API also serves with the `Bearer` scheme, so an opaque token's binding is checked too | core: Access-Token Protection (configurations); Grant Protection; JWT DPoP Grant Section 6 | Set the resource's protection at the RAS; permit bearer tokens at the API; let the IdP and RAS accept unbound grants |
+| P23 | RAS | An ID-JAG carrying `grant_authorization_detail` in `authorization_details` redeems for a token response whose `authorization_details` are that detail, with values omitted at most, and an access token whose `authorization_details` claim is that detail unchanged | core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Mint a grant; `grant_authorization_detail` |
+| P24 | RAS | As P23, for a WAG redeemed with the self-acting registration | core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Mint a WAG; the self-acting registration's key; `grant_authorization_detail` |
 | P8 | IdP | With the IdP requiring DPoP nonces, an exchange whose proof carries a nonce the IdP never provided gets `use_dpop_nonce` and a `DPoP-Nonce`, and the retry that carries that nonce gets the grant | RFC 9449 Sections 4.3 and 8; core: Grant Protection | Require nonces at the IdP |
 | P9 | RAS | With the RAS requiring DPoP nonces, a redemption whose proof carries a nonce the RAS never provided gets `use_dpop_nonce`, and the retry with the RAS's nonce gets the access token | RFC 9449 Sections 4.3 and 8; core: Access-Token Protection | Require nonces at the RAS |
 | P10 | API | With the API requiring DPoP nonces, a read whose proof carries a nonce the API never provided gets HTTP 401 with `use_dpop_nonce`, and the retry with the API's nonce is served | RFC 9449 Sections 4.3 and 9; core: Token Validation | Require nonces at the API |
@@ -228,6 +230,8 @@ single-tenant issuer omits.
 | D35 | RAS | After an approved deferred redemption of a grant for `files.read files.write`: a refresh with `scope` sent without a value is issued both scopes; `scope` sent twice fails with `invalid_request`; a tab-separated or excessive scope fails with `invalid_scope`; a refresh for `files.read` gets that scope in the response and the access token; a refresh omitting `scope` then gets both again | core: Optional RAS Refresh Tokens (step 2); RFC 6749 Sections 3.2, 3.3, 5.2 and 6 | As D13; mint a grant |
 | D36 | RAS | After an approved deferred redemption with a refresh token, a refresh asking for `authorization_detail`, a detail the deployment's RAS accepts as well formed and the test grant does not include, fails with `invalid_authorization_details`; `authorization_details` sent twice fails with `invalid_request`; sent without a value, it is omitted and the refresh succeeds; the same refresh token then succeeds | core: Optional RAS Refresh Tokens (step 2); RFC 6749 Section 3.2; RFC 9396 Section 6 | As D13; `authorization_detail` |
 | D37 | RAS | A deferred redemption requested with an empty `scope` is recovered, with the same deferral code, by a request that omits `scope`, and one requested without `scope` by a request with an empty one | oversight: Recovery; core: Redemption Request; RFC 6749 Section 3.2 | Require approval for the scope |
+| D38 | RAS | As P23, for a grant deferred, approved and then polled | oversight: Redemption Resolution; core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Require approval; mint a grant; approve; `grant_authorization_detail` |
+| D39 | RAS | After D38's redemption with refresh permitted, a refresh without `authorization_details`, and then one asking for the retained detail, each returns a token response and an access token carrying it as P23 requires | core: Optional RAS Refresh Tokens (step 2; Output); Access Token Issuance and Response (Authorization details); RFC 9396 Sections 6 and 7 | As D38 |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; Renewal and Negative Tests, policy-service row; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; Renewal and Negative Tests, platform-JWT policy row | Turn on the policy service; set its policy; mint an access token |
@@ -349,8 +353,9 @@ names a client, P20 because the exchange then fails with
 `invalid_target` for want of a client registration association, P18
 because the access token is then a JWT or its introspection response
 names a client, P19 because the API then serves a request proven with
-another key, and P22 because a proof then binds the token at a
-bearer-only resource. N36 fails because the IdP then falls back to the
+another key, P22 because a proof then binds the token at a
+bearer-only resource, and P23 and P24 because the token response and
+the access token then carry no `authorization_details`. N36 fails because the IdP then falls back to the
 shared client's own authentication, which resolves no agent
 (`invalid_grant`). N11 requires `invalid_grant` or `invalid_dpop_proof`,
 the two codes Grant Protection permits whatever protection the resource
@@ -392,7 +397,9 @@ The D cases fail without their check in these ways:
 * it opens one access request for two redemptions (D10), or two
   pending redemptions for one grant (D16);
 * it binds a refreshed access token that the resource's current
-  protection issues as a bearer token (D33).
+  protection issues as a bearer token (D33);
+* it issues a token, and a token response, without the granted
+  `authorization_details`: D38 at the poll and D39 at a refresh.
 
 D09 and D24 are positive cases that depend on recovery: without
 `ras.single_pending`, recovery returns another deferral code. D24 also
@@ -788,7 +795,7 @@ The suite tests nothing outside the path above, including:
   Pointer selectors, the binding of key-bound platform JWTs (which the
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
-* WAG issuance and redemption beyond P14, P15, N44 to N49, N51, N52,
+* WAG issuance and redemption beyond P14, P15, P24, N44 to N49, N51, N52,
   N54, and the registration-free cases P17 to P20 and N70 to N84:
   presented evidence, the byte-identical subject token, the Agent
   Authorization's scope ceiling, deferred WAG redemption, and the other
@@ -955,8 +962,10 @@ another IdP, RAS or API:
    can carry for `resource` and the RAS client: its type supports
    `locations`, its `locations` name only `resource`, and the RAS admits
    a grant carrying it to deferred approval. N88 redeems it as given and
-   with its `locations` changed to name `other_resource`; without it,
-   N88 is not run.
+   with its `locations` changed to name `other_resource`. P23, P24, D38
+   and D39 also need it, and need the RAS to grant it unchanged in an
+   ID-JAG or a WAG: they expect it in the tokens the RAS issues. Without
+   it, these cases are not run.
 2. Implement `suite.Adapter` for the deployment. Every case whose grant
    the IdP issues needs `id_token`; the "Test control" column lists the
    other capabilities. A case whose capability the deployment cannot
