@@ -4266,28 +4266,54 @@ def grant_detail(ctx):
     return json.loads(ctx.cfg.grant_authorization_detail)
 
 
+def sub_multiset(part, whole):
+    """Whether the list part is whole with values removed at most, counting duplicates."""
+    rest = list(whole)
+    for value in part:
+        if value not in rest:
+            return False
+        rest.remove(value)
+    return True
+
+
 def shown_within(shown, granted):
-    """Whether a detail in a token response is a granted detail with, at most, values
-    omitted (RFC 9396 Section 7)."""
+    """Whether a detail in a token response is the granted detail with, at most, values
+    omitted (RFC 9396 Section 7): the same type, no field the granted detail lacks, and
+    each field equal to the granted one or, for an array, the granted array with
+    entries removed. Nothing is added, and no entry is repeated."""
     if not isinstance(shown, dict) or shown.get("type") != granted.get("type"):
         return False
     for name, value in shown.items():
-        held = granted.get(name)
+        if name not in granted:
+            return False
+        held = granted[name]
         if value != held and not (isinstance(value, list) and isinstance(held, list) and
-                                  all(v in held for v in value)):
+                                  sub_multiset(value, held)):
             return False
     return True
 
 
+def details_shown(shown, granted):
+    """Whether a token response's authorization_details show each granted detail exactly
+    once, with values omitted at most: the details are the granted ones, one for one."""
+    if not isinstance(shown, list) or len(shown) != len(granted):
+        return False
+
+    def match(i, used):
+        return i == len(shown) or any(
+            j not in used and shown_within(shown[i], granted[j]) and match(i + 1, used | {j})
+            for j in range(len(granted)))
+    return match(0, frozenset())
+
+
 def expect_granted_details(body, token, granted, label):
-    """The token response carries the granted authorization details, with values
-    omitted at most (ID-JAG Section 4.4.1; RFC 9396 Section 7), and the access
+    """The token response carries the granted authorization details, each once and with
+    values omitted at most (ID-JAG Section 4.4.1; RFC 9396 Section 7), and the access
     token carries them unchanged (core: Access Token Issuance and Response)."""
     shown = body.get("authorization_details")
-    check(isinstance(shown, list) and shown and
-          all(any(shown_within(d, g) for g in granted) for d in shown),
+    check(details_shown(shown, granted),
           f"{label}: the token response's authorization_details {shown!r} are not the "
-          f"granted {granted!r}")
+          f"granted {granted!r}, each once with values omitted at most")
     check(token.get("authorization_details") == granted,
           f"{label}: the access token's authorization_details "
           f"{token.get('authorization_details')!r} are not the granted {granted!r}")
