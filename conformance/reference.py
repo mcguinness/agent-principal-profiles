@@ -136,10 +136,14 @@ OTHER_RESOURCE = "https://api.example/tenants/beta-data/"
 # API configures as the registration-free population (core: Optional
 # Registration-Free Redemption; Profile Applicability).
 REGISTRATION_FREE_RESOURCE = "https://api.example/registration-free/acme-data/"
-# The one authorization details type (RFC 9396) the RAS processes. Grants
-# here carry none, so a refresh that requests one exceeds the retained
-# authorization (core: Optional RAS Refresh Tokens, step 2).
+# The one authorization details type (RFC 9396) the RAS processes. Its
+# definition: `actions`, a non-empty array of strings, REQUIRED;
+# `locations`, an array of strings, OPTIONAL; no other field. The suite's
+# grants carry none unless a case adds one, so a refresh that requests one
+# exceeds the retained authorization (core: Optional RAS Refresh Tokens,
+# step 2).
 AUTHORIZATION_DETAILS_TYPE = "file_access"
+AUTHORIZATION_DETAILS_FIELDS = {"type", "actions", "locations"}
 SELF_ACTING_CLIENT = "analysis-agent-client"   # the self-acting population's registration
 INTROSPECTION_CLIENT = "api-introspector"      # the API's credential at the RAS
 
@@ -222,8 +226,9 @@ CHECKS = {
     "ras.resource_match": "the resource parameter equals the grant's resource",
     "ras.scope_claim": "the grant's scope claim is a non-empty string",
     "ras.grant_authorization_details": "the grant's authorization_details claim is an array "
-                                       "of typed objects that names no location beyond the "
-                                       "grant's resource",
+                                       "of details of the supported type, each conforming to "
+                                       "it and naming no location beyond the grant's resource",
+
     "ras.agent_eligibility": "the correlated agent record exists and is active",
     "ras.tenant_trust": "a grant from a multi-tenant issuer names a tenant trusted with the "
                         "issuer for the Target Tenant",
@@ -1832,13 +1837,14 @@ class RAS(Server):
                 raise OAuthError("invalid_grant", description="scope claim")
             # Non-conforming: the resource's default scope stands in.
             grant_scope = (self.resources.get(resource) or {}).get("default_scope", "")
-        # Authorization details whose authority extends beyond the grant's
-        # resource fail here (core: Redemption Checks, step 2).
+        # Authorization details the RAS cannot process, or whose authority
+        # extends beyond the grant's resource, fail here (core: Redemption
+        # Checks, step 2).
         details = claims.get("authorization_details", [])
         if not self.details_within(details, resource) and \
                 self.on("ras.grant_authorization_details"):
-            raise OAuthError("invalid_grant", description="authorization details beyond the "
-                             "grant's resource")
+            raise OAuthError("invalid_grant", description="authorization details not "
+                             "processable or beyond the grant's resource")
         requested = form.get("resource", [])
         wrong_target = len(requested) != 1 or \
             (requested[0] != resource and self.on("ras.resource_match"))
@@ -2112,23 +2118,30 @@ class RAS(Server):
 
     @staticmethod
     def details_within(details, resource):
-        """Whether a grant's authorization_details stay within its resource.
+        """Whether the RAS can process a grant's authorization_details and they
+        stay within its resource.
 
-        The claim is a JSON array of authorization detail objects (ID-JAG
-        Section 4.4.1), each with a string type (RFC 9396 Section 2). A
-        detail's locations, where present, name the resource or resource
+        The claim is a JSON array of authorization detail objects, each
+        processed under RFC 9396 (ID-JAG Section 4.4.1). The RAS refuses an
+        unknown type, and a detail with unknown fields, fields of the wrong
+        type or with invalid values, or missing required fields for its
+        type (RFC 9396 Section 5). It supports only AUTHORIZATION_DETAILS_TYPE.
+        A detail's locations, where present, name the resource or resource
         server it applies to (RFC 9396 Section 2.2), so a location other
         than the grant's resource extends the grant's authority beyond it.
-        A claim this reference cannot read as such an array does not show
-        that its authority stays within the resource, and fails too.
         """
+        def strings(value):
+            return isinstance(value, list) and all(isinstance(s, str) and s for s in value)
+
         if not isinstance(details, list):
             return False
         for detail in details:
-            if not isinstance(detail, dict) or not isinstance(detail.get("type"), str):
+            if not isinstance(detail, dict) or detail.get("type") != AUTHORIZATION_DETAILS_TYPE \
+                    or not set(detail) <= AUTHORIZATION_DETAILS_FIELDS:
                 return False
-            locations = detail.get("locations", [resource])
-            if not isinstance(locations, list) or any(loc != resource for loc in locations):
+            actions, locations = detail.get("actions"), detail.get("locations", [resource])
+            if not strings(actions) or not actions or not strings(locations) or \
+                    any(loc != resource for loc in locations):
                 return False
         return True
 

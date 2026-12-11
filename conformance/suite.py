@@ -4226,6 +4226,28 @@ def n88(ctx):
     only_task(ctx)
 
 
+@case("N89", "RAS", "Rejects with invalid_grant, opening no access request, a grant whose "
+      "authorization_details carry a type the RAS does not support",
+      "core: Redemption Checks, step 2 (Authorization details); ID-JAG Section 4.4.1; "
+      "RFC 9396 Section 5",
+      needs=("set:ras.approval_required", "mint_grant", "tasks"),
+      defeats=("ras.grant_authorization_details",))
+def n89(ctx):
+    # The redemption opts in to deferral and needs approval, so a grant the
+    # RAS failed to reject would open an access request for its details. The
+    # detail names no locations, so only its type makes it unprocessable.
+    require_approval(ctx)
+    unknown = {"type": "urn:example:conformance:unsupported-" + uuid.uuid4().hex[:8],
+               "actions": ["read"]}
+    grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=[unknown]))
+    expect_error(ctx.client.redeem(grant, deferred=True), 400, "invalid_grant")
+    found = tasks(ctx, status=None)
+    check(not found, f"the rejected grant opened {len(found)} access request(s)")
+    # The same grant without authorization_details is deferred.
+    defer(ctx, ctx.adapter.mint_grant(grant_claims(ctx)))
+    only_task(ctx)
+
+
 def file_data(ctx, token):
     """The file's content, read under the API's own evaluation before the policy service is on."""
     resp = ctx.client.get(ctx.cfg.read_path, token)

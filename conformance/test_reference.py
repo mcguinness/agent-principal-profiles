@@ -21,7 +21,8 @@ import suite  # noqa: E402
 class AccessRequestAuthority(unittest.TestCase):
     """The access request for a pending governed redemption carries the
     authority the redemption checks established, including any
-    authorization_details as processed (oversight: Approval Binding)."""
+    authorization_details as processed (oversight: Approval Binding), and a
+    grant whose details the RAS cannot process opens none."""
 
     @classmethod
     def setUpClass(cls):
@@ -60,6 +61,31 @@ class AccessRequestAuthority(unittest.TestCase):
         # Redemption Request); the grant's claim is the source.
         request = self.deferred_request(grant)
         self.assertEqual(request["authorization_details"], [detail])
+
+    def test_details_not_conforming_to_their_type_open_no_request(self):
+        # The reference's type definition (AUTHORIZATION_DETAILS_TYPE): a
+        # detail missing a required field, with an unknown field, or with a
+        # field of the wrong type or an invalid value is refused (RFC 9396
+        # Section 5), before any access request (core: Redemption Checks,
+        # step 2). N89 covers an unknown type.
+        detail = json.loads(self.cfg.authorization_detail)
+        variants = {
+            "missing actions": {k: v for k, v in detail.items() if k != "actions"},
+            "empty actions": dict(detail, actions=[]),
+            "unknown field": dict(detail, datatypes=["report"]),
+            "action not a string": dict(detail, actions=[7]),
+            "locations not an array": dict(detail, locations=self.cfg.resource),
+        }
+        for name, variant in variants.items():
+            with self.subTest(name):
+                self.adapter.reset()
+                ctx = suite.Context(self.cfg, self.adapter)
+                suite.require_approval(ctx)
+                grant = ctx.adapter.mint_grant(
+                    suite.grant_claims(ctx, authorization_details=[variant]))
+                suite.expect_error(ctx.client.redeem(grant, deferred=True), 400,
+                                   "invalid_grant")
+                self.assertEqual(self.ras.ars.tasks, {})
 
 
 if __name__ == "__main__":
