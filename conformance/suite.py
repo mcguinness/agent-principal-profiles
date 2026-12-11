@@ -192,9 +192,15 @@ class Config:
     # One authorization detail (RFC 9396), as a JSON object, that the RAS
     # accepts as well formed for `resource` and that the test grant does not
     # include, so a refresh asking for it exceeds the retained authorization
-    # (D36). N88 sets its locations to build grants. Empty, the default,
-    # leaves D36 and N88 not run.
+    # (D36). Empty, the default, leaves D36 not run.
     authorization_detail: str = ""
+    # One authorization detail (RFC 9396), as a JSON object, that the
+    # deployment's grants can carry for `resource` and the RAS client: its
+    # type supports `locations`, its `locations` name only `resource`, and
+    # the RAS admits a grant carrying it to deferred approval. N88 redeems
+    # it as given, and with `locations` naming `other_resource`. Empty, the
+    # default, leaves N88 not run.
+    grant_authorization_detail: str = ""
 
 
 class Response:
@@ -4208,20 +4214,23 @@ def n87(ctx):
 def n88(ctx):
     # Each redemption opts in to deferral and needs approval, so a grant the
     # RAS failed to reject would open an access request for its details.
+    # The deployment's detail is redeemed as given, and with only its
+    # locations changed.
     cfg = ctx.cfg
-    if not cfg.authorization_detail:
-        raise NotRun("no authorization detail (Config.authorization_detail)")
+    if not cfg.grant_authorization_detail:
+        raise NotRun("no grant authorization detail (Config.grant_authorization_detail)")
+    within = json.loads(cfg.grant_authorization_detail)
+    check(within.get("locations") == [cfg.resource],
+          "setup: Config.grant_authorization_detail's locations must name only resource")
     require_approval(ctx)
-    detail = json.loads(cfg.authorization_detail)
-    beyond = dict(detail, locations=[cfg.other_resource])
-    also_beyond = dict(detail, locations=[cfg.resource, cfg.other_resource])
-    within = dict(detail, locations=[cfg.resource])
+    beyond = dict(within, locations=[cfg.other_resource])
+    also_beyond = dict(within, locations=[cfg.resource, cfg.other_resource])
     for details in ([beyond], [also_beyond], [within, beyond]):
         grant = ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=details))
         expect_error(ctx.client.redeem(grant, deferred=True), 400, "invalid_grant")
     found = tasks(ctx, status=None)
     check(not found, f"rejected grants opened {len(found)} access request(s)")
-    # Details within the grant's resource are admitted to deferral.
+    # The deployment's detail, within the grant's resource, is admitted.
     defer(ctx, ctx.adapter.mint_grant(grant_claims(ctx, authorization_details=[within])))
     only_task(ctx)
 

@@ -52,7 +52,7 @@ class AccessRequestAuthority(unittest.TestCase):
         self.assertEqual(request["authorization_details"], [])
 
     def test_grant_details_reach_the_request_as_objects(self):
-        detail = json.loads(self.cfg.authorization_detail)
+        detail = json.loads(self.cfg.grant_authorization_detail)
 
         def grant(ctx):
             return ctx.adapter.mint_grant(suite.grant_claims(ctx, authorization_details=[detail]))
@@ -68,7 +68,7 @@ class AccessRequestAuthority(unittest.TestCase):
         # field of the wrong type or an invalid value is refused (RFC 9396
         # Section 5), before any access request (core: Redemption Checks,
         # step 2). N89 covers an unknown type.
-        detail = json.loads(self.cfg.authorization_detail)
+        detail = json.loads(self.cfg.grant_authorization_detail)
         variants = {
             "missing actions": {k: v for k, v in detail.items() if k != "actions"},
             "empty actions": dict(detail, actions=[]),
