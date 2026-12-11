@@ -207,6 +207,11 @@ class Config:
     # one that the API's semantics for details with scope read as permitting
     # the read of `read_path`, and one they read as not permitting it, though
     # the token's scope does (S43). Empty, the default, leaves S43 not run.
+    # Another authorization detail meeting `grant_authorization_detail`'s
+    # contract, different from it, that the RAS grants beside it in one
+    # grant. D40 grants both and narrows a refresh to one. Empty, the
+    # default, leaves D40 not run.
+    second_grant_authorization_detail: str = ""
     read_permitting_detail: str = ""
     read_denying_detail: str = ""
 
@@ -3587,10 +3592,11 @@ def d37(ctx):
               f"{label}: recovery returned another deferral code")
 
 
-def approved_with_details(ctx, refresh=False):
-    """Defer a grant carrying Config.grant_authorization_detail, approve it and poll;
-    return the granted details, the token response and the access token's claims."""
-    granted = [grant_detail(ctx)]
+def approved_with_details(ctx, refresh=False, extra=()):
+    """Defer a grant carrying Config.grant_authorization_detail and any extra details,
+    approve it and poll; return the granted details, the token response and the
+    access token's claims."""
+    granted = [grant_detail(ctx)] + list(extra)
     require_approval(ctx)
     if refresh:
         ctx.adapter.set("ras", "refresh_permitted", True)
@@ -3630,6 +3636,34 @@ def d39(ctx):
     refreshed, token = expect_token(ctx.client.refresh(
         refresh_token, authorization_details=json.dumps(granted)))
     expect_granted_details(refreshed, token, granted, "refresh asking for the retained details")
+
+
+@case("D40", "RAS", "A refresh asking for one of two retained authorization_details carries only "
+      "that one; a later refresh without authorization_details carries both",
+      "core: Optional RAS Refresh Tokens (step 2; Output); Access Token Issuance and Response "
+      "(Authorization details); RFC 9396 Sections 6 and 7",
+      needs=("set:ras.approval_required", "set:ras.refresh_permitted", "mint_grant", "tasks",
+             "approve"),
+      defeats=("ras.refresh_details_narrowing",))
+def d40(ctx):
+    cfg = ctx.cfg
+    if not cfg.second_grant_authorization_detail:
+        raise NotRun("no second grant authorization detail "
+                     "(Config.second_grant_authorization_detail)")
+    second = json.loads(cfg.second_grant_authorization_detail)
+    check(second != grant_detail(ctx),
+          "setup: Config.second_grant_authorization_detail equals grant_authorization_detail")
+    granted, body, token = approved_with_details(ctx, refresh=True, extra=[second])
+    expect_granted_details(body, token, granted, "poll")
+    refresh_token = body.get("refresh_token")
+    check(isinstance(refresh_token, str), "setup: no refresh token with refresh permitted")
+    refreshed, token = expect_token(ctx.client.refresh(
+        refresh_token, authorization_details=json.dumps([granted[0]])))
+    expect_granted_details(refreshed, token, [granted[0]], "refresh asking for one detail")
+    refresh_token = refreshed.get("refresh_token", refresh_token)
+    refreshed, token = expect_token(ctx.client.refresh(refresh_token))
+    expect_granted_details(refreshed, token, granted, "later refresh without "
+                           "authorization_details")
 
 
 @case("D02", "RAS", "Defers, stays pending, then issues once on approval",

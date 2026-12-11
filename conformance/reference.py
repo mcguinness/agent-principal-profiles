@@ -227,6 +227,8 @@ CHECKS = {
     "ras.scope_claim": "the grant's scope claim is a non-empty string",
     "ras.granted_details": "the access token and the token response carry the authorization "
                            "details the RAS granted",
+    "ras.refresh_details_narrowing": "a refresh that asks for some of the retained "
+                                     "authorization details issues only those",
     "ras.grant_authorization_details": "the grant's authorization_details claim is an array "
                                        "of details of the supported type, each conforming to "
                                        "it and naming no location beyond the grant's resource",
@@ -2667,7 +2669,10 @@ class RAS(Server):
                     not isinstance(d, dict) or d.get("type") != AUTHORIZATION_DETAILS_TYPE or
                     d not in retained for d in asked):
                 raise OAuthError("invalid_authorization_details")
-            details = asked
+            if self.on("ras.refresh_details_narrowing"):
+                # This token's details; the retained authorization keeps all
+                # of them for later refreshes.
+                details = asked
         # The client and its key are authenticated; a rejection from here on
         # ends the refresh authorization (Refresh and Continuation), so a
         # later change back cannot revive it. A failed client

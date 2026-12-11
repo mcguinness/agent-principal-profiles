@@ -232,6 +232,7 @@ single-tenant issuer omits.
 | D37 | RAS | A deferred redemption requested with an empty `scope` is recovered, with the same deferral code, by a request that omits `scope`, and one requested without `scope` by a request with an empty one | oversight: Recovery; core: Redemption Request; RFC 6749 Section 3.2 | Require approval for the scope |
 | D38 | RAS | As P23, for a grant deferred, approved and then polled | oversight: Redemption Resolution; core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Require approval; mint a grant; approve; `grant_authorization_detail` |
 | D39 | RAS | After D38's redemption with refresh permitted, a refresh without `authorization_details`, and then one asking for the retained detail, each returns a token response and an access token carrying it as P23 requires | core: Optional RAS Refresh Tokens (step 2; Output); Access Token Issuance and Response (Authorization details); RFC 9396 Sections 6 and 7 | As D38 |
+| D40 | RAS | A grant carrying `grant_authorization_detail` and `second_grant_authorization_detail` is deferred, approved and polled with refresh permitted; a refresh asking for the first detail returns a token response and an access token carrying only it, as P23 requires, and a later refresh without `authorization_details` carries both | core: Optional RAS Refresh Tokens (step 2; Output); Access Token Issuance and Response (Authorization details); RFC 9396 Sections 6 and 7 | As D38; `second_grant_authorization_detail` |
 | S01 | API | Through the policy service, the positive path's read succeeds, and the evaluation names the user `user-108` as subject, the agent from `act`, the client `analysis-api`, the tenant `acme-data`, and `files.read` in the token constraints | core: Optional Policy Services; Delegated Access | Turn on the policy service; set its policy; read its evaluations |
 | S02 | API | A request attribute naming `agent-77`, which policy permits instead of `agent-42`, fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Optional Policy Services; Renewal and Negative Tests, policy-service row; Error Responses | Turn on the policy service; set its policy |
 | S03 | API | When policy permits only `agent-42`, another agent's access token with the same `client_id` fails with 403 `actor_unauthorized`, and `agent-42`'s succeeds | core: Delegated Actor Authorization; Renewal and Negative Tests, platform-JWT policy row | Turn on the policy service; set its policy; mint an access token |
@@ -400,7 +401,9 @@ The D cases fail without their check in these ways:
 * it binds a refreshed access token that the resource's current
   protection issues as a bearer token (D33);
 * it issues a token, and a token response, without the granted
-  `authorization_details`: D38 at the poll and D39 at a refresh.
+  `authorization_details`: D38 at the poll and D39 at a refresh;
+* it issues every retained authorization detail to a refresh that asks
+  for one (D40).
 
 D09 and D24 are positive cases that depend on recovery: without
 `ras.single_pending`, recovery returns another deferral code. D24 also
@@ -969,7 +972,10 @@ another IdP, RAS or API:
    with its `locations` changed to name `other_resource`. P23, P24, D38
    and D39 also need it, and need the RAS to grant it unchanged in an
    ID-JAG or a WAG: they expect it in the tokens the RAS issues. Without
-   it, these cases are not run. S43 needs `read_permitting_detail` and
+   it, these cases are not run. D40 also needs
+   `second_grant_authorization_detail`, a different detail meeting the
+   same contract that the RAS grants beside it in one grant; without it,
+   D40 is not run. S43 needs `read_permitting_detail` and
    `read_denying_detail`, two authorization details for `resource`
    that the API's semantics for details with scope read as permitting
    and as not permitting the read of `read_path`; without them, S43 is
