@@ -2256,7 +2256,8 @@ profile.<a href="#section-3.6-1" class="pilcrow">¶</a></p>
 authorization, including the actor gate (<a href="#actor-authorization" class="auto internal xref">Section 3.6.4</a>). The
 IdP need not interpret every tool argument or business object. An
 issuance decision that depends on those semantics requires authoritative
-resource-domain evaluation, locally or through a trusted policy service.<a href="#section-3.6-2" class="pilcrow">¶</a></p>
+resource-domain evaluation, locally or through a trusted policy service
+(<a href="#policy-services" class="auto internal xref">Section 9.4</a>).<a href="#section-3.6-2" class="pilcrow">¶</a></p>
 <div id="agent-authorization">
 <section id="section-3.6.1">
           <h4 id="name-agent-authorization">
@@ -4256,18 +4257,13 @@ apply to both. Token endpoint errors that no step assigns follow
 <li class="normal" id="section-6.2-5.1.2.1">
                 <p id="section-6.2-5.1.2.1.1"><strong>Client authentication</strong> (the authentication method's error, such
 as <code>invalid_client</code> (<a href="#errors" class="auto internal xref">Section 4.7</a>)): Independently authenticate the
-client identified by <code>client_id</code>. A
-registration-free WAG names no client. An established
-registration-free route waives this check: for a request without
-client authentication and with exactly one <code>assertion</code>, the RAS
-establishes one by verifying the
-WAG's signature, <code>typ</code>, and <code>aud</code>, that <code>iss</code> is trusted, and the
-<code>tenant</code> rule, finding no <code>client_id</code> claim, and matching the
-issuer, any Governance Tenant, and the signed <code>resource</code> claim to
-an enabled route (<a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a>). A request without
-client authentication for which the RAS establishes no route fails
-with <code>invalid_client</code>. <a href="#registration-free" class="auto internal xref">Section 9.3</a> gives the complete
-registration-free contract for the IdP, client, RAS, and API.<a href="#section-6.2-5.1.2.1.1" class="pilcrow">¶</a></p>
+client identified by <code>client_id</code>. A registration-free WAG names no
+client: an established registration-free route waives this check,
+and the Route item of <a href="#registration-free-ras" class="auto internal xref">Section 9.3.3</a> specifies how the
+RAS establishes one. A request with neither client authentication
+nor an established route fails with <code>invalid_client</code>.
+<a href="#registration-free" class="auto internal xref">Section 9.3</a> gives the complete registration-free contract
+for the IdP, client, RAS, and API.<a href="#section-6.2-5.1.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-6.2-5.1.2.2">
                 <p id="section-6.2-5.1.2.2.1"><strong>DPoP proof</strong> (<code>invalid_dpop_proof</code>, or <code>use_dpop_nonce</code> where a
