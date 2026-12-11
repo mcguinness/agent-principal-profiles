@@ -659,7 +659,8 @@ The RAS and API determine effective resource and operation
 authorization, including the actor gate ({{actor-authorization}}). The
 IdP need not interpret every tool argument or business object. An
 issuance decision that depends on those semantics requires authoritative
-resource-domain evaluation, locally or through a trusted policy service.
+resource-domain evaluation, locally or through a trusted policy service
+({{policy-services}}).
 
 ### Agent Authorization {#agent-authorization}
 
