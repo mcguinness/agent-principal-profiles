@@ -616,8 +616,9 @@ N44, and N45.
 * `invalid_grant`: a valid credential that resolves no user, or no
   binding, active Agent Principal, or Governance Tenant.
 * `actor_unauthorized`, with HTTP 400: no Client Association permits
-  the binding; no applicable Delegation Authorization covers the agent,
-  user, client, and target; policy categorically prohibits the agent;
+  the binding; no scope can be granted because no applicable Delegation
+  Authorization covers the agent, user, client, and target or because
+  policy categorically prohibits the agent for the requested scope;
   policy does not authorize the agent's Governance Tenant for the
   Target Tenant; or, at a multi-tenant issuer, the agent is governed in
   a tenant other than the user's.
