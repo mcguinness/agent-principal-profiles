@@ -23,7 +23,9 @@ Abstract
    its stable identity, the Agent Principal, in a signed grant.  The
    resource domain matches that identity to a local principal and
    decides what access to allow.  Only the identity provider needs to
-   understand the workload credential.
+   understand the workload credential.  Identity resolution, client
+   authority, user delegation, and resource authorization remain
+   separate decisions.
 
    For delegated access, an Identity Assertion JWT Authorization Grant
    (ID-JAG) names the user as subject and the agent as actor.  For self-
@@ -2217,9 +2219,9 @@ Table of Contents
 
    Recovery and polling for a pending governed redemption follow
    [OVERSIGHT].  For other redemption requests, the numbered steps below
-   give the order for reporting failures.  If several checks fail, the
-   RAS MUST report the earliest failure in that order, regardless of the
-   order in which it evaluates the checks.
+   give the order for reporting failures.  If such a request fails
+   several checks, the RAS MUST report the earliest failure in that
+   order, regardless of the order in which it evaluates the checks.
 
    The RAS MUST NOT create a record under Section 9.1 for a request that
    fails a check that precedes correlation in this order.

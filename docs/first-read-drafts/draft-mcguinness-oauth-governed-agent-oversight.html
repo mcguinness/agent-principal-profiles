@@ -1365,12 +1365,21 @@ It cannot expand the agent's authority under <span>[<a href="#FEDERATION" class=
 <p id="section-1-4"><a href="#modes" class="auto internal xref">Section 3</a> also covers access under standing authorization and
 supervised issuance (<a href="#supervised" class="auto internal xref">Section 6</a>), where a person can observe
 and end a grant after issuance.<a href="#section-1-4" class="pilcrow">¶</a></p>
-<p id="section-1-5">This profile uses OAuth Deferred Token Response <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> to hold a
-request at either token endpoint. It binds the decision to the
-request and defines what the server can issue when the wait ends
-(<a href="#deferred-issuance" class="auto internal xref">Section 4</a>, <a href="#deferred-redemption" class="auto internal xref">Section 5</a>). <a href="#relationships" class="auto internal xref">Appendix B</a>
+<p id="section-1-5">The pieces for this exist separately. OAuth Deferred Token Response
+<span>[<a href="#DTR" class="cite xref">DTR</a>]</span> lets a token endpoint answer later. OpenID Client-Initiated
+Backchannel Authentication <span>[<a href="#CIBA" class="cite xref">CIBA</a>]</span> reaches a person out of band.
+AuthZEN's access request profiles route an approval and complete it as
+a token (<span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span>, <span>[<a href="#AROP" class="cite xref">AROP</a>]</span>). Model Context Protocol <span>[<a href="#MCP" class="cite xref">MCP</a>]</span> servers can
+hold a tool call while they wait. None of them says which agent, user,
+and authority an approval covers when the requester is a governed
+agent, or what grant follows it. <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> does not say that the token it
+eventually returns keeps the original subject, actor, or client.<a href="#section-1-5" class="pilcrow">¶</a></p>
+<p id="section-1-6">This profile uses <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> to hold a request at either token endpoint.
+It binds the decision to the request and defines what the server can
+issue when the wait ends (<a href="#deferred-issuance" class="auto internal xref">Section 4</a>,
+<a href="#deferred-redemption" class="auto internal xref">Section 5</a>). <a href="#relationships" class="auto internal xref">Appendix B</a>
 describes the roles of approval channels and access request services.
-<a href="#mcp" class="auto internal xref">Section 8</a> illustrates oversight at a Model Context Protocol server.<a href="#section-1-5" class="pilcrow">¶</a></p>
+<a href="#mcp" class="auto internal xref">Section 8</a> illustrates oversight at a Model Context Protocol server.<a href="#section-1-6" class="pilcrow">¶</a></p>
 <div id="overview">
 <section id="section-1.1">
         <h3 id="name-protocol-overview">

@@ -1390,7 +1390,9 @@ resource authorization server (RAS) blocks new authorization and
 revokes the agent's existing sessions. An API that introspects the
 token on each request learns that it is inactive at its next check.
 An API using a cached response can still accept the token within
-its cache limits (<a href="#api-enforcement" class="auto internal xref">Section 7.1</a>).<a href="#section-1-3" class="pilcrow">¶</a></p>
+its cache limits (<a href="#api-enforcement" class="auto internal xref">Section 7.1</a>). An API that validates a JWT
+access token offline, without access-token status
+(<a href="#access-token-status" class="auto internal xref">Section 8.2</a>), can accept it until it expires.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <p id="section-1-4">At 12:03 the RAS can consider new requests. The revoked sessions stay
 revoked. If the service was unreachable during both changes, a check
 of current state alone would miss the disablement. The identity
@@ -1619,9 +1621,10 @@ from those grants.<a href="#section-3-6" class="pilcrow">¶</a></p>
 <p id="section-3.1-1"><strong>When provisioning becomes due.</strong> A Receiver that permits
 just-in-time correlation can authorize an agent before the Governing
 IdP provisions it (<a href="#jit" class="auto internal xref">Section 4.1</a>).<a href="#section-3.1-1" class="pilcrow">¶</a></p>
-<p id="section-3.1-2">For such a Receiver, the IdP <span class="bcp14">MUST</span> provision the Agent Principal in the
-Provisioning Domain once it issues either of the following grants for
-a resource in that domain's Target Tenant.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">For a Receiver that permits just-in-time correlation, the IdP <span class="bcp14">MUST</span>
+provision the Agent Principal in the Provisioning Domain once it issues
+either of the following grants for a resource in that domain's Target
+Tenant.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3.1-3.1">
             <p id="section-3.1-3.1.1">An ID-JAG naming the agent in <code>act</code>.<a href="#section-3.1-3.1.1" class="pilcrow">¶</a></p>
@@ -2738,7 +2741,10 @@ new event type or subject format. SCIM event reconciliation
 and CAEP revocation are independently optional capabilities. A deployment
 <span class="bcp14">MAY</span> use either or both; it <span class="bcp14">MUST</span> apply the requirements for each enabled
 capability. Direct SCIM provisioning with CAEP revocation does not
-require SCIM event subscription or source-resource retrieval.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+require SCIM event subscription or source-resource retrieval. A
+deployment can use direct SCIM updates, event-driven reconciliation, or
+both, provided that they apply the same authoritative administrative
+decisions.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
 <div id="signal-trust">
 <section id="appendix-A.1">
         <h3 id="name-trust-and-delivery">

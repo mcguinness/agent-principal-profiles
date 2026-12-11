@@ -154,7 +154,9 @@ Table of Contents
    revokes the agent's existing sessions.  An API that introspects the
    token on each request learns that it is inactive at its next check.
    An API using a cached response can still accept the token within its
-   cache limits (Section 7.1).
+   cache limits (Section 7.1).  An API that validates a JWT access token
+   offline, without access-token status (Section 8.2), can accept it
+   until it expires.
 
    At 12:03 the RAS can consider new requests.  The revoked sessions
    stay revoked.  If the service was unreachable during both changes, a
@@ -342,9 +344,10 @@ Table of Contents
    correlation can authorize an agent before the Governing IdP
    provisions it (Section 4.1).
 
-   For such a Receiver, the IdP MUST provision the Agent Principal in
-   the Provisioning Domain once it issues either of the following grants
-   for a resource in that domain's Target Tenant.
+   For a Receiver that permits just-in-time correlation, the IdP MUST
+   provision the Agent Principal in the Provisioning Domain once it
+   issues either of the following grants for a resource in that domain's
+   Target Tenant.
 
    *  An ID-JAG naming the agent in act.
 
@@ -1320,7 +1323,9 @@ Appendix A.  Optional Shared Signals Profile
    deployment MAY use either or both; it MUST apply the requirements for
    each enabled capability.  Direct SCIM provisioning with CAEP
    revocation does not require SCIM event subscription or source-
-   resource retrieval.
+   resource retrieval.  A deployment can use direct SCIM updates, event-
+   driven reconciliation, or both, provided that they apply the same
+   authoritative administrative decisions.
 
 A.1.  Trust and Delivery
 

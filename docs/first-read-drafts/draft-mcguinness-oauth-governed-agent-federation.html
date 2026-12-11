@@ -16,7 +16,8 @@ identifies the agent from a client or workload credential and conveys
 its stable identity, the Agent Principal, in a signed grant. The
 resource domain matches that identity to a local principal and decides
 what access to allow. Only the identity provider needs to understand
-the workload credential. 
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions. 
        For delegated access, an Identity Assertion JWT Authorization Grant
 (ID-JAG) names the user as subject and the agent as actor. For
 self-acting access, a Workload Authorization Grant (WAG) names the
@@ -1102,7 +1103,8 @@ identifies the agent from a client or workload credential and conveys
 its stable identity, the Agent Principal, in a signed grant. The
 resource domain matches that identity to a local principal and decides
 what access to allow. Only the identity provider needs to understand
-the workload credential.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+the workload credential. Identity resolution, client authority, user
+delegation, and resource authorization remain separate decisions.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <p id="section-abstract-3">For delegated access, an Identity Assertion JWT Authorization Grant
 (ID-JAG) names the user as subject and the agent as actor. For
 self-acting access, a Workload Authorization Grant (WAG) names the
@@ -4238,9 +4240,9 @@ protection. These additional parameters are <span class="bcp14">REQUIRED</span> 
         </h3>
 <p id="section-6.2-1">Recovery and polling for a pending governed redemption follow
 <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>. For other redemption requests, the numbered steps below
-give the order for reporting failures. If several checks fail, the RAS
-<span class="bcp14">MUST</span> report the earliest failure in that order, regardless of the order
-in which it evaluates the checks.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+give the order for reporting failures. If such a request fails several
+checks, the RAS <span class="bcp14">MUST</span> report the earliest failure in that order,
+regardless of the order in which it evaluates the checks.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
 <p id="section-6.2-2">The RAS <span class="bcp14">MUST NOT</span> create a record under <a href="#jit-correlation" class="auto internal xref">Section 9.1</a> for a
 request that fails a check that precedes correlation in this order.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
 <p id="section-6.2-3">If a check cannot complete, the RAS <span class="bcp14">MUST NOT</span> issue an access token
