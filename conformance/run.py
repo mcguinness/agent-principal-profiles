@@ -50,6 +50,15 @@ def reference_config(ras_only=False):
         authorization_detail=json.dumps({
             "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["write"],
             "locations": [reference.RESOURCE]}),
+        second_grant_authorization_detail=json.dumps({
+            "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["list"],
+            "locations": [reference.RESOURCE]}),
+        read_permitting_detail=json.dumps({
+            "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["read"],
+            "locations": [reference.RESOURCE]}),
+        read_denying_detail=json.dumps({
+            "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["write"],
+            "locations": [reference.RESOURCE]}),
         grant_authorization_detail=json.dumps({
             "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["read"],
             "locations": [reference.RESOURCE]}),

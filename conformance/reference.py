@@ -225,6 +225,10 @@ CHECKS = {
                               "with jwt-bearer",
     "ras.resource_match": "the resource parameter equals the grant's resource",
     "ras.scope_claim": "the grant's scope claim is a non-empty string",
+    "ras.granted_details": "the access token and the token response carry the authorization "
+                           "details the RAS granted",
+    "ras.refresh_details_narrowing": "a refresh that asks for some of the retained "
+                                     "authorization details issues only those",
     "ras.grant_authorization_details": "the grant's authorization_details claim is an array "
                                        "of details of the supported type, each conforming to "
                                        "it and naming no location beyond the grant's resource",
@@ -356,6 +360,11 @@ CHECKS = {
                               "rejected",
     "api.challenge_scheme": "every challenge uses the request's scheme: Bearer, with a realm, "
                             "for a bearer request",
+    "api.authorization_details": "the API enforces a token's authorization_details with its "
+                                 "scope: a read also needs a detail that permits it, and "
+                                 "otherwise fails with insufficient_scope",
+    "api.policy_details": "the API supplies a token's authorization_details to its policy "
+                          "service among the token constraints",
     "api.token_scope": "an access token or active introspection response whose scope is not "
                        "scope tokens separated by single spaces is an invalid token, HTTP "
                        "401 invalid_token, not insufficient_scope; the validated tokens "
@@ -1942,6 +1951,7 @@ class RAS(Server):
             raise OAuthError("invalid_grant", description="agent not eligible")
         if wag:
             return self.redeem_wag(claims, client_id, jkt, config, resource, scope, grant_key, now,
+                                   details,
                                    form if route is not None else None)
         # Local authorization: user, agent correlation, actor gate.
         user = self.resolve_user(claims["iss"], issuer_tenant, config["tenant"], claims["sub"])
@@ -1991,24 +2001,29 @@ class RAS(Server):
                         "client_id": client_id, "scope": scope, "act": issued_act}
         if bind:
             token_claims["cnf"] = {"jkt": jkt}
+        granted = self.granted(details)
+        if granted:
+            token_claims["authorization_details"] = granted
         status = self.token_status(resource, (act["iss"], act["sub"]), token_claims["exp"])
         if status:
             token_claims["status"] = status
         token = jws.sign({"typ": "at+jwt", "kid": self.kid}, token_claims, self.key)
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         self.agent_clients.setdefault((act["iss"], act["sub"]), set()).add(client_id)
-        return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
-                "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+        return self.with_details({"access_token": token,
+                                  "token_type": "DPoP" if bind else "Bearer",
+                                  "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}, granted)
 
     def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
-                   registration_free=None):
+                   details, registration_free=None):
         """WAG redemption (core: Agent Principal Correlation; Redemption Checks,
         step 6; Access Token Issuance and Response): the correlated agent's own
         access, with the local agent principal as sub, no act and no refresh
         token. The reference does not defer a WAG.
 
-        registration_free is the request's form on a registration-free route,
-        and None otherwise.
+        details are the grant's authorization details as step 2 established
+        them. registration_free is the request's form on a registration-free
+        route, and None otherwise.
         """
         agent_key = (claims["iss"], claims["sub"])
         agent = self.correlate(agent_key, config["tenant"], scope=scope)
@@ -2035,7 +2050,7 @@ class RAS(Server):
         if registration_free is not None and self.on("ras.registration_free_opaque"):
             return self.registration_free_token(claims, agent, jkt, resource,
                                                 scope, grant_key, now, registration_free,
-                                                config["tenant"])
+                                                config["tenant"], details)
         if registration_free is not None:
             # Non-conforming: a JWT access token, which names no client.
             client_id = None
@@ -2047,16 +2062,20 @@ class RAS(Server):
             del token_claims["client_id"]
         if bind:
             token_claims["cnf"] = {"jkt": jkt}
+        granted = self.granted(details)
+        if granted:
+            token_claims["authorization_details"] = granted
         status = self.token_status(resource, agent_key, token_claims["exp"])
         if status:
             token_claims["status"] = status
         token = jws.sign({"typ": "at+jwt", "kid": self.kid}, token_claims, self.key)
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
-        return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
-                "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+        return self.with_details({"access_token": token,
+                                  "token_type": "DPoP" if bind else "Bearer",
+                                  "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}, granted)
 
     def registration_free_token(self, claims, agent, jkt, resource, scope, grant_key, now, form,
-                                target):
+                                target, details):
         """The access token of a registration-free redemption (core: Optional
         Registration-Free Redemption): opaque, DPoP-bound to the grant's key,
         with no refresh token. Its introspection response names the local
@@ -2076,6 +2095,10 @@ class RAS(Server):
                   "sub": agent["local"] if agent else claims["sub"], "aud": resource,
                   "iat": int(now), "exp": int(now) + ACCESS_TOKEN_LIFETIME, "scope": scope,
                   "token_type": "DPoP", "cnf": {"jkt": jkt}}
+        granted = self.granted(details)
+        if granted:
+            # The introspection member of RFC 9396 Section 9.2.
+            record["authorization_details"] = granted
         if not self.on("ras.unauthenticated_client_id") and form.get("client_id"):
             # Non-conforming: a bare client_id parameter attributes the token.
             record["client_id"] = form["client_id"][0]
@@ -2087,8 +2110,29 @@ class RAS(Server):
         self.opaque_authorizations[token] = {"agent": (claims["iss"], claims["sub"]),
                                              "target": target}
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
-        return {"access_token": token, "token_type": record["token_type"],
-                "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}
+        return self.with_details({"access_token": token, "token_type": record["token_type"],
+                                  "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}, granted)
+
+    def granted(self, details):
+        """The authorization details an issued token carries: every detail the
+        checks established, since this reference neither narrows nor filters
+        them (ID-JAG Section 4.4.1). The access token carries them in its
+        authorization_details claim or introspection member (RFC 9396 Section
+        9; core: Access Token Issuance and Response, Authorization details).
+        With ras.granted_details off, none (non-conforming for a grant that
+        carries them)."""
+        if not details or not self.on("ras.granted_details"):
+            return []
+        return copy.deepcopy(details)
+
+    @staticmethod
+    def with_details(body, granted):
+        """A token response with the granted authorization details, which it
+        includes whenever there are any (ID-JAG Section 4.4.1; RFC 9396
+        Section 7)."""
+        if granted:
+            body["authorization_details"] = copy.deepcopy(granted)
+        return body
 
     def binds(self, config, jkt):
         """Whether the access token is DPoP-bound to the validated proof key jkt
@@ -2487,12 +2531,13 @@ class RAS(Server):
                 ("client_id", "jkt", "user", "grant_key", "grant_sub", "issuer_tenant", "agent",
                  "act", "agent_local", "profile", "tenant", "resource", "abs_exp")}
         auth.update(scope=" ".join(scope), approval=copy.deepcopy(approval),
-                    enforcement=enforcement)
+                    enforcement=enforcement,
+                    authorization_details=copy.deepcopy(pending["authorization_details"]))
         token, exp = self.authorized_token(auth, now)
         pending["state"] = "redeemed"
-        body = {"access_token": token, "token_type": "DPoP",
-                "expires_in": exp - int(now),
-                "scope": auth["scope"]}
+        body = self.with_details({"access_token": token, "token_type": "DPoP",
+                                  "expires_in": exp - int(now), "scope": auth["scope"]},
+                                 self.granted(auth["authorization_details"]))
         if self.refresh_permitted:
             # DPoP-bound to the redemption key and bound to the client; it
             # keeps the complete approval object and the absolute expiration.
@@ -2545,10 +2590,11 @@ class RAS(Server):
                 return "user resolution changed", enforcement
         return None, enforcement
 
-    def authorized_token(self, auth, now, bind=True, scope=None):
+    def authorized_token(self, auth, now, bind=True, scope=None, details=None):
         """An access token for an approved authorization, within every deadline;
         DPoP-bound to the authorization's key unless bind is false, with the
-        retained scope or a narrower one a refresh requested."""
+        retained scope and authorization details, or the narrower ones a
+        refresh requested."""
         exp = now + ACCESS_TOKEN_LIFETIME
         if self.on("ras.approval_deadline"):
             exp = min(exp, auth["approval"]["approved_until"])
@@ -2563,6 +2609,9 @@ class RAS(Server):
                   "act": copy.deepcopy(auth["act"])}
         if bind:
             claims["cnf"] = {"jkt": auth["jkt"]}
+        granted = self.granted(auth["authorization_details"] if details is None else details)
+        if granted:
+            claims["authorization_details"] = granted
         status = self.token_status(auth["resource"], auth["agent"], exp)
         if status:
             claims["status"] = status
@@ -2609,6 +2658,7 @@ class RAS(Server):
                     not set(asked) <= set(auth["scope"].split(" ")):
                 raise OAuthError("invalid_scope")
             scope = " ".join(dict.fromkeys(asked))
+        details = None   # the retained authorization details
         if asked_details is not None and self.on("ras.refresh_authorization_details"):
             try:
                 asked = json.loads(asked_details)
@@ -2619,6 +2669,10 @@ class RAS(Server):
                     not isinstance(d, dict) or d.get("type") != AUTHORIZATION_DETAILS_TYPE or
                     d not in retained for d in asked):
                 raise OAuthError("invalid_authorization_details")
+            if self.on("ras.refresh_details_narrowing"):
+                # This token's details; the retained authorization keeps all
+                # of them for later refreshes.
+                details = asked
         # The client and its key are authenticated; a rejection from here on
         # ends the refresh authorization (Refresh and Continuation), so a
         # later change back cannot revive it. A failed client
@@ -2658,9 +2712,11 @@ class RAS(Server):
         # once the resource permits only bearer tokens).
         bind = self.binds(self.resources[auth["resource"]], jkt) \
             if self.on("ras.refresh_protection") else True
-        token, exp = self.authorized_token(auth, now, bind, scope)
-        return {"access_token": token, "token_type": "DPoP" if bind else "Bearer",
-                "expires_in": exp - int(now), "scope": scope}
+        token, exp = self.authorized_token(auth, now, bind, scope, details)
+        granted = self.granted(auth["authorization_details"] if details is None else details)
+        return self.with_details({"access_token": token,
+                                  "token_type": "DPoP" if bind else "Bearer",
+                                  "expires_in": exp - int(now), "scope": scope}, granted)
 
     def issuer_tenant(self, claims):
         """The grant's tenant at an issuer the RAS knows to be multi-tenant, or wherever
@@ -2778,6 +2834,28 @@ WRONG_ORDER = ("other", "authority", "actor")
 RETRY_AFTER = 5   # seconds, on a 503 for an evaluation that could not complete
 
 
+def details_permit(details, action, resource):
+    """The reference API's semantics for authorization details with scope (core:
+    Token Validation, Authority). Scope sets what a token may do, and its
+    authorization details, when it carries any, narrow that; they never add
+    authority. An operation needs its scope and, for a token with details, an
+    AUTHORIZATION_DETAILS_TYPE detail whose actions include the operation and
+    whose locations, where present, include the token's resource. A detail of
+    another type permits nothing here."""
+    if details is None or details == []:
+        return True
+    if not isinstance(details, list):
+        return False
+    for detail in details:
+        if not isinstance(detail, dict) or detail.get("type") != AUTHORIZATION_DETAILS_TYPE:
+            continue
+        actions, locations = detail.get("actions"), detail.get("locations", [resource])
+        if isinstance(actions, list) and action in actions and \
+                isinstance(locations, list) and resource in locations:
+            return True
+    return False
+
+
 def _positive_integer(value):
     """One positive integer, as a query parameter carries it."""
     return isinstance(value, str) and value.isascii() and value.isdigit() and \
@@ -2827,7 +2905,9 @@ class PolicyService:
          "context": {"agent": {"iss": ..., "sub": ...},   delegated access only
                      "client": ..., "tenant": ...,         no client for registration-free
                                                            access
-                     "constraints": {"scope": ..., "aud": ...},
+                     "constraints": {"scope": ..., "aud": ...,
+                                     "authorization_details": [...]},   where the token
+                                                                        carries any
                      "request": {...}}}                    request attributes, verbatim
 
     The policy is a document whose members each list what policy permits:
@@ -2917,7 +2997,9 @@ class PolicyService:
                        for p in policy.get("actor_gate", []))
 
         def authority():
-            return required is None or required in scope
+            constraints = context.get("constraints") or {}
+            return (required is None or required in scope) and details_permit(
+                constraints.get("authorization_details"), action, constraints.get("aud"))
 
         def other():
             if context.get("client") not in policy.get("allowed_clients", []) or \
@@ -2944,7 +3026,8 @@ class PolicyService:
             return {"incomplete": incomplete}
         if failure:
             decision = {"decision": False, "reason": failure}
-            if failure == "authority":
+            if failure == "authority" and required is not None and required not in scope:
+                # The scope it lacks; none when only the details fall short.
                 decision["scope"] = required
             return decision
         return {"incomplete": incomplete} if incomplete else {"decision": True}
@@ -3237,6 +3320,13 @@ class API(Server):
         if "files.read" not in token_scopes:
             # The token's scope, which no policy permit overrides.
             failures["authority"] = ["files.read"]
+        elif self.on("api.authorization_details") and \
+                not details_permit(claims.get("authorization_details"), "read", aud):
+            # Authorization details that do not permit the read: token
+            # authority, which no policy permit overrides either (core: Token
+            # Validation, Authority; Error Responses, row 5). The scope the
+            # read needs is present, so the challenge names none.
+            failures["authority"] = []
         agent = self.agent_identity(population, claims, act)
         incomplete = None
         if self.policy_service:
@@ -3383,6 +3473,11 @@ class API(Server):
         context = {"client": claims.get("client_id"), "tenant": tenant,
                    "constraints": {"scope": claims.get("scope"), "aud": aud},
                    "request": copy.deepcopy(attributes)}
+        if claims.get("authorization_details") and self.on("api.policy_details"):
+            # Token constraints the evaluation needs (core: Optional Policy
+            # Services).
+            context["constraints"]["authorization_details"] = \
+                copy.deepcopy(claims["authorization_details"])
         if population == "delegated":
             context["agent"] = copy.deepcopy(agent)
         elif population == "registration-free":
@@ -3451,7 +3546,8 @@ class API(Server):
         """HTTP 403 for a valid token, by the first failing condition (core: Error Responses).
 
         The actor gate gets actor_unauthorized, and token authority gets
-        insufficient_scope with the scope the operation needs. Any other
+        insufficient_scope with the scope the operation needs, or with no
+        scope when the token's authorization details fall short. Any other
         denial gets a DPoP challenge without an error attribute, and an
         empty body.
         """
@@ -3465,8 +3561,11 @@ class API(Server):
                               challenge=self.challenge(scheme, error="actor_unauthorized"))
         if reason == "authority":
             scope = " ".join(dict.fromkeys(scopes))
+            params = {"error": "insufficient_scope"}
+            if scope:
+                params["scope"] = scope
             return OAuthError("insufficient_scope", 403, challenge=self.challenge(
-                scheme, error="insufficient_scope", scope=scope))
+                scheme, **params))
         return OAuthError(None, 403, challenge=self.challenge(scheme))
 
 

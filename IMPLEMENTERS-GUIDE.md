@@ -461,7 +461,7 @@ one also exchanges or agrees on its item:
 
 | Item | Between | From | Example value | In metadata | Related cases |
 |---|---|---|---|---|---|
-|  Refresh tokens ([Optional RAS Refresh Tokens][ras-refresh]) | Client and RAS | RAS policy | None | No | Direct after a deferred redemption, against the reference: D13, D14, D15, D21, D22, D26, and D34 to D36 (a wrong or repeated `resource`, an outage, and the request's `scope` and `authorization_details`). Otherwise untested: P2 notes a refresh token but does not fail  |
+|  Refresh tokens ([Optional RAS Refresh Tokens][ras-refresh]) | Client and RAS | RAS policy | None | No | Direct after a deferred redemption, against the reference: D13, D14, D15, D21, D22, D26, D34 to D36, D39, and D40 (a wrong or repeated `resource`, an outage, the request's `scope` and `authorization_details`, and the retained or requested `authorization_details` in the refreshed token). Otherwise untested: P2 notes a refresh token but does not fail  |
 |  Introspection endpoint and the API's credentials for it, where access tokens are opaque ([Optional Opaque Access Tokens and Introspection][introspection]) | RAS and API | RAS | Not used | Introspection endpoint | Direct against the reference, without caching: S12 for an inactive token, S13 for a delegated response without `act`, S20 for an endpoint that fails or answers without a boolean `active` (503, not `invalid_token`), and S21 for a proof failure established during that outage. Positive path: S10, S11  |
 |  Registration-free WAGs ([Optional Registration-Free Redemption][registration-free]): at the IdP, which client's self-acting grants for which target and resource; at the RAS, its routes; at the API, how it recognizes the tokens ([below](#self-acting-access-without-a-ras-client-registration)) | IdP, client, RAS, and API | Trusted configuration at each | `analysis-client`'s self-acting grants for `https://api.example/registration-free/acme-data/`, which the API configures as their audience | No | Positive path: P17 to P19. Direct: P20, N70 to N84, and, against the reference, D30  |
 |  Whether the API delegates evaluation to a policy service, which then receives the user, agent, client, tenant, and token constraints only from the validated token or introspection response and from trusted configuration ([Optional Policy Services][policy-services]) | RAS and API | API | No policy service | No | Direct against the reference, whose policy service the suite controls: S02 to S07, S09, S11, S37, and for the error selection order, S14 to S19 and S26 to S30. Positive path: S01, S08, S10  |
@@ -693,7 +693,7 @@ and issues nothing.
 
 [Error Responses][resource-errors] and [Optional Policy
 Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
-S14 to S31, S35 to S39, S41, and S42. [Error Disclosure][security-errors]: S32 to S34.
+S14 to S31, S35 to S39, and S41 to S43. [Error Disclosure][security-errors]: S32 to S34.
 
 The API reports the first failure in this order, whatever order it
 evaluates its checks in:
@@ -777,7 +777,7 @@ applies.
 * **Oversight, at the IdP and the RAS** ([Client Opt-In][ov-opt-in];
   [Redemption Opt-In][ov-redemption-opt-in]; [Recovery][ov-recovery];
   [Redemption Resolution][ov-redemption-resolution]; [Refresh and
-  Continuation][ov-redemption-refresh]; cases D01 to D37, at the RAS
+  Continuation][ov-redemption-refresh]; cases D01 to D40, at the RAS
   only):
   * When policy requires approval, a request without the opt-in, or
     without a DPoP proof, that passes every other check gets the IdP's
@@ -925,7 +925,7 @@ A deployment that uses oversight adds this configuration to the
 | Overseers | Supervised-issuance notices, and the interventions of the [playbook's kill switch](PLAYBOOK.md#kill-switch), each with a documented intervention bound |
 
 The conformance suite tests deferred redemption against the reference,
-whose Access Request Service it controls: D01 to D37. WAG deferral,
+whose Access Request Service it controls: D01 to D40. WAG deferral,
 mutual-TLS resources, continuation ineligibility, and grant-derived
 revocation while pending are untested.
 

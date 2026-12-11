@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Tests of the reference servers for behavior the suite cannot observe over HTTP.
+"""Tests of the reference servers for behavior the suite cannot observe over HTTP,
+and of suite assertions whose leniency the suite's own runs cannot show.
 
 Usage: .venv-conformance/bin/python conformance/test_reference.py
 
 The suite plays the client and reads only what test control returns. These
 tests start the reference servers as run.py does and inspect a server's
-state directly.
+state directly. A suite assertion that accepts too much passes against a
+conforming reference, so its tests feed it responses directly.
 """
 import json
 import os
@@ -86,6 +88,42 @@ class AccessRequestAuthority(unittest.TestCase):
                 suite.expect_error(ctx.client.redeem(grant, deferred=True), 400,
                                    "invalid_grant")
                 self.assertEqual(self.ras.ars.tasks, {})
+
+
+class GrantedDetailsAssertion(unittest.TestCase):
+    """suite.details_shown: a token response shows each granted detail once, with
+    values omitted at most (RFC 9396 Section 7), and adds nothing."""
+
+    GRANTED = [{"type": "file_access", "actions": ["read", "write"],
+                "locations": ["https://api.example/tenants/acme-data/"]}]
+
+    def test_accepts_the_granted_details_and_omissions(self):
+        detail = self.GRANTED[0]
+        for label, shown in (
+                ("unchanged", [detail]),
+                ("a field omitted", [{"type": "file_access", "actions": detail["actions"]}]),
+                ("an array value omitted", [dict(detail, actions=["read"])])):
+            with self.subTest(label):
+                self.assertTrue(suite.details_shown(shown, self.GRANTED))
+
+    def test_rejects_additions_and_repetition(self):
+        detail = self.GRANTED[0]
+        for label, shown in (
+                ("a repeated detail", [detail, detail]),
+                ("a repeated array entry", [dict(detail, actions=["read", "read"])]),
+                ("an added array entry", [dict(detail, actions=["read", "write", "delete"])]),
+                ("an unknown field holding null", [dict(detail, datatypes=None)]),
+                ("an unknown field", [dict(detail, privileges=["admin"])]),
+                ("another type", [dict(detail, type="other")]),
+                ("no details", []),
+                ("not an array", detail)):
+            with self.subTest(label):
+                self.assertFalse(suite.details_shown(shown, self.GRANTED))
+
+    def test_matches_each_granted_detail_once(self):
+        first, second = self.GRANTED[0], dict(self.GRANTED[0], actions=["list"])
+        self.assertTrue(suite.details_shown([second, first], [first, second]))
+        self.assertFalse(suite.details_shown([first, first], [first, second]))
 
 
 if __name__ == "__main__":
