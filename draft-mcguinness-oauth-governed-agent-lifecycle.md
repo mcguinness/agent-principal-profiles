@@ -101,54 +101,69 @@ informative:
   WAG: I-D.carleton-workload-authz-grant-02
 --- abstract
 
-This document defines how a resource domain applies the administrative
-state of issuer-qualified, enterprise-governed Agent Principals to OAuth
-authorization. It profiles SCIM for provisioning those principals into
-a resource domain and applying administrative disablement. Existing
-SCIM Events can accelerate reconciliation; existing session-revocation
-events can invalidate identified authorization sessions independently
-of principal state. Independently of SCIM, Token Status Lists let an
-API reject revoked access tokens that it validates offline, and a RAS
-reject grants whose authority the IdP has withdrawn.
+When an enterprise disables an agent, a service may still hold an
+active authorization session for it. An API may still accept an access
+token issued before the change.
 
-The profile defines identity correlation, receiver actions, and the
-limits of propagation and resource enforcement. It defines no new SCIM
-schema, event type, eligibility lease, or authorization timestamp.
-Current administrative state does not establish a history of revocation.
+This companion to Agent Principal Federation defines how a service
+learns of a change, what authorization it invalidates, and when an API
+can enforce that decision. It profiles SCIM for provisioning agents
+and applying administrative changes. Existing events can prompt
+reconciliation or revoke identified sessions.
+
+Independently of SCIM, Token Status Lists let an authorization server
+check a grant at redemption and an API check an access token at use.
+The profile defines no new SCIM schema, event type, eligibility lease,
+or authorization timestamp.
 
 --- middle
 
 # Introduction
 
-Agent Principal Federation {{FEDERATION}} separates agent identity,
-client authority, user delegation, and resource authorization. It
-identifies an Agent Principal by the pair (IdP issuer, agent
-identifier), independently of the client or workload credential used to
-resolve it.
+At 12:01, an agent obtains an access token to read files for Alice.
+At 12:02, the enterprise disables the agent. At 12:03, it enables the
+agent again. Can the agent still use the access token from 12:01?
 
-For delegated access, the Identity Assertion JWT Authorization Grant
-(ID-JAG) {{ID-JAG}} carries that principal as the actor. The resource
-domain correlates the actor with its local agent record.
+The answer depends on two things. Did the service apply the
+disablement? How does the API check the token?
 
-Across the family, {{AGENT-MANAGEMENT}} establishes the relationships
-at the IdP, {{FEDERATION}} exercises them to obtain authorization, and
-this document carries the principal's administrative state into the
-resource domain and revokes what depends on it.
+In {{example}}, the service applies the disablement at 12:02. Its
+resource authorization server (RAS) blocks new authorization and
+revokes the agent's existing sessions. An API that introspects the
+token on each request learns that it is inactive at its next check.
+An API using a cached response can still accept the token within
+its cache limits ({{api-enforcement}}).
 
-This companion defines how a resource domain provisions that principal
-by SCIM and applies changes to its administrative status ({{scim}}),
-which Shared Signals events can accelerate ({{signals}}), and how the
-RAS and the IdP publish the status of access tokens and grants in Token
-Status Lists ({{token-status}}). A deployment can claim provisioning,
-token status, or both ({{conformance}}). The responsibilities are:
+At 12:03 the RAS can consider new requests. The revoked sessions stay
+revoked. If the service was unreachable during both changes, a check
+of current state alone would miss the disablement. The identity
+provider (IdP) delivers the disablement before the activation
+({{delivery}}).
 
-| Mechanism | Responsibility |
-|---|---|
-| SCIM Agent {{SCIM-AGENT}} | Provision and update the local representation, including `active` |
-| SCIM Events {{RFC9967}} | Notify the receiver that authoritative provisioning state changed |
-| Session revocation | Invalidate identified authorization sessions without changing the principal's administrative status |
-| OAuth enforcement | Apply local eligibility and revocation at issuance, refresh, introspection, and API access |
-| Token Status List {{STATUS-LIST}} | Publish the status of access tokens to the API, and of grants to the RAS |
+**Which decision needs to change?**
+
+* **Can this agent obtain access here?** The IdP provisions the agent
+  and its administrative state with SCIM ({{scim}}). The service
+  matches the IdP issuer and agent identifier from {{FEDERATION}} to
+  its local principal ({{identity}}). A Local Suspension still applies
+  if the IdP reactivates the agent ({{eligibility}}).
+* **Can the RAS accept this grant?** With grant status, the RAS
+  checks the status published by the IdP when the client presents
+  the grant ({{grant-status}}). A change to grant status alone leaves
+  tokens already issued from the grant unaffected.
+* **Can the API accept this access token?** With access-token status,
+  the API checks the status published by the RAS ({{access-token-status}}).
+  Publication and caching affect how soon the API sees a revocation.
+* **Which sessions came from a particular grant?** The optional
+  revocation event for an Identity Assertion JWT Authorization Grant
+  (ID-JAG) {{ID-JAG}} targets authorization derived from that grant
+  ({{grant-revocation}}). The agent can remain active.
+
+A deployment can use provisioning, token status, or both
+({{conformance}}). {{lifecycle-model}} shows provisioning and
+optional Shared Signals ({{signals}}). A change notice prompts the
+service to retrieve current state. Token status works independently
+of both mechanisms.
 
 ~~~
  Enterprise IdP / connector                  Resource domain
@@ -166,35 +181,10 @@ token status, or both ({{conformance}}). The responsibilities are:
 ~~~
 {: #lifecycle-model title="Administrative state and authorization revocation"}
 
-SCIM is the provisioning baseline. Shared Signals is an optional
-addition, profiled in {{signals}} using existing event types. Token
-status lists ({{token-status}}) are a separate capability that needs
-neither. A
-deployment can use direct SCIM updates, event-driven reconciliation, or
-both, provided that they apply the same authoritative administrative
-decisions. Events trigger retrieval of current state rather than
-carrying it: a late notice resolves to the current decision, whereas a
-late activation applied as an instruction would revive a principal that
-was since disabled. That asymmetry is the design's safety property.
-Current state alone would lose a disablement that a reactivation has
-since superseded, so the IdP delivers that disablement first, by a SCIM
-write, and it invalidates the authorization issued before it
-({{delivery}}).
 
-Disabling a principal and revoking a session are separate actions. Once
-applied, disablement prevents new authorization and invalidates existing
-RAS authorization for that principal. Re-enablement permits new
-decisions; it does not restore revoked sessions. Neither an event
-acknowledgment nor a SCIM response proves that every API has stopped
-accepting issued tokens.
-
-Disablement is one of several revocation boundaries. Disabling the
-principal, disabling an Identity Binding, withdrawing a Client
-Association or a delegation, revoking a workload credential, and
-revoking one grant each reach different authorization
-({{relationship-changes}}). The resource domain also keeps its own
-authority: a Local Suspension denies the agent there regardless of
-upstream state, and upstream activation cannot clear it.
+{{relationship-changes}} compares the effects of disabling an agent,
+disabling a binding, withdrawing an authorization, and revoking a
+credential or grant.
 
 ## Scope
 
@@ -313,25 +303,34 @@ from those grants.
 
 ## Delivering Administrative Status {#delivery}
 
-Where a Receiver permits just-in-time correlation, an agent can hold
-authorization in its domain before the Governing IdP has provisioned it
-there. Once the IdP has issued a grant for an Agent Principal, as the
-`act` agent of an ID-JAG or the subject of a WAG, for a resource in the
-Target Tenant of a Provisioning Domain whose Receiver permits
-just-in-time correlation, the IdP MUST provision that principal in the
-domain ({{jit}}). It MUST do so even if it fails between issuing the
-grant and starting to provision. Recording the obligation durably
-before issuing the grant meets this; an obligation recorded for a grant
-that was never issued only provisions the agent early.
+**When provisioning becomes due.** A Receiver that permits
+just-in-time correlation can authorize an agent before the Governing
+IdP provisions it ({{jit}}).
 
-A disablement that a later reactivation supersedes still has to take
-effect at the Receiver, because it invalidates the authorization issued
-before it ({{application}}); delivering only the current status would
-lose it. For an Agent Principal and a Receiver, a pending invalidation
-exists from a decision to disable the principal, made once the IdP has
-provisioned the principal in that domain or owes provisioning there,
-until the Receiver returns success for a disablement that the IdP
-delivered after the decision.
+For such a Receiver, the IdP MUST provision the Agent Principal in the
+Provisioning Domain once it issues either of the following grants for
+a resource in that domain's Target Tenant.
+
+* An ID-JAG naming the agent in `act`.
+* A WAG naming the agent as subject.
+
+The IdP MUST fulfill this obligation even if it fails between issuing
+the grant and starting to provision. One way is to record the
+obligation durably before issuing the grant. If the IdP never issues
+that grant, the record only causes early provisioning.
+
+**Pending invalidation.** Applying a disablement revokes the
+principal's existing authorization sessions at the RAS
+({{application}}). The Receiver still needs to apply the disablement
+even if the IdP has since reactivated the principal.
+
+A pending invalidation applies to one Agent Principal at one Receiver.
+
+* It **begins** when the IdP decides to disable the principal, provided
+  the IdP has already provisioned the principal in that domain or
+  owes provisioning there.
+* It **ends** when the Receiver returns success for a disablement the
+  IdP delivered after that decision.
 
 When it delivers a principal's administrative status to a Receiver, the
 IdP:
