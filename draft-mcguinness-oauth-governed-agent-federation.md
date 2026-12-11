@@ -1131,7 +1131,7 @@ adds these errors:
 | No scope can be granted for delegated issuance, and either no applicable Delegation Authorization covers the agent, user, client, and target, or policy categorically prohibits the agent for the requested scope ({{issuance-authorization}}) | `actor_unauthorized` |
 | Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{issuance-authorization}}), a relationship local policy prohibits ({{Section 6.6.2 of ACTOR-PROFILE}}) | `actor_unauthorized` |
 | At a multi-tenant issuer, the agent's Governance Tenant is not the user's tenant ({{canonical-identity}}) | `actor_unauthorized` |
-| An applicable Delegation Authorization's scope ceiling excludes the requested scope | `invalid_scope` |
+| An applicable Delegation Authorization's scope ceiling excludes the requested scope, except where {{issuance-authorization}} assigns `actor_unauthorized` | `invalid_scope` |
 | Approval requires a downstream lifetime condition that the selected composition cannot enforce, in delegated issuance ({{issuance-authorization}}) | `actor_unauthorized` |
 {: title="Delegated issuance errors"}
 
