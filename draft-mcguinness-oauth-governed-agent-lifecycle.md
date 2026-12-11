@@ -307,9 +307,10 @@ from those grants.
 just-in-time correlation can authorize an agent before the Governing
 IdP provisions it ({{jit}}).
 
-For such a Receiver, the IdP MUST provision the Agent Principal in the
-Provisioning Domain once it issues either of the following grants for
-a resource in that domain's Target Tenant.
+For a Receiver that permits just-in-time correlation, the IdP MUST
+provision the Agent Principal in the Provisioning Domain once it issues
+either of the following grants for a resource in that domain's Target
+Tenant.
 
 * An ID-JAG naming the agent in `act`.
 * A WAG naming the agent as subject.
