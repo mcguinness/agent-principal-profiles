@@ -1320,37 +1320,41 @@ Table of Contents
    requested authority use codes specific to each grant.  Delegated
    issuance adds these errors:
 
-   +==============================================+====================+
-   | Failure                                      | Error              |
-   +==============================================+====================+
-   | Resolved Agent Principal, but no Client      | actor_unauthorized |
-   | Association permits the selected binding     | under Actor        |
-   | for delegated issuance                       | Profile, with HTTP |
-   |                                              | 400                |
-   +----------------------------------------------+--------------------+
-   | No applicable Delegation Authorization       | actor_unauthorized |
-   | covers the agent, user, client, and target,  |                    |
-   | or policy categorically prohibits the agent  |                    |
-   | for the requested scope (Section 5.5)        |                    |
-   +----------------------------------------------+--------------------+
-   | Policy does not authorize the agent's        | actor_unauthorized |
-   | Governance Tenant for the Target Tenant      |                    |
-   | (Section 5.5), a relationship local policy   |                    |
-   | prohibits (Section 6.6.2 of                  |                    |
-   | [ACTOR-PROFILE])                             |                    |
-   +----------------------------------------------+--------------------+
-   | At a multi-tenant issuer, the agent's        | actor_unauthorized |
-   | Governance Tenant is not the user's tenant   |                    |
-   | (Section 3.3)                                |                    |
-   +----------------------------------------------+--------------------+
-   | An applicable Delegation Authorization's     | invalid_scope      |
-   | scope ceiling excludes the requested scope   |                    |
-   +----------------------------------------------+--------------------+
-   | Approval requires a downstream lifetime      | actor_unauthorized |
-   | condition that the selected composition      |                    |
-   | cannot enforce, in delegated issuance        |                    |
-   | (Section 5.5)                                |                    |
-   +----------------------------------------------+--------------------+
+     +==========================================+====================+
+     | Failure                                  | Error              |
+     +==========================================+====================+
+     | Resolved Agent Principal, but no Client  | actor_unauthorized |
+     | Association permits the selected binding | under Actor        |
+     | for delegated issuance                   | Profile, with HTTP |
+     |                                          | 400                |
+     +------------------------------------------+--------------------+
+     | No scope can be granted for delegated    | actor_unauthorized |
+     | issuance, and either no applicable       |                    |
+     | Delegation Authorization covers the      |                    |
+     | agent, user, client, and target, or      |                    |
+     | policy categorically prohibits the agent |                    |
+     | for the requested scope (Section 5.5)    |                    |
+     +------------------------------------------+--------------------+
+     | Policy does not authorize the agent's    | actor_unauthorized |
+     | Governance Tenant for the Target Tenant  |                    |
+     | (Section 5.5), a relationship local      |                    |
+     | policy prohibits (Section 6.6.2 of       |                    |
+     | [ACTOR-PROFILE])                         |                    |
+     +------------------------------------------+--------------------+
+     | At a multi-tenant issuer, the agent's    | actor_unauthorized |
+     | Governance Tenant is not the user's      |                    |
+     | tenant (Section 3.3)                     |                    |
+     +------------------------------------------+--------------------+
+     | An applicable Delegation Authorization's | invalid_scope      |
+     | scope ceiling excludes the requested     |                    |
+     | scope, except where Section 5.5 assigns  |                    |
+     | actor_unauthorized                       |                    |
+     +------------------------------------------+--------------------+
+     | Approval requires a downstream lifetime  | actor_unauthorized |
+     | condition that the selected composition  |                    |
+     | cannot enforce, in delegated issuance    |                    |
+     | (Section 5.5)                            |                    |
+     +------------------------------------------+--------------------+
 
                      Table 9: Delegated issuance errors
 
