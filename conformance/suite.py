@@ -1243,7 +1243,7 @@ def p2(ctx):
     check(str(body.get("token_type", "")).lower() == "dpop", "token_type DPoP")
     if "refresh_token" in body:
         ctx.notes.append("a refresh token was issued; the core permits one only under "
-                         "explicit policy (Optional RAS Refresh Tokens)")
+                         "explicit policy (Access Token Issuance and Response)")
     header, token = access_token_jwt(body["access_token"])
     _, grant_claims, _, _ = jws.decode(grant)
     check(typ_is(header, "at+jwt"), "typ at+jwt or application/at+jwt")
