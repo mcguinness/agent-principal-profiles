@@ -158,10 +158,20 @@ It cannot expand the agent's authority under {{FEDERATION}}.
 supervised issuance ({{supervised}}), where a person can observe
 and end a grant after issuance.
 
-This profile uses OAuth Deferred Token Response {{DTR}} to hold a
-request at either token endpoint. It binds the decision to the
-request and defines what the server can issue when the wait ends
-({{deferred-issuance}}, {{deferred-redemption}}). {{relationships}}
+The pieces for this exist separately. OAuth Deferred Token Response
+{{DTR}} lets a token endpoint answer later. OpenID Client-Initiated
+Backchannel Authentication {{CIBA}} reaches a person out of band.
+AuthZEN's access request profiles route an approval and complete it as
+a token ({{ARAP}}, {{AROP}}). Model Context Protocol {{MCP}} servers can
+hold a tool call while they wait. None of them says which agent, user,
+and authority an approval covers when the requester is a governed
+agent, or what grant follows it. {{DTR}} does not say that the token it
+eventually returns keeps the original subject, actor, or client.
+
+This profile uses {{DTR}} to hold a request at either token endpoint.
+It binds the decision to the request and defines what the server can
+issue when the wait ends ({{deferred-issuance}},
+{{deferred-redemption}}). {{relationships}}
 describes the roles of approval channels and access request services.
 {{mcp}} illustrates oversight at a Model Context Protocol server.
 
