@@ -622,7 +622,9 @@ N44, and N45.
   policy does not authorize the agent's Governance Tenant for the
   Target Tenant; or, at a multi-tenant issuer, the agent is governed in
   a tenant other than the user's.
-* `invalid_scope`: beyond an applicable authorization's scope ceiling.
+* `invalid_scope`: beyond an applicable authorization's scope ceiling,
+  or a request that policy prohibits only in part, which the IdP
+  rejects instead of narrowing to the scope it could grant.
 * `invalid_target`: the target or its Target Tenant cannot be resolved,
   or the client registration association cannot be, unless the client's
   self-acting grants there are registration-free.
