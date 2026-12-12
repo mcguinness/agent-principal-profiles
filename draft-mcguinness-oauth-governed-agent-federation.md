@@ -1192,7 +1192,7 @@ returns HTTP 400 under Actor Profile.
 | Reason for refusal | Delegated (ID-JAG) | Self-acting (WAG) |
 |---|---|---|
 | No Client Association permits use of this binding for the requested acting relationship | `actor_unauthorized` | `unauthorized_client` |
-| Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{Section 6.6.2 of ACTOR-PROFILE}}) | `actor_unauthorized` | `invalid_target` |
+| Policy does not authorize the agent's Governance Tenant for the Target Tenant ({{issuance-authorization}}) | `actor_unauthorized` ({{Section 6.6.2 of ACTOR-PROFILE}}) | `invalid_target` |
 | At a multi-tenant issuer, the agent's Governance Tenant differs from the user's tenant ({{canonical-identity}}) | `actor_unauthorized` | Does not apply |
 | Approval requires a downstream lifetime condition that cannot be enforced ({{issuance-authorization}}) | `actor_unauthorized` | `invalid_target` |
 {: title="Client, tenant, and approval errors"}
