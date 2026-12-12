@@ -2,6 +2,8 @@
 title: "Agent Principal Lifecycle Profile"
 abbrev: "Agent Principal Lifecycle"
 category: std
+pi:
+  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-lifecycle-latest
 submissiontype: IETF
 stand_alone: yes
@@ -124,23 +126,26 @@ At 12:01, an agent obtains an access token to read files for Alice.
 At 12:02, the enterprise disables the agent. At 12:03, it enables the
 agent again. Can the agent still use the access token from 12:01?
 
-The answer depends on two things. Did the service apply the
-disablement? How does the API check the token?
+The service can revoke the session before the API learns about it.
+Consider the timeline in {{example}}.
 
-In {{example}}, the service applies the disablement at 12:02. Its
-resource authorization server (RAS) blocks new authorization and
-revokes the agent's existing sessions. An API that introspects the
-token on each request learns that it is inactive at its next check.
-An API using a cached response can still accept the token within
-its cache limits ({{api-enforcement}}). An API that validates a JWT
-access token offline, without access-token status
-({{access-token-status}}), can accept it until it expires.
+| Time | What happens at the service |
+|---|---|
+| 12:01 | The resource authorization server (RAS) issues the token. |
+| 12:02 | The service applies the disablement. The RAS blocks new authorization and revokes the agent's existing sessions. |
+| 12:03 | The RAS can consider new requests. The revoked sessions stay revoked. |
 
-At 12:03 the RAS can consider new requests. The revoked sessions stay
-revoked. If the service was unreachable during both changes, a check
-of current state alone would miss the disablement. The identity
-provider (IdP) delivers the disablement before the activation
-({{delivery}}).
+**Can the API still accept the old token?** An API that checks with
+the RAS on every request learns that the token is inactive at its
+next successful check. An API with a cached answer may accept it
+within its cache limits. An API that validates a JWT offline without
+access-token status may accept it until it expires
+({{api-enforcement}}).
+
+**What if the service missed both changes?** At 12:03, a check of
+current state would show an active agent. The identity provider
+(IdP) delivers the disablement first so that the service revokes
+the old sessions before it applies the activation ({{delivery}}).
 
 **Which decision needs to change?**
 
@@ -613,23 +618,34 @@ deployment can claim ({{access-token-status}}):
 | Offline JWT validation | At token expiration, unless an independent local restriction takes effect earlier |
 | Offline JWT validation with access-token status ({{access-token-status}}) | When the API retrieves and validates a Status List Token that carries the token's changed status |
 
-Caching follows Federation and {{Section 4 of RFC7662}}. In particular,
-cached active responses cannot outlive token expiration or the
-configured freshness limit. Offline validation does not consult
-principal lifecycle state by itself. With a status list, the delay
-depends on when the RAS publishes the changed status, when the API
-retrieves the list, and the API's maximum status age; expiry of a
-cached list does not by itself show that a token is revoked. The RAS
-and API MUST configure token lifetimes, expiry leeway, caching, and any
-maximum status age consistently with their accepted revocation delay.
+**When does a cached answer expire?** Caching follows
+Federation and {{Section 4 of RFC7662}}. A cached active response
+expires no later than the earlier of token expiration and the
+configured freshness limit. Offline validation alone checks no
+principal lifecycle state.
 
+With a status list, three things affect the delay.
+
+1. When does the RAS publish the new status?
+2. When does the API retrieve the list?
+3. How old can the status be before the API requires fresher data?
+
+Expiry of a cached list alone tells the API nothing about whether
+the RAS revoked this token. The RAS and API MUST configure token
+lifetimes, expiry leeway, caching, and any maximum status age
+consistently with their accepted revocation delay.
+
+**When does the delay start?** The end-to-end delay starts
+when the governing IdP decides to disable the agent. A SCIM
+acknowledgment describes only part of the process.
 Deployments SHOULD document their expected and maximum disablement
-delays, including propagation, reconciliation, local application, token
-lifetime, and caching. A SCIM acknowledgment is not the starting point
-of an end-to-end guarantee from the governing IdP's original decision.
-Without a bound on propagation and enforcement, this profile claims no
-finite end-to-end denial bound. A local stale-state restriction can
-limit new issuance; it does not by itself revoke already-issued tokens.
+delays, including propagation, reconciliation, local application,
+token lifetime, and caching.
+
+Without limits on propagation and enforcement, this profile gives
+no finite upper bound on the time to denial. A local restriction
+on stale state can limit new issuance. That restriction alone does
+not revoke existing tokens.
 
 # Token Status Lists {#token-status}
 

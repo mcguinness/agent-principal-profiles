@@ -2,6 +2,8 @@
 title: "Agent Resolution Inputs for Agent Principal Federation"
 abbrev: "Agent Principal Inputs"
 category: std
+pi:
+  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-inputs-latest
 submissiontype: IETF
 stand_alone: yes
@@ -52,32 +54,49 @@ informative:
 
 --- abstract
 
-This document defines optional agent-resolution input profiles for the
-OAuth 2.0 Profile for Agent Principal Federation, with which an
-enterprise identity provider resolves an authenticated client or
-workload identity to an enterprise-governed Agent Principal. The inputs
-are SPIFFE JWT-SVIDs, WIT-SVIDs, and X.509-SVIDs, and OAuth
-Attestation-Based Client Authentication, including resolution of managed
-installations by client instance identifier. Each profile satisfies the federation profile's
-agent-resolution input contract and is claimed separately.
+Several agents can share one OAuth client. The client's identifier
+alone cannot tell an enterprise identity provider which agent is
+making a request.
+
+This document defines optional ways to identify an Agent Principal
+during client authentication. The identity provider can use a SPIFFE
+credential or OAuth Client Attestation. An attestation can identify
+a managed installation when the deployment supports that binding.
+
+Each input follows the OAuth 2.0 Profile for Agent Principal
+Federation. Implementations claim support for each input separately.
 
 --- middle
 
 # Introduction
 
-{{FEDERATION}} resolves an authenticated OAuth client or workload
-identity to a governed Agent Principal through an Identity Binding. It
-defines the agent-resolution input contract, two inputs
-(dedicated-client identity and the existing platform JWT), and the
-issuance, redemption, and resource processing that every input shares.
+A platform runs many agents through one OAuth client,
+`platform-sso`. Alice asks one of those agents to read a file.
+Which agent should the identity provider (IdP) name in the grant?
 
-This document defines further inputs: SPIFFE JWT-SVIDs, Client
-Attestation, including resolution of a managed installation behind a
-shared client, and SPIFFE WIT-SVIDs and X.509-SVIDs. Each satisfies the
-input contract of {{FEDERATION}}, resolves from authentication context
-with actor-token parameters omitted, and requires trusted configuration.
-An implementation that claims none of these inputs does not need this
-document.
+In {{identity-example}}, the IdP validates a SPIFFE JWT-SVID
+during client authentication. The credential identifies the workload.
+An approved Identity Binding maps its exact SPIFFE ID to
+`agent-42`. The IdP separately checks whether `platform-sso` may use
+that binding and whether the agent may act for Alice.
+
+**Which input do you need?**
+
+* **Dedicated client or platform JWT.** {{FEDERATION}} already
+  defines these inputs. A deployment that uses only these inputs
+  needs no additional profile here.
+* **SPIFFE credential.** Use the section for the credential that
+  authenticates the client. {{jwt-svid-input}} covers JWT-SVIDs.
+  {{spiffe-input}} covers WIT-SVIDs and X.509-SVIDs. X.509-SVIDs
+  support delegated access only.
+* **Client Attestation.** {{agent-evidence}} covers an attested
+  client or a managed installation. An attestation of the shared
+  client alone cannot distinguish the agents behind it.
+
+Trusted configuration selects the input. For each input in this
+document the IdP uses the authentication context. The client omits
+actor-token parameters. {{FEDERATION}} defines the common rules for
+issuance, redemption, and API access.
 
 ## Conventions and Terminology
 

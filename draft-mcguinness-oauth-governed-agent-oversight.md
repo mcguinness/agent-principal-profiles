@@ -2,6 +2,8 @@
 title: "Human Oversight Profile for Agent Principal Federation"
 abbrev: "Agent Principal Oversight"
 category: std
+pi:
+  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-oversight-latest
 submissiontype: IETF
 stand_alone: yes
@@ -158,22 +160,20 @@ It cannot expand the agent's authority under {{FEDERATION}}.
 supervised issuance ({{supervised}}), where a person can observe
 and end a grant after issuance.
 
-The pieces for this exist separately. OAuth Deferred Token Response
-{{DTR}} lets a token endpoint answer later. OpenID Client-Initiated
-Backchannel Authentication {{CIBA}} reaches a person out of band.
-AuthZEN's access request profiles route an approval and complete it as
-a token ({{ARAP}}, {{AROP}}). Model Context Protocol {{MCP}} servers can
-hold a tool call while they wait. None of them says which agent, user,
-and authority an approval covers when the requester is a governed
-agent, or what grant follows it. {{DTR}} does not say that the token it
-eventually returns keeps the original subject, actor, or client.
+**Why does the approval need to identify the agent?** Suppose
+Alice approves one agent's request to write files. A second agent
+uses the same client. The second agent cannot use that approval,
+even if it asks for the same access.
 
-This profile uses {{DTR}} to hold a request at either token endpoint.
-It binds the decision to the request and defines what the server can
-issue when the wait ends ({{deferred-issuance}},
-{{deferred-redemption}}). {{relationships}}
-describes the roles of approval channels and access request services.
-{{mcp}} illustrates oversight at a Model Context Protocol server.
+OAuth Deferred Token Response {{DTR}} lets a token endpoint answer
+later. By itself, that mechanism does not say whether the token
+keeps the original subject, actor, or client. This profile binds the
+decision to the request. It defines what the server can issue after
+approval ({{deferred-issuance}}, {{deferred-redemption}}).
+
+{{relationships}} describes how a deployment can reach an approver
+and route a decision. {{mcp}} illustrates oversight at a Model
+Context Protocol server.
 
 ## Protocol Overview {#overview}
 
@@ -604,30 +604,46 @@ cannot exceed a limit. A request that would exceed a limit resolves to
 
 # Deferred Redemption {#deferred-redemption}
 
-This section profiles {{DTR}} for the redemption of a governed grant at
-the RAS: an ID-JAG or a WAG under "Grant Redemption at the RAS" in
-{{FEDERATION}}, whether a root grant or an onward grant under
-{{CONTINUATION}}. The RAS holds the redemption until an approver
-decides, then issues what the redemption would have produced. This
-section covers deferral for an approver's decision only; deferral for
-another reason, such as a fraud review, is outside this document.
+A client already has a grant. Suppose the resource authorization
+server (RAS) requires a person's approval to issue an access token.
+Even if the IdP asked for approval, the RAS needs its own decision
+({{modes}}). That decision limits what this RAS can issue. It gives
+no authority at another server ({{redemption-refresh}}).
 
-The approval is the RAS's own. It bounds only what the RAS issues, an
-approval at the IdP does not satisfy it ({{modes}}), and it authorizes
-nothing at another server ({{redemption-refresh}}). A pending governed
-redemption moves through these steps, which the subsections define:
+The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
+RAS" in {{FEDERATION}}. This includes root and onward grants under
+{{CONTINUATION}}. This section profiles {{DTR}} for an approver's
+decision. It excludes delays for other reasons, such as fraud review.
 
-| Event | RAS action | Result |
-|---|---|---|
-| Redemption with the opt-in | Completes every check except the approver's decision, accepts the grant, and opens one approval request ({{redemption-deferring}}) | Pending; a deferred response of {{Section 6.4 of DTR}}: `authorization_pending`, or `interaction_required` with an `interaction_uri` |
-| The same redemption again | Matches the accepted grant ({{redemption-recovery}}) | The same deferral code |
-| Poll before a decision | Verifies the client and its key | A pending code of {{Section 6.6 of DTR}}: `authorization_pending`, `interaction_pending`, or `interaction_required` with an `interaction_uri`; or `slow_down` |
-| Approver decides | Records the decision for this pending redemption only ({{redemption-approval}}) | Pending until the next poll |
-| Poll after approval | Re-checks the redemption with the approval ({{redemption-resolution}}) | Access token, and any refresh token |
-| Poll after denial, or a re-check fails | Issues nothing | `access_denied` |
-| Client revokes the deferral code ({{Section 8 of DTR}}) | Ends the pending redemption | `access_denied` |
-| `expires_in` elapses | Issues nothing | `expired_token` |
+**When does the client receive a token?** Approval alone does not
+deliver a token. When the client next polls, the RAS checks the
+redemption again. If the checks pass, the RAS issues the tokens
+for the approved authority.
+
+| Event | What the RAS does |
+|---|---|
+| Client opts in and the RAS defers | Check everything except the decision. Accept the grant and open one approval request ({{redemption-deferring}}). |
+| Client retries a pending redemption | If the retry meets {{redemption-recovery}}, return the same deferral code. |
+| Client polls before a decision | Verify the client and its key. Return a pending response or `slow_down`. |
+| Approver decides | Record the decision for this redemption only ({{redemption-approval}}). Wait for the next poll. |
+| Client polls after approval | Check the redemption and approval again ({{redemption-resolution}}). On success, issue the access token and any refresh token. |
 {: title="Steps of a pending governed redemption"}
+
+**While the client waits.** The initial deferred response carries
+`authorization_pending` or `interaction_required` with an
+`interaction_uri` ({{Section 6.4 of DTR}}). A pending poll can also
+return `interaction_pending`. {{Section 6.6 of DTR}} specifies the
+poll responses, including `slow_down`.
+
+**When the RAS issues no token.**
+
+* After a denial or a failed check at resolution, the poll returns
+  `access_denied`. If the RAS cannot finish a check, that alone
+  leaves the request pending ({{redemption-resolution}}).
+* If the client revokes the deferral code ({{Section 8 of DTR}}),
+  the RAS ends the pending redemption. A poll returns `access_denied`.
+* If the pending request outlives `expires_in`, the poll returns
+  `expired_token`.
 
 ## Redemption Opt-In {#redemption-opt-in}
 
@@ -1343,6 +1359,13 @@ Each case changes this variant as stated; all other checks succeed.
 {: title="Deferred redemption negative test cases"}
 
 # Relationship to Other Specifications {#relationships}
+
+OpenID Client-Initiated Backchannel Authentication {{CIBA}} can
+reach a person out of band. AuthZEN's access request profiles
+route an approval and complete it as a token ({{ARAP}}, {{AROP}}).
+Model Context Protocol {{MCP}} servers can hold a tool call while
+they wait. These mechanisms alone do not specify which agent, user,
+and authority a decision covers or what grant follows.
 
 | Specification | Relationship |
 |---|---|
