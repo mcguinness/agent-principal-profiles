@@ -1199,8 +1199,8 @@ returns HTTP 400 under Actor Profile.
 
 * **Delegated scope.** When no scope can be granted, the IdP MUST return
   `actor_unauthorized` if no applicable Delegation Authorization covers
-  the agent, user, client, and target, or if policy categorically bars
-  the agent for the requested scope. Otherwise it MUST return
+  the agent, user, client, and target, or if policy categorically
+  prohibits the agent for the requested scope. Otherwise it MUST return
   `invalid_scope`, for example when the delegation's scope ceiling
   excludes the request ({{Section 6.6.2 of ACTOR-PROFILE}}).
 * **Self-acting target and scope.** The IdP MUST return
