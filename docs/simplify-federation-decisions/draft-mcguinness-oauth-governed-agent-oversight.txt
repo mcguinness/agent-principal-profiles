@@ -472,19 +472,20 @@ Table of Contents
    ("Grant Protection" in [FEDERATION]).  Otherwise, the IdP rejects the
    request (Section 5.2 of [RFC6749]) with actor_unauthorized for
    delegated root issuance, and with invalid_target for self-acting root
-   issuance and for any continuation.  These are the errors [FEDERATION]
-   assigns when approval requires a condition the selected composition
-   cannot enforce ("Issuance Authorization" in [FEDERATION]), and, for a
-   continuation, the code [CONTINUATION] uses for a target the chain's
-   authorization does not permit, since a continuation uses the error
-   codes of [ICA] ("Errors" in [CONTINUATION]); this document reuses
-   them for an approval that the request did not let the IdP obtain.
-   This document defines no discovery of a target's oversight mode; a
-   client learns to opt in from configuration.  A client that can wait
-   for an approver and handle a deferred response can include deferred
-   on every request that policy might hold, since the IdP answers
-   synchronously when it does not defer.  A refusal of such a request is
-   not a missing opt-in, and the client does not retry it unchanged.
+   issuance and for any continuation.  These are the errors that
+   "Issuance Errors" in [FEDERATION] assigns when approval requires a
+   condition the selected composition cannot enforce ("Issuance
+   Authorization" in [FEDERATION]), and, for a continuation, the code
+   [CONTINUATION] uses for a target the chain's authorization does not
+   permit, since a continuation uses the error codes of [ICA] ("Errors"
+   in [CONTINUATION]); this document reuses them for an approval that
+   the request did not let the IdP obtain.  This document defines no
+   discovery of a target's oversight mode; a client learns to opt in
+   from configuration.  A client that can wait for an approver and
+   handle a deferred response can include deferred on every request that
+   policy might hold, since the IdP answers synchronously when it does
+   not defer.  A refusal of such a request is not a missing opt-in, and
+   the client does not retry it unchanged.
 
 5.2.  Deferring
 

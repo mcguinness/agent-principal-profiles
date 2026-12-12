@@ -3108,10 +3108,9 @@ returns HTTP 400 under Actor Profile.<a href="#section-6.1-5" class="pilcrow">¶
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Policy does not authorize the agent's Governance Tenant for the Target Tenant (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Policy does not authorize the agent's Governance Tenant for the Target Tenant (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>actor_unauthorized</code>
-</td>
+                <code>actor_unauthorized</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>)</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_target</code>
 </td>
@@ -3138,16 +3137,16 @@ returns HTTP 400 under Actor Profile.<a href="#section-6.1-5" class="pilcrow">¶
 <li class="normal" id="section-6.1-7.1">
             <p id="section-6.1-7.1.1"><strong>Delegated scope.</strong> When no scope can be granted, the IdP <span class="bcp14">MUST</span> return
 <code>actor_unauthorized</code> if no applicable Delegation Authorization covers
-the agent, user, client, and target, or if policy categorically bars
-the agent for the requested scope. Otherwise it <span class="bcp14">MUST</span> return
+the agent, user, client, and target, or if policy categorically
+prohibits the agent for the requested scope. Otherwise it <span class="bcp14">MUST</span> return
 <code>invalid_scope</code>, for example when the delegation's scope ceiling
 excludes the request (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>).<a href="#section-6.1-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.1-7.2">
             <p id="section-6.1-7.2.1"><strong>Self-acting target and scope.</strong> The IdP <span class="bcp14">MUST</span> return
-<code>invalid_target</code> if the agent
-lacks authorization for the requested RAS or resource, and
-<code>invalid_scope</code> if it lacks the requested authority.<a href="#section-6.1-7.2.1" class="pilcrow">¶</a></p>
+<code>invalid_target</code> if the agent lacks authorization for the requested
+RAS or resource. When no scope can be granted, it <span class="bcp14">MUST</span> return
+<code>invalid_scope</code>.<a href="#section-6.1-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -4701,27 +4700,30 @@ trigger a weaker mode.<a href="#section-7.5.2-2" class="pilcrow">¶</a></p>
             </tbody>
           </table>
 <p id="section-7.5.2-4">When the grant and access token both use DPoP, one proof satisfies
-both checks. For a bound grant with mutual TLS, the request carries
-both the grant proof and the client certificate. Step 2 of
-<a href="#redemption-common" class="auto internal xref">Section 7.2</a> specifies the errors for missing proofs.<a href="#section-7.5.2-4" class="pilcrow">¶</a></p>
+both checks, so the access token is bound to the grant key. For a
+bound grant with mutual TLS, the request carries both the grant proof
+and the client certificate. Step 2 of <a href="#redemption-common" class="auto internal xref">Section 7.2</a> specifies
+the errors for missing proofs.<a href="#section-7.5.2-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.5.2-5.1">
               <p id="section-7.5.2-5.1.1"><strong>DPoP.</strong> <code>cnf.jkt</code> identifies the validated proof key.<a href="#section-7.5.2-5.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-7.5.2-5.2">
               <p id="section-7.5.2-5.2.1"><strong>Mutual TLS.</strong> <code>cnf.x5t#S256</code> identifies the validated certificate.
-Omit <code>cnf.jkt</code> and return <code>token_type=Bearer</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-7.5.2-5.2.1" class="pilcrow">¶</a></p>
+The access token omits <code>cnf.jkt</code>, and the response uses
+<code>token_type=Bearer</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-7.5.2-5.2.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-7.5.2-5.3">
-              <p id="section-7.5.2-5.3.1"><strong>Bearer.</strong> Omit <code>cnf</code>.<a href="#section-7.5.2-5.3.1" class="pilcrow">¶</a></p>
+              <p id="section-7.5.2-5.3.1"><strong>Bearer.</strong> The access token has no <code>cnf</code>.<a href="#section-7.5.2-5.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 <p id="section-7.5.2-6">A successful poll for deferred redemption always yields a DPoP-bound
-access token (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). On refresh, apply the resource's current
-configuration using the refresh request's proof (<a href="#ras-refresh" class="auto internal xref">Section 10.5</a>).<a href="#section-7.5.2-6" class="pilcrow">¶</a></p>
-<p id="section-7.5.2-7">The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access token whose
-binding will not be enforced. Clients and APIs <span class="bcp14">MUST NOT</span> treat a
-constrained token as an unconstrained bearer token or bypass an
+access token (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). On refresh, the RAS applies the
+resource's current configuration using the refresh request's proof
+(<a href="#ras-refresh" class="auto internal xref">Section 10.5</a>).<a href="#section-7.5.2-6" class="pilcrow">¶</a></p>
+<p id="section-7.5.2-7"><strong>Enforcement.</strong> The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access
+token whose binding will not be enforced. Clients and APIs <span class="bcp14">MUST NOT</span>
+treat a constrained token as an unconstrained bearer token or bypass an
 unrecognized confirmation method.<a href="#section-7.5.2-7" class="pilcrow">¶</a></p>
 </section>
 </div>

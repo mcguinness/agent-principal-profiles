@@ -1394,11 +1394,10 @@ Table of Contents
    | relationship          |                    |                     |
    +-----------------------+--------------------+---------------------+
    | Policy does not       | actor_unauthorized | invalid_target      |
-   | authorize the agent's |                    |                     |
-   | Governance Tenant for |                    |                     |
+   | authorize the agent's | (Section 6.6.2 of  |                     |
+   | Governance Tenant for | [ACTOR-PROFILE])   |                     |
    | the Target Tenant     |                    |                     |
-   | (Section 6.6.2 of     |                    |                     |
-   | [ACTOR-PROFILE])      |                    |                     |
+   | (Section 6.5)         |                    |                     |
    +-----------------------+--------------------+---------------------+
    | At a multi-tenant     | actor_unauthorized | Does not apply      |
    | issuer, the agent's   |                    |                     |
@@ -1419,14 +1418,15 @@ Table of Contents
    *  *Delegated scope.* When no scope can be granted, the IdP MUST
       return actor_unauthorized if no applicable Delegation
       Authorization covers the agent, user, client, and target, or if
-      policy categorically bars the agent for the requested scope.
+      policy categorically prohibits the agent for the requested scope.
       Otherwise it MUST return invalid_scope, for example when the
       delegation's scope ceiling excludes the request (Section 6.6.2 of
       [ACTOR-PROFILE]).
 
    *  *Self-acting target and scope.* The IdP MUST return invalid_target
       if the agent lacks authorization for the requested RAS or
-      resource, and invalid_scope if it lacks the requested authority.
+      resource.  When no scope can be granted, it MUST return
+      invalid_scope.
 
 6.2.  Issuance Prerequisites
 
@@ -2576,26 +2576,28 @@ Table of Contents
               Table 17: Access-token protection at redemption
 
    When the grant and access token both use DPoP, one proof satisfies
-   both checks.  For a bound grant with mutual TLS, the request carries
-   both the grant proof and the client certificate.  Step 2 of
-   Section 7.2 specifies the errors for missing proofs.
+   both checks, so the access token is bound to the grant key.  For a
+   bound grant with mutual TLS, the request carries both the grant proof
+   and the client certificate.  Step 2 of Section 7.2 specifies the
+   errors for missing proofs.
 
    *  *DPoP.* cnf.jkt identifies the validated proof key.
 
    *  *Mutual TLS.* cnf.x5t#S256 identifies the validated certificate.
-      Omit cnf.jkt and return token_type=Bearer (Section 5 of
-      [RFC9449]).
+      The access token omits cnf.jkt, and the response uses
+      token_type=Bearer (Section 5 of [RFC9449]).
 
-   *  *Bearer.* Omit cnf.
+   *  *Bearer.* The access token has no cnf.
 
    A successful poll for deferred redemption always yields a DPoP-bound
-   access token ([OVERSIGHT]).  On refresh, apply the resource's current
-   configuration using the refresh request's proof (Section 10.5).
+   access token ([OVERSIGHT]).  On refresh, the RAS applies the
+   resource's current configuration using the refresh request's proof
+   (Section 10.5).
 
-   The RAS MUST NOT copy the grant's cnf into an access token whose
-   binding will not be enforced.  Clients and APIs MUST NOT treat a
-   constrained token as an unconstrained bearer token or bypass an
-   unrecognized confirmation method.
+   *Enforcement.* The RAS MUST NOT copy the grant's cnf into an access
+   token whose binding will not be enforced.  Clients and APIs MUST NOT
+   treat a constrained token as an unconstrained bearer token or bypass
+   an unrecognized confirmation method.
 
 8.  Access at the Resource Server
 
