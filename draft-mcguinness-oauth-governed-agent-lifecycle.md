@@ -120,17 +120,68 @@ or authorization timestamp.
 
 # Introduction
 
-At 12:01, an agent obtains an access token to read files for Alice.
-At 12:02, the enterprise disables the agent. At 12:03, it enables the
-agent again. Can the agent still use the access token from 12:01?
+Disabling an agent at its identity provider (IdP) stops new grants.
+A resource authorization server (RAS) may still hold active sessions
+for the agent. An API may continue to accept access tokens from
+those sessions.
 
-The answer depends on when the service applies the disablement
-and how the API checks the token. The service can revoke the
-session before the API learns about it, as in {{example}}.
+Agent Principal Federation {{FEDERATION}} identifies the agent
+across these systems. This profile defines how the resource domain
+learns of administrative changes, which authorizations it revokes,
+and when an API can enforce the decision.
+
+The IdP can provision an agent and its administrative state through
+SCIM. Shared Signals can prompt the service to check that state or
+revoke specific sessions. Independently, a RAS can check grant
+status and an API can check access-token status.
+
+## Motivating Example {#motivation}
+
+An agent obtains access to read files for Alice. The enterprise
+disables the agent and then enables it again. The service sees an
+active agent. Can it tell that it needs to revoke the old sessions?
+Can the API still accept the old token?
+
+{{overview}} follows the changes at the service and the API.
+
+## Scope
+
+This profile covers IdP-to-resource-domain provisioning for delegated
+Federation, and a platform applying the IdP's administrative state to
+agents it hosts ({{platform-hosted}}). It does not define:
+
+* Platform enrollment or administration of Identity Bindings and Client
+  Associations; {{AGENT-MANAGEMENT}} defines that separate interface.
+* A new lifecycle state machine, signed eligibility lease, authorization
+  cutoff, or distributed ordering protocol.
+* Automatic translation of binding or delegation withdrawal into the
+  authorization already derived from affected grants, or a WAG wire
+  profile beyond the `status` claim of {{grant-status}}. A known
+  ID-JAG's derived authorization can be revoked under
+  {{grant-revocation}}; grant status rejects later redemption of a grant
+  whose authority was withdrawn.
+* Without grant status, a guarantee that a disable-and-reenable cycle
+  invalidates a grant issued before the disablement and first redeemed
+  after the reactivation ({{missed-transitions}}).
+* Runtime containment: stopping executions, tool calls, or network
+  access. Administrative disablement stops new authorization and
+  revokes RAS sessions, and access-token status ({{access-token-status}})
+  lets an offline API reject revoked tokens before they expire;
+  immediate containment needs complementary runtime enforcement
+  ({{api-enforcement}}).
+
+{{recovery}}, {{enforcement}}, and {{missed-transitions}} state the
+recovery and enforcement limits.
+
+# Lifecycle Overview {#overview}
+
+In {{example}}, the enterprise disables an agent and enables it
+again one minute later. The service applies both changes as they
+happen. The RAS can revoke a session before the API learns about it.
 
 | Time | What happens at the service |
 |---|---|
-| 12:01 | The resource authorization server (RAS) issues the token. |
+| 12:01 | The RAS issues an access token to read files for Alice. |
 | 12:02 | The service applies the disablement. The RAS blocks new authorization and revokes the agent's existing sessions. |
 | 12:03 | The RAS can consider new requests. The revoked sessions stay revoked. |
 
@@ -142,11 +193,11 @@ a JWT offline without access-token status ({{access-token-status}})
 may accept it until it expires.
 
 **What if the service missed both changes?** At 12:03, a check of
-current state would show an active agent. The identity provider
-(IdP) delivers the disablement first so that the service revokes
-the old sessions before it applies the activation ({{delivery}}).
+current state would show an active agent. The IdP delivers the
+disablement first so that the service revokes the old sessions
+before it applies the activation ({{delivery}}).
 
-**Which decision needs to change?**
+## Which Decisions Change?
 
 * **Can this agent obtain access here?** The IdP provisions the agent
   and its administrative state with SCIM ({{scim}}). The service
@@ -187,39 +238,9 @@ of both mechanisms.
 ~~~
 {: #lifecycle-model title="Administrative state and authorization revocation"}
 
-
 {{relationship-changes}} compares the effects of disabling an agent,
 disabling a binding, withdrawing an authorization, and revoking a
 credential or grant.
-
-## Scope
-
-This profile covers IdP-to-resource-domain provisioning for delegated
-Federation, and a platform applying the IdP's administrative state to
-agents it hosts ({{platform-hosted}}). It does not define:
-
-* Platform enrollment or administration of Identity Bindings and Client
-  Associations; {{AGENT-MANAGEMENT}} defines that separate interface.
-* A new lifecycle state machine, signed eligibility lease, authorization
-  cutoff, or distributed ordering protocol.
-* Automatic translation of binding or delegation withdrawal into the
-  authorization already derived from affected grants, or a WAG wire
-  profile beyond the `status` claim of {{grant-status}}. A known
-  ID-JAG's derived authorization can be revoked under
-  {{grant-revocation}}; grant status rejects later redemption of a grant
-  whose authority was withdrawn.
-* Without grant status, a guarantee that a disable-and-reenable cycle
-  invalidates a grant issued before the disablement and first redeemed
-  after the reactivation ({{missed-transitions}}).
-* Runtime containment: stopping executions, tool calls, or network
-  access. Administrative disablement stops new authorization and
-  revokes RAS sessions, and access-token status ({{access-token-status}})
-  lets an offline API reject revoked tokens before they expire;
-  immediate containment needs complementary runtime enforcement
-  ({{api-enforcement}}).
-
-{{recovery}}, {{enforcement}}, and {{missed-transitions}} state the
-recovery and enforcement limits.
 
 # Conventions and Terminology
 

@@ -176,39 +176,68 @@ agent as subject. The profile defines no new workload credential format.
 
 # Introduction
 
-Alice can read a report. She asks an agent to read it for her.
-The file service allows the agent to read ordinary reports for Alice,
-but it bars the agent from reading confidential ones. How can the
-service tell which agent made the request?
+An enterprise may run one agent on several platforms. Several agents
+may also share one OAuth client. How can an API recognize the agent
+across these changes and decide what it may do?
 
-The software that requests access is an OAuth client. Several
-agents can share one client, and one agent can use different
-clients on different platforms. A rule keyed to `client_id` would
-apply to every agent sharing a client. It would miss the same
-agent after a move to another client.
-
-OAuth can authenticate the client and carry an actor in the `act`
-claim. That leaves two questions open ({{profile-additions}}).
-Which agent does a credential identify? May this client use that
-agent's identity?
+A rule keyed to `client_id` applies to every agent sharing the client
+and misses the same agent after a move to another client. OAuth can
+authenticate the client and carry an actor in the `act` claim. That
+leaves two questions open ({{profile-additions}}). Which agent does
+a credential identify? May this client use that agent's identity?
 
 The enterprise identity provider (IdP) gives the agent a stable
 identity in its own namespace, the *Agent Principal*. An Identity
 Binding maps an authenticated client or workload identity to that
 principal. A Client Association tells the IdP whether the client
-may use that binding. The IdP separately checks whether the agent
-may act for Alice.
+may use that binding. The IdP separately checks the agent's
+authority for the request.
 
-The IdP names the agent in a signed grant. The file service uses
-the IdP issuer and agent identifier together to find its local
+The IdP names the agent in a signed grant. The resource domain
+uses the IdP issuer and agent identifier together to find its local
 account for the agent. It then applies its own policy. The IdP can
 change which credentials identify the agent without changing that
 pair. Only the IdP needs to understand the platform's credential.
 
-## Protocol Overview {#overview}
+## Motivating Example {#motivation}
 
-Alice asks the agent to read `report-7`. In this example the agent
-has its own client. The client makes three requests.
+Alice can read both ordinary and confidential reports. She asks
+an agent to read a report for her. The file service allows this
+agent to read ordinary reports for Alice and bars it from reading
+confidential ones. To enforce that rule, the service needs to know
+both who requested the work and which agent acts for her.
+
+{{overview}} follows the request from the IdP to the files API.
+
+## Scope of the Profile
+
+The IdP governs the agent in its grant. This profile covers one
+transaction across authorization domains in the identity management
+framework of {{AIMS}}. {{scope}} defines conformance.
+
+Both grant paths require client authentication at the IdP
+({{grant-protection}}). A client that uses `none` without an
+attestation from a configured attester has no governed grant path
+({{INPUTS}}).
+
+This profile excludes task or mission authorization, multi-agent
+delegation chains, and forwarding an actor across IdPs. It also
+excludes enrollment, key replacement, authorization of individual
+client instances, and propagation of client-instance context across
+domains. Other grant realizations need their own composition rules.
+
+Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
+through a gateway ({{CONTINUATION}}), and management of agents and
+their bindings at the IdP ({{AGENT-MANAGEMENT}}).
+
+Disabling an agent at the IdP stops new grants. To affect existing
+access, the resource domain needs a provisioning or signaling
+contract such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
+
+# Protocol Overview {#overview}
+
+Alice asks an agent to read `report-7` for her. In this example
+the agent has its own OAuth client. The client makes three requests.
 
 1. **Ask the IdP for a grant.** The client authenticates as
    `analysis-client` and presents Alice's ID Token. The IdP identifies
@@ -278,31 +307,6 @@ interoperability path uses a dedicated client with `private_key_jwt`
 authentication and, for delegated access, an ID Token. Deployments
 can also use a shared client. {{mandatory-role-path}} lists the
 requirements by role, and {{GUIDE}} describes the configuration.
-
-## Scope of the Profile
-
-The IdP governs the agent in its grant. This profile covers one
-transaction across authorization domains in the identity management
-framework of {{AIMS}}. {{scope}} defines conformance.
-
-Both grant paths require client authentication at the IdP
-({{grant-protection}}). A client that uses `none` without an
-attestation from a configured attester has no governed grant path
-({{INPUTS}}).
-
-This profile excludes task or mission authorization, multi-agent
-delegation chains, and forwarding an actor across IdPs. It also
-excludes enrollment, key replacement, authorization of individual
-client instances, and propagation of client-instance context across
-domains. Other grant realizations need their own composition rules.
-
-Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
-through a gateway ({{CONTINUATION}}), and management of agents and
-their bindings at the IdP ({{AGENT-MANAGEMENT}}).
-
-Disabling an agent at the IdP stops new grants. To affect existing
-access, the resource domain needs a provisioning or signaling
-contract such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
 
 # Conventions and Terminology
 

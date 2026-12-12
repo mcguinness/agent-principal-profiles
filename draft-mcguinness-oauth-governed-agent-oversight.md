@@ -134,34 +134,16 @@ Protocol tool calls.
 
 # Introduction
 
-An agent can read files for Alice. A request to write files needs
-approval. What would the person approving it authorize? That depends
-on where the request waits.
+Agent Principal Federation {{FEDERATION}} lets an enterprise
+authorize an agent to act for a user or on its own behalf. For some
+operations, the enterprise also needs a person to decide whether
+to allow a particular request.
 
-* **At the identity provider (IdP),** Alice approves the agent's
-  request for a grant to write files at the target service. This is
-  the example in {{overview}} and {{walkthrough}}.
-* **At the resource authorization server (RAS),** the client already
-  has a grant. The approver decides whether the client may redeem
-  that grant for access. In a separate example
-  ({{walkthrough-redemption}}), the tenant's data steward must
-  approve even a request to read files.
-* **At the API,** the client already has an access token. A person
-  might approve one proposed edit to `report-7` within the authority
-  of that token ({{per-action}}).
-
-Each party applies its own policy. Approval at one point gives no
-approval at another. An approval can narrow what the agent requested.
-It cannot expand the agent's authority under {{FEDERATION}}.
-
-{{modes}} also covers access under standing authorization and
-supervised issuance ({{supervised}}), where a person can observe
-and end a grant after issuance.
-
-**Why does the approval need to identify the agent?** Suppose
-Alice approves one agent's request to write files. A second agent
-uses the same client. The second agent cannot use that approval,
-even if it asks for the same access.
+The decision can precede grant issuance at the identity provider
+(IdP), redemption at the resource authorization server (RAS), or
+a single action at an API. Each party applies its own policy.
+Approval at one point gives no approval at another. A person can
+narrow the requested authority but cannot expand it.
 
 OAuth Deferred Token Response {{DTR}} lets a token endpoint answer
 later. OpenID Client-Initiated Backchannel Authentication {{CIBA}}
@@ -178,11 +160,63 @@ after approval ({{deferred-issuance}}, {{deferred-redemption}}).
 {{relationships}} compares the specifications. {{mcp}} illustrates
 oversight at a Model Context Protocol server.
 
-## Protocol Overview {#overview}
+{{modes}} also covers access under standing authorization and
+supervised issuance ({{supervised}}), where a person can observe
+and end a grant after issuance.
 
-In {{walkthrough}}, policy requires Alice to approve a request for
-`files.write` at the IdP. The client opts in to deferral. The IdP
-holds the request until Alice decides.
+## Motivating Example {#motivation}
+
+An agent can read files for Alice. Now it asks to write a file,
+and policy requires Alice's approval. A second agent uses the
+same OAuth client. Even if it requests the same access, Alice's
+decision covers only the first request.
+
+{{overview}} shows how the IdP keeps that decision tied to the
+request while the client waits.
+
+## Scope {#scope}
+
+This document covers governed grant issuance at the IdP, including
+continuation ({{CONTINUATION}}), governed grant redemption at the RAS,
+and oversight of individual actions at an API. It does not cover:
+
+* approval of a task, which Mission-Bound Authorization addresses
+  ({{MISSION-APPROVAL}});
+* multi-party approval or the provenance of an approver's authority;
+* the approval channel or its user interface;
+* the format or transport of notices to overseers;
+* deferral of a registration-free WAG's issuance or redemption, which
+  {{FEDERATION}} refuses where policy requires approval ("Optional
+  Registration-Free Redemption" in {{FEDERATION}}): deferred issuance
+  records the target RAS registration, and a deferral code is bound to
+  the authenticated client;
+* completion of an approved access request as a token under {{AROP}}
+  at the IdP ({{open-items}}); or
+* continuation from an authorization whose redemption was deferred,
+  beyond making that authorization ineligible for it
+  ({{redemption-refresh}}, {{open-items}}).
+
+This document defines no new token format, claim, error code, grant
+type, or request parameter.
+
+# Protocol Overview {#overview}
+
+The operation that waits determines what the person approves.
+
+* **At the IdP,** Alice approves the agent's request for a grant
+  to write files at the target service ({{walkthrough}}).
+* **At the RAS,** the client already has a grant. The approver
+  decides whether the client may redeem that grant for access.
+  In a separate example ({{walkthrough-redemption}}), the tenant's
+  data steward must approve even a request to read files.
+* **At the API,** the client already has an access token. A person
+  might approve one proposed edit to `report-7` within the authority
+  of that token ({{per-action}}).
+
+## Approval Before Grant Issuance
+
+The client requests `files.write` and opts in to deferral. The
+IdP holds the request until Alice decides.
 
 ~~~
 Client          IdP              Alice            RAS
@@ -217,31 +251,6 @@ Client          IdP              Alice            RAS
    the same key ({{resolution}}).
 6. The RAS processes the grant as any governed grant under
    {{FEDERATION}}.
-
-## Scope {#scope}
-
-This document covers governed grant issuance at the IdP, including
-continuation ({{CONTINUATION}}), governed grant redemption at the RAS,
-and oversight of individual actions at an API. It does not cover:
-
-* approval of a task, which Mission-Bound Authorization addresses
-  ({{MISSION-APPROVAL}});
-* multi-party approval or the provenance of an approver's authority;
-* the approval channel or its user interface;
-* the format or transport of notices to overseers;
-* deferral of a registration-free WAG's issuance or redemption, which
-  {{FEDERATION}} refuses where policy requires approval ("Optional
-  Registration-Free Redemption" in {{FEDERATION}}): deferred issuance
-  records the target RAS registration, and a deferral code is bound to
-  the authenticated client;
-* completion of an approved access request as a token under {{AROP}}
-  at the IdP ({{open-items}}); or
-* continuation from an authorization whose redemption was deferred,
-  beyond making that authorization ineligible for it
-  ({{redemption-refresh}}, {{open-items}}).
-
-This document defines no new token format, claim, error code, grant
-type, or request parameter.
 
 # Conventions and Terminology {#terms}
 

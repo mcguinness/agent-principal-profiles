@@ -112,21 +112,66 @@ their own behalf and defines when a chain ends.
 
 # Introduction
 
-Alice asks an agent to read a file. The agent calls a gateway with
-an access token it obtained under Agent Principal Federation
-{{FEDERATION}}. The gateway selects a tool at another service.
-The file service does not accept the access token for the gateway.
+An agent can use an access token from Agent Principal Federation
+{{FEDERATION}} to call a gateway. The gateway may need to call a
+tool in another resource domain. The tool's authorization server
+does not accept the gateway's access token. If the gateway calls
+the tool under its own authority, every agent behind it looks the
+same to the tool.
 
-The gateway has neither Alice's identity assertion nor the agent's
-credential. If the gateway used only its own identity, every agent
-behind it would look the same to the file service.
+This profile uses an Identity Continuation Assertion {{ICA}} to
+obtain a new grant from the same identity provider (IdP). The
+assertion tells the IdP that the gateway's authorization server
+accepted the original grant. The IdP checks whether the gateway
+may continue for the agent and whether the agent may access the
+next resource. The new grant preserves the agent and, for delegated
+access, the user.
 
-Both services trust the same enterprise identity provider (IdP).
-The gateway presents an Identity Continuation Assertion {{ICA}} to
-the IdP. The assertion attests that the gateway's authorization
-server accepted the first grant. The IdP checks current policy and
-issues a second grant for the file service. Compare the two grants
-in {{walkthrough}}.
+OAuth Identity and Authorization Chaining Across Domains
+{{ID-CHAINING}} allows an authorization server in the gateway's
+domain to issue the next grant. Each target then needs to trust
+that server as a grant issuer. In this profile, each target
+already trusts the governing IdP. Each hop returns to that IdP
+for a decision under current policy.
+
+## Motivating Example {#motivation}
+
+Alice asks an agent to read a file. The agent calls a gateway that
+selects a tool at the file service. The gateway has neither Alice's
+identity assertion nor the agent's credential. How can the file
+service recognize the same agent acting for Alice when the gateway
+makes the call? {{overview}} compares the two grants.
+
+## Scope {#scope-boundaries}
+
+This document applies under these conditions:
+
+* **One IdP:** Every resource authorization server (RAS) in a chain
+  trusts the IdP that issued the root grant. Continuity across a
+  chain of IdPs is out of scope.
+* **One agent:** Continuation never changes the Agent Principal. A
+  continuing client is governed as a client, through its Continuation
+  Associations, its attribution as `client_id`, and its registrations.
+  One that exercises its own authority and needs authorization,
+  attribution, or disablement as a principal is an Agent Principal of
+  its own ("Governance Boundary and Execution Independence" in
+  {{FEDERATION}}), and its acting for another agent is multi-agent
+  delegation, which {{FEDERATION}} excludes.
+* **An accepted grant:** The gateway's access token comes from a RAS
+  that redeemed a governed grant. Where the IdP itself issues the
+  gateway's access tokens, there is no hop to continue.
+
+Whether a call still serves approved work is outside this document, as
+in {{FEDERATION}}. This document defines one claim, `continuation_via`
+({{continuation-via}}), and no new token format, error code, or
+request parameter.
+
+# Protocol Overview {#overview}
+
+In {{walkthrough}}, an agent calls a gateway to read a file for
+Alice. The IdP issues one grant for the gateway and another for the
+file service. Both are Identity Assertion JWT Authorization Grants
+(ID-JAGs) under {{FEDERATION}}.
 
 ~~~
                           For the gateway    For the file service
@@ -149,19 +194,14 @@ for this agent? May this agent read files for Alice here? The IdP
 records the first permission in a Continuation Association.
 Permission to invoke a tool alone cannot answer either question.
 
-**Why return to the IdP?** OAuth Identity and Authorization
-Chaining Across Domains {{ID-CHAINING}} allows the gateway's own
-authorization server to issue the next grant. That approach
-requires the file service to trust that server as a grant issuer.
-Here the IdP checks the agent's current authority at every hop.
 The file service can process the new grant under {{FEDERATION}}
 with DPoP at its token endpoint ({{target-processing}}).
 
-## Protocol Overview {#overview}
+## Continuing the Request
 
 The gateway receives a request as an API and sends the next request
-as a client. In this example, the gateway's resource authorization
-server (RAS) also acts as its Continuation Assertion Issuer (CAI).
+as a client. In this example, the gateway's RAS also acts as its
+Continuation Assertion Issuer (CAI).
 
 The CAI gives the gateway evidence that the RAS accepted the original
 grant. It also attests that the authorization remains active and
@@ -213,39 +253,15 @@ continuations. Each grant keeps its own redemption window. Access
 tokens and any refresh tokens keep their own lifetimes
 ({{chain-ending}}, {{Section 6 of ICA}}).
 
-The example uses a delegated Identity Assertion JWT Authorization
-Grant (ID-JAG) under {{FEDERATION}}. A tool gateway can be a Model
-Context Protocol (MCP) gateway reached through {{EMA}}. An agent's
-own client can also continue a chain for scheduled work after the
-user signs out ({{walkthrough-scheduled}}).
+A tool gateway can be a Model Context Protocol (MCP) gateway
+reached through {{EMA}}. An agent's own client can also continue
+a chain for scheduled work after the user signs out
+({{walkthrough-scheduled}}).
 
 For self-acting access, the chain starts with a Workload
 Authorization Grant (WAG). An agent session anchors the chain.
 {{relationship-to-ica}} explains what this profile adds to {{ICA}}
 and {{FEDERATION}}.
-
-## Scope {#scope-boundaries}
-
-This document applies under these conditions:
-
-* **One IdP:** Every RAS in a chain trusts the IdP that issued the
-  root grant. Continuity across a chain of IdPs is out of scope.
-* **One agent:** Continuation never changes the Agent Principal. A
-  continuing client is governed as a client, through its Continuation
-  Associations, its attribution as `client_id`, and its registrations.
-  One that exercises its own authority and needs authorization,
-  attribution, or disablement as a principal is an Agent Principal of
-  its own ("Governance Boundary and Execution Independence" in
-  {{FEDERATION}}), and its acting for another agent is multi-agent
-  delegation, which {{FEDERATION}} excludes.
-* **An accepted grant:** The gateway's access token comes from a RAS
-  that redeemed a governed grant. Where the IdP itself issues the
-  gateway's access tokens, there is no hop to continue.
-
-Whether a call still serves approved work is outside this document, as
-in {{FEDERATION}}. This document defines one claim, `continuation_via`
-({{continuation-via}}), and no new token format, error code, or
-request parameter.
 
 # Conventions and Terminology {#terms}
 

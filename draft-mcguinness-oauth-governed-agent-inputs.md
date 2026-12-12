@@ -68,21 +68,48 @@ Federation. Implementations claim support for each input separately.
 
 # Introduction
 
-A platform runs many agents through one OAuth client,
-`platform-sso`. Alice asks one of those agents to read a file.
-Which agent should the identity provider (IdP) name in the grant?
+An enterprise identity provider (IdP) needs to identify the agent
+that requests access. A dedicated OAuth client can identify one
+agent. When agents share a client, its identifier alone cannot
+distinguish them.
+
+Agent Principal Federation {{FEDERATION}} lets the IdP use either
+a dedicated client identity or a platform JWT for this decision.
+This document adds optional inputs for deployments that already use
+SPIFFE credentials or OAuth Client Attestation. Each input supplies
+an identity that the IdP can map to an Agent Principal.
+
+## Motivating Example {#motivation}
+
+A platform runs many agents through one OAuth client. Alice asks
+one agent to read a file. The platform already gives each workload
+a SPIFFE identity. How can the IdP use that identity to select the
+right agent? {{overview}} shows the mapping.
+
+## Scope
+
+This document covers inputs that the IdP validates during client
+authentication. An implementation that uses only the inputs in
+{{FEDERATION}} needs no additional profile here. The rules for
+grant issuance, redemption, and API access in {{FEDERATION}} still
+apply.
+
+# Agent Resolution Overview {#overview}
+
+Trusted configuration selects the input. For each input in this
+document the client omits actor-token parameters. The IdP uses the
+authenticated identity together with its credential authority or
+client registration context to find the approved Identity Binding
+("Agent Resolution Inputs" in {{FEDERATION}}).
 
 In {{identity-example}}, the IdP validates a SPIFFE JWT-SVID
-during client authentication. The credential identifies the workload.
-An approved Identity Binding maps its exact SPIFFE ID to
-`agent-42`. The IdP separately checks whether `platform-sso` may use
-that binding and whether the agent may act for Alice.
+during client authentication. An approved Identity Binding maps
+the exact SPIFFE ID to `agent-42`. The IdP separately checks
+whether the shared client `platform-sso` may use that binding
+and whether the agent may act for Alice.
 
 **Which input do you need?**
 
-* **Dedicated client or platform JWT.** {{FEDERATION}} already
-  defines these inputs. A deployment that uses only these inputs
-  needs no additional profile here.
 * **SPIFFE credential.** Use the section for the credential that
   authenticates the client. {{jwt-svid-input}} covers JWT-SVIDs.
   {{spiffe-input}} covers WIT-SVIDs and X.509-SVIDs. X.509-SVIDs
@@ -91,17 +118,7 @@ that binding and whether the agent may act for Alice.
   client or a managed installation. An attestation of the shared
   client alone cannot distinguish the agents behind it.
 
-All these inputs follow the contract in "Agent Resolution Inputs"
-in {{FEDERATION}}. The IdP validates the credential. It then uses
-the authenticated identity together with its credential authority
-or client registration context to find the approved Identity Binding.
-
-Trusted configuration selects the input. For every input in this
-document, the IdP obtains the identity during client authentication.
-The client omits actor-token parameters. The rules for grant
-issuance, redemption, and API access in {{FEDERATION}} still apply.
-
-## Conventions and Terminology
+# Conventions and Terminology
 
 {::boilerplate bcp14-tagged-bcp14}
 
