@@ -2,8 +2,6 @@
 title: "Agent Resolution Inputs for Agent Principal Federation"
 abbrev: "Agent Principal Inputs"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-inputs-latest
 submissiontype: IETF
 stand_alone: yes

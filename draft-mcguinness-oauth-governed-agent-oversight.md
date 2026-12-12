@@ -2,8 +2,6 @@
 title: "Human Oversight Profile for Agent Principal Federation"
 abbrev: "Agent Principal Oversight"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-oversight-latest
 submissiontype: IETF
 stand_alone: yes

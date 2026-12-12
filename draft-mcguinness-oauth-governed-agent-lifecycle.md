@@ -2,8 +2,6 @@
 title: "Agent Principal Lifecycle Profile"
 abbrev: "Agent Principal Lifecycle"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-lifecycle-latest
 submissiontype: IETF
 stand_alone: yes

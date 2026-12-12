@@ -2,8 +2,6 @@
 title: "SCIM Profile for OAuth 2.0 Client Management"
 abbrev: "SCIM OAuth Client Management"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-scim-oauth-client-management-latest
 submissiontype: IETF
 stand_alone: yes

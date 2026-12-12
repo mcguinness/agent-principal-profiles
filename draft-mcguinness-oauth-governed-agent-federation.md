@@ -2,8 +2,6 @@
 title: "OAuth 2.0 Profile for Agent Principal Federation"
 abbrev: "Agent Principal Federation"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-federation-latest
 submissiontype: IETF
 stand_alone: yes

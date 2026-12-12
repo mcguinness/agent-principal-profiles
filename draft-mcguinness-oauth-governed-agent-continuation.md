@@ -2,8 +2,6 @@
 title: "Identity Continuation Profile for Agent Principal Federation"
 abbrev: "Agent Principal Continuation"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-oauth-governed-agent-continuation-latest
 submissiontype: IETF
 stand_alone: yes

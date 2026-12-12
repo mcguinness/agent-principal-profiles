@@ -2,8 +2,6 @@
 title: "SCIM Profile for Agent Principal Management"
 abbrev: "SCIM Agent Principal Management"
 category: std
-pi:
-  tocdepth: 1
 docname: draft-mcguinness-scim-agent-federation-latest
 submissiontype: IETF
 stand_alone: yes
