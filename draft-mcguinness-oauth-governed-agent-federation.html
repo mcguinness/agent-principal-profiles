@@ -1741,7 +1741,7 @@ of token to expect and whose permissions to check.<a href="#section-2.1-2.4.1" c
 <p id="section-2.1-3">An implementation can support either grant or both. The common
 interoperability path uses a dedicated client with <code>private_key_jwt</code>
 authentication and, for delegated access, an ID Token. Deployments
-can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 23</a> lists the
+can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 21</a> lists the
 requirements by role, and <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -2735,7 +2735,7 @@ the applicable input profile. <a href="#issuance-errors" class="auto internal xr
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Unacceptable requested scope, invalid scope reduction, or no non-empty scope can be issued, except where <a href="#issuance-authorization" class="auto internal xref">Section 6.5</a> assigns <code>actor_unauthorized</code>
+              <td class="text-left" rowspan="1" colspan="1">Unacceptable requested scope, invalid scope reduction, or no non-empty scope can be issued, except where <a href="#issuance-errors" class="auto internal xref">Section 6.1</a> assigns <code>actor_unauthorized</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_scope</code>
@@ -3031,6 +3031,18 @@ requests that depart from these rules.<a href="#section-6-11" class="pilcrow">¶
                 <code>invalid_request</code>
 </td>
             </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">WAG request includes actor-token parameters</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_request</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">In authentication-context mode, the WAG subject token differs from the authentication credential by even one byte (<a href="#wag-request" class="auto internal xref">Section 6.8.1</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_request</code>
+</td>
+            </tr>
           </tbody>
         </table>
 <span id="name-credential-and-resolution-e"></span><table class="center" id="table-7">
@@ -3070,109 +3082,73 @@ as <span><a href="https://rfc-editor.org/rfc/rfc8693#section-2.2.2" class="relre
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3.4.3" class="relref">Section 4.3.4.3</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> profiles. A valid credential that resolves
 no active Identity Binding, Agent Principal, or Governance Tenant, or no
 user, uses <code>invalid_grant</code> (<a href="#errors" class="auto internal xref">Section 5.7</a>).<a href="#section-6.1-4" class="pilcrow">¶</a></p>
-<p id="section-6.1-5">Lack of client permission (no Client Association) and denial of the
-requested authority use codes specific to each grant. Delegated issuance
-adds these errors:<a href="#section-6.1-5" class="pilcrow">¶</a></p>
-<span id="name-delegated-issuance-errors"></span><table class="center" id="table-8">
+<p id="section-6.1-5">After resolving the agent, the IdP uses the column for the requested
+grant. If no Client Association permits a delegated request, the IdP
+returns HTTP 400 under Actor Profile.<a href="#section-6.1-5" class="pilcrow">¶</a></p>
+<span id="name-client-tenant-and-approval-"></span><table class="center" id="table-8">
           <caption>
 <a href="#table-8" class="selfRef">Table 8</a>:
-<a href="#name-delegated-issuance-errors" class="selfRef">Delegated issuance errors</a>
+<a href="#name-client-tenant-and-approval-" class="selfRef">Client, tenant, and approval errors</a>
           </caption>
 <thead>
             <tr>
-              <th class="text-left" rowspan="1" colspan="1">Failure</th>
-              <th class="text-left" rowspan="1" colspan="1">Error</th>
+              <th class="text-left" rowspan="1" colspan="1">Reason for refusal</th>
+              <th class="text-left" rowspan="1" colspan="1">Delegated (ID-JAG)</th>
+              <th class="text-left" rowspan="1" colspan="1">Self-acting (WAG)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Resolved Agent Principal, but no Client Association permits the selected binding for delegated issuance</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>actor_unauthorized</code> under Actor Profile, with HTTP 400</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">No scope can be granted for delegated issuance, and either no applicable Delegation Authorization covers the agent, user, client, and target, or policy categorically prohibits the agent for the requested scope (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">No Client Association permits use of this binding for the requested acting relationship</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>actor_unauthorized</code>
 </td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Policy does not authorize the agent's Governance Tenant for the Target Tenant (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>), a relationship local policy prohibits (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>)</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>actor_unauthorized</code>
+                <code>unauthorized_client</code>
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">At a multi-tenant issuer, the agent's Governance Tenant is not the user's tenant (<a href="#canonical-identity" class="auto internal xref">Section 4.3</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Policy does not authorize the agent's Governance Tenant for the Target Tenant (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>actor_unauthorized</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">An applicable Delegation Authorization's scope ceiling excludes the requested scope, except where <a href="#issuance-authorization" class="auto internal xref">Section 6.5</a> assigns <code>actor_unauthorized</code>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>invalid_scope</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Approval requires a downstream lifetime condition that the selected composition cannot enforce, in delegated issuance (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>actor_unauthorized</code>
-</td>
-            </tr>
-          </tbody>
-        </table>
-<p id="section-6.1-7">Self-acting issuance adds these errors:<a href="#section-6.1-7" class="pilcrow">¶</a></p>
-<span id="name-self-acting-issuance-errors"></span><table class="center" id="table-9">
-          <caption>
-<a href="#table-9" class="selfRef">Table 9</a>:
-<a href="#name-self-acting-issuance-errors" class="selfRef">Self-acting issuance errors</a>
-          </caption>
-<thead>
-            <tr>
-              <th class="text-left" rowspan="1" colspan="1">Failure</th>
-              <th class="text-left" rowspan="1" colspan="1">Error</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Actor-token parameters present in a self-acting exchange</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>invalid_request</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Subject token is not byte-identical to the authentication credential in authentication-context resolution</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>invalid_request</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Resolved Agent Principal, but no Client Association permits self-acting issuance for the binding</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>unauthorized_client</code>, not <code>actor_unauthorized</code>, since no actor is asserted</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Agent not authorized for the requested RAS or resource, including when policy does not authorize its Governance Tenant for the resource's Target Tenant</td>
+                <code>actor_unauthorized</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>)</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_target</code>
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Agent not authorized for the requested authority</td>
+              <td class="text-left" rowspan="1" colspan="1">At a multi-tenant issuer, the agent's Governance Tenant differs from the user's tenant (<a href="#canonical-identity" class="auto internal xref">Section 4.3</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>invalid_scope</code>
+                <code>actor_unauthorized</code>
 </td>
+              <td class="text-left" rowspan="1" colspan="1">Does not apply</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Approval requires a downstream lifetime condition that the selected composition cannot enforce (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Approval requires a downstream lifetime condition that cannot be enforced (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>actor_unauthorized</code>
+</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>invalid_target</code>
 </td>
             </tr>
           </tbody>
         </table>
+<ul class="normal">
+<li class="normal" id="section-6.1-7.1">
+            <p id="section-6.1-7.1.1"><strong>Delegated scope.</strong> When no scope can be granted, the IdP <span class="bcp14">MUST</span> return
+<code>actor_unauthorized</code> if no applicable Delegation Authorization covers
+the agent, user, client, and target, or if policy categorically
+prohibits the agent for the requested scope. Otherwise it <span class="bcp14">MUST</span> return
+<code>invalid_scope</code>, for example when the delegation's scope ceiling
+excludes the request (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>).<a href="#section-6.1-7.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.1-7.2">
+            <p id="section-6.1-7.2.1"><strong>Self-acting target and scope.</strong> The IdP <span class="bcp14">MUST</span> return
+<code>invalid_target</code> if the agent lacks authorization for the requested
+RAS or resource. When no scope can be granted, it <span class="bcp14">MUST</span> return
+<code>invalid_scope</code>.<a href="#section-6.1-7.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
 </section>
 </div>
 <div id="flow-configuration">
@@ -3221,9 +3197,9 @@ limits an agent refused for a user.<a href="#section-6.2-4" class="pilcrow">¶</
 the IdP token endpoint. The client authenticates as the configured
 client and supplies any proof required by <a href="#grant-protection" class="auto internal xref">Section 5.4</a>. Both
 requests carry these <span class="bcp14">REQUIRED</span> parameters:<a href="#section-6.3-1" class="pilcrow">¶</a></p>
-<span id="name-token-exchange-parameters-c"></span><table class="center" id="table-10">
+<span id="name-token-exchange-parameters-c"></span><table class="center" id="table-9">
           <caption>
-<a href="#table-10" class="selfRef">Table 10</a>:
+<a href="#table-9" class="selfRef">Table 9</a>:
 <a href="#name-token-exchange-parameters-c" class="selfRef">Token exchange parameters common to both grants</a>
           </caption>
 <thead>
@@ -3328,9 +3304,9 @@ universal IdP audience.<a href="#section-6.4.1-3" class="pilcrow">¶</a></p>
 inputs. General WIMSE WIT/WIC inputs are not defined; only their SPIFFE
 forms in <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> are. Input support follows <a href="#scope" class="auto internal xref">Section 11.1</a>; resolution
 mode selection and rejection follow <a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a>.<a href="#section-6.4.1-4" class="pilcrow">¶</a></p>
-<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-11">
+<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-10">
             <caption>
-<a href="#table-11" class="selfRef">Table 11</a>:
+<a href="#table-10" class="selfRef">Table 10</a>:
 <a href="#name-agent-resolution-inputs-and" class="selfRef">Agent-resolution inputs and qualified identities</a>
             </caption>
 <thead>
@@ -3705,14 +3681,8 @@ Agent Authorization (<a href="#agent-authorization" class="auto internal xref">S
 <ul class="normal">
 <li class="normal" id="section-6.5-5.1">
             <p id="section-6.5-5.1.1">The IdP <span class="bcp14">MAY</span> narrow scope, reflecting the result in the grant and
-response under <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. If no scope can be granted for delegated
-issuance, it <span class="bcp14">MUST</span> reject with <code>actor_unauthorized</code> when no applicable
-Delegation Authorization covers the agent, user, client, and target,
-or when policy categorically prohibits the agent for the requested
-scope, and otherwise with <code>invalid_scope</code>, as when an applicable
-authorization's scope ceiling excludes the request
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-6.6.2" class="relref">Section 6.6.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>). For self-acting issuance, it
-<span class="bcp14">MUST</span> return the errors of <a href="#issuance-errors" class="auto internal xref">Section 6.1</a>.<a href="#section-6.5-5.1.1" class="pilcrow">¶</a></p>
+response under <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. If no scope can be granted, the IdP
+<span class="bcp14">MUST</span> reject the request under <a href="#issuance-errors" class="auto internal xref">Section 6.1</a>.<a href="#section-6.5-5.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.5-5.2">
             <p id="section-6.5-5.2.1">The IdP <span class="bcp14">MUST NOT</span> issue by dropping a required actor, Identity
@@ -3732,8 +3702,7 @@ has been applied. The IdP <span class="bcp14">MUST</span> apply such a change wi
 freshness limit on cached policy data.<a href="#section-6.5-6" class="pilcrow">¶</a></p>
 <p id="section-6.5-7">If IdP approval requires a downstream lifetime condition that the
 selected composition cannot enforce, the IdP <span class="bcp14">MUST</span> reject issuance
-with <code>actor_unauthorized</code> for delegated issuance or <code>invalid_target</code>
-for self-acting issuance. It <span class="bcp14">MUST NOT</span> discard that condition or treat
+under <a href="#issuance-errors" class="auto internal xref">Section 6.1</a>. It <span class="bcp14">MUST NOT</span> discard that condition or treat
 a shorter grant lifetime as enforcing it. Revocation follows
 <a href="#status-changes" class="auto internal xref">Section 13.9</a>.<a href="#section-6.5-7" class="pilcrow">¶</a></p>
 </section>
@@ -3745,9 +3714,9 @@ a shorter grant lifetime as enforcing it. Revocation follows
         </h3>
 <p id="section-6.6-1">Each grant carries these claims in addition to those of its own section
 (<a href="#grant-issuance" class="auto internal xref">Section 6.7.5</a>, <a href="#wag-claims" class="auto internal xref">Section 6.8.2</a>):<a href="#section-6.6-1" class="pilcrow">¶</a></p>
-<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-12">
+<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-11">
           <caption>
-<a href="#table-12" class="selfRef">Table 12</a>:
+<a href="#table-11" class="selfRef">Table 11</a>:
 <a href="#name-claims-common-to-both-grant" class="selfRef">Claims common to both grants</a>
           </caption>
 <thead>
@@ -3824,9 +3793,9 @@ a recorded expiry does not authorize an unlimited grant lifetime.<a href="#secti
             </ul>
 </li>
         </ul>
-<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-13">
+<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-12">
           <caption>
-<a href="#table-13" class="selfRef">Table 13</a>:
+<a href="#table-12" class="selfRef">Table 12</a>:
 <a href="#name-grant-lifetime-bound-by-age" class="selfRef">Grant lifetime bound by agent-resolution input</a>
           </caption>
 <thead>
@@ -3868,9 +3837,9 @@ the grant to confirm that <code>cnf.jkt</code> identifies that key
 with the common parameters and rules of <a href="#issuance-request" class="auto internal xref">Section 6.3</a>. The
 following parameters are <span class="bcp14">REQUIRED</span> except where the resolution mode
 specifies otherwise:<a href="#section-6.7.1-1" class="pilcrow">¶</a></p>
-<span id="name-id-jag-token-exchange-param"></span><table class="center" id="table-14">
+<span id="name-id-jag-token-exchange-param"></span><table class="center" id="table-13">
             <caption>
-<a href="#table-14" class="selfRef">Table 14</a>:
+<a href="#table-13" class="selfRef">Table 13</a>:
 <a href="#name-id-jag-token-exchange-param" class="selfRef">ID-JAG token exchange parameters</a>
             </caption>
 <thead>
@@ -4023,9 +3992,9 @@ classification of <span>[<a href="#ENTITY-PROFILES" class="cite xref">ENTITY-PRO
 <p id="section-6.7.5-1"><strong>Claims:</strong> The ID-JAG <span class="bcp14">MUST</span> use the format and claims of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> and the common claims of <a href="#grant-common" class="auto internal xref">Section 6.6</a>, and
 additionally satisfy:<a href="#section-6.7.5-1" class="pilcrow">¶</a></p>
-<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-15">
+<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-14">
             <caption>
-<a href="#table-15" class="selfRef">Table 15</a>:
+<a href="#table-14" class="selfRef">Table 14</a>:
 <a href="#name-id-jag-subject-actor-and-te" class="selfRef">ID-JAG subject, actor, and tenant claims</a>
             </caption>
 <thead>
@@ -4160,9 +4129,9 @@ credential subject from which it was resolved. The grant is a JWT with
 <code>typ</code> <code>oauth-wag+jwt</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5.1" class="relref">Section 5.1</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>) whose claims are aligned
 with the claim set of that section: the common claims of
 <a href="#grant-common" class="auto internal xref">Section 6.6</a> and the following:<a href="#section-6.8.2-1" class="pilcrow">¶</a></p>
-<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-16">
+<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-15">
             <caption>
-<a href="#table-16" class="selfRef">Table 16</a>:
+<a href="#table-15" class="selfRef">Table 15</a>:
 <a href="#name-wag-issuer-subject-audience" class="selfRef">WAG issuer, subject, audience, and tenant claims</a>
             </caption>
 <thead>
@@ -4258,9 +4227,9 @@ request's <code>assertion</code>, and the client authenticates as step 1 of
 required by <a href="#grant-protection" class="auto internal xref">Section 5.4</a> and the applicable access-token
 protection. These additional parameters are <span class="bcp14">REQUIRED</span> unless marked
 <span class="bcp14">OPTIONAL</span>:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
-<span id="name-redemption-request-paramete"></span><table class="center" id="table-17">
+<span id="name-redemption-request-paramete"></span><table class="center" id="table-16">
           <caption>
-<a href="#table-17" class="selfRef">Table 17</a>:
+<a href="#table-16" class="selfRef">Table 16</a>:
 <a href="#name-redemption-request-paramete" class="selfRef">Redemption request parameters</a>
           </caption>
 <thead>
@@ -4685,135 +4654,77 @@ or replace <code>act.iss</code> with its own issuer.<a href="#section-7.5.1-2.2.
           <h4 id="name-access-token-protection">
 <a href="#section-7.5.2" class="section-number selfRef">7.5.2. </a><a href="#name-access-token-protection" class="section-name selfRef">Access-Token Protection</a>
           </h4>
-<p id="section-7.5.2-1"><strong>Selection:</strong> The RAS <span class="bcp14">MUST</span> issue a sender-constrained access token
-unless the resource is explicitly configured to permit bearer tokens.
-The permitted protection is selected through trusted client and
-resource configuration before issuance, not by a request flag. A
-validation failure <span class="bcp14">MUST NOT</span> trigger a weaker mode.<a href="#section-7.5.2-1" class="pilcrow">¶</a></p>
+<p id="section-7.5.2-1"><strong>Check the grant.</strong> For a bound grant, the client <span class="bcp14">MUST</span> prove
+possession of the grant's DPoP key at redemption, even when the access
+token will use mutual TLS or be a bearer token (<a href="#grant-protection" class="auto internal xref">Section 5.4</a>,
+<span><a href="https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-6" class="relref">Section 6</a> of [<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>). The RAS checks any supplied DPoP
+proof. An invalid proof fails the request.<a href="#section-7.5.2-1" class="pilcrow">¶</a></p>
+<p id="section-7.5.2-2"><strong>Protect the access token.</strong> The RAS selects protection from trusted
+client and resource configuration. A request flag cannot change it.
+The RAS <span class="bcp14">MUST</span> issue a sender-constrained token unless the resource
+explicitly permits bearer tokens. A validation failure <span class="bcp14">MUST NOT</span>
+trigger a weaker mode.<a href="#section-7.5.2-2" class="pilcrow">¶</a></p>
+<span id="name-access-token-protection-at-"></span><table class="center" id="table-17">
+            <caption>
+<a href="#table-17" class="selfRef">Table 17</a>:
+<a href="#name-access-token-protection-at-" class="selfRef">Access-token protection at redemption</a>
+            </caption>
+<thead>
+              <tr>
+                <th class="text-left" rowspan="1" colspan="1">Configuration</th>
+                <th class="text-left" rowspan="1" colspan="1">Proof for the access token</th>
+                <th class="text-left" rowspan="1" colspan="1">Access token</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">DPoP</td>
+                <td class="text-left" rowspan="1" colspan="1">DPoP proof</td>
+                <td class="text-left" rowspan="1" colspan="1">Bound to the proof key</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">DPoP or bearer</td>
+                <td class="text-left" rowspan="1" colspan="1">Optional DPoP proof</td>
+                <td class="text-left" rowspan="1" colspan="1">With a valid proof, the RAS <span class="bcp14">MUST</span> bind the token to the proof key. With no proof, it issues a bearer token.</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">Bearer only</td>
+                <td class="text-left" rowspan="1" colspan="1">None required</td>
+                <td class="text-left" rowspan="1" colspan="1">Bearer, even with a valid DPoP proof</td>
+              </tr>
+              <tr>
+                <td class="text-left" rowspan="1" colspan="1">Mutual TLS</td>
+                <td class="text-left" rowspan="1" colspan="1">Client certificate</td>
+                <td class="text-left" rowspan="1" colspan="1">Bound to the certificate, even with a valid DPoP proof</td>
+              </tr>
+            </tbody>
+          </table>
+<p id="section-7.5.2-4">When the grant and access token both use DPoP, one proof satisfies
+both checks, so the access token is bound to the grant key. For a
+bound grant with mutual TLS, the request carries both the grant proof
+and the client certificate. Step 2 of <a href="#redemption-common" class="auto internal xref">Section 7.2</a> specifies
+the errors for missing proofs.<a href="#section-7.5.2-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.5.2-2.1">
-              <p id="section-7.5.2-2.1.1"><strong>DPoP or bearer:</strong> Where the effective client and resource
-configuration leaves a choice only between DPoP and bearer tokens,
-the RAS <span class="bcp14">MUST</span> bind the access token to the key of a valid DPoP proof
-presented at redemption. Under that configuration, the RAS issues a
-bearer token only when no proof is presented.<a href="#section-7.5.2-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-7.5.2-5.1">
+              <p id="section-7.5.2-5.1.1"><strong>DPoP.</strong> <code>cnf.jkt</code> identifies the validated proof key.<a href="#section-7.5.2-5.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-7.5.2-2.2">
-              <p id="section-7.5.2-2.2.1"><strong>Mutual TLS:</strong> Where the effective client and resource
-configuration selects mutual TLS, mutual TLS applies regardless of
-any DPoP proof, including the grant proof required below.<a href="#section-7.5.2-2.2.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-7.5.2-5.2">
+              <p id="section-7.5.2-5.2.1"><strong>Mutual TLS.</strong> <code>cnf.x5t#S256</code> identifies the validated certificate.
+The access token omits <code>cnf.jkt</code>, and the response uses
+<code>token_type=Bearer</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-7.5.2-5.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-7.5.2-5.3">
+              <p id="section-7.5.2-5.3.1"><strong>Bearer.</strong> The access token has no <code>cnf</code>.<a href="#section-7.5.2-5.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-7.5.2-3">A proof never selects a protection that configuration does not permit.
-The configurations are therefore DPoP, DPoP or bearer, bearer only, and
-mutual TLS. For a grant that passes the other checks, these rules give
-the following results; a request that lacks what the third column
-requires fails as step 2 of <a href="#redemption-common" class="auto internal xref">Section 7.2</a> describes (Proof for
-access-token protection).<a href="#section-7.5.2-3" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-by-"></span><table class="center" id="table-18">
-            <caption>
-<a href="#table-18" class="selfRef">Table 18</a>:
-<a href="#name-access-token-protection-by-" class="selfRef">Access-token protection by grant and configuration</a>
-            </caption>
-<thead>
-              <tr>
-                <th class="text-left" rowspan="1" colspan="1">Grant</th>
-                <th class="text-left" rowspan="1" colspan="1">Configuration</th>
-                <th class="text-left" rowspan="1" colspan="1">Required at redemption</th>
-                <th class="text-left" rowspan="1" colspan="1">Access token</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Bound</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP, or DPoP or bearer</td>
-                <td class="text-left" rowspan="1" colspan="1">A DPoP proof of the grant key</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP-bound to the grant key</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Bound</td>
-                <td class="text-left" rowspan="1" colspan="1">Bearer only</td>
-                <td class="text-left" rowspan="1" colspan="1">A DPoP proof of the grant key</td>
-                <td class="text-left" rowspan="1" colspan="1">Bearer (<span><a href="https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-6" class="relref">Section 6</a> of [<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>)</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Bound</td>
-                <td class="text-left" rowspan="1" colspan="1">Mutual TLS</td>
-                <td class="text-left" rowspan="1" colspan="1">A DPoP proof of the grant key and the client certificate</td>
-                <td class="text-left" rowspan="1" colspan="1">Bound to the certificate</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Unbound</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP</td>
-                <td class="text-left" rowspan="1" colspan="1">A DPoP proof</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP-bound to the proof key</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Unbound</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP or bearer</td>
-                <td class="text-left" rowspan="1" colspan="1">Nothing</td>
-                <td class="text-left" rowspan="1" colspan="1">DPoP-bound to a presented proof's key; otherwise bearer</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Unbound</td>
-                <td class="text-left" rowspan="1" colspan="1">Bearer only</td>
-                <td class="text-left" rowspan="1" colspan="1">Nothing; a proof selects nothing</td>
-                <td class="text-left" rowspan="1" colspan="1">Bearer</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Unbound</td>
-                <td class="text-left" rowspan="1" colspan="1">Mutual TLS</td>
-                <td class="text-left" rowspan="1" colspan="1">The client certificate</td>
-                <td class="text-left" rowspan="1" colspan="1">Bound to the certificate</td>
-              </tr>
-            </tbody>
-          </table>
-<p id="section-7.5.2-5">A refresh issues its access token under this table for the resource's
-current configuration, with the refresh request's proof in place of the
-redemption proof (<a href="#ras-refresh" class="auto internal xref">Section 10.5</a>).<a href="#section-7.5.2-5" class="pilcrow">¶</a></p>
-<p id="section-7.5.2-6">For mutual TLS with a bound grant, the client <span class="bcp14">MUST</span> also prove possession
-of the grant's DPoP key in the same redemption request. The access
-token then carries <code>cnf.x5t#S256</code> but not <code>cnf.jkt</code>, as
-<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> allows for access tokens that are not
-DPoP-bound.<a href="#section-7.5.2-6" class="pilcrow">¶</a></p>
-<p id="section-7.5.2-7">Mutual TLS can protect access tokens, except the access token issued at
-the successful poll of a deferred redemption, which <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>
-requires to be DPoP-bound; a later refresh follows the resource's
-current configuration (<a href="#ras-refresh" class="auto internal xref">Section 10.5</a>).<a href="#section-7.5.2-7" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-mod"></span><table class="center" id="table-19">
-            <caption>
-<a href="#table-19" class="selfRef">Table 19</a>:
-<a href="#name-access-token-protection-mod" class="selfRef">Access-token protection modes</a>
-            </caption>
-<thead>
-              <tr>
-                <th class="text-left" rowspan="1" colspan="1">Selected protection</th>
-                <th class="text-left" rowspan="1" colspan="1">Access token</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">DPoP</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>cnf.jkt</code> identifies the validated redemption proof key, which also matches the grant binding when present</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Mutual TLS</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <code>cnf.x5t#S256</code> identifies the client certificate validated at redemption; the response uses <code>token_type=Bearer</code>
-</td>
-              </tr>
-              <tr>
-                <td class="text-left" rowspan="1" colspan="1">Bearer</td>
-                <td class="text-left" rowspan="1" colspan="1">No <code>cnf</code>
-</td>
-              </tr>
-            </tbody>
-          </table>
-<p id="section-7.5.2-9"><strong>Enforcement:</strong> The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access
+<p id="section-7.5.2-6">A successful poll for deferred redemption always yields a DPoP-bound
+access token (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). On refresh, the RAS applies the
+resource's current configuration using the refresh request's proof
+(<a href="#ras-refresh" class="auto internal xref">Section 10.5</a>).<a href="#section-7.5.2-6" class="pilcrow">¶</a></p>
+<p id="section-7.5.2-7"><strong>Enforcement.</strong> The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access
 token whose binding will not be enforced. Clients and APIs <span class="bcp14">MUST NOT</span>
 treat a constrained token as an unconstrained bearer token or bypass an
-unrecognized confirmation method.<a href="#section-7.5.2-9" class="pilcrow">¶</a></p>
+unrecognized confirmation method.<a href="#section-7.5.2-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4977,9 +4888,9 @@ from this table: it responds with HTTP status code 503 (Service
 Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
 <code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
 order therefore does not change the response.<a href="#section-8.5-3" class="pilcrow">¶</a></p>
-<span id="name-resource-server-error-respo"></span><table class="center" id="table-20">
+<span id="name-resource-server-error-respo"></span><table class="center" id="table-18">
           <caption>
-<a href="#table-20" class="selfRef">Table 20</a>:
+<a href="#table-18" class="selfRef">Table 18</a>:
 <a href="#name-resource-server-error-respo" class="selfRef">Resource server error responses</a>
           </caption>
 <thead>
@@ -5067,9 +4978,9 @@ application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_
       </h2>
 <p id="section-9-1">Reuse of a cached grant or token follows <a href="#client-token-reuse" class="auto internal xref">Section 9.1</a>.
 Deployments select a renewal model before scheduling unattended work:<a href="#section-9-1" class="pilcrow">¶</a></p>
-<span id="name-renewal-mechanisms"></span><table class="center" id="table-21">
+<span id="name-renewal-mechanisms"></span><table class="center" id="table-19">
         <caption>
-<a href="#table-21" class="selfRef">Table 21</a>:
+<a href="#table-19" class="selfRef">Table 19</a>:
 <a href="#name-renewal-mechanisms" class="selfRef">Renewal mechanisms</a>
         </caption>
 <thead>
@@ -5164,7 +5075,7 @@ authorization; reactivation permits new decisions only.<a href="#section-9.2-2.3
 <a href="#section-10" class="section-number selfRef">10. </a><a href="#name-optional-capabilities" class="section-name selfRef">Optional Capabilities</a>
       </h2>
 <p id="section-10-1">Each capability in this part is optional and outside the mandatory
-interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 23</a>). Its section states its
+interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 21</a>). Its section states its
 rules for every role it involves. Where a capability changes a check in
 <a href="#issuance" class="auto internal xref">Section 6</a>, <a href="#redemption" class="auto internal xref">Section 7</a>, <a href="#api-processing" class="auto internal xref">Section 8</a>, or
 <a href="#continuing-access" class="auto internal xref">Section 9</a>, that chapter points to the capability's section.<a href="#section-10-1" class="pilcrow">¶</a></p>
@@ -5450,9 +5361,9 @@ client and apply the first applicable additional sender-binding rule
 below. Bindings required by the client-authentication method, such as
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-10.3" class="relref">Section 10.3</a> of [<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>, apply in every row. Refresh-token rotation
 does not replace them.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
-<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-22">
+<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-20">
           <caption>
-<a href="#table-22" class="selfRef">Table 22</a>:
+<a href="#table-20" class="selfRef">Table 20</a>:
 <a href="#name-refresh-token-sender-bindin" class="selfRef">Refresh-token sender binding</a>
           </caption>
 <thead>
@@ -5571,11 +5482,11 @@ token in place (step 4). For a refresh after a deferred redemption,
 <a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-conformance-claims" class="section-name selfRef">Conformance Claims</a>
         </h3>
 <p id="section-11.1-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement the
-mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 23</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 21</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
-<table class="center" id="table-23">
+<table class="center" id="table-21">
           <caption>
-<a href="#table-23" class="selfRef">Table 23</a>:
+<a href="#table-21" class="selfRef">Table 21</a>:
 <a href="#name-mandatory-interoperability-" class="selfRef">Mandatory interoperability path by role</a>
           </caption>
 <thead>
@@ -6168,9 +6079,9 @@ including propagation and cache freshness.<a href="#section-13.9-3" class="pilcr
 that another has occurred. The following table summarizes each effect
 after the change is applied at the enforcing server; it defines no new
 propagation mechanism:<a href="#section-13.9-4" class="pilcrow">¶</a></p>
-<span id="name-effects-of-administrative-c"></span><table class="center" id="table-24">
+<span id="name-effects-of-administrative-c"></span><table class="center" id="table-22">
           <caption>
-<a href="#table-24" class="selfRef">Table 24</a>:
+<a href="#table-22" class="selfRef">Table 22</a>:
 <a href="#name-effects-of-administrative-c" class="selfRef">Effects of administrative changes</a>
           </caption>
 <thead>
@@ -6823,9 +6734,9 @@ token expires, the client obtains a new ID-JAG (<a href="#continuing-access" cla
 stated; all other credentials, proofs, and policy checks succeed. The
 last column is the required result. Token endpoint errors follow
 <a href="#errors" class="auto internal xref">Section 5.7</a>; API errors follow <a href="#resource-errors" class="auto internal xref">Section 8.5</a>.<a href="#appendix-A.1.5-2" class="pilcrow">¶</a></p>
-<span id="name-negative-test-cases"></span><table class="center" id="table-25">
+<span id="name-negative-test-cases"></span><table class="center" id="table-23">
             <caption>
-<a href="#table-25" class="selfRef">Table 25</a>:
+<a href="#table-23" class="selfRef">Table 23</a>:
 <a href="#name-negative-test-cases" class="selfRef">Negative test cases</a>
             </caption>
 <thead>
@@ -6862,7 +6773,7 @@ last column is the required result. Token endpoint errors follow
                 <td class="text-left" rowspan="1" colspan="1">The Delegation Authorization permits <code>files.read files.write</code>, policy categorically prohibits <code>agent-42</code> from <code>files.write</code>, and the client requests <code>files.write</code>
 </td>
                 <td class="text-left" rowspan="1" colspan="1">IdP</td>
-                <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>actor_unauthorized</code> (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>)</td>
+                <td class="text-left" rowspan="1" colspan="1">HTTP 400, <code>actor_unauthorized</code> (<a href="#issuance-errors" class="auto internal xref">Section 6.1</a>)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">The grant's <code>scope</code> claim is missing, empty, or not a string</td>
@@ -7130,9 +7041,9 @@ the delegated population, where it is rejected.<a href="#appendix-A.1.6-5" class
 actor is the IdP issuer and <code>agent-42</code>. Unlike the dedicated client, it
 sends actor-token parameters. <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> gives variants for its
 inputs.<a href="#appendix-A.2-1" class="pilcrow">¶</a></p>
-<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-26">
+<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-24">
           <caption>
-<a href="#table-26" class="selfRef">Table 26</a>:
+<a href="#table-24" class="selfRef">Table 24</a>:
 <a href="#name-platform-jwt-variant-of-the" class="selfRef">Platform JWT variant of the dedicated-client walkthrough</a>
           </caption>
 <thead>
@@ -7190,9 +7101,9 @@ record the upstream dependencies, the revisions assessed, and narrowings
 of other base specifications.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
 <p id="appendix-B-2">This profile fills the gaps of <a href="#profile-additions" class="auto internal xref">Section 5.1.1</a> as follows. The
 referenced sections define each requirement.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
-<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-27">
+<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-25">
         <caption>
-<a href="#table-27" class="selfRef">Table 27</a>:
+<a href="#table-25" class="selfRef">Table 25</a>:
 <a href="#name-additions-and-narrowings-to" class="selfRef">Additions and narrowings to the base specifications</a>
         </caption>
 <thead>
@@ -7346,9 +7257,9 @@ referenced sections define each requirement.<a href="#appendix-B-2" class="pilcr
       </table>
 <p id="appendix-B-4">For self-acting access, this profile composes <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>, a normative
 reference for the identifiers it defines, as follows (<a href="#wag-flow" class="auto internal xref">Section 5.2</a>):<a href="#appendix-B-4" class="pilcrow">¶</a></p>
-<span id="name-governed-composition-of-wag"></span><table class="center" id="table-28">
+<span id="name-governed-composition-of-wag"></span><table class="center" id="table-26">
         <caption>
-<a href="#table-28" class="selfRef">Table 28</a>:
+<a href="#table-26" class="selfRef">Table 26</a>:
 <a href="#name-governed-composition-of-wag" class="selfRef">Governed composition of WAG</a>
         </caption>
 <thead>

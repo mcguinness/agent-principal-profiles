@@ -335,7 +335,7 @@ Table of Contents
    An implementation can support either grant or both.  The common
    interoperability path uses a dedicated client with private_key_jwt
    authentication and, for delegated access, an ID Token.  Deployments
-   can also use a shared client.  Table 23 lists the requirements by
+   can also use a shared client.  Table 21 lists the requirements by
    role, and [GUIDE] describes the configuration.
 
 3.  Conventions and Terminology
@@ -1099,7 +1099,7 @@ Table of Contents
     +---------------------------------------------+------------------+
     | Unacceptable requested scope, invalid scope | invalid_scope    |
     | reduction, or no non-empty scope can be     |                  |
-    | issued, except where Section 6.5 assigns    |                  |
+    | issued, except where Section 6.1 assigns    |                  |
     | actor_unauthorized                          |                  |
     +---------------------------------------------+------------------+
     | User cannot be resolved, user or required   | invalid_grant;   |
@@ -1345,6 +1345,15 @@ Table of Contents
      | registration-free WAG         |                               |
      | (Section 10.3.1)              |                               |
      +-------------------------------+-------------------------------+
+     | WAG request includes actor-   | invalid_request               |
+     | token parameters              |                               |
+     +-------------------------------+-------------------------------+
+     | In authentication-context     | invalid_request               |
+     | mode, the WAG subject token   |                               |
+     | differs from the              |                               |
+     | authentication credential by  |                               |
+     | even one byte (Section 6.8.1) |                               |
+     +-------------------------------+-------------------------------+
 
                           Table 6: Request errors
 
@@ -1371,82 +1380,53 @@ Table of Contents
    Identity Binding, Agent Principal, or Governance Tenant, or no user,
    uses invalid_grant (Section 5.7).
 
-   Lack of client permission (no Client Association) and denial of the
-   requested authority use codes specific to each grant.  Delegated
-   issuance adds these errors:
+   After resolving the agent, the IdP uses the column for the requested
+   grant.  If no Client Association permits a delegated request, the IdP
+   returns HTTP 400 under Actor Profile.
 
-     +==========================================+====================+
-     | Failure                                  | Error              |
-     +==========================================+====================+
-     | Resolved Agent Principal, but no Client  | actor_unauthorized |
-     | Association permits the selected binding | under Actor        |
-     | for delegated issuance                   | Profile, with HTTP |
-     |                                          | 400                |
-     +------------------------------------------+--------------------+
-     | No scope can be granted for delegated    | actor_unauthorized |
-     | issuance, and either no applicable       |                    |
-     | Delegation Authorization covers the      |                    |
-     | agent, user, client, and target, or      |                    |
-     | policy categorically prohibits the agent |                    |
-     | for the requested scope (Section 6.5)    |                    |
-     +------------------------------------------+--------------------+
-     | Policy does not authorize the agent's    | actor_unauthorized |
-     | Governance Tenant for the Target Tenant  |                    |
-     | (Section 6.5), a relationship local      |                    |
-     | policy prohibits (Section 6.6.2 of       |                    |
-     | [ACTOR-PROFILE])                         |                    |
-     +------------------------------------------+--------------------+
-     | At a multi-tenant issuer, the agent's    | actor_unauthorized |
-     | Governance Tenant is not the user's      |                    |
-     | tenant (Section 4.3)                     |                    |
-     +------------------------------------------+--------------------+
-     | An applicable Delegation Authorization's | invalid_scope      |
-     | scope ceiling excludes the requested     |                    |
-     | scope, except where Section 6.5 assigns  |                    |
-     | actor_unauthorized                       |                    |
-     +------------------------------------------+--------------------+
-     | Approval requires a downstream lifetime  | actor_unauthorized |
-     | condition that the selected composition  |                    |
-     | cannot enforce, in delegated issuance    |                    |
-     | (Section 6.5)                            |                    |
-     +------------------------------------------+--------------------+
+   +=======================+====================+=====================+
+   | Reason for refusal    | Delegated (ID-JAG) | Self-acting (WAG)   |
+   +=======================+====================+=====================+
+   | No Client Association | actor_unauthorized | unauthorized_client |
+   | permits use of this   |                    |                     |
+   | binding for the       |                    |                     |
+   | requested acting      |                    |                     |
+   | relationship          |                    |                     |
+   +-----------------------+--------------------+---------------------+
+   | Policy does not       | actor_unauthorized | invalid_target      |
+   | authorize the agent's | (Section 6.6.2 of  |                     |
+   | Governance Tenant for | [ACTOR-PROFILE])   |                     |
+   | the Target Tenant     |                    |                     |
+   | (Section 6.5)         |                    |                     |
+   +-----------------------+--------------------+---------------------+
+   | At a multi-tenant     | actor_unauthorized | Does not apply      |
+   | issuer, the agent's   |                    |                     |
+   | Governance Tenant     |                    |                     |
+   | differs from the      |                    |                     |
+   | user's tenant         |                    |                     |
+   | (Section 4.3)         |                    |                     |
+   +-----------------------+--------------------+---------------------+
+   | Approval requires a   | actor_unauthorized | invalid_target      |
+   | downstream lifetime   |                    |                     |
+   | condition that cannot |                    |                     |
+   | be enforced           |                    |                     |
+   | (Section 6.5)         |                    |                     |
+   +-----------------------+--------------------+---------------------+
 
-                     Table 8: Delegated issuance errors
+               Table 8: Client, tenant, and approval errors
 
-   Self-acting issuance adds these errors:
+   *  *Delegated scope.* When no scope can be granted, the IdP MUST
+      return actor_unauthorized if no applicable Delegation
+      Authorization covers the agent, user, client, and target, or if
+      policy categorically prohibits the agent for the requested scope.
+      Otherwise it MUST return invalid_scope, for example when the
+      delegation's scope ceiling excludes the request (Section 6.6.2 of
+      [ACTOR-PROFILE]).
 
-   +=========================================+=========================+
-   | Failure                                 | Error                   |
-   +=========================================+=========================+
-   | Actor-token parameters present          | invalid_request         |
-   | in a self-acting exchange               |                         |
-   +-----------------------------------------+-------------------------+
-   | Subject token is not byte-              | invalid_request         |
-   | identical to the authentication         |                         |
-   | credential in authentication-           |                         |
-   | context resolution                      |                         |
-   +-----------------------------------------+-------------------------+
-   | Resolved Agent Principal, but no        | unauthorized_client,    |
-   | Client Association permits self-        | not actor_unauthorized, |
-   | acting issuance for the binding         | since no actor is       |
-   |                                         | asserted                |
-   +-----------------------------------------+-------------------------+
-   | Agent not authorized for the            | invalid_target          |
-   | requested RAS or resource,              |                         |
-   | including when policy does not          |                         |
-   | authorize its Governance Tenant         |                         |
-   | for the resource's Target Tenant        |                         |
-   +-----------------------------------------+-------------------------+
-   | Agent not authorized for the            | invalid_scope           |
-   | requested authority                     |                         |
-   +-----------------------------------------+-------------------------+
-   | Approval requires a downstream          | invalid_target          |
-   | lifetime condition that the             |                         |
-   | selected composition cannot             |                         |
-   | enforce (Section 6.5)                   |                         |
-   +-----------------------------------------+-------------------------+
-
-                    Table 9: Self-acting issuance errors
+   *  *Self-acting target and scope.* The IdP MUST return invalid_target
+      if the agent lacks authorization for the requested RAS or
+      resource.  When no scope can be granted, it MUST return
+      invalid_scope.
 
 6.2.  Issuance Prerequisites
 
@@ -1505,7 +1485,7 @@ Table of Contents
      |            | resource                                        |
      +------------+-------------------------------------------------+
 
-        Table 10: Token exchange parameters common to both grants
+         Table 9: Token exchange parameters common to both grants
 
    *Resource:* A client requiring access to multiple resources MUST
    obtain a separate grant for each resource.  The IdP MUST reject
@@ -1575,7 +1555,7 @@ Table of Contents
     | platform JWT     | configured additional selectors | 6.4.3     |
     +------------------+---------------------------------+-----------+
 
-        Table 11: Agent-resolution inputs and qualified identities
+        Table 10: Agent-resolution inputs and qualified identities
 
    The IdP client-registration context qualifies a dedicated client's
    identity.  The existing platform JWT uses presented-evidence mode;
@@ -1857,14 +1837,8 @@ Table of Contents
    Issuance and denial follow these rules:
 
    *  The IdP MAY narrow scope, reflecting the result in the grant and
-      response under [RFC8693].  If no scope can be granted for
-      delegated issuance, it MUST reject with actor_unauthorized when no
-      applicable Delegation Authorization covers the agent, user,
-      client, and target, or when policy categorically prohibits the
-      agent for the requested scope, and otherwise with invalid_scope,
-      as when an applicable authorization's scope ceiling excludes the
-      request (Section 6.6.2 of [ACTOR-PROFILE]).  For self-acting
-      issuance, it MUST return the errors of Section 6.1.
+      response under [RFC8693].  If no scope can be granted, the IdP
+      MUST reject the request under Section 6.1.
 
    *  The IdP MUST NOT issue by dropping a required actor, Identity
       Binding, or cnf binding, substituting an external identifier for
@@ -1881,8 +1855,7 @@ Table of Contents
 
    If IdP approval requires a downstream lifetime condition that the
    selected composition cannot enforce, the IdP MUST reject issuance
-   with actor_unauthorized for delegated issuance or invalid_target for
-   self-acting issuance.  It MUST NOT discard that condition or treat a
+   under Section 6.1.  It MUST NOT discard that condition or treat a
    shorter grant lifetime as enforcing it.  Revocation follows
    Section 13.9.
 
@@ -1912,7 +1885,7 @@ Table of Contents
         | jti       | lifetime limits below                       |
         +-----------+---------------------------------------------+
 
-                   Table 12: Claims common to both grants
+                   Table 11: Claims common to both grants
 
    *Lifetime:* A grant has these limits:
 
@@ -1950,7 +1923,7 @@ Table of Contents
        |                            | deadline in Section 6.4.3   |
        +----------------------------+-----------------------------+
 
-         Table 13: Grant lifetime bound by agent-resolution input
+         Table 12: Grant lifetime bound by agent-resolution input
 
    *Response:* The response follows Section 4.3.4 of [ID-JAG]; for a
    WAG, issued_token_type is the WAG token type.  For a bound grant, the
@@ -1983,7 +1956,7 @@ Table of Contents
    |actor_token_type    |                                              |
    +--------------------+----------------------------------------------+
 
-                 Table 14: ID-JAG token exchange parameters
+                 Table 13: ID-JAG token exchange parameters
 
 6.7.2.  Subject Token Validation
 
@@ -2089,7 +2062,7 @@ Table of Contents
      |        | Governance Tenant (Section 4.3)                      |
      +--------+------------------------------------------------------+
 
-             Table 15: ID-JAG subject, actor, and tenant claims
+             Table 14: ID-JAG subject, actor, and tenant claims
 
    *Unambiguous context:* The IdP MUST NOT issue a grant if it cannot
    determine an unambiguous user, actor, downstream client, or tenant
@@ -2188,7 +2161,7 @@ Table of Contents
    |        | Governance Tenant (Section 4.3)                          |
    +--------+----------------------------------------------------------+
 
-         Table 16: WAG issuer, subject, audience, and tenant claims
+         Table 15: WAG issuer, subject, audience, and tenant claims
 
    The WAG MUST NOT contain act.  A nickname claim, if present, is for
    display only; it is not an input to agent correlation or
@@ -2252,7 +2225,7 @@ Table of Contents
        |           | omitted, the grant's scope is the upper bound |
        +-----------+-----------------------------------------------+
 
-                  Table 17: Redemption request parameters
+                  Table 16: Redemption request parameters
 
 7.2.  Redemption Checks
 
@@ -2568,96 +2541,60 @@ Table of Contents
 
 7.5.2.  Access-Token Protection
 
-   *Selection:* The RAS MUST issue a sender-constrained access token
-   unless the resource is explicitly configured to permit bearer tokens.
-   The permitted protection is selected through trusted client and
-   resource configuration before issuance, not by a request flag.  A
-   validation failure MUST NOT trigger a weaker mode.
+   *Check the grant.* For a bound grant, the client MUST prove
+   possession of the grant's DPoP key at redemption, even when the
+   access token will use mutual TLS or be a bearer token (Section 5.4,
+   Section 6 of [JWT-DPOP-GRANT]).  The RAS checks any supplied DPoP
+   proof.  An invalid proof fails the request.
 
-   *  *DPoP or bearer:* Where the effective client and resource
-      configuration leaves a choice only between DPoP and bearer tokens,
-      the RAS MUST bind the access token to the key of a valid DPoP
-      proof presented at redemption.  Under that configuration, the RAS
-      issues a bearer token only when no proof is presented.
+   *Protect the access token.* The RAS selects protection from trusted
+   client and resource configuration.  A request flag cannot change it.
+   The RAS MUST issue a sender-constrained token unless the resource
+   explicitly permits bearer tokens.  A validation failure MUST NOT
+   trigger a weaker mode.
 
-   *  *Mutual TLS:* Where the effective client and resource
-      configuration selects mutual TLS, mutual TLS applies regardless of
-      any DPoP proof, including the grant proof required below.
+       +===============+=============+=============================+
+       | Configuration | Proof for   | Access token                |
+       |               | the access  |                             |
+       |               | token       |                             |
+       +===============+=============+=============================+
+       | DPoP          | DPoP proof  | Bound to the proof key      |
+       +---------------+-------------+-----------------------------+
+       | DPoP or       | Optional    | With a valid proof, the RAS |
+       | bearer        | DPoP proof  | MUST bind the token to the  |
+       |               |             | proof key.  With no proof,  |
+       |               |             | it issues a bearer token.   |
+       +---------------+-------------+-----------------------------+
+       | Bearer only   | None        | Bearer, even with a valid   |
+       |               | required    | DPoP proof                  |
+       +---------------+-------------+-----------------------------+
+       | Mutual TLS    | Client      | Bound to the certificate,   |
+       |               | certificate | even with a valid DPoP      |
+       |               |             | proof                       |
+       +---------------+-------------+-----------------------------+
 
-   A proof never selects a protection that configuration does not
-   permit.  The configurations are therefore DPoP, DPoP or bearer,
-   bearer only, and mutual TLS.  For a grant that passes the other
-   checks, these rules give the following results; a request that lacks
-   what the third column requires fails as step 2 of Section 7.2
-   describes (Proof for access-token protection).
+              Table 17: Access-token protection at redemption
 
-   +=========+===============+=====================+===================+
-   | Grant   | Configuration | Required at         | Access token      |
-   |         |               | redemption          |                   |
-   +=========+===============+=====================+===================+
-   | Bound   | DPoP, or DPoP | A DPoP proof of     | DPoP-bound to the |
-   |         | or bearer     | the grant key       | grant key         |
-   +---------+---------------+---------------------+-------------------+
-   | Bound   | Bearer only   | A DPoP proof of     | Bearer (Section 6 |
-   |         |               | the grant key       | of                |
-   |         |               |                     | [JWT-DPOP-GRANT]) |
-   +---------+---------------+---------------------+-------------------+
-   | Bound   | Mutual TLS    | A DPoP proof of     | Bound to the      |
-   |         |               | the grant key       | certificate       |
-   |         |               | and the client      |                   |
-   |         |               | certificate         |                   |
-   +---------+---------------+---------------------+-------------------+
-   | Unbound | DPoP          | A DPoP proof        | DPoP-bound to the |
-   |         |               |                     | proof key         |
-   +---------+---------------+---------------------+-------------------+
-   | Unbound | DPoP or       | Nothing             | DPoP-bound to a   |
-   |         | bearer        |                     | presented proof's |
-   |         |               |                     | key; otherwise    |
-   |         |               |                     | bearer            |
-   +---------+---------------+---------------------+-------------------+
-   | Unbound | Bearer only   | Nothing; a          | Bearer            |
-   |         |               | proof selects       |                   |
-   |         |               | nothing             |                   |
-   +---------+---------------+---------------------+-------------------+
-   | Unbound | Mutual TLS    | The client          | Bound to the      |
-   |         |               | certificate         | certificate       |
-   +---------+---------------+---------------------+-------------------+
+   When the grant and access token both use DPoP, one proof satisfies
+   both checks, so the access token is bound to the grant key.  For a
+   bound grant with mutual TLS, the request carries both the grant proof
+   and the client certificate.  Step 2 of Section 7.2 specifies the
+   errors for missing proofs.
 
-        Table 18: Access-token protection by grant and configuration
+   *  *DPoP.* cnf.jkt identifies the validated proof key.
 
-   A refresh issues its access token under this table for the resource's
-   current configuration, with the refresh request's proof in place of
-   the redemption proof (Section 10.5).
+   *  *Mutual TLS.* cnf.x5t#S256 identifies the validated certificate.
+      The access token omits cnf.jkt, and the response uses
+      token_type=Bearer (Section 5 of [RFC9449]).
 
-   For mutual TLS with a bound grant, the client MUST also prove
-   possession of the grant's DPoP key in the same redemption request.
-   The access token then carries cnf.x5t#S256 but not cnf.jkt, as
-   Section 5 of [RFC9449] allows for access tokens that are not DPoP-
-   bound.
+   *  *Bearer.* The access token has no cnf.
 
-   Mutual TLS can protect access tokens, except the access token issued
-   at the successful poll of a deferred redemption, which [OVERSIGHT]
-   requires to be DPoP-bound; a later refresh follows the resource's
-   current configuration (Section 10.5).
+   A successful poll for deferred redemption always yields a DPoP-bound
+   access token ([OVERSIGHT]).  On refresh, the RAS applies the
+   resource's current configuration using the refresh request's proof
+   (Section 10.5).
 
-          +============+========================================+
-          | Selected   | Access token                           |
-          | protection |                                        |
-          +============+========================================+
-          | DPoP       | cnf.jkt identifies the validated       |
-          |            | redemption proof key, which also       |
-          |            | matches the grant binding when present |
-          +------------+----------------------------------------+
-          | Mutual TLS | cnf.x5t#S256 identifies the client     |
-          |            | certificate validated at redemption;   |
-          |            | the response uses token_type=Bearer    |
-          +------------+----------------------------------------+
-          | Bearer     | No cnf                                 |
-          +------------+----------------------------------------+
-
-                  Table 19: Access-token protection modes
-
-   *Enforcement:* The RAS MUST NOT copy the grant's cnf into an access
+   *Enforcement.* The RAS MUST NOT copy the grant's cnf into an access
    token whose binding will not be enforced.  Clients and APIs MUST NOT
    treat a constrained token as an unconstrained bearer token or bypass
    an unrecognized confirmation method.
@@ -2834,7 +2771,7 @@ Table of Contents
    |       | policy for the client or tenant      |                    |
    +-------+--------------------------------------+--------------------+
 
-                 Table 20: Resource server error responses
+                 Table 18: Resource server error responses
 
    A token presented in a form the resource's access-token protection
    does not accept, such as an unbound bearer token at a resource that
@@ -2901,7 +2838,7 @@ Table of Contents
    |                | without a user credential ([CONTINUATION])       |
    +----------------+--------------------------------------------------+
 
-                        Table 21: Renewal mechanisms
+                        Table 19: Renewal mechanisms
 
    Continuation with [ICA] is defined for governed grants, including
    through gateways, in [CONTINUATION]; renewal without continuation
@@ -2949,7 +2886,7 @@ Table of Contents
 10.  Optional Capabilities
 
    Each capability in this part is optional and outside the mandatory
-   interoperability path (Table 23).  Its section states its rules for
+   interoperability path (Table 21).  Its section states its rules for
    every role it involves.  Where a capability changes a check in
    Section 6, Section 7, Section 8, or Section 9, that chapter points to
    the capability's section.
@@ -3199,7 +3136,7 @@ Table of Contents
    |                          | fallback below                        |
    +--------------------------+---------------------------------------+
 
-                  Table 22: Refresh-token sender binding
+                  Table 20: Refresh-token sender binding
 
    Without DPoP, certificate, or authentication-method binding, the RAS
    requires explicit policy permitting client-bound refresh without
@@ -3280,7 +3217,7 @@ Table of Contents
 11.1.  Conformance Claims
 
    For each realization it supports, each role MUST implement the
-   mandatory interoperability path in Table 23.
+   mandatory interoperability path in Table 21.
 
      +========+=====================================================+
      | Role   | Mandatory interoperability path                     |
@@ -3297,7 +3234,7 @@ Table of Contents
      | API    | Section 8, with Section 8.4 for self-acting access  |
      +--------+-----------------------------------------------------+
 
-            Table 23: Mandatory interoperability path by role
+            Table 21: Mandatory interoperability path by role
 
    At redemption, DPoP support and use are REQUIRED for bound governed
    agent access; governed agent access follows Section 5.4.
@@ -3820,7 +3757,7 @@ Table of Contents
     |                |                       | token expires         |
     +----------------+-----------------------+-----------------------+
 
-               Table 24: Effects of administrative changes
+               Table 22: Effects of administrative changes
 
    The RAS requirements for applied changes are in Section 9.2.
 
@@ -4447,7 +4384,7 @@ A.1.5.  Renewal and Negative Tests
    +-------------------------------+---------+-------------------------+
    | The Delegation Authorization  | IdP     | HTTP 400,               |
    | permits files.read            |         | actor_unauthorized      |
-   | files.write, policy           |         | (Section 6.5)           |
+   | files.write, policy           |         | (Section 6.1)           |
    | categorically prohibits       |         |                         |
    | agent-42 from files.write,    |         |                         |
    | and the client requests       |         |                         |
@@ -4675,7 +4612,7 @@ A.1.5.  Renewal and Negative Tests
    | agent-42                      |         | (Section 4.6.4)         |
    +-------------------------------+---------+-------------------------+
 
-                       Table 25: Negative test cases
+                       Table 23: Negative test cases
 
    The grant binding is enforced regardless of access-token protection,
    even when the resource accepts bearer access tokens or policy permits
@@ -4761,7 +4698,7 @@ A.2.  Input Variants
     | STS)     | client authentication           | (Section 6.4.3)   |
     +----------+---------------------------------+-------------------+
 
-    Table 26: Platform JWT variant of the dedicated-client walkthrough
+    Table 24: Platform JWT variant of the dedicated-client walkthrough
 
    The variant uses IdP client_id platform-sso, and:
 
@@ -4978,7 +4915,7 @@ Appendix B.  Differences from Base Specifications
     |                        | response_types is empty   |            |
     +------------------------+---------------------------+------------+
 
-       Table 27: Additions and narrowings to the base specifications
+       Table 25: Additions and narrowings to the base specifications
 
    For self-acting access, this profile composes [WAG], a normative
    reference for the identifiers it defines, as follows (Section 5.2):
@@ -5058,7 +4995,7 @@ Appendix B.  Differences from Base Specifications
    | Refresh tokens | Prohibited         | Prohibited                  |
    +----------------+--------------------+-----------------------------+
 
-                   Table 28: Governed composition of WAG
+                   Table 26: Governed composition of WAG
 
 Appendix C.  Document History
 
