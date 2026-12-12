@@ -1204,9 +1204,9 @@ returns HTTP 400 under Actor Profile.
   `invalid_scope`, for example when the delegation's scope ceiling
   excludes the request ({{Section 6.6.2 of ACTOR-PROFILE}}).
 * **Self-acting target and scope.** The IdP MUST return
-  `invalid_target` if the agent
-  lacks authorization for the requested RAS or resource, and
-  `invalid_scope` if it lacks the requested authority.
+  `invalid_target` if the agent lacks authorization for the requested
+  RAS or resource. When no scope can be granted, it MUST return
+  `invalid_scope`.
 
 ## Issuance Prerequisites {#flow-configuration}
 
