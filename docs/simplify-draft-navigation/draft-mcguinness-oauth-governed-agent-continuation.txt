@@ -81,48 +81,50 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Protocol Overview
+     1.1.  Motivating Example
      1.2.  Scope
-   2.  Conventions and Terminology
-   3.  Establishing a Governed Chain
-     3.1.  Governed Chain Authorization
-     3.2.  Delegated Root
-     3.3.  Self-Acting Root and Agent Session
-   4.  Root Redemption at the Gateway's RAS
-   5.  Assertion Issuance
-   6.  Continuation Exchange at the IdP
-     6.1.  Request
-     6.2.  Continuation Association
-     6.3.  Restrictions
-     6.4.  Validation
-     6.5.  Onward Grants
-       6.5.1.  Identity Preservation
-       6.5.2.  Path Disclosure
-       6.5.3.  Delegated: ID-JAG
-       6.5.4.  Self-Acting: WAG
-     6.6.  Errors
-   7.  Onward Redemption and Access
-   8.  Gateway Requirements
-   9.  Chain Ending and Governance Events
-   10. Conformance and Capability Advertisement
-     10.1.  Conformance Claims
-     10.2.  Metadata
-   11. Implementation Considerations
-     11.1.  Identity Provider
-     11.2.  Continuing Client
-   12. Security Considerations
-     12.1.  Gateway Compromise
-     12.2.  The Continuing Client Is Not an Actor
-     12.3.  Attribution Through an Intermediary
-     12.4.  Self-Acting Chains
-     12.5.  Induced Continuation
-     12.6.  Governance Events End the Chain
-     12.7.  Disablement Windows
-   13. Privacy Considerations
-   14. IANA Considerations
-   15. References
-     15.1.  Normative References
-     15.2.  Informative References
+   2.  Protocol Overview
+     2.1.  Continuing the Request
+   3.  Conventions and Terminology
+   4.  Establishing a Governed Chain
+     4.1.  Governed Chain Authorization
+     4.2.  Delegated Root
+     4.3.  Self-Acting Root and Agent Session
+   5.  Root Redemption at the Gateway's RAS
+   6.  Assertion Issuance
+   7.  Continuation Exchange at the IdP
+     7.1.  Request
+     7.2.  Continuation Association
+     7.3.  Restrictions
+     7.4.  Validation
+     7.5.  Onward Grants
+       7.5.1.  Identity Preservation
+       7.5.2.  Path Disclosure
+       7.5.3.  Delegated: ID-JAG
+       7.5.4.  Self-Acting: WAG
+     7.6.  Errors
+   8.  Onward Redemption and Access
+   9.  Gateway Requirements
+   10. Chain Ending and Governance Events
+   11. Conformance and Capability Advertisement
+     11.1.  Conformance Claims
+     11.2.  Metadata
+   12. Implementation Considerations
+     12.1.  Identity Provider
+     12.2.  Continuing Client
+   13. Security Considerations
+     13.1.  Gateway Compromise
+     13.2.  The Continuing Client Is Not an Actor
+     13.3.  Attribution Through an Intermediary
+     13.4.  Self-Acting Chains
+     13.5.  Induced Continuation
+     13.6.  Governance Events End the Chain
+     13.7.  Disablement Windows
+   14. Privacy Considerations
+   15. IANA Considerations
+   16. References
+     16.1.  Normative References
+     16.2.  Informative References
    Appendix A.  Gateway Walkthrough
      A.1.  Root Grant and Gateway Access Token
      A.2.  Assertion
@@ -145,21 +147,67 @@ Table of Contents
 
 1.  Introduction
 
-   Alice asks an agent to read a file.  The agent calls a gateway with
-   an access token it obtained under Agent Principal Federation
-   [FEDERATION].  The gateway selects a tool at another service.  The
-   file service does not accept the access token for the gateway.
+   An agent can use an access token from Agent Principal Federation
+   [FEDERATION] to call a gateway.  The gateway may need to call a tool
+   in another resource domain.  The tool's authorization server does not
+   accept the gateway's access token.  If the gateway calls the tool
+   under its own authority, every agent behind it looks the same to the
+   tool.
 
-   The gateway has neither Alice's identity assertion nor the agent's
-   credential.  If the gateway used only its own identity, every agent
-   behind it would look the same to the file service.
+   This profile uses an Identity Continuation Assertion [ICA] to obtain
+   a new grant from the same identity provider (IdP).  The assertion
+   tells the IdP that the gateway's authorization server accepted the
+   original grant.  The IdP checks whether the gateway may continue for
+   the agent and whether the agent may access the next resource.  The
+   new grant preserves the agent and, for delegated access, the user.
 
-   Both services trust the same enterprise identity provider (IdP).  The
-   gateway presents an Identity Continuation Assertion [ICA] to the IdP.
-   The assertion attests that the gateway's authorization server
-   accepted the first grant.  The IdP checks current policy and issues a
-   second grant for the file service.  Compare the two grants in
-   Appendix A.
+   OAuth Identity and Authorization Chaining Across Domains
+   [ID-CHAINING] allows an authorization server in the gateway's domain
+   to issue the next grant.  Each target then needs to trust that server
+   as a grant issuer.  In this profile, each target already trusts the
+   governing IdP.  Each hop returns to that IdP for a decision under
+   current policy.
+
+1.1.  Motivating Example
+
+   Alice asks an agent to read a file.  The agent calls a gateway that
+   selects a tool at the file service.  The gateway has neither Alice's
+   identity assertion nor the agent's credential.  How can the file
+   service recognize the same agent acting for Alice when the gateway
+   makes the call?  Section 2 compares the two grants.
+
+1.2.  Scope
+
+   This document applies under these conditions:
+
+   *  *One IdP:* Every resource authorization server (RAS) in a chain
+      trusts the IdP that issued the root grant.  Continuity across a
+      chain of IdPs is out of scope.
+
+   *  *One agent:* Continuation never changes the Agent Principal.  A
+      continuing client is governed as a client, through its
+      Continuation Associations, its attribution as client_id, and its
+      registrations.  One that exercises its own authority and needs
+      authorization, attribution, or disablement as a principal is an
+      Agent Principal of its own ("Governance Boundary and Execution
+      Independence" in [FEDERATION]), and its acting for another agent
+      is multi-agent delegation, which [FEDERATION] excludes.
+
+   *  *An accepted grant:* The gateway's access token comes from a RAS
+      that redeemed a governed grant.  Where the IdP itself issues the
+      gateway's access tokens, there is no hop to continue.
+
+   Whether a call still serves approved work is outside this document,
+   as in [FEDERATION].  This document defines one claim,
+   continuation_via (Section 7.5.2), and no new token format, error
+   code, or request parameter.
+
+2.  Protocol Overview
+
+   In Appendix A, an agent calls a gateway to read a file for Alice.
+   The IdP issues one grant for the gateway and another for the file
+   service.  Both are Identity Assertion JWT Authorization Grants (ID-
+   JAGs) under [FEDERATION].
 
                              For the gateway    For the file service
    User (sub)                alice-gw           alice-ras
@@ -173,27 +221,22 @@ Table of Contents
    identifiers for her.  The same IdP identifies the same agent in both.
    The gateway now acts as the OAuth client.  Its registration at the
    file service is gateway-files.  The second grant lists the gateway in
-   continuation_via and keeps the agent in act (Section 6.5.1,
-   Section 6.5.2).
+   continuation_via and keeps the agent in act (Section 7.5.1,
+   Section 7.5.2).
 
    The IdP checks two permissions.  May this gateway continue requests
    for this agent?  May this agent read files for Alice here?  The IdP
    records the first permission in a Continuation Association.
    Permission to invoke a tool alone cannot answer either question.
 
-   *Why return to the IdP?* OAuth Identity and Authorization Chaining
-   Across Domains [ID-CHAINING] allows the gateway's own authorization
-   server to issue the next grant.  That approach requires the file
-   service to trust that server as a grant issuer.  Here the IdP checks
-   the agent's current authority at every hop.  The file service can
-   process the new grant under [FEDERATION] with DPoP at its token
-   endpoint (Section 7).
+   The file service can process the new grant under [FEDERATION] with
+   DPoP at its token endpoint (Section 8).
 
-1.1.  Protocol Overview
+2.1.  Continuing the Request
 
    The gateway receives a request as an API and sends the next request
-   as a client.  In this example, the gateway's resource authorization
-   server (RAS) also acts as its Continuation Assertion Issuer (CAI).
+   as a client.  In this example, the gateway's RAS also acts as its
+   Continuation Assertion Issuer (CAI).
 
    The CAI gives the gateway evidence that the RAS accepted the original
    grant.  It also attests that the authorization remains active and
@@ -225,65 +268,38 @@ Table of Contents
            Figure 2: One governed continuation through a gateway
 
    1.  The agent's client obtains a governed grant for the gateway's
-       RAS, which roots a chain where policy permits (Section 3).
+       RAS, which roots a chain where policy permits (Section 4).
 
-   2.  The client redeems it, and the RAS binds the handle (Section 4).
+   2.  The client redeems it, and the RAS binds the handle (Section 5).
 
    3.  The agent calls the gateway, which applies the API processing of
        [FEDERATION].
 
    4.  The gateway exchanges the access token at the CAI for an
-       assertion (Section 5).
+       assertion (Section 6).
 
    5.  The gateway presents the assertion to the IdP, which checks the
        chain, the gateway's Continuation Association, and the agent's
        authorization for the tool, and issues an onward grant naming the
-       same agent, with the gateway as client (Section 6).
+       same agent, with the gateway as client (Section 7).
 
    6.  The tool's RAS processes the onward grant as any governed grant
-       (Section 7).
+       (Section 8).
 
    *What happens when the chain ends?* The IdP stops issuing new
    continuations.  Each grant keeps its own redemption window.  Access
-   tokens and any refresh tokens keep their own lifetimes (Section 9,
+   tokens and any refresh tokens keep their own lifetimes (Section 10,
    Section 6 of [ICA]).
 
-   The example uses a delegated Identity Assertion JWT Authorization
-   Grant (ID-JAG) under [FEDERATION].  A tool gateway can be a Model
-   Context Protocol (MCP) gateway reached through [EMA].  An agent's own
-   client can also continue a chain for scheduled work after the user
-   signs out (Appendix A.7).
+   A tool gateway can be a Model Context Protocol (MCP) gateway reached
+   through [EMA].  An agent's own client can also continue a chain for
+   scheduled work after the user signs out (Appendix A.7).
 
    For self-acting access, the chain starts with a Workload
    Authorization Grant (WAG).  An agent session anchors the chain.
    Appendix B explains what this profile adds to [ICA] and [FEDERATION].
 
-1.2.  Scope
-
-   This document applies under these conditions:
-
-   *  *One IdP:* Every RAS in a chain trusts the IdP that issued the
-      root grant.  Continuity across a chain of IdPs is out of scope.
-
-   *  *One agent:* Continuation never changes the Agent Principal.  A
-      continuing client is governed as a client, through its
-      Continuation Associations, its attribution as client_id, and its
-      registrations.  One that exercises its own authority and needs
-      authorization, attribution, or disablement as a principal is an
-      Agent Principal of its own ("Governance Boundary and Execution
-      Independence" in [FEDERATION]), and its acting for another agent
-      is multi-agent delegation, which [FEDERATION] excludes.
-
-   *  *An accepted grant:* The gateway's access token comes from a RAS
-      that redeemed a governed grant.  Where the IdP itself issues the
-      gateway's access tokens, there is no hop to continue.
-
-   Whether a call still serves approved work is outside this document,
-   as in [FEDERATION].  This document defines one claim,
-   continuation_via (Section 6.5.2), and no new token format, error
-   code, or request parameter.
-
-2.  Conventions and Terminology
+3.  Conventions and Terminology
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -358,20 +374,20 @@ Table of Contents
       carrier.
 
    Governed chain:  A chain rooted in a governed ID-JAG (a delegated
-      chain) or WAG (a self-acting chain) (Section 3.1).
+      chain) or WAG (a self-acting chain) (Section 4.1).
 
    Continuation Association:  An approved permission for an
       authenticated OAuth client to continue an Agent Principal's
-      governed chains in one acting relationship (Section 6.2).
+      governed chains in one acting relationship (Section 7.2).
 
    Agent session:  IdP state recording that an Agent Principal has
       recently authenticated through one Identity Binding; the lifecycle
-      anchor of a self-acting chain (Section 3.3).
+      anchor of a self-acting chain (Section 4.3).
 
    Onward grant:  A governed ID-JAG or WAG issued on a continuation
       exchange.
 
-3.  Establishing a Governed Chain
+4.  Establishing a Governed Chain
 
    The root exchange is grant issuance under [FEDERATION].  For a
    governed root, tenant policy permits continuation (Section 5.1.2 of
@@ -386,14 +402,14 @@ Table of Contents
 
    When it does, and the root resolves to a lifecycle anchor (one of
    Section 6.1 of [ICA] for a delegated chain, or the anchor of
-   Section 3.3), the IdP MUST establish a chain under Section 5.1.2 of
+   Section 4.3), the IdP MUST establish a chain under Section 5.1.2 of
    [ICA].  Otherwise the IdP issues the governed grant without a handle,
    as [FEDERATION] specifies.  As in [ICA], no request parameter
    requests establishment, and advertised support does not authorize it.
    The root grant's only addition to [FEDERATION] is the
    identity_continuation_handle claim (Section 4 of [ICA]).
 
-3.1.  Governed Chain Authorization
+4.1.  Governed Chain Authorization
 
    For a governed chain, the IdP records these facts in the chain
    authorization (Section 5.1.4 of [ICA]), in addition to those ICA
@@ -408,17 +424,17 @@ Table of Contents
     +-------------------------------------+---------------------------+
     | For a delegated chain, the user and | Fixed; the user or        |
     | authentication context; for a self- | session remains active    |
-    | acting chain, the agent session     | (Section 9)               |
+    | acting chain, the agent session     | (Section 10)              |
     +-------------------------------------+---------------------------+
     | Identity Binding, Client            | Each remains enabled,     |
     | Association, and credential through | unrevoked, and able to    |
     | which the root resolved the agent   | permit the root grant's   |
-    |                                     | issuance (Section 9)      |
+    |                                     | issuance (Section 10)     |
     +-------------------------------------+---------------------------+
     | Delegation Authorization or Agent   | Not withdrawn as a whole; |
     | Authorization under which the root  | current authorization     |
     | grant was issued                    | governs each target and   |
-    |                                     | authority (Section 6.4)   |
+    |                                     | authority (Section 7.4)   |
     +-------------------------------------+---------------------------+
 
                 Table 2: Recorded facts of a governed chain
@@ -444,9 +460,9 @@ Table of Contents
    controls, can obtain continuations from a hop it accepted.  It does
    not bound the chain: each continuation creates a hop with a deadline
    of its own, and the hop-count limit of Section 6.3 of [ICA] bounds
-   how far a chain extends (Section 12.1, Section 11.1).
+   how far a chain extends (Section 13.1, Section 12.1).
 
-3.2.  Delegated Root
+4.2.  Delegated Root
 
    The root ID-JAG follows "Delegated Issuance: ID-JAG" in [FEDERATION],
    and its anchors are those of Section 6.1 of [ICA].  For an ID Token
@@ -459,7 +475,7 @@ Table of Contents
    processes it ("Agent Resolution Input Validation"), and Section 5.1.1
    of [ICA] leaves that processing out of scope.
 
-3.3.  Self-Acting Root and Agent Session
+4.3.  Self-Acting Root and Agent Session
 
    This section extends [ICA] to chains with no user.  The root WAG
    follows "Self-Acting Issuance: WAG" in [FEDERATION] and carries the
@@ -494,17 +510,17 @@ Table of Contents
       expiration when it creates an agent session, no later than a
       configured maximum, and MUST NOT extend it.
 
-   *  *Governance events:* An event of Section 9 that applies to the
+   *  *Governance events:* An event of Section 10 that applies to the
       session's Agent Principal or Identity Binding also ends the
       session.
 
    A self-acting chain ends with its agent session (Section 6.2 of
    [ICA]), which neither the gateway nor the CAI can keep active
-   (Section 11.1).  IdP instances evaluate the idle timeout and the
+   (Section 12.1).  IdP instances evaluate the idle timeout and the
    absolute expiration against shared session state; an instance that
-   cannot confirm it refuses temporarily (Section 6.6).
+   cannot confirm it refuses temporarily (Section 7.6).
 
-4.  Root Redemption at the Gateway's RAS
+5.  Root Redemption at the Gateway's RAS
 
    The gateway's RAS redeems the root grant under "Grant Redemption at
    the RAS" in [FEDERATION].  When continuation-aware, it also binds the
@@ -538,7 +554,7 @@ Table of Contents
    that the gateway authorized the request, which the gateway does as
    the API under "Access at the Resource Server" in [FEDERATION].
 
-5.  Assertion Issuance
+6.  Assertion Issuance
 
    Section 5.4 of [ICA] applies unchanged to both chain types.  The CAI
    attests acceptance, activity, and the continuing client's association
@@ -549,9 +565,9 @@ Table of Contents
    continuing client, which the CAI places in the assertion's act and
    the IdP compares (Section 5.5.2 of [ICA]).
 
-6.  Continuation Exchange at the IdP
+7.  Continuation Exchange at the IdP
 
-6.1.  Request
+7.1.  Request
 
    The continuing client sends the continuation request of Section 5.5.1
    of [ICA], with client authentication under Section 5.5.2 of [ICA] and
@@ -584,13 +600,13 @@ Table of Contents
    ("Profile Applicability" under "Access at the Resource Server" in
    [FEDERATION]). authorization_details is processed as in [FEDERATION].
 
-6.2.  Continuation Association
+7.2.  Continuation Association
 
    A Continuation Association permits an authenticated client to
    continue an Agent Principal's governed chains in one acting
    relationship.  It belongs to the Governance Tenant of those chains
    and does not apply to chains in another.  It can restrict targets and
-   authority (Section 6.3), and it narrows, without replacing, the
+   authority (Section 7.3), and it narrows, without replacing, the
    restrictions on who may continue that the chain authorization records
    (Section 5.1.4 of [ICA]).  It has these limits:
 
@@ -607,7 +623,7 @@ Table of Contents
 
    Policy representation and administration are outside this document.
 
-6.3.  Restrictions
+7.3.  Restrictions
 
    A chain authorization's restrictions (Section 5.1.4 of [ICA]) and a
    Continuation Association's restrictions have the meaning this section
@@ -640,7 +656,7 @@ Table of Contents
       describes.  Likewise, a target that matches no authority entry has
       no authority limited by that restriction.  Absence never removes
       the finite hop-count limit of Section 6.3 of [ICA] or the
-      continuation window (Section 3.1).
+      continuation window (Section 4.1).
 
    *  *Present:* A member present in a chain authorization is fixed for
       the chain's lifetime (Section 5.1.4 of [ICA]).  Current policy can
@@ -657,7 +673,7 @@ Table of Contents
    *  *Matching:* A request matches a target entry when its audience
       equals the entry's RAS issuer and, for an entry naming a resource,
       its resource equals that resource or, for an entry naming a Target
-      Tenant, the Target Tenant resolved for it in step 7 of Section 6.4
+      Tenant, the Target Tenant resolved for it in step 7 of Section 7.4
       equals that tenant.  A continuing client matches when its
       canonical actor identity equals a recorded one.  This document
       compares each value as an exact string, without normalization.
@@ -687,19 +703,19 @@ Table of Contents
    establishes the chain, from tenant policy and from the Delegation or
    Agent Authorization under which the root grant is issued.
 
-6.4.  Validation
+7.4.  Validation
 
    For a first presentation of an assertion for a hop of a governed
    chain, the IdP MUST perform the following steps in order and MUST
    reject the request at the first step that fails, with the error of
-   Section 6.6.  The checks of Section 5.5.3 of [ICA] apply within the
+   Section 7.6.  The checks of Section 5.5.3 of [ICA] apply within the
    steps that cite them, changed only as stated.
 
    1.  *Client and proof:* Authenticate the client, map it to its
        canonical actor identity (Section 5.5.2 of [ICA]), and validate
        the DPoP proof.
 
-   2.  *Request parameters (ICA rule 1):* The parameters of Section 6.1
+   2.  *Request parameters (ICA rule 1):* The parameters of Section 7.1
        replace that rule's requested token type, resource, and scope
        requirements.
 
@@ -713,16 +729,16 @@ Table of Contents
 
    5.  *Chain state (ICA rule 4):* The hop is an accepted hop of an
        active chain, and neither it nor an ancestor is revoked.  The
-       chain has not ended under Section 9, requested_token_type is the
+       chain has not ended under Section 10, requested_token_type is the
        chain's grant type, and the chain and hop are within ICA's limits
-       and the continuation window (Section 3.1).  An ended chain takes
+       and the continuation window (Section 4.1).  An ended chain takes
        precedence over a wrong type, which takes precedence over a
        limit.
 
    6.  *Continuer:* A current Continuation Association in the chain's
        Governance Tenant permits the client for the chain's Agent
        Principal and acting relationship, and so do the chain
-       authorization's restrictions on who may continue (Section 6.3).
+       authorization's restrictions on who may continue (Section 7.3).
 
    7.  *Target context (ICA rule 5, replacing its subject resolution):*
        The Target Tenant for the requested resource, the continuing
@@ -732,7 +748,7 @@ Table of Contents
        unambiguously.  A self-acting chain's subject is its Agent
        Principal, which is not resolved per target.  Where policy
        requires path disclosure, the target RAS supports it
-       (Section 6.5.2).
+       (Section 7.5.2).
 
    8.  *Freshness and replay (ICA rule 6).*
 
@@ -744,7 +760,7 @@ Table of Contents
        permits continuation covers them; it need not name the continuing
        client.  The restrictions of the chain authorization and the
        Continuation Association also bound the target and authority
-       (Section 6.3).  Withdrawal of the root authorization as a whole
+       (Section 7.3).  Withdrawal of the root authorization as a whole
        is chain state (step 5), not a failure of this step.
 
    Because step 6 precedes step 7, a client without a Continuation
@@ -762,11 +778,11 @@ Table of Contents
    client authentication, the key proof, and the fingerprint, the IdP
    returns the grant it issued if that grant is unexpired, neither the
    hop nor an ancestor is revoked, and the chain has not ended,
-   including under Section 9.  No other step of this section applies, so
-   recovery consumes no limit, and a client whose response was lost
+   including under Section 10.  No other step of this section applies,
+   so recovery consumes no limit, and a client whose response was lost
    recovers even the last continuation that a hop-count limit permits.
 
-6.5.  Onward Grants
+7.5.  Onward Grants
 
    The response follows Section 5.5.4 of [ICA], with issued_token_type
    equal to the requested grant type and no refresh token.  Every onward
@@ -781,7 +797,7 @@ Table of Contents
    grant.  An onward WAG MUST NOT outlive the absolute expiration of its
    chain's agent session.
 
-6.5.1.  Identity Preservation
+7.5.1.  Identity Preservation
 
    The IdP MUST construct every onward grant of a governed chain so
    that:
@@ -800,7 +816,7 @@ Table of Contents
       the target RAS ("Issuance Prerequisites" in [FEDERATION]); and
 
    *  it lists the chain's continuing clients in continuation_via
-      (Section 6.5.2).
+      (Section 7.5.2).
 
    Where the continuing client's client registration association names a
    registration for each acting relationship ("Issuance Prerequisites"
@@ -821,9 +837,9 @@ Table of Contents
    acting chain.  For a chain established without this document, it MUST
    NOT issue a governed onward grant, and for a governed chain it MUST
    NOT issue an onward ID-JAG whose act is constructed under
-   Section 5.5.5 of [ICA].  Section 12.2 explains the choice.
+   Section 5.5.5 of [ICA].  Section 13.2 explains the choice.
 
-6.5.2.  Path Disclosure
+7.5.2.  Path Disclosure
 
    Every onward grant of a governed chain discloses the continuing
    clients it passed through, as intermediaries rather than actors, in
@@ -872,13 +888,13 @@ Table of Contents
    Where the chain authorization, the continuing client's Continuation
    Association, or policy for the target requires path disclosure, the
    IdP MUST NOT issue an onward grant for a target RAS not established
-   to support it (Section 6.6); issuing it would present a path that the
+   to support it (Section 7.6); issuing it would present a path that the
    target discards as if it were complete.  A RAS or API MUST NOT read
    the absence of continuation_via as evidence that no continuing client
    was involved, unless trusted configuration establishes that the RAS
    that issued its token supports path disclosure.
 
-6.5.3.  Delegated: ID-JAG
+7.5.3.  Delegated: ID-JAG
 
    The onward ID-JAG uses the format and claims of Section 3.1 of
    [ID-JAG] and the following:
@@ -902,7 +918,7 @@ Table of Contents
      | amr              | Section 5.5.5 of [ICA] requires           |
      +------------------+-------------------------------------------+
      | continuation_via | The chain's continuing clients            |
-     |                  | (Section 6.5.2)                           |
+     |                  | (Section 7.5.2)                           |
      +------------------+-------------------------------------------+
 
       Table 5: Onward ID-JAG subject, actor, client, and path claims
@@ -911,11 +927,11 @@ Table of Contents
    hop records, including immutable parent references, ancestry that
    excludes sibling branches, and the merging of consecutive identical
    actors that the actor-lineage depth bound counts.  One of its rules
-   is replaced: Section 6.5.1 replaces the act it emits.  The continuing
+   is replaced: Section 7.5.1 replaces the act it emits.  The continuing
    clients that its lineage would place in act appear in
    continuation_via instead.
 
-6.5.4.  Self-Acting: WAG
+7.5.4.  Self-Acting: WAG
 
    The onward WAG uses the JWT type and claims of "Grant Claims" in
    [FEDERATION], including its prohibition of act, with these values:
@@ -933,17 +949,17 @@ Table of Contents
        |                  | at the target RAS                      |
        +------------------+----------------------------------------+
        | continuation_via | The chain's continuing clients         |
-       |                  | (Section 6.5.2)                        |
+       |                  | (Section 7.5.2)                        |
        +------------------+----------------------------------------+
 
            Table 6: Onward WAG issuer, subject, audience, client,
                               and path claims
 
-   Section 6.4 replaces the issuance steps of "Self-Acting Issuance:
+   Section 7.4 replaces the issuance steps of "Self-Acting Issuance:
    WAG" in [FEDERATION]: no agent resolution or Client Association check
    takes place.
 
-6.6.  Errors
+7.6.  Errors
 
    Failures of the [ICA] checks within each step use the codes of
    Section 5.5.6 of [ICA], and client authentication failures use the
@@ -965,7 +981,7 @@ Table of Contents
     |                          |      | [FEDERATION]                  |
     +--------------------------+------+-------------------------------+
     | The chain has ended      | 5    | invalid_continuation          |
-    | (Section 9)              |      |                               |
+    | (Section 10)             |      |                               |
     +--------------------------+------+-------------------------------+
     | requested_token_type is  | 5    | invalid_request               |
     | not the chain's grant    |      |                               |
@@ -1015,7 +1031,7 @@ Table of Contents
     | has none, has an empty   |      |                               |
     | array, or has details    |      |                               |
     | the IdP cannot evaluate  |      |                               |
-    | against it (Section 6.3) |      |                               |
+    | against it (Section 7.3) |      |                               |
     +--------------------------+------+-------------------------------+
 
                  Table 7: Errors for governed continuation
@@ -1027,10 +1043,10 @@ Table of Contents
 
    *  invalid_continuation means that the chain has ended.  Only a new
       root grant, which the agent's client obtains, starts a new chain
-      (Section 8).
+      (Section 9).
 
    *  A limit failure (invalid_grant) means that a limit of Section 6.3
-      of [ICA] or the continuation window (Section 3.1) refused this
+      of [ICA] or the continuation window (Section 4.1) refused this
       continuation.  The limit can belong to the source hop (its fan-out
       or its continuation window), to the chain or a chain
       authorization's shared budget (hop count or rate), or to the
@@ -1042,12 +1058,12 @@ Table of Contents
       establishes neither that the chain has ended nor that the incoming
       access token is invalid.  Without information identifying the
       limit, a continuing client treats the failure as affecting only
-      the request (Section 8).
+      the request (Section 9).
 
    *  Any other code affects only the request.
 
    When the IdP cannot confirm shared state that a continuation depends
-   on, such as an agent session (Section 3.3) or a replay reservation
+   on, such as an agent session (Section 4.3) or a replay reservation
    (Section 5.5.7 of [ICA]), it MUST respond with HTTP status code 503
    (Service Unavailable) (Section 15.6.4 of [RFC9110]), SHOULD include a
    Retry-After header field (Section 10.2.3 of [RFC9110]), and MUST NOT
@@ -1061,7 +1077,7 @@ Table of Contents
    [FEDERATION] requires; otherwise it obtains a fresh assertion.  It
    MUST NOT treat a temporary refusal as the end of the chain.
 
-7.  Onward Redemption and Access
+8.  Onward Redemption and Access
 
    The continuing client redeems the onward grant under "Redemption
    Request" in [FEDERATION]: the urn:ietf:params:oauth:grant-type:jwt-
@@ -1080,11 +1096,11 @@ Table of Contents
    continuation_via name continuing clients, and resource policy can
    permit or deny an agent's access through a particular client or path.
    A RAS that does not implement [ICA] ignores the handle.  One that
-   does binds it and applies Section 4, so that a gateway in its domain
+   does binds it and applies Section 5, so that a gateway in its domain
    can continue the chain as a further hop that again names the same
    agent.
 
-8.  Gateway Requirements
+9.  Gateway Requirements
 
    This section collects what a gateway does as a continuing client; the
    rules of the IdP and the RASes it relies on are in the sections
@@ -1099,10 +1115,10 @@ Table of Contents
        as below (Appendix A.2 shows the request);
 
    3.  verifies the target's capabilities and requests the chain's grant
-       type from the IdP (Section 6.1, Appendix A.3);
+       type from the IdP (Section 7.1, Appendix A.3);
 
    4.  redeems the onward grant with jwt-dpop and a proof of its key
-       (Section 7);
+       (Section 8);
 
    5.  reuses downstream tokens only within the same context and source
        hop; and
@@ -1145,7 +1161,7 @@ Table of Contents
    to invalid_token.  Where deployment-specific information identifies a
    rate limit, the gateway can retry under that limit's policy.  A
    temporary refusal is not an error response: the gateway retries as
-   Section 6.6 describes.
+   Section 7.6 describes.
 
    When a governed continuation for a request fails, because the CAI
    refuses the assertion, the target lacks a capability the continuation
@@ -1157,7 +1173,7 @@ Table of Contents
    side tool filtering narrows what the gateway attempts but does not
    authorize.
 
-9.  Chain Ending and Governance Events
+10.  Chain Ending and Governance Events
 
    In addition to the conditions of Section 6.2 of [ICA], a governed
    chain ends when the IdP applies a change that the following table
@@ -1206,7 +1222,7 @@ Table of Contents
      +--------------------------------------------+------------------+
      | Remove some targets or authority from      | Continuation to  |
      | current policy or an authorization         | them fails       |
-     |                                            | (Section 6.6);   |
+     |                                            | (Section 7.6);   |
      |                                            | the chain        |
      |                                            | continues        |
      |                                            | elsewhere        |
@@ -1225,7 +1241,7 @@ Table of Contents
    chain's establishment, any change that the table lists as ending it,
    even if the relationship has since been restored.  It applies such
    changes within the freshness limit of "Issuance Authorization" in
-   [FEDERATION] (Section 11.1).  Grants and access tokens already issued
+   [FEDERATION] (Section 12.1).  Grants and access tokens already issued
    follow "Authorization Changes and Revocation" in [FEDERATION], which
    the grant-derived revocation of [AGENT-LIFECYCLE] can propagate.
    Where configured, its grant status also has a RAS reject at
@@ -1235,9 +1251,9 @@ Table of Contents
    withdrew the root's Client Association, the root's authorization, or
    the authorization that permitted the onward grant.
 
-10.  Conformance and Capability Advertisement
+11.  Conformance and Capability Advertisement
 
-10.1.  Conformance Claims
+11.1.  Conformance Claims
 
    The roles are the IdP, the continuation-aware RAS and its CAI, the
    continuing client, and the target RAS.  An implementation claims
@@ -1247,7 +1263,7 @@ Table of Contents
    document changes them.  A target RAS that does not continue the chain
    implements [FEDERATION] with DPoP support at its token endpoint, and
    nothing from this document unless it supports path disclosure
-   (Section 6.5.2).
+   (Section 7.5.2).
 
    An IdP claiming delegated continuation can additionally claim grant-
    anchored continuation.  This claim requires support for refresh-token
@@ -1273,15 +1289,15 @@ Table of Contents
       token as Section 5.4.6 of [ICA] describes when the CAI is not the
       accepting RAS.  The continuing client MUST implement that request.
 
-10.2.  Metadata
+11.2.  Metadata
 
    A continuation-aware RAS that binds handles of governed grants MUST
    list urn:ietf:params:oauth:grant-profile:governed-agent-continuation
    in authorization_grant_profiles_supported (Section 7.2 of [ID-JAG]),
    together with the governed profile URIs that identify the grants it
    accepts.  The value indicates handle binding under Section 5.2 of
-   [ICA] with the access-token protection and eligibility of Section 4,
-   and redemption of onward grants with jwt-dpop (Section 7), which the
+   [ICA] with the access-token protection and eligibility of Section 5,
+   and redemption of onward grants with jwt-dpop (Section 8), which the
    RAS also lists in grant_types_supported ("Authorization Server
    Metadata" in [FEDERATION]).  A RAS lists ICA's
    urn:ietf:params:oauth:grant-profile:id-jag-continuation, with the
@@ -1296,28 +1312,28 @@ Table of Contents
    only self-acting continuation does not.  Support for self-acting
    continuation is established through trusted configuration
    ("Capability Discovery" in [FEDERATION]); no IdP metadata advertises
-   it.  The same holds for grant-anchored continuation (Section 10.1).
+   it.  The same holds for grant-anchored continuation (Section 11.1).
    Advertisement indicates capability and does not authorize
    continuation.
 
-11.  Implementation Considerations
+12.  Implementation Considerations
 
    These considerations add no requirements.  They describe deployment
    choices that decide whether continuation works as the sections cited
    intend.
 
-11.1.  Identity Provider
+12.1.  Identity Provider
 
    *  *Continuation window:* To keep continuation available throughout
       the authorization that the accepting RAS derives from a hop, a
-      deployment sizes the window of Section 3.1 to cover the redemption
+      deployment sizes the window of Section 4.1 to cover the redemption
       window of the grant that carries the hop's handle, plus the
       lifetime of the access tokens, and of any refresh authorization,
       that the RAS issues for it.  A shorter window limits how long a
-      compromised CAI can use the hop (Section 12.1).  Its cost is that
+      compromised CAI can use the hop (Section 13.1).  Its cost is that
       the IdP rejects new continuation requests from a hop whose tokens
       are still accepted, and the gateway fails those requests without
-      prompting a new root grant (Section 8).  A deployment whose
+      prompting a new root grant (Section 9).  A deployment whose
       gateway or client continues from durable task state sets the
       window to the task's needs, as in Appendix A.7.  This document
       sets no default.  Lengthening the window does not extend the
@@ -1332,7 +1348,7 @@ Table of Contents
       yields no refresh token, so a deployment sets the idle timeout
       longer than that token's lifetime.  If the token outlives the
       session, continuation fails, and the gateway's response leads the
-      agent's client to a new root grant (Section 8).  Work that a
+      agent's client to a new root grant (Section 9).  Work that a
       gateway performs after the agent stops authenticating, such as
       queued work, loses continuation at the idle timeout; work that
       must outlive the agent's authentication needs a durable anchor
@@ -1342,9 +1358,9 @@ Table of Contents
       ended a chain when it applies the change or at the next
       continuation, for example by comparing a revision of each
       relationship, recorded at establishment and changed by every
-      disablement or withdrawal (Section 9).
+      disablement or withdrawal (Section 10).
 
-11.2.  Continuing Client
+12.2.  Continuing Client
 
    *  *Several Governance Tenants:* A gateway that serves several
       Governance Tenants is configured in each, because [ICA] scopes
@@ -1356,19 +1372,19 @@ Table of Contents
       Response" in [FEDERATION]; by default its audience) identifies the
       Governance Tenant.  Where one Target Tenant is trusted for
       several, the gateway obtains the tenant its RAS bound to the
-      authorization (Section 4) by deployment-specific means; this
+      authorization (Section 5) by deployment-specific means; this
       document defines no carrier for it.  A continuation authenticated
       with another tenant's registration fails validation, since its
       canonical actor identity and Continuation Association belong to
-      that other tenant (steps 4 and 6 of Section 6.4): the identity
+      that other tenant (steps 4 and 6 of Section 7.4): the identity
       mismatch of step 4 comes first, with invalid_request
       (Section 5.5.6 of [ICA]).
 
-12.  Security Considerations
+13.  Security Considerations
 
    The security considerations of [ICA] and [FEDERATION] apply.
 
-12.1.  Gateway Compromise
+13.1.  Gateway Compromise
 
    A compromised gateway that can still authenticate and prove its key
    can continue each chain whose access token it has received, to any
@@ -1392,9 +1408,9 @@ Table of Contents
    short downstream token lifetimes, and sender-constrained ingress
    reduce the exposure; the last also keeps a stolen bearer token at the
    gateway from inducing an honest continuation (Section 9.1 of [ICA],
-   Section 4).
+   Section 5).
 
-12.2.  The Continuing Client Is Not an Actor
+13.2.  The Continuing Client Is Not an Actor
 
    Placing the gateway in act, as Section 5.5.5 of [ICA] does for the
    current actor, would give every agent behind a gateway the same
@@ -1414,7 +1430,7 @@ Table of Contents
    which would let an agent act on its own authority because a user's
    request reached it.
 
-12.3.  Attribution Through an Intermediary
+13.3.  Attribution Through an Intermediary
 
    Downstream records attribute an action to the Agent Principal and,
    for delegated access, the user, with the continuing client as
@@ -1429,7 +1445,7 @@ Table of Contents
    registration with agents' clients ("Issuance Prerequisites" in
    [FEDERATION]), only continuation_via tells them apart.
 
-12.4.  Self-Acting Chains
+13.4.  Self-Acting Chains
 
    [ICA] anchors a chain to state showing that its principal is still
    present and records what the chain may do separately.  An Agent
@@ -1450,9 +1466,9 @@ Table of Contents
    administrative action.  A party holding the agent's credential can
    keep its session active, as a stolen user credential can keep a user
    session active, until the absolute expiration or the credential's
-   revocation (Section 9).
+   revocation (Section 10).
 
-12.5.  Induced Continuation
+13.5.  Induced Continuation
 
    An agent induced to misuse its authority ("Misuse by an Authorized
    Agent" in [FEDERATION]) can ask a gateway to continue its request to
@@ -1461,12 +1477,12 @@ Table of Contents
    incoming access-token scopes.  The chain authorization, the agent's
    current Delegation or Agent Authorization, and the continuing
    client's Continuation Association bound each onward grant instead
-   (Section 6.4), and the target applies its own authorization.  A
+   (Section 7.4), and the target applies its own authorization.  A
    deployment that needs onward authority narrower than the agent's
    authorization records narrower restrictions in the chain
    authorization or the Continuation Association.
 
-12.6.  Governance Events End the Chain
+13.6.  Governance Events End the Chain
 
    The root's Identity Binding, Client Association, and credential are
    the chain's only link between the agent and an authenticated client.
@@ -1475,7 +1491,7 @@ Table of Contents
    chain stays ended, as in Section 6.2 of [ICA], and reactivation
    permits new decisions only, as in [FEDERATION].
 
-12.7.  Disablement Windows
+13.7.  Disablement Windows
 
    Issued onward grants and downstream access tokens, including those a
    gateway has cached, remain usable after a chain ends until they
@@ -1485,7 +1501,7 @@ Table of Contents
    configures its targets not to issue refresh tokens to continuing
    clients, so that renewal is another continuation.
 
-13.  Privacy Considerations
+14.  Privacy Considerations
 
    The privacy considerations of [ICA] and [FEDERATION] apply.
    Continuation discloses the Agent Principal identifier to each target
@@ -1497,7 +1513,7 @@ Table of Contents
    root client.  The IdP's hop records hold the complete path and are
    sensitive audit data.
 
-14.  IANA Considerations
+15.  IANA Considerations
 
    This document requests registration of the following value in the
    "OAuth URI" registry established by [RFC6755]:
@@ -1512,7 +1528,7 @@ Table of Contents
 
    *  Change Controller: IETF
 
-   *  Specification Document: Section 10.2 of this document.
+   *  Specification Document: Section 11.2 of this document.
 
    This document also requests registration of the following claim in
    the "JSON Web Token Claims" registry established by [RFC7519]:
@@ -1524,7 +1540,7 @@ Table of Contents
 
    *  Change Controller: IETF
 
-   *  Specification Document(s): Section 6.5.2 of this document.
+   *  Specification Document(s): Section 7.5.2 of this document.
 
    and of the following member in the "OAuth Token Introspection
    Response" registry established by [RFC7662]:
@@ -1536,7 +1552,7 @@ Table of Contents
 
    *  Change Controller: IETF
 
-   *  Specification Document(s): Section 6.5.2 of this document.
+   *  Specification Document(s): Section 7.5.2 of this document.
 
    If [ICA] adopts continuation_via, these registrations move to it.
    The identity_continuation_handle JWT claim and the
@@ -1544,9 +1560,9 @@ Table of Contents
    registered by [ICA], and this document uses the handle claim in WAGs.
    Errors are those of [RFC6749], [ICA], and [FEDERATION].
 
-15.  References
+16.  References
 
-15.1.  Normative References
+16.1.  Normative References
 
    [FEDERATION]
               McGuinness, K., "OAuth 2.0 Profile for Agent Principal
@@ -1621,7 +1637,7 @@ Table of Contents
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
 
-15.2.  Informative References
+16.2.  Informative References
 
    [OVERSIGHT]
               McGuinness, K., "Human Oversight Profile for Agent
@@ -1775,7 +1791,7 @@ A.1.  Root Grant and Gateway Access Token
    still proving K at redemption for the bound root grant ("Access-Token
    Protection" in [FEDERATION]); the hop is eligible for continuation
    only where resource policy permits continuation from bearer access
-   tokens for analysis-gw and the gateway resource (Section 4).
+   tokens for analysis-gw and the gateway resource (Section 5).
 
 A.2.  Assertion
 
@@ -1839,7 +1855,7 @@ A.3.  Continuation
    &resource=https%3A%2F%2Fapi.example%2Ftenants%2Facme-data%2F
    &scope=files.read
 
-   Every step of Section 6.4 passes: H0 belongs to an active delegated
+   Every step of Section 7.4 passes: H0 belongs to an active delegated
    chain, a Continuation Association permits tool-gateway, Alice is
    alice-ras at https://ras.example/ and tool-gateway is gateway-files
    there, and Alice's Delegation Authorization permits agent-42, in
@@ -1896,7 +1912,7 @@ A.4.  Redemption at the Target
    and the tenant, as it would for the agent's own client.  The gateway
    caches the token for Alice, agent-42, Target Tenant acme-data,
    https://ras.example/, the resource, files.read, key G, and H0
-   (Section 8).
+   (Section 9).
 
 A.5.  Self-Acting Variant
 
@@ -1978,7 +1994,7 @@ A.6.  Two-Gateway Variant
    }
 
    In this variant, https://ras.example/ supports path disclosure
-   (Section 6.5.2), so the access token it issues carries the same list
+   (Section 7.5.2), so the access token it issues carries the same list
    to the API (excerpt):
 
    {
@@ -2007,7 +2023,7 @@ A.7.  Scheduled Variant
    continuation-aware RAS and CAI for its task service
    https://agents.example/tasks, where the agent's client is analysis-
    tasks and Alice is alice-tasks to the IdP.  The IdP claims grant-
-   anchored continuation (Section 10.1), and the deployment supports
+   anchored continuation (Section 11.1), and the deployment supports
    durable task authorization, with Transaction Tokens carrying each
    scheduled run's context; an IdP without grant-anchor support issues
    the root ID-JAG without a handle (Section 6.1 of [ICA]).  The IdP
@@ -2057,7 +2073,7 @@ A.7.1.  One-Time Setup
    status:    active
 
    Every run continues from H0, so the deployment sets the continuation
-   window (Section 3.1) to the task's 30 days.  Within that window the
+   window (Section 4.1) to the task's 30 days.  Within that window the
    client does not need the refresh token for this task.  Once H0's
    deadline passes, a longer task needs a new chain, which only a user
    credential can start: the client keeps the refresh token for that
@@ -2079,7 +2095,7 @@ A.7.2.  Each Scheduled Run
 
    The continuation exchange performs no agent resolution: the agent
    comes from the chain record, not from analysis-client's Identity
-   Binding (Section 6.2).  The refresh-token grant anchoring the chain
+   Binding (Section 7.2).  The refresh-token grant anchoring the chain
    remains active, even though the root ID-JAG's redemption window has
    expired.  The Continuation Association permits analysis-client, and
    Alice's Delegation Authorization permits agent-42 to act for her with
@@ -2108,7 +2124,7 @@ A.7.2.  Each Scheduled Run
    Alice's sign-in of the previous day, carried unchanged from the root
    (Section 5.5.5 of [ICA]). continuation_via names analysis-client
    because the root client continued the chain; the root hop itself
-   contributes no entry (Section 6.5.2).
+   contributes no entry (Section 7.5.2).
 
    Within H0's window, runs need no retained user credential.  Each
    creates a new child of H0 and obtains a short-lived, sender-
@@ -2268,7 +2284,7 @@ A.8.  Negative Tests
    |The CAI refuses the         |Gateway|The gateway fails the agent's |
    |assertion for any reason    |       |request; it does not call the |
    |above, and the gateway holds|       |tool with its own authority   |
-   |client credentials of its   |       |(Section 8)                   |
+   |client credentials of its   |       |(Section 9)                   |
    |own that the tool accepts   |       |                              |
    +----------------------------+-------+------------------------------+
    |The gateway redeems the     |Target |HTTP 400, invalid_grant or    |
@@ -2335,7 +2351,7 @@ B.1.  Changes to ICA
    +=============+===============================+====================+
    |Root exchange|Base ID-JAG exchange;          |Governed issuance in|
    |             |actor_token out of scope       |either resolution   |
-   |             |(Section 5.1.1 of [ICA])       |mode (Section 3.2)  |
+   |             |(Section 5.1.1 of [ICA])       |mode (Section 4.2)  |
    +-------------+-------------------------------+--------------------+
    |Root grant   |ID-JAG                         |Governed ID-JAG or  |
    |             |                               |WAG                 |
@@ -2344,16 +2360,16 @@ B.1.  Changes to ICA
    |             |continuation (Section 5.1.2 of |Delegation or Agent |
    |             |[ICA])                         |Authorization must  |
    |             |                               |also permit it      |
-   |             |                               |(Section 3)         |
+   |             |                               |(Section 4)         |
    +-------------+-------------------------------+--------------------+
    |Anchors      |User session or refresh-token  |Unchanged for       |
    |             |grant; no non-user roots       |delegated chains; an|
    |             |(Section 6.1 of [ICA])         |agent session for   |
    |             |                               |self-acting chains  |
-   |             |                               |(Section 3.3)       |
+   |             |                               |(Section 4.3)       |
    +-------------+-------------------------------+--------------------+
    |Chain        |User, root actor,              |Adds the facts of   |
-   |authorization|authentication context, anchor,|Section 3.1         |
+   |authorization|authentication context, anchor,|Section 4.1         |
    |             |restrictions                   |                    |
    +-------------+-------------------------------+--------------------+
    |Restrictions |Representation implementation- |Meaning defined for |
@@ -2363,31 +2379,31 @@ B.1.  Changes to ICA
    |             |                               |authority with      |
    |             |                               |authorization       |
    |             |                               |details             |
-   |             |                               |(Section 6.3)       |
+   |             |                               |(Section 7.3)       |
    +-------------+-------------------------------+--------------------+
    |Who may      |Chain authorization and current|Also a Continuation |
    |continue     |policy                         |Association         |
-   |             |                               |(Section 6.2)       |
+   |             |                               |(Section 7.2)       |
    +-------------+-------------------------------+--------------------+
    |Continuation |Zero or more resource; optional|One resource;       |
    |request      |scope; ID-JAG (Section 5.5.1 of|required scope; the |
    |             |[ICA])                         |chain's grant type  |
-   |             |                               |(Section 6.1)       |
+   |             |                               |(Section 7.1)       |
    +-------------+-------------------------------+--------------------+
    |Retry        |No requested token type        |Includes            |
    |fingerprint  |(Section 5.5.7.1 of [ICA])     |requested_token_type|
-   |             |                               |(Section 6.4)       |
+   |             |                               |(Section 7.4)       |
    +-------------+-------------------------------+--------------------+
    |Assertion    |Optional; recommended for a RAS|Required of every   |
    |issuance at  |acting as CAI (Section 5.4.1 of|CAI that serves a   |
    |the token    |[ICA])                         |continuing client   |
-   |endpoint     |                               |(Section 10.1)      |
+   |endpoint     |                               |(Section 11.1)      |
    +-------------+-------------------------------+--------------------+
    |Onward act   |Continuing actor atop IdP-     |The Agent Principal |
    |             |derived lineage (Section 5.5.5 |alone in an ID-JAG, |
    |             |of [ICA])                      |none in a WAG; hop  |
    |             |                               |records unchanged   |
-   |             |                               |(Section 6.5.1)     |
+   |             |                               |(Section 7.5.1)     |
    +-------------+-------------------------------+--------------------+
    |Path         |Continuing clients as nested   |Continuing clients  |
    |disclosure   |actors in act (Section 5.5.5 of|as intermediaries in|
@@ -2396,7 +2412,7 @@ B.1.  Changes to ICA
    |             |                               |by targets that     |
    |             |                               |support path        |
    |             |                               |disclosure          |
-   |             |                               |(Section 6.5.2)     |
+   |             |                               |(Section 7.5.2)     |
    +-------------+-------------------------------+--------------------+
    |Access token |DPoP-bound, never bearer       |Protection under    |
    |for a grant  |(Section 5.2 of [ICA])         |[FEDERATION]; bearer|
@@ -2405,7 +2421,7 @@ B.1.  Changes to ICA
    |             |                               |binding, make a hop |
    |             |                               |ineligible without  |
    |             |                               |explicit policy     |
-   |             |                               |(Section 4)         |
+   |             |                               |(Section 5)         |
    +-------------+-------------------------------+--------------------+
    |Advertisement|RAS id-jag-continuation with   |governed-agent-     |
    |             |jwt-dpop; IdP                  |continuation for    |
@@ -2416,10 +2432,10 @@ B.1.  Changes to ICA
    |             |                               |cnf; the IdP flag   |
    |             |                               |only for delegated  |
    |             |                               |continuation        |
-   |             |                               |(Section 10.2)      |
+   |             |                               |(Section 11.2)      |
    +-------------+-------------------------------+--------------------+
    |Chain ending |Anchor end, revocation,        |Also governance     |
-   |             |withdrawn permission           |events (Section 9)  |
+   |             |withdrawn permission           |events (Section 10) |
    |             |(Section 6.2 of [ICA])         |                    |
    +-------------+-------------------------------+--------------------+
    |Grants issued|Redeemable for their own       |Unchanged, except at|
@@ -2429,13 +2445,13 @@ B.1.  Changes to ICA
    |             |                               |which rejects a     |
    |             |                               |grant issued before |
    |             |                               |certain governance  |
-   |             |                               |events (Section 9)  |
+   |             |                               |events (Section 10) |
    +-------------+-------------------------------+--------------------+
    |Continuation |None                           |A required, finite  |
    |window       |                               |per-hop window,     |
    |             |                               |checked when a      |
    |             |                               |request is received |
-   |             |                               |(Section 3.1)       |
+   |             |                               |(Section 4.1)       |
    +-------------+-------------------------------+--------------------+
 
                Table 10: Changes to ICA for governed chains
@@ -2452,25 +2468,25 @@ B.2.  Changes to FEDERATION
    |               | ("Issuance           | context; the continuing   |
    |               | Authorization")      | client is authorized by   |
    |               |                      | its Continuation          |
-   |               |                      | Association (Section 6.4) |
+   |               |                      | Association (Section 7.4) |
    +---------------+----------------------+---------------------------+
    | Agent         | Required for each    | None on a continuation    |
    | resolution    | grant                | exchange; the agent comes |
    | and Client    |                      | from the chain record     |
-   | Association   |                      | (Section 6.2)             |
+   | Association   |                      | (Section 7.2)             |
    +---------------+----------------------+---------------------------+
    | Grant         | Bounded also by the  | The configured limit and, |
    | lifetime      | subject credential   | for a WAG, the agent      |
-   |               | and the agent-       | session (Section 6.5)     |
+   |               | and the agent-       | session (Section 7.5)     |
    |               | resolution input     |                           |
    +---------------+----------------------+---------------------------+
    | Downstream    | One association per  | Also selected by acting   |
    | client        | authenticated client | relationship where a      |
    | registration  | ("Issuance           | target distinguishes the  |
-   |               | Prerequisites")      | two (Section 6.5.1)       |
+   |               | Prerequisites")      | two (Section 7.5.1)       |
    +---------------+----------------------+---------------------------+
    | Errors        | actor_unauthorized   | The codes of [ICA]        |
-   |               | for a denied         | (Section 6.6)             |
+   |               | for a denied         | (Section 7.6)             |
    |               | delegation and       |                           |
    |               | invalid_grant for an |                           |
    |               | unresolvable user    |                           |
@@ -2480,12 +2496,12 @@ B.2.  Changes to FEDERATION
    | tokens        | explicit             | ineligible for            |
    |               | configuration        | continuation without      |
    |               | ("Access-Token       | explicit policy           |
-   |               | Protection")         | (Section 4)               |
+   |               | Protection")         | (Section 5)               |
    +---------------+----------------------+---------------------------+
    | Fallback      | No retry as ordinary | Also no service of the    |
    |               | access or without    | request with the          |
    |               | proof ("Profile      | continuing client's own   |
-   |               | Applicability and    | authority (Section 8)     |
+   |               | Applicability and    | authority (Section 9)     |
    |               | Downgrade            |                           |
    |               | Prevention")         |                           |
    +---------------+----------------------+---------------------------+
@@ -2533,7 +2549,7 @@ B.4.  Open Items
    1.  *Home of continuation_via:* Should [ICA] define it, with an
        acting or forwarding mode for each hop, so that this document
        uses ICA's claim instead of its own?  Should policy ever be able
-       to narrow it, as it can narrow the depth of act (Section 6.5.2)?
+       to narrow it, as it can narrow the depth of act (Section 7.5.2)?
 
    2.  *Self-acting discovery:* Should the IdP advertise support for
        self-acting continuation in metadata?
@@ -2549,12 +2565,12 @@ B.4.  Open Items
    5.  *Durable self-acting anchors:* Should a self-acting chain be able
        to anchor to a work authorization with its own lifecycle, as a
        delegated chain can anchor to a refresh-token grant
-       (Section 12.4)?
+       (Section 13.4)?
 
    6.  *Temporary refusals:* Should [ICA] adopt the same HTTP 503
        response for state it cannot confirm, and define an OAuth error
        code for policy that blocks a chain only temporarily
-       (Section 6.6)?
+       (Section 7.6)?
 
 Document History
 
