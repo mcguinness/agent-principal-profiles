@@ -2210,12 +2210,14 @@ the errors for missing proofs.
 
 * **DPoP.** `cnf.jkt` identifies the validated proof key.
 * **Mutual TLS.** `cnf.x5t#S256` identifies the validated certificate.
-  Omit `cnf.jkt` and return `token_type=Bearer` ({{Section 5 of RFC9449}}).
-* **Bearer.** Omit `cnf`.
+  The access token omits `cnf.jkt`, and the response uses
+  `token_type=Bearer` ({{Section 5 of RFC9449}}).
+* **Bearer.** The access token has no `cnf`.
 
 A successful poll for deferred redemption always yields a DPoP-bound
-access token ({{OVERSIGHT}}). On refresh, apply the resource's current
-configuration using the refresh request's proof ({{ras-refresh}}).
+access token ({{OVERSIGHT}}). On refresh, the RAS applies the
+resource's current configuration using the refresh request's proof
+({{ras-refresh}}).
 
 **Enforcement.** The RAS MUST NOT copy the grant's `cnf` into an access
 token whose binding will not be enforced. Clients and APIs MUST NOT
