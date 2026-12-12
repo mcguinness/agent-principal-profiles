@@ -1122,40 +1122,10 @@ The IdP makes five decisions for each token exchange.
 These steps describe processing order. {{errors}} and
 {{issuance-errors}} determine which failure the IdP reports.
 
-Both grant paths use the agent resolution rules in {{identity}}.
-
-* **Delegated access.** {{exchange-request}} covers the user's
-  credential, user resolution, the actor claim, and ID-JAG issuance.
-* **Self-acting access.** {{wag-issuance}} covers the agent's
-  credential, authorization to act on its own behalf, and WAG issuance.
-
-**Which token goes in which parameter?**
-
-Trusted configuration for the client, profile, and target selects the
-resolution mode. Actor-token parameters never select it
-({{actor-inputs}}). Each request includes both the common
-parameters and the parameters for its grant ({{root-request}},
-{{wag-request}}).
-
-In authentication-context mode, the IdP identifies the agent from
-the identity it validates during client authentication. In
-presented-evidence mode, the client authenticates separately.
-
-The JWT type in the table is `urn:ietf:params:oauth:token-type:jwt`.
-For its grant and mode, the request MUST carry the parameters in
-the corresponding row below. Where the row says "Omit both", the
-request MUST NOT carry `actor_token` or `actor_token_type`.
-
-| Grant and mode | subject_token | Actor parameters |
-|---|---|---|
-| ID-JAG, authentication context | Subject credential ({{subject-token-validation}}) | Omit both |
-| ID-JAG, presented evidence | Subject credential | Platform JWT in `actor_token` ({{imported-jwt-input}}), with the JWT type in `actor_token_type` |
-| WAG, authentication context | Repeat the client authentication JWT byte for byte ({{wag-request}}). Set `subject_token_type` to the JWT type. | Omit both |
-| WAG, presented evidence | Workload credential, such as a platform JWT. Set `subject_token_type` to the JWT type. | Omit both |
-{: title="Issuance request by grant and resolution mode"}
-
-{{actor-inputs}} and {{issuance-errors}} specify how the IdP rejects
-requests that depart from these rules.
+For the request parameters and the credentials to send, see
+{{issuance-request}}. Both grants use the agent resolution rules in
+{{identity}}. {{exchange-request}} and {{wag-issuance}} give the
+issuance rules specific to each grant.
 
 ## Issuance Errors {#issuance-errors}
 
@@ -1246,10 +1216,12 @@ limits an agent refused for a user.
 
 ## Token Exchange Request {#issuance-request}
 
-Both grants are requested with a token exchange request {{RFC8693}} to
-the IdP token endpoint. The client authenticates as the configured
-client and supplies any proof required by {{grant-protection}}. Both
-requests carry these REQUIRED parameters:
+The client sends a token exchange request ({{RFC8693}}) to the IdP
+token endpoint. It authenticates as the configured client and supplies
+any proof required by {{grant-protection}}.
+
+**What does every request contain?** The following seven parameters
+are REQUIRED for both grants.
 
 | Parameter | Value |
 |---|---|
@@ -1257,6 +1229,9 @@ requests carry these REQUIRED parameters:
 | `audience` | One target RAS issuer identifier |
 | `resource` | Exactly one resource URI under {{RFC8707}}, served by the RAS named in `audience` |
 | `scope` | Non-empty scope string for the requested resource |
+| `requested_token_type` | Token type URI for the requested grant |
+| `subject_token` | Credential from the row for the grant and resolution mode below |
+| `subject_token_type` | Token type URI for that credential |
 {: title="Token exchange parameters common to both grants"}
 
 **Resource:** A client requiring access to multiple resources MUST
@@ -1274,7 +1249,79 @@ the IdP MUST reject the request with `invalid_authorization_details`
 under {{Section 6 of RFC9396}} rather than authorize additional
 resources.
 
-{{root-request}} and {{wag-request}} add the parameters of each grant.
+**Which grant does the client request?** For delegated access, the
+client requests an ID-JAG with the user as subject ({{root-request}}).
+For self-acting access, it requests a WAG with the agent as subject
+({{wag-request}}).
+
+**Which credential identifies the agent?** Trusted configuration for
+the client, profile, and target selects the resolution mode
+({{actor-inputs}}). In authentication-context mode, the IdP uses the
+identity it validates during client authentication. In presented-evidence
+mode, the client authenticates separately and supplies a workload
+credential.
+
+The client MUST supply the tokens in the row for its grant and mode.
+Where the table shows a platform JWT in `actor_token`, the client MUST
+also send `actor_token_type` set to `urn:ietf:params:oauth:token-type:jwt`.
+Where it says "Omit", the client MUST omit both actor parameters.
+
+| Grant and mode | subject_token | actor_token |
+|---|---|---|
+| ID-JAG, authentication context | User credential | Omit |
+| ID-JAG, presented evidence | User credential | Platform JWT ({{imported-jwt-input}}) |
+| WAG, authentication context | Client authentication JWT, byte for byte | Omit |
+| WAG, presented evidence | Workload credential, such as a platform JWT | Omit |
+{: title="Credentials by grant and resolution mode"}
+
+Actor-token parameters never select the mode. {{actor-inputs}} and
+{{issuance-errors}} specify how the IdP rejects an invalid combination.
+
+### ID-JAG Request {#root-request}
+
+For delegated access ({{Section 4.3 of ID-JAG}}), the client MUST set
+`requested_token_type` to `urn:ietf:params:oauth:token-type:id-jag`.
+The subject token MUST be a user credential issued for the
+authenticated client ({{subject-token-validation}}). The client MUST set
+`subject_token_type` to the value for that credential.
+
+| User credential | subject_token_type |
+|---|---|
+| ID Token | `urn:ietf:params:oauth:token-type:id_token` |
+| SAML 2.0 assertion | `urn:ietf:params:oauth:token-type:saml2` |
+| IdP refresh token | `urn:ietf:params:oauth:token-type:refresh_token` |
+{: title="ID-JAG subject token types"}
+
+### WAG Request {#wag-request}
+
+For self-acting access, the client MUST set `requested_token_type` to
+`urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}) and
+`subject_token_type` to `urn:ietf:params:oauth:token-type:jwt`.
+The subject token carries the agent-resolution input. The IdP applies
+{{actor-inputs}} instead of the user credential rules of
+{{subject-token-validation}}.
+
+**Presented-evidence resolution.** The IdP applies the credential
+classification and mutual-exclusion rules of {{actor-inputs}} to the
+workload credential in `subject_token` ({{imported-jwt-input}}).
+
+**Authentication-context resolution.** {{RFC8693}} requires a subject
+token even when client authentication identifies the agent.
+
+* A client authenticated with a JWT MUST repeat that JWT byte for
+  byte as `subject_token`. This is the RFC 7523 assertion or, for
+  {{INPUTS}}, the JWT-SVID, WIT-SVID, or Client Attestation JWT.
+  An accompanying proof-of-possession JWT cannot serve as the
+  subject token.
+* The IdP MUST reject a subject token that is not byte-identical to the
+  credential presented for authentication. This prevents a client from
+  substituting another party's assertion as the subject.
+* Carrying one assertion in both parameters does not violate the
+  single-use `jti` rule of {{client-assertion-input}}.
+* A client authenticated by X.509-SVID over mutual TLS presents no JWT
+  and has no self-acting issuance under this profile. A SPIFFE workload
+  that needs self-acting access can authenticate with a JWT-SVID
+  ({{INPUTS}}).
 
 ## Agent Resolution {#identity}
 
@@ -1644,20 +1691,8 @@ the grant to confirm that `cnf.jkt` identifies that key
 
 ## Delegated Issuance: ID-JAG {#exchange-request}
 
-### Request {#root-request}
-
-The client sends the token exchange request of {{Section 4.3 of ID-JAG}}
-with the common parameters and rules of {{issuance-request}}. The
-following parameters are REQUIRED except where the resolution mode
-specifies otherwise:
-
-| Parameter | Value |
-|---|---|
-| `requested_token_type` | `urn:ietf:params:oauth:token-type:id-jag` |
-| `subject_token` | User subject credential issued for the authenticated client ({{subject-token-validation}}) |
-| `subject_token_type` | `urn:ietf:params:oauth:token-type:id_token`, `urn:ietf:params:oauth:token-type:saml2`, or `urn:ietf:params:oauth:token-type:refresh_token` |
-| `actor_token`, `actor_token_type` | By resolution mode ({{issuance}}) |
-{: title="ID-JAG token exchange parameters"}
+The IdP validates the user's credential from {{root-request}} and
+resolves the user and agent separately.
 
 ### Subject Token Validation {#subject-token-validation}
 
@@ -1759,65 +1794,24 @@ which {{grant-common}} gives for each subject credential.
 
 ## Self-Acting Issuance: WAG {#wag-issuance}
 
-The relationship and downstream client rules of {{flow-configuration}}
-and the client authentication and algorithm rules of {{algorithms}}
-apply to self-acting issuance. The IdP MUST:
+For a WAG request ({{wag-request}}), the IdP MUST follow the five
+steps in {{issuance}}. The client authentication and algorithm rules
+of {{algorithms}} and the prerequisites of {{flow-configuration}}
+apply. No user is involved. The IdP MUST verify that the Client
+Association permits self-acting issuance through the selected Identity
+Binding ({{identity-binding}}).
 
-1. Authenticate the client and validate the resolution input under
-   {{evidence}} and {{actor-inputs}}, as presented under
-   {{wag-request}}.
-2. Resolve the Agent Principal through an active Identity Binding
-   ({{identity-binding}}) from the configured input: the workload
-   credential presented as the subject token, or the authenticated
-   client identity.
-3. Verify the Client Association for self-acting issuance
-   ({{identity-binding}}).
-4. Authorize issuance under {{issuance-authorization}}, applying Agent
-   Authorization ({{agent-authorization}}) for the requested RAS,
-   resource, and authority. No user is involved.
-5. Apply {{grant-protection}} and issue the WAG under {{wag-claims}}.
-
-**Failures:** {{issuance-errors}}.
-
-The client redeems the WAG under {{redemption-request}}, and the RAS
-processes it under {{redemption}}; {{wag-example}} shows the
-messages.
-
-### Issuance Request {#wag-request}
+The IdP MUST apply Agent Authorization ({{agent-authorization}}) for
+the requested RAS, resource, and authority under
+{{issuance-authorization}}. On success, it MUST issue the WAG under
+{{grant-protection}} and {{wag-claims}}. {{issuance-errors}} specifies
+the errors.
 
 Token exchange is used because only its `issued_token_type`
 ({{RFC8693}}) labels the output as an assertion for another token
-endpoint. The request carries the common parameters and rules of
-{{issuance-request}}, a REQUIRED `requested_token_type` of
-`urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}), and the
-mode-dependent parameters of {{issuance}}. The subject token carries
-the agent-resolution input and is not processed under
-{{subject-token-validation}}.
-
-**Presented-evidence resolution:** The presented-evidence,
-classification, and mutual-exclusion rules of {{actor-inputs}} apply to
-the workload credential in the subject token, such as the existing
-platform JWT ({{imported-jwt-input}}).
-
-**Authentication-context resolution:** The authentication-context rules
-of {{actor-inputs}} apply. In this mode:
-
-* {{RFC8693}} cannot name the authenticated client as the subject
-  without a subject token. A client authenticated with a JWT therefore
-  MUST repeat that JWT, byte for byte, as `subject_token` with type
-  `urn:ietf:params:oauth:token-type:jwt`. That JWT is the credential
-  itself: the RFC 7523 assertion or, for the inputs of {{INPUTS}}, the
-  JWT-SVID, the WIT-SVID, or the Client Attestation JWT, not an
-  accompanying proof-of-possession JWT.
-* The IdP MUST reject a subject token that is not byte-identical to the
-  credential presented for authentication. This prevents a client from
-  substituting another party's assertion as the subject.
-* Carrying one assertion in both parameters does not violate the
-  single-use `jti` rule of {{client-assertion-input}}.
-* A client authenticated by X.509-SVID over mutual TLS presents no JWT
-  and has no self-acting issuance under this profile; a SPIFFE workload
-  that needs self-acting access can authenticate with a JWT-SVID
-  ({{INPUTS}}).
+endpoint. The client redeems the WAG under {{redemption-request}},
+and the RAS processes it under {{redemption}}. {{wag-example}} shows
+the messages.
 
 ### Grant Claims {#wag-claims}
 

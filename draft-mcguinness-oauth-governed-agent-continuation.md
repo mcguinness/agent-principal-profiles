@@ -424,11 +424,12 @@ session, governs what the chain may do.
   anchors it to the active agent session for the resolved Agent
   Principal and the Identity Binding it resolved through, creating one
   if none is active. An ended session is never revived.
-* **Refresh:** Completing steps 1 to 3 of "Self-Acting Issuance: WAG" in
-  {{FEDERATION}} through that binding refreshes the session: client
-  authentication, agent resolution through the binding, and the
-  self-acting Client Association check, whether or not issuance is then
-  authorized. The IdP MUST NOT refresh it on any other request,
+* **Refresh:** On a WAG request ("Self-Acting Issuance: WAG" in
+  {{FEDERATION}}), the IdP refreshes the session once it authenticates
+  the client, validates the resolution input, resolves the agent through
+  that same binding, and verifies the Client Association for self-acting
+  issuance. This applies even if the IdP then denies authorization.
+  The IdP MUST NOT refresh the session on any other request,
   including a continuation exchange or delegated issuance.
 * **Idle timeout:** The IdP MUST end an agent session that has not been
   refreshed within its configured idle timeout.
@@ -496,8 +497,20 @@ compares ({{Section 5.5.2 of ICA}}).
 The continuing client sends the continuation request of
 {{Section 5.5.1 of ICA}}, with client authentication under
 {{Section 5.5.2 of ICA}} and a DPoP proof of the assertion's `cnf` key.
-The common parameters and rules of "Token Exchange Request" in
-{{FEDERATION}} apply to it, so these parameters are REQUIRED:
+
+For `grant_type`, `audience`, `resource`, `scope`, and
+`authorization_details`, the client and IdP follow "Token Exchange
+Request" in {{FEDERATION}}. The credential table in that section and
+the credential rules of "ID-JAG Request" and "WAG Request" in
+{{FEDERATION}} do not apply to a continuation exchange.
+
+For both chain types, the client sends the continuation assertion as
+`subject_token` and sets `subject_token_type` to
+`urn:ietf:params:oauth:token-type:identity-continuation`. The client
+omits `actor_token` and `actor_token_type`. The IdP rejects a request
+containing either.
+
+The following parameters are REQUIRED:
 
 | Parameter | Value |
 |---|---|
@@ -510,8 +523,7 @@ The common parameters and rules of "Token Exchange Request" in
 The continuing client selects `requested_token_type` by the acting
 relationship it determined for the received access token as the API
 ("Profile Applicability" under "Access at the Resource Server" in
-{{FEDERATION}}). `authorization_details` is processed as in
-{{FEDERATION}}.
+{{FEDERATION}}).
 
 ## Continuation Association {#continuation-association}
 

@@ -307,7 +307,7 @@ class Client:
 
     def wag_exchange(self, dpop_key="k", subject_token=None, resource=None):
         """A self-acting token exchange: the client's assertion repeated as the subject
-        token (core: Issuance Request, authentication-context resolution), for
+        token (core: WAG Request, authentication-context resolution), for
         `resource` unless another is named."""
         cfg = self.cfg
 
@@ -2123,7 +2123,7 @@ def wag(ctx, dpop_key="k"):
 
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
       "self-acting registration",
-      "core: Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
+      "core: WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
       needs=("self_acting",))
 def p14(ctx):
     # The WAG names the registration the client registration association
