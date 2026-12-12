@@ -114,16 +114,28 @@ Table of Contents
    service tell which agent made the request?
 
    The software that requests access is an OAuth client.  Several agents
-   can share one client.  One agent can also move to another client.  A
-   rule that uses only the client identifier would apply to all the
-   agents that share it.  It would miss the same agent after a move.
+   can share one client, and one agent can use different clients on
+   different platforms.  A rule keyed to client_id would apply to every
+   agent sharing a client.  It would miss the same agent after a move to
+   another client.
+
+   OAuth can authenticate the client and carry an actor in the act
+   claim.  That leaves two questions open (Section 4.1.1).  Which agent
+   does a credential identify?  May this client use that agent's
+   identity?
 
    The enterprise identity provider (IdP) gives the agent a stable
-   identity, the _Agent Principal_. The file service recognizes the
-   agent by the IdP's issuer identifier and the agent identifier
-   together.  The IdP can change which credentials identify the agent
-   without changing that pair.  Only the IdP needs to understand the
-   platform's workload credential.
+   identity in its own namespace, the _Agent Principal_. An Identity
+   Binding maps an authenticated client or workload identity to that
+   principal.  A Client Association tells the IdP whether the client may
+   use that binding.  The IdP separately checks whether the agent may
+   act for Alice.
+
+   The IdP names the agent in a signed grant.  The file service uses the
+   IdP issuer and agent identifier together to find its local account
+   for the agent.  It then applies its own policy.  The IdP can change
+   which credentials identify the agent without changing that pair.
+   Only the IdP needs to understand the platform's credential.
 
 1.1.  Protocol Overview
 
@@ -134,7 +146,8 @@ Table of Contents
        client and presents Alice's ID Token.  The IdP identifies the
        agent as agent-42.  It checks whether this client may use the
        agent and whether the agent may act for Alice at the file
-       service.  The IdP signs a grant that names Alice and the agent.
+       service.  The IdP returns a signed Identity Assertion JWT
+       Authorization Grant (ID-JAG) naming Alice and the agent.
 
    2.  *Exchange the grant for an access token.* The client sends the
        grant to the file service's resource authorization server (RAS).
@@ -170,20 +183,19 @@ Table of Contents
    tokens use its registration at the RAS (Section 5.2).
 
    *What if the agent acts on its own behalf?* The client makes the same
-   three requests under a separate authorization.  The grant names the
-   agent as subject.  The access token names the agent's local account
-   as subject and carries no act.  The API checks the agent's own
-   permissions (Appendix A.1.6).
+   three requests under a separate authorization.  The IdP issues a
+   Workload Authorization Grant (WAG) with the agent as subject.  The
+   access token names the agent's local account as subject and carries
+   no act.  The API checks the agent's own permissions (Appendix A.1.6).
 
 1.2.  Following a Request
 
-   Appendix A.1 shows the complete messages.  The client uses OAuth
-   Token Exchange [RFC8693] to obtain an Identity Assertion JWT
-   Authorization Grant (ID-JAG) [ID-JAG] for Alice.  The actor claim
-   follows Section 4.1 of [RFC8693].  In this example, both tokens bind
+   The client uses OAuth Token Exchange [RFC8693] to obtain an ID-JAG
+   [ID-JAG] or a WAG [WAG].  Appendix A.1 shows the complete messages
+   for Alice's request.  The actor claim follows Section 4.1 of
+   [RFC8693].  In this example, both the grant and the access token bind
    to the client's Demonstrating Proof of Possession (DPoP) key
-   [RFC9449].  Self-acting access uses a Workload Authorization Grant
-   (WAG) [WAG].
+   [RFC9449].
 
    *  *Client.* Compare the two requests to the token endpoints in
       Section 5.3 and Section 6.1.
@@ -196,16 +208,17 @@ Table of Contents
    *  *API.* Start with Section 7 to determine which form of token to
       expect and whose permissions to check.
 
-   An implementation can support either grant or both.  Section 10.1
-   gives the mandatory path for each role.  [GUIDE] describes the
-   configuration.
+   An implementation can support either grant or both.  The common
+   interoperability path uses a dedicated client with private_key_jwt
+   authentication and, for delegated access, an ID Token.  Deployments
+   can also use a shared client.  Table 23 lists the requirements by
+   role, and [GUIDE] describes the configuration.
 
 1.3.  Scope of the Profile
 
    The IdP governs the agent in its grant.  This profile covers one
    transaction across authorization domains in the identity management
-   framework of [AIMS].  Section 4.1.1 describes what this profile adds
-   to OAuth.
+   framework of [AIMS].  Section 10.1 defines conformance.
 
    Both grant paths require client authentication at the IdP
    (Section 4.4).  A client that uses none without an attestation from a

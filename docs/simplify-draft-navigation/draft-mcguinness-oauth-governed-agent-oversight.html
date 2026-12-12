@@ -1279,13 +1279,18 @@ Alice approves one agent's request to write files. A second agent
 uses the same client. The second agent cannot use that approval,
 even if it asks for the same access.<a href="#section-1-5" class="pilcrow">¶</a></p>
 <p id="section-1-6">OAuth Deferred Token Response <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> lets a token endpoint answer
-later. By itself, that mechanism does not say whether the token
-keeps the original subject, actor, or client. This profile binds the
-decision to the request. It defines what the server can issue after
-approval (<a href="#deferred-issuance" class="auto internal xref">Section 4</a>, <a href="#deferred-redemption" class="auto internal xref">Section 5</a>).<a href="#section-1-6" class="pilcrow">¶</a></p>
-<p id="section-1-7"><a href="#relationships" class="auto internal xref">Appendix B</a> describes how a deployment can reach an approver
-and route a decision. <a href="#mcp" class="auto internal xref">Section 8</a> illustrates oversight at a Model
-Context Protocol server.<a href="#section-1-7" class="pilcrow">¶</a></p>
+later. OpenID Client-Initiated Backchannel Authentication <span>[<a href="#CIBA" class="cite xref">CIBA</a>]</span>
+can reach a person out of band. AuthZEN's access request profiles
+route an approval and complete it as a token (<span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span>, <span>[<a href="#AROP" class="cite xref">AROP</a>]</span>).
+Model Context Protocol <span>[<a href="#MCP" class="cite xref">MCP</a>]</span> servers can hold a tool call while
+they wait.<a href="#section-1-6" class="pilcrow">¶</a></p>
+<p id="section-1-7">These mechanisms leave open which agent, user, and authority an
+approval covers. <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> alone does not say whether the token keeps
+the original subject, actor, or client. This profile binds the
+decision to one request and defines what each server can issue
+after approval (<a href="#deferred-issuance" class="auto internal xref">Section 4</a>, <a href="#deferred-redemption" class="auto internal xref">Section 5</a>).
+<a href="#relationships" class="auto internal xref">Appendix B</a> compares the specifications. <a href="#mcp" class="auto internal xref">Section 8</a> illustrates
+oversight at a Model Context Protocol server.<a href="#section-1-7" class="pilcrow">¶</a></p>
 <div id="overview">
 <section id="section-1.1">
         <h3 id="name-protocol-overview">
@@ -3241,12 +3246,6 @@ as eligible for continuation.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p
       <h2 id="name-relationship-to-other-speci">
 <a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-relationship-to-other-speci" class="section-name selfRef">Relationship to Other Specifications</a>
       </h2>
-<p id="appendix-B-1">OpenID Client-Initiated Backchannel Authentication <span>[<a href="#CIBA" class="cite xref">CIBA</a>]</span> can
-reach a person out of band. AuthZEN's access request profiles
-route an approval and complete it as a token (<span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span>, <span>[<a href="#AROP" class="cite xref">AROP</a>]</span>).
-Model Context Protocol <span>[<a href="#MCP" class="cite xref">MCP</a>]</span> servers can hold a tool call while
-they wait. These mechanisms alone do not specify which agent, user,
-and authority a decision covers or what grant follows.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
 <span id="name-relationship-to-other-specif"></span><table class="center" id="table-7">
         <caption>
 <a href="#table-7" class="selfRef">Table 7</a>:

@@ -1255,17 +1255,26 @@ agent as subject. The profile defines no new workload credential format.<a href=
 The file service allows the agent to read ordinary reports for Alice,
 but it bars the agent from reading confidential ones. How can the
 service tell which agent made the request?<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">The software that requests access is an OAuth client.
-Several agents can share one client. One agent can also move to
-another client. A rule that uses only the client identifier would
-apply to all the agents that share it. It would miss the same agent
-after a move.<a href="#section-1-2" class="pilcrow">¶</a></p>
-<p id="section-1-3">The enterprise identity provider (IdP) gives the agent a stable
-identity, the <em>Agent Principal</em>. The file service recognizes the
-agent by the IdP's issuer identifier and the agent identifier
-together. The IdP can change which credentials identify the agent
-without changing that pair. Only the IdP needs to understand the
-platform's workload credential.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-2">The software that requests access is an OAuth client. Several
+agents can share one client, and one agent can use different
+clients on different platforms. A rule keyed to <code>client_id</code> would
+apply to every agent sharing a client. It would miss the same
+agent after a move to another client.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">OAuth can authenticate the client and carry an actor in the <code>act</code>
+claim. That leaves two questions open (<a href="#profile-additions" class="auto internal xref">Section 4.1.1</a>).
+Which agent does a credential identify? May this client use that
+agent's identity?<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-4">The enterprise identity provider (IdP) gives the agent a stable
+identity in its own namespace, the <em>Agent Principal</em>. An Identity
+Binding maps an authenticated client or workload identity to that
+principal. A Client Association tells the IdP whether the client
+may use that binding. The IdP separately checks whether the agent
+may act for Alice.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5">The IdP names the agent in a signed grant. The file service uses
+the IdP issuer and agent identifier together to find its local
+account for the agent. It then applies its own policy. The IdP can
+change which credentials identify the agent without changing that
+pair. Only the IdP needs to understand the platform's credential.<a href="#section-1-5" class="pilcrow">¶</a></p>
 <div id="overview">
 <section id="section-1.1">
         <h3 id="name-protocol-overview">
@@ -1279,7 +1288,8 @@ has its own client. The client makes three requests.<a href="#section-1.1-1" cla
 <code>analysis-client</code> and presents Alice's ID Token. The IdP identifies
 the agent as <code>agent-42</code>. It checks whether this client may use
 the agent and whether the agent may act for Alice at the file
-service. The IdP signs a grant that names Alice and the agent.<a href="#section-1.1-2.1.1" class="pilcrow">¶</a></p>
+service. The IdP returns a signed Identity Assertion JWT
+Authorization Grant (ID-JAG) naming Alice and the agent.<a href="#section-1.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-1.1-2.2">
             <p id="section-1.1-2.2.1"><strong>Exchange the grant for an access token.</strong> The client sends
@@ -1320,11 +1330,12 @@ client_id    analysis-api            analysis-api
 <p id="section-1.1-6">Why does <code>analysis-api</code> appear twice? The client has a registration
 at each server. It authenticates at the IdP as <code>analysis-client</code>.
 Both tokens use its registration at the RAS (<a href="#flow-configuration" class="auto internal xref">Section 5.2</a>).<a href="#section-1.1-6" class="pilcrow">¶</a></p>
-<p id="section-1.1-7"><strong>What if the agent acts on its own behalf?</strong> The client makes the same
-three requests under a separate authorization. The grant names the
-agent as subject. The access token names the agent's local account
-as subject and carries no <code>act</code>. The API checks the agent's own
-permissions (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).<a href="#section-1.1-7" class="pilcrow">¶</a></p>
+<p id="section-1.1-7"><strong>What if the agent acts on its own behalf?</strong> The client makes the
+same three requests under a separate authorization. The IdP issues
+a Workload Authorization Grant (WAG) with the agent as subject.
+The access token names the agent's local account as subject and
+carries no <code>act</code>. The API checks the agent's own permissions
+(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).<a href="#section-1.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="following-a-request">
@@ -1332,13 +1343,12 @@ permissions (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a
         <h3 id="name-following-a-request">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-following-a-request" class="section-name selfRef">Following a Request</a>
         </h3>
-<p id="section-1.2-1"><a href="#walkthrough" class="auto internal xref">Appendix A.1</a> shows the complete messages. The client uses OAuth
-Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an Identity Assertion JWT
-Authorization Grant (ID-JAG) <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> for Alice. The actor claim
-follows <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. In this example, both tokens
-bind to the client's Demonstrating Proof of Possession (DPoP) key
-<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.
-Self-acting access uses a Workload Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">The client uses OAuth Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an
+ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> or a WAG <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>. <a href="#walkthrough" class="auto internal xref">Appendix A.1</a> shows the
+complete messages for Alice's request. The actor claim follows
+<span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. In this example, both the grant and the
+access token bind to the client's Demonstrating Proof of Possession
+(DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.2-2.1">
             <p id="section-1.2-2.1.1"><strong>Client.</strong> Compare the two requests to the token endpoints in
@@ -1357,8 +1367,11 @@ agent.<a href="#section-1.2-2.2.1" class="pilcrow">¶</a></p>
 of token to expect and whose permissions to check.<a href="#section-1.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-1.2-3">An implementation can support either grant or both. <a href="#scope" class="auto internal xref">Section 10.1</a> gives
-the mandatory path for each role. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
+<p id="section-1.2-3">An implementation can support either grant or both. The common
+interoperability path uses a dedicated client with <code>private_key_jwt</code>
+authentication and, for delegated access, an ID Token. Deployments
+can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 23</a> lists the
+requirements by role, and <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="scope-of-the-profile">
@@ -1368,8 +1381,7 @@ the mandatory path for each role. <span>[<a href="#GUIDE" class="cite xref">GUID
         </h3>
 <p id="section-1.3-1">The IdP governs the agent in its grant. This profile covers one
 transaction across authorization domains in the identity management
-framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. <a href="#profile-additions" class="auto internal xref">Section 4.1.1</a> describes what this
-profile adds to OAuth.<a href="#section-1.3-1" class="pilcrow">¶</a></p>
+framework of <span>[<a href="#AIMS" class="cite xref">AIMS</a>]</span>. <a href="#scope" class="auto internal xref">Section 10.1</a> defines conformance.<a href="#section-1.3-1" class="pilcrow">¶</a></p>
 <p id="section-1.3-2">Both grant paths require client authentication at the IdP
 (<a href="#grant-protection" class="auto internal xref">Section 4.4</a>). A client that uses <code>none</code> without an
 attestation from a configured attester has no governed grant path

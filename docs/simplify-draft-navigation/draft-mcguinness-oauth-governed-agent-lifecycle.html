@@ -1255,8 +1255,9 @@ or authorization timestamp.<a href="#section-abstract-3" class="pilcrow">¶</a><
 <p id="section-1-1">At 12:01, an agent obtains an access token to read files for Alice.
 At 12:02, the enterprise disables the agent. At 12:03, it enables the
 agent again. Can the agent still use the access token from 12:01?<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">The service can revoke the session before the API learns about it.
-Consider the timeline in <a href="#example" class="auto internal xref">Appendix B</a>.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-2">The answer depends on when the service applies the disablement
+and how the API checks the token. The service can revoke the
+session before the API learns about it, as in <a href="#example" class="auto internal xref">Appendix B</a>.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
         <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1280,12 +1281,12 @@ Consider the timeline in <a href="#example" class="auto internal xref">Appendix 
           </tr>
         </tbody>
       </table>
-<p id="section-1-4"><strong>Can the API still accept the old token?</strong> An API that checks with
-the RAS on every request learns that the token is inactive at its
-next successful check. An API with a cached answer may accept it
-within its cache limits. An API that validates a JWT offline without
-access-token status may accept it until it expires
-(<a href="#api-enforcement" class="auto internal xref">Section 7.1</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-4"><strong>Can the API still accept the old token?</strong> With introspection on
+each request, the API learns that the token is inactive at its
+next successful check. With a cached answer, the API may accept it
+within its cache limits (<a href="#api-enforcement" class="auto internal xref">Section 7.1</a>). An API that validates
+a JWT offline without access-token status (<a href="#access-token-status" class="auto internal xref">Section 8.2</a>)
+may accept it until it expires.<a href="#section-1-4" class="pilcrow">¶</a></p>
 <p id="section-1-5"><strong>What if the service missed both changes?</strong> At 12:03, a check of
 current state would show an active agent. The identity provider
 (IdP) delivers the disablement first so that the service revokes

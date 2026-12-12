@@ -112,8 +112,9 @@ Table of Contents
    the agent again.  Can the agent still use the access token from
    12:01?
 
-   The service can revoke the session before the API learns about it.
-   Consider the timeline in Appendix B.
+   The answer depends on when the service applies the disablement and
+   how the API checks the token.  The service can revoke the session
+   before the API learns about it, as in Appendix B.
 
    +=======+===========================================================+
    | Time  | What happens at the service                               |
@@ -130,11 +131,12 @@ Table of Contents
 
                                   Table 1
 
-   *Can the API still accept the old token?* An API that checks with the
-   RAS on every request learns that the token is inactive at its next
-   successful check.  An API with a cached answer may accept it within
-   its cache limits.  An API that validates a JWT offline without
-   access-token status may accept it until it expires (Section 7.1).
+   *Can the API still accept the old token?* With introspection on each
+   request, the API learns that the token is inactive at its next
+   successful check.  With a cached answer, the API may accept it within
+   its cache limits (Section 7.1).  An API that validates a JWT offline
+   without access-token status (Section 8.2) may accept it until it
+   expires.
 
    *What if the service missed both changes?* At 12:03, a check of
    current state would show an active agent.  The identity provider
