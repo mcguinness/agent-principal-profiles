@@ -185,8 +185,9 @@ configuration object types are prescribed.
 * **Client Association** (IdP administrator): client, permitted binding
   or binding set, acting relationship, and credential class. For a
   dedicated client, it can be administered with the Identity Binding in
-  one registration or policy object; the two remain separate checks
-  ([Identity Binding][identity-binding]).
+  one registration or policy object. The IdP checks the
+  [Identity Binding][identity-binding] and the
+  [Client Association][client-association] separately.
 * **User sign-in for dedicated clients:** an ID Token's audience
   identifies the authenticated IdP client ([Subject Token
   Validation][subject-token-validation]), so a dedicated deployment
@@ -1917,6 +1918,7 @@ agent cannot use the token directly.
 [wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [external-approval]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#external-approval
 [identity-binding]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity-binding
+[client-association]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-association
 [subject-token-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#subject-token-validation
 [security-key-compromise]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-key-compromise
 [imported-jwt-input]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#imported-jwt-input

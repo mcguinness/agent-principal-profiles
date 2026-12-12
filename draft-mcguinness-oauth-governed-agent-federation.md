@@ -392,7 +392,7 @@ Identity Binding:
 Client Association:
 : An approved permission for an authenticated OAuth client to use an
   Agent Principal through the selected Identity Binding, acting
-  relationship, and credential class ({{identity-binding}}).
+  relationship, and credential class ({{client-association}}).
 
 Client registration association:
 : The IdP's authoritative mapping from an authenticated client to that
@@ -486,8 +486,9 @@ domain then decides what access to allow ({{overview-figure}}).
 ~~~
 {: #overview-figure title="One governed transaction"}
 
-One Agent Principal can carry several Identity Bindings and several
-Client Associations ({{identity-binding}}).
+One Agent Principal can have several Identity Bindings
+({{identity-binding}}) and several Client Associations
+({{client-association}}).
 
 Establishing one relationship MUST NOT be treated as establishing
 another. Owning an agent does not establish a user's delegation to it.
@@ -522,6 +523,26 @@ the RAS decides within the grant's ceiling ({{actor-authorization}},
 
 ## Authentication, Resolution, and Proof {#inputs}
 
+The IdP MUST NOT substitute one of these checks for another.
+
+* **Client authentication.** Which OAuth client made the request?
+* **Agent resolution.** Which agent does the credential identify
+  through an Identity Binding ({{identity-binding}})?
+* **Key possession.** Which key does the presenter control, and what
+  does the proof mechanism establish about it?
+
+One request can involve three identities. The IdP cannot infer the
+identity of the client, workload, or agent from either of the others.
+An approved Identity Binding maps an
+independently validated workload identity ({{evidence}}) or an
+authenticated dedicated-client identity to exactly one Agent Principal.
+With a dedicated client, one credential can serve both authentication
+and resolution. The client and agent remain separate principals.
+
+Successful client authentication MUST NOT imply successful agent
+resolution. Successful resolution MUST NOT imply permission for the
+client to use the agent ({{client-association}}).
+
 The IdP MUST validate a credential according to its configured type
 before using it for identity resolution. A generic JWT token-type URI,
 an unverified header, or a caller-supplied claim MUST NOT select a
@@ -533,25 +554,7 @@ unverified JWT claims MUST NOT by themselves establish
 credential-authority trust or change an approved Identity Binding or
 Client Association.
 
-The IdP MUST NOT substitute one of three distinct functions for another:
-
-* **Client authentication:** evidence authenticating the OAuth client.
-* **Agent resolution:** resolution of the authenticated dedicated-client
-  identity or independently validated workload identity through an
-  Identity Binding to exactly one Agent Principal.
-* **Key possession:** proof that the presenter controls a key, with the
-  binding semantics of the proof mechanism.
-
-Up to three identities meet in one request:
-
-* the workload identity asserted by accepted evidence ({{evidence}});
-* the authenticated OAuth client; and
-* the Agent Principal ({{identity-binding}}).
-
-None of them is inferred from another. With a dedicated client, the
-authenticated client identity is itself the resolution input, and no
-separate workload identity exists. For key possession, the kind of key
-determines what a proof establishes:
+The kind of key determines what a proof establishes.
 
 Issuer-bound presenter key:
 : A key the credential issuer has attested belongs to the workload, such
@@ -563,12 +566,6 @@ Request proof key:
   as with Demonstrating Proof of Possession (DPoP) {{RFC9449}}
   accompanying bearer evidence. It shows possession alone
   ({{credential-requirements}}).
-
-The same credential can serve client authentication and agent resolution
-without making the client and agent the same principal. Successful
-client authentication MUST NOT imply successful agent resolution.
-Successful agent resolution MUST NOT imply permission for the
-authenticated client to exercise that agent.
 
 ## Canonical Identity and Tenant Boundaries {#canonical-identity}
 
@@ -1105,7 +1102,7 @@ The IdP makes five decisions for each token exchange.
 3. **May this client use that binding?** Check that the Client
    Association permits this client to use the binding with the
    selected credential class for the requested acting relationship
-   ({{identity-binding}}).
+   ({{client-association}}).
 4. **May the agent make this request?** For delegated access,
    resolve one user ({{idp-subject-resolution}}). Determine the
    Target Tenant from the resource ({{issuance-request}}). Resolve
@@ -1325,64 +1322,63 @@ token even when client authentication identifies the agent.
 
 ## Agent Resolution {#identity}
 
-The IdP resolves the Agent Principal from validated inputs through an
-approved Identity Binding. For delegated access, it also resolves the
-user ({{idp-subject-resolution}}). The RAS then correlates both with its
-local principals ({{agent-correlation}}, {{subject-resolution}}).
+In {{input-variants}}, a shared client requests an ID-JAG for an
+agent acting for Alice.
+
+| Check | Result in this example |
+|---|---|
+| Client authentication | The client authenticates as `platform-sso`. |
+| Identity Binding ({{identity-binding}}) | The validated platform JWT matches the issuer, subject, and selector configured for `agent-42`. |
+| Client Association ({{client-association}}) | `platform-sso` may use that binding for delegated access with this credential class. |
+{: title="Resolving an agent behind a shared client"}
+
+With the binding disabled, the IdP cannot resolve the agent and
+returns `invalid_grant`. With the binding enabled but the Client
+Association removed, the IdP still resolves `agent-42` and returns
+`actor_unauthorized` for this delegated request ({{issuance-errors}}).
+
+If the checks succeed, the IdP still needs to resolve Alice
+({{idp-subject-resolution}}) and check the delegation
+({{issuance-authorization}}). At redemption, the RAS matches Alice
+and the agent to local accounts ({{subject-resolution}},
+{{agent-correlation}}).
 
 ### Agent Resolution Inputs {#evidence}
 
-Every agent-resolution input satisfies this contract, which summarizes
-requirements stated in the cited sections and in each input's
-definition:
+The IdP selects the mode from trusted configuration ({{actor-inputs}})
+and validates the credential ({{inputs}}). It looks up the binding by
+the authenticated identity and its credential authority or registration
+context ({{identity-binding}}).
 
-* **Independent validation:** The credential is validated under its
-  configured credential profile before it is used for resolution
-  ({{inputs}}).
-* **Qualified identity:** The input yields an authenticated identity and
-  identifies the credential authority or client-registration context
-  that qualifies it. That qualified identity keys the Identity Binding
-  ({{identity-binding}}).
-* **Credential authority:** For workload evidence, the IdP relies on the
-  credential mechanism having authorized issuance for the asserted
-  workload identity. A caller-supplied subject or agent identifier alone
-  MUST NOT establish that identity. For dedicated clients, the IdP
-  relies on the configured client-authentication method and approved
-  binding.
-* **Proof semantics:** The input states whether it is bearer evidence or
-  binds a key, and what that proof establishes
-  ({{credential-requirements}}).
-
-Credential acquisition is outside this profile. Audience validation
-follows each input's credential specification and section; there is no
-universal IdP audience.
-
-This document defines the two inputs below; {{INPUTS}} defines further
-inputs. General WIMSE WIT/WIC inputs are not defined; only their SPIFFE
-forms in {{INPUTS}} are. Input support follows {{scope}}; resolution
-mode selection and rejection follow {{actor-inputs}}.
-
-| Input | Qualified identity | Reference |
+| Input | Resolution mode | Qualified identity |
 |---|---|---|
-| Dedicated client | Trusted assertion issuer and exact client `sub` | {{client-assertion-input}} |
-| Existing platform JWT | Approved issuer, exact `sub`, and configured additional selectors | {{imported-jwt-input}} |
+| Dedicated client ({{client-assertion-input}}) | Authentication context | Trusted assertion issuer and exact client `sub` in the IdP's client-registration context |
+| Existing platform JWT ({{imported-jwt-input}}) | Presented evidence | Approved issuer, exact `sub`, and any configured additional selectors |
 {: title="Agent-resolution inputs and qualified identities"}
 
-The IdP client-registration context qualifies a dedicated client's
-identity. The existing platform JWT uses presented-evidence mode; the
-dedicated client uses authentication-context mode.
+For workload evidence, the IdP relies on the credential authority to
+authorize issuance for the asserted workload identity. A caller-supplied
+subject or agent identifier alone MUST NOT establish that identity.
+For a dedicated client, the IdP relies on the configured authentication
+method and the approved binding.
+
+Each input and its credential specification define audience validation.
+There is no universal IdP audience. Each input states whether it
+provides bearer evidence or binds a key and what the proof establishes
+({{credential-requirements}}). Credential acquisition is out of scope.
+
+{{scope}} specifies input support. {{INPUTS}} adds further inputs.
+For WIMSE WIT and WIC, only the SPIFFE forms are defined.
 
 ### Dedicated Client Identity {#client-assertion-input}
 
-In this explicitly configured mode, the IdP resolves the client identity
-validated during client authentication to its explicitly bound Agent
-Principal. No separate platform-issued credential is needed. The
-assertion authenticates the client and is not independent workload
-evidence. This mode does not
-distinguish agents behind one shared client identity. Such a client MUST
-use a supported workload-identity input that distinguishes its agents
-({{imported-jwt-input}}). {{client-assertion-example}} illustrates this
-input.
+In this explicitly configured mode, the IdP uses the authenticated
+client identity to look up the binding ({{client-assertion-example}}).
+The client needs no separate platform credential. Its assertion
+authenticates the client and provides no independent workload evidence.
+
+A shared client MUST use a supported workload-identity input that
+distinguishes its agents, such as a platform JWT ({{imported-jwt-input}}).
 
 * **Presentation:** An asymmetrically signed `client_assertion` under
   {{RFC7523}}. For `private_key_jwt`, the common method, the assertion
@@ -1546,7 +1542,7 @@ authorization contains an actor chain.
 
 ### Identity Binding {#identity-binding}
 
-**Resolution:** After validating the configured resolution input, the
+**Resolution.** After validating the configured resolution input, the
 IdP MUST:
 
 * Resolve the exact qualified client or workload identity ({{evidence}})
@@ -1561,10 +1557,15 @@ establish identity equivalence. An identifier of one execution, such as
 a process, replica, or container, MUST NOT select or change the Agent
 Principal ({{governance-boundary}}).
 
-A client instance identifier ({{INSTANCE}}) MUST NOT satisfy a Client
-Association. It MUST NOT select or change the Agent Principal except
-through installation-level resolution that an input profile defines with
-all of the following:
+**Disabling.** An Identity Binding can be disabled independently of the
+Agent Principal and its other bindings. A disabled binding MUST NOT
+authorize new grant issuance. Disabling a binding does not itself revoke
+outstanding tokens. Their treatment follows {{status-changes}}.
+
+**Client instances.** A client instance identifier ({{INSTANCE}}) MUST
+NOT satisfy a Client Association. It MUST NOT select or change the
+Agent Principal except through installation-level resolution that an
+input profile defines with all of the following:
 
 * an exact Identity Binding naming the identifier and its attester,
   client, and receiver scope;
@@ -1577,26 +1578,21 @@ all of the following:
 
 {{INPUTS}} defines such resolution for Client Attestation.
 
-**Disabling:** An Identity Binding can be disabled independently of the
-Agent Principal and its other bindings. A disabled binding MUST NOT
-authorize new grant issuance. Disabling a binding does not itself revoke
-outstanding tokens; their treatment follows {{status-changes}}.
+### Client Association {#client-association}
 
-**Client Association:** Before issuing a governed grant, the IdP MUST
-verify that a Client Association permits the authenticated client to use
-the selected Identity Binding, with the selected credential class, for
-the requested acting relationship ({{terms}}). The IdP MUST NOT
-substitute the client's identity for the resolved actor.
+Before issuing a governed grant, the IdP MUST verify that a Client
+Association permits the authenticated client to use the selected
+Identity Binding with the selected credential class for the requested
+acting relationship ({{terms}}). The IdP MUST NOT substitute the
+client's identity for the resolved actor.
 
-Association permissions have these limits:
-
-* Permission for delegated issuance does not imply self-acting
-  issuance, nor the reverse.
-* A Client Association can authorize several Identity Bindings.
-  Authorization of one binding, a credential authority, a credential
-  class, or the Agent Principal itself MUST NOT imply authorization of
-  another binding unless the association's policy explicitly includes
-  it.
+* **Acting relationship.** Permission for delegated issuance does
+  not imply permission for self-acting issuance, or the reverse.
+* **Binding.** A Client Association can authorize several Identity
+  Bindings. Authorization of one binding, a credential authority, a
+  credential class, or the Agent Principal itself MUST NOT imply
+  authorization of another binding unless the association's policy
+  explicitly includes it.
 
 Policy representation and evaluation mechanisms are outside this
 profile ({{GUIDE}}).
@@ -1799,7 +1795,7 @@ steps in {{issuance}}. The client authentication and algorithm rules
 of {{algorithms}} and the prerequisites of {{flow-configuration}}
 apply. No user is involved. The IdP MUST verify that the Client
 Association permits self-acting issuance through the selected Identity
-Binding ({{identity-binding}}).
+Binding ({{client-association}}).
 
 The IdP MUST apply Agent Authorization ({{agent-authorization}}) for
 the requested RAS, resource, and authority under
@@ -3657,7 +3653,7 @@ The variant uses IdP `client_id` `platform-sso`, and:
 * **Lifetime:** The input bounds the grant lifetime under
   {{grant-common}}.
 * **Client Association:** It needs a separate Client Association for
-  `platform-sso` ({{identity-binding}}).
+  `platform-sso` ({{client-association}}).
 * **Negative tests:** The dedicated-client negative tests apply, except
   that replay rules follow the input specification.
 
@@ -3681,7 +3677,7 @@ referenced sections define each requirement.
 
 | Area | Profile requirement | Defined in |
 |---|---|---|
-| Actor extension | Identity Binding resolves the agent; a separate Client Association authorizes client use | {{identity-binding}} |
+| Actor extension | Identity Binding resolves the agent; a separate Client Association authorizes client use | {{identity-binding}}, {{client-association}} |
 | Dedicated-client input | Resolved from authenticated client context; issuer identifier as sole assertion audience; single-use `jti` | {{client-assertion-input}}, {{Section 4 of RFC10070}} |
 | Other authentication-context inputs | Resolved from the identity validated by SPIFFE or Client Attestation authentication | {{actor-inputs}}; the inputs are defined in {{INPUTS}} |
 | Authentication-context resolution | No `actor_token`, where {{Section 6.4.1.2 of ACTOR-PROFILE}} permits authentication-context reuse only with the same assertion as `actor_token`; generic Token Exchange or Actor Profile support does not advertise this resolution | {{actor-inputs}}, {{actor-construction}} |
