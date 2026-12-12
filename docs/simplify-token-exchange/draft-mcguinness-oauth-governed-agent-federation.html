@@ -3327,10 +3327,11 @@ workload credential in <code>subject_token</code> (<a href="#imported-jwt-input"
 token even when client authentication identifies the agent.<a href="#section-6.3.2-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.3.2-4.1">
-              <p id="section-6.3.2-4.1.1">The client <span class="bcp14">MUST</span> repeat the authentication JWT byte for byte as
-<code>subject_token</code>. This is the RFC 7523 assertion or, for <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>,
-the JWT-SVID, WIT-SVID, or Client Attestation JWT. An accompanying
-proof-of-possession JWT cannot serve as the subject token.<a href="#section-6.3.2-4.1.1" class="pilcrow">¶</a></p>
+              <p id="section-6.3.2-4.1.1">A client authenticated with a JWT <span class="bcp14">MUST</span> repeat that JWT byte for
+byte as <code>subject_token</code>. This is the RFC 7523 assertion or, for
+<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, the JWT-SVID, WIT-SVID, or Client Attestation JWT.
+An accompanying proof-of-possession JWT cannot serve as the
+subject token.<a href="#section-6.3.2-4.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-6.3.2-4.2">
               <p id="section-6.3.2-4.2.1">The IdP <span class="bcp14">MUST</span> reject a subject token that is not byte-identical to the

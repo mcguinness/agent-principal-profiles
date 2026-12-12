@@ -1924,12 +1924,18 @@ compares (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-
         </h3>
 <p id="section-7.1-1">The continuing client sends the continuation request of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.1" class="relref">Section 5.5.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, with client authentication under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> and a DPoP proof of the assertion's <code>cnf</code> key.
-The common parameters and rules of "Token Exchange Request" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> apply. For the subject credential, the client follows
-<span>[<a href="#ICA" class="cite xref">ICA</a>]</span> and sends the continuation assertion as <code>subject_token</code> with
-its corresponding <code>subject_token_type</code>. The following parameters
-are <span class="bcp14">REQUIRED</span>:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> and a DPoP proof of the assertion's <code>cnf</code> key.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.1-2">For <code>grant_type</code>, <code>audience</code>, <code>resource</code>, <code>scope</code>, and
+<code>authorization_details</code>, the client and IdP follow "Token Exchange
+Request" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. The credential table in that section and
+the credential rules of "ID-JAG Request" and "WAG Request" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> do not apply to a continuation exchange.<a href="#section-7.1-2" class="pilcrow">¶</a></p>
+<p id="section-7.1-3">For both chain types, the client sends the continuation assertion as
+<code>subject_token</code> and sets <code>subject_token_type</code> to
+<code>urn:ietf:params:oauth:token-type:identity-continuation</code>. The client
+omits <code>actor_token</code> and <code>actor_token_type</code>. The IdP rejects a request
+containing either.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1-4">The following parameters are <span class="bcp14">REQUIRED</span>:<a href="#section-7.1-4" class="pilcrow">¶</a></p>
 <span id="name-continuation-request-parame"></span><table class="center" id="table-3">
           <caption>
 <a href="#table-3" class="selfRef">Table 3</a>:
@@ -1970,11 +1976,10 @@ are <span class="bcp14">REQUIRED</span>:<a href="#section-7.1-1" class="pilcrow"
             </tr>
           </tbody>
         </table>
-<p id="section-7.1-3">The continuing client selects <code>requested_token_type</code> by the acting
+<p id="section-7.1-6">The continuing client selects <code>requested_token_type</code> by the acting
 relationship it determined for the received access token as the API
 ("Profile Applicability" under "Access at the Resource Server" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). <code>authorization_details</code> is processed as in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-7.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="continuation-association">
