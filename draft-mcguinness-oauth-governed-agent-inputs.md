@@ -93,10 +93,15 @@ that binding and whether the agent may act for Alice.
   client or a managed installation. An attestation of the shared
   client alone cannot distinguish the agents behind it.
 
-Trusted configuration selects the input. For each input in this
-document the IdP uses the authentication context. The client omits
-actor-token parameters. {{FEDERATION}} defines the common rules for
-issuance, redemption, and API access.
+All these inputs follow the contract in "Agent Resolution Inputs"
+in {{FEDERATION}}. The IdP validates the credential. It then uses
+the authenticated identity together with its credential authority
+or client registration context to find the approved Identity Binding.
+
+Trusted configuration selects the input. For every input in this
+document, the IdP obtains the identity during client authentication.
+The client omits actor-token parameters. The rules for grant
+issuance, redemption, and API access in {{FEDERATION}} still apply.
 
 ## Conventions and Terminology
 

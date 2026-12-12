@@ -166,14 +166,19 @@ uses the same client. The second agent cannot use that approval,
 even if it asks for the same access.
 
 OAuth Deferred Token Response {{DTR}} lets a token endpoint answer
-later. By itself, that mechanism does not say whether the token
-keeps the original subject, actor, or client. This profile binds the
-decision to the request. It defines what the server can issue after
-approval ({{deferred-issuance}}, {{deferred-redemption}}).
+later. OpenID Client-Initiated Backchannel Authentication {{CIBA}}
+can reach a person out of band. AuthZEN's access request profiles
+route an approval and complete it as a token ({{ARAP}}, {{AROP}}).
+Model Context Protocol {{MCP}} servers can hold a tool call while
+they wait.
 
-{{relationships}} describes how a deployment can reach an approver
-and route a decision. {{mcp}} illustrates oversight at a Model
-Context Protocol server.
+These mechanisms leave open which agent, user, and authority an
+approval covers. {{DTR}} alone does not say whether the token keeps
+the original subject, actor, or client. This profile binds the
+decision to one request and defines what each server can issue
+after approval ({{deferred-issuance}}, {{deferred-redemption}}).
+{{relationships}} compares the specifications. {{mcp}} illustrates
+oversight at a Model Context Protocol server.
 
 ## Protocol Overview {#overview}
 
@@ -1359,13 +1364,6 @@ Each case changes this variant as stated; all other checks succeed.
 {: title="Deferred redemption negative test cases"}
 
 # Relationship to Other Specifications {#relationships}
-
-OpenID Client-Initiated Backchannel Authentication {{CIBA}} can
-reach a person out of band. AuthZEN's access request profiles
-route an approval and complete it as a token ({{ARAP}}, {{AROP}}).
-Model Context Protocol {{MCP}} servers can hold a tool call while
-they wait. These mechanisms alone do not specify which agent, user,
-and authority a decision covers or what grant follows.
 
 | Specification | Relationship |
 |---|---|

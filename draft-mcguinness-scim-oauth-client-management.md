@@ -74,8 +74,13 @@ an authorization principal from a client registration.
 
 # Introduction
 
-A provisioning service needs to disable an OAuth client. Which
-identifier goes in the request?
+An enterprise provisioning service can use SCIM to create, find,
+update, and decommission OAuth client registrations. Each
+OAuthClient resource represents one registration at one
+authorization server.
+
+Suppose the service needs to disable a client. Which identifier
+goes in the request?
 
 In {{example-provision-and-disable-a-client}}, the authorization
 server returns two identifiers for the same registration.
@@ -86,16 +91,15 @@ server returns two identifiers for the same registration.
 | SCIM `clientId` | `platform-client-7` | The client uses this value as its OAuth `client_id`. |
 {: title="Managing a registration and using the client"}
 
+Neither identifier automatically identifies a workload, a running
+instance, or an Agent Principal.
+
 The connector sets `active` to false to stop new authorization and
 token issuance, including refresh. An administrator can
 reactivate the registration with separate authorization. DELETE
 removes the underlying registration. In either case, an API that
 validates tokens offline may still accept an existing token
 ({{disablement}}).
-
-Each OAuthClient resource represents one registration at one
-authorization server. Neither identifier automatically identifies
-a workload, a running instance, or an Agent Principal.
 
 OAuth Dynamic Client Registration {{RFC7591}} and Client Registration
 Management {{RFC7592}} define the registration model and their own

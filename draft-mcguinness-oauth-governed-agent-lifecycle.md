@@ -126,8 +126,9 @@ At 12:01, an agent obtains an access token to read files for Alice.
 At 12:02, the enterprise disables the agent. At 12:03, it enables the
 agent again. Can the agent still use the access token from 12:01?
 
-The service can revoke the session before the API learns about it.
-Consider the timeline in {{example}}.
+The answer depends on when the service applies the disablement
+and how the API checks the token. The service can revoke the
+session before the API learns about it, as in {{example}}.
 
 | Time | What happens at the service |
 |---|---|
@@ -135,12 +136,12 @@ Consider the timeline in {{example}}.
 | 12:02 | The service applies the disablement. The RAS blocks new authorization and revokes the agent's existing sessions. |
 | 12:03 | The RAS can consider new requests. The revoked sessions stay revoked. |
 
-**Can the API still accept the old token?** An API that checks with
-the RAS on every request learns that the token is inactive at its
-next successful check. An API with a cached answer may accept it
-within its cache limits. An API that validates a JWT offline without
-access-token status may accept it until it expires
-({{api-enforcement}}).
+**Can the API still accept the old token?** With introspection on
+each request, the API learns that the token is inactive at its
+next successful check. With a cached answer, the API may accept it
+within its cache limits ({{api-enforcement}}). An API that validates
+a JWT offline without access-token status ({{access-token-status}})
+may accept it until it expires.
 
 **What if the service missed both changes?** At 12:03, a check of
 current state would show an active agent. The identity provider

@@ -95,9 +95,11 @@ access that another service already issued.
 
 # Introduction
 
-Before a platform requests access for an agent, the identity
-provider (IdP) needs to know which credentials identify the agent.
-The IdP also decides which clients may use that identity.
+Agent Principal Federation {{FEDERATION}} assumes that the identity
+provider (IdP) knows which credentials identify each agent and
+which OAuth clients may use that identity. This profile lets a
+platform manage those relationships at the IdP through SCIM.
+{{OAUTH-CLIENT}} covers the client registration itself.
 
 Consider a platform that uses one registered OAuth client for many
 agents. Its connector adds one agent in {{example}}. The IdP already
@@ -118,15 +120,19 @@ to manage these relationships.
    It still checks user delegation. The service still decides
    whether to allow access.
 
-The IdP authorizes each relationship separately ({{trust}}).
+**Who controls these changes?** Adding a binding or a client
+permission can change who can obtain a grant as the agent. The IdP
+retains authority over the Agent Principal and authorizes each
+relationship separately ({{trust}}). A connector can manage only
+the identities and permissions the IdP delegates to it.
+
 Administrative policy can approve a change in advance. This profile
-defines no interactive approval workflow. A connector can manage
-only the identities and permissions within its delegated authority.
+defines no interactive approval workflow.
 
 **What changes for a dedicated client?** The administrator
 uses one binding both to identify the agent and to permit that
-client to use it.
-The shared client in the example needs a separate permission.
+client to use it. The shared client in the example needs a separate
+permission.
 
 ~~~
  Dedicated client                     Shared client
@@ -147,7 +153,7 @@ The shared client in the example needs a separate permission.
 | OAuthClient ({{OAUTH-CLIENT}}) | Which OAuth client does this IdP admit? |
 | Agent | Which stable principal does the enterprise govern? |
 | AgentIdentityBinding | Which client or workload credential maps to that principal? |
-| AgentClientAssociation | May this shared client use this binding for a delegated grant? |
+| AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
 
 One Agent can have several bindings. One OAuthClient can participate
 in several associations. The OAuthClient represents a local
@@ -156,10 +162,11 @@ registration or local admission of a Client ID Metadata Document
 these relationships. They store no copies of client metadata, keys,
 or CIMD documents.
 
-This profile covers administration at the IdP. {{FEDERATION}}
-defines the checks at token issuance and use. {{LIFECYCLE}} covers
-the separate interface from the IdP to the resource domain,
-including revocation when an agent becomes inactive.
+Provisioning these relationships grants neither user delegation
+nor resource access. {{FEDERATION}} defines the checks at token
+issuance and use. {{LIFECYCLE}} covers the separate interface from
+the IdP to the resource domain, including revocation when an agent
+becomes inactive.
 
 ## Scope
 

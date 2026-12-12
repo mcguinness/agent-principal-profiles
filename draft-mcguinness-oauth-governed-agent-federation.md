@@ -183,18 +183,29 @@ The file service allows the agent to read ordinary reports for Alice,
 but it bars the agent from reading confidential ones. How can the
 service tell which agent made the request?
 
-The software that requests access is an OAuth client.
-Several agents can share one client. One agent can also move to
-another client. A rule that uses only the client identifier would
-apply to all the agents that share it. It would miss the same agent
-after a move.
+The software that requests access is an OAuth client. Several
+agents can share one client, and one agent can use different
+clients on different platforms. A rule keyed to `client_id` would
+apply to every agent sharing a client. It would miss the same
+agent after a move to another client.
+
+OAuth can authenticate the client and carry an actor in the `act`
+claim. That leaves two questions open ({{profile-additions}}).
+Which agent does a credential identify? May this client use that
+agent's identity?
 
 The enterprise identity provider (IdP) gives the agent a stable
-identity, the *Agent Principal*. The file service recognizes the
-agent by the IdP's issuer identifier and the agent identifier
-together. The IdP can change which credentials identify the agent
-without changing that pair. Only the IdP needs to understand the
-platform's workload credential.
+identity in its own namespace, the *Agent Principal*. An Identity
+Binding maps an authenticated client or workload identity to that
+principal. A Client Association tells the IdP whether the client
+may use that binding. The IdP separately checks whether the agent
+may act for Alice.
+
+The IdP names the agent in a signed grant. The file service uses
+the IdP issuer and agent identifier together to find its local
+account for the agent. It then applies its own policy. The IdP can
+change which credentials identify the agent without changing that
+pair. Only the IdP needs to understand the platform's credential.
 
 ## Protocol Overview {#overview}
 
@@ -205,7 +216,8 @@ has its own client. The client makes three requests.
    `analysis-client` and presents Alice's ID Token. The IdP identifies
    the agent as `agent-42`. It checks whether this client may use
    the agent and whether the agent may act for Alice at the file
-   service. The IdP signs a grant that names Alice and the agent.
+   service. The IdP returns a signed Identity Assertion JWT
+   Authorization Grant (ID-JAG) naming Alice and the agent.
 2. **Exchange the grant for an access token.** The client sends
    the grant to the file service's resource authorization server
    (RAS). The RAS validates the grant and finds local accounts for
@@ -238,21 +250,21 @@ Why does `analysis-api` appear twice? The client has a registration
 at each server. It authenticates at the IdP as `analysis-client`.
 Both tokens use its registration at the RAS ({{flow-configuration}}).
 
-**What if the agent acts on its own behalf?** The client makes the same
-three requests under a separate authorization. The grant names the
-agent as subject. The access token names the agent's local account
-as subject and carries no `act`. The API checks the agent's own
-permissions ({{wag-example}}).
+**What if the agent acts on its own behalf?** The client makes the
+same three requests under a separate authorization. The IdP issues
+a Workload Authorization Grant (WAG) with the agent as subject.
+The access token names the agent's local account as subject and
+carries no `act`. The API checks the agent's own permissions
+({{wag-example}}).
 
 ## Following a Request
 
-{{walkthrough}} shows the complete messages. The client uses OAuth
-Token Exchange {{RFC8693}} to obtain an Identity Assertion JWT
-Authorization Grant (ID-JAG) {{ID-JAG}} for Alice. The actor claim
-follows {{Section 4.1 of RFC8693}}. In this example, both tokens
-bind to the client's Demonstrating Proof of Possession (DPoP) key
-{{RFC9449}}.
-Self-acting access uses a Workload Authorization Grant (WAG) {{WAG}}.
+The client uses OAuth Token Exchange {{RFC8693}} to obtain an
+ID-JAG {{ID-JAG}} or a WAG {{WAG}}. {{walkthrough}} shows the
+complete messages for Alice's request. The actor claim follows
+{{Section 4.1 of RFC8693}}. In this example, both the grant and the
+access token bind to the client's Demonstrating Proof of Possession
+(DPoP) key {{RFC9449}}.
 
 * **Client.** Compare the two requests to the token endpoints in
   {{issuance-request}} and {{redemption-request}}.
@@ -263,15 +275,17 @@ Self-acting access uses a Workload Authorization Grant (WAG) {{WAG}}.
 * **API.** Start with {{api-processing}} to determine which form
   of token to expect and whose permissions to check.
 
-An implementation can support either grant or both. {{scope}} gives
-the mandatory path for each role. {{GUIDE}} describes the configuration.
+An implementation can support either grant or both. The common
+interoperability path uses a dedicated client with `private_key_jwt`
+authentication and, for delegated access, an ID Token. Deployments
+can also use a shared client. {{mandatory-role-path}} lists the
+requirements by role, and {{GUIDE}} describes the configuration.
 
 ## Scope of the Profile
 
 The IdP governs the agent in its grant. This profile covers one
 transaction across authorization domains in the identity management
-framework of {{AIMS}}. {{profile-additions}} describes what this
-profile adds to OAuth.
+framework of {{AIMS}}. {{scope}} defines conformance.
 
 Both grant paths require client authentication at the IdP
 ({{grant-protection}}). A client that uses `none` without an

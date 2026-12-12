@@ -114,17 +114,21 @@ their own behalf and defines when a chain ends.
 
 # Introduction
 
-Alice asks an agent to read a file. The agent calls a gateway that
-selects a tool at another service. The token lets the agent call
-the gateway. It does not let the gateway call the file service.
+Alice asks an agent to read a file. The agent calls a gateway with
+an access token it obtained under Agent Principal Federation
+{{FEDERATION}}. The gateway selects a tool at another service.
+The file service does not accept the access token for the gateway.
 
 The gateway has neither Alice's identity assertion nor the agent's
 credential. If the gateway used only its own identity, every agent
 behind it would look the same to the file service.
 
-Instead, the gateway asks the enterprise identity provider (IdP)
-for a second grant. Compare the two signed grants in
-{{walkthrough}}.
+Both services trust the same enterprise identity provider (IdP).
+The gateway presents an Identity Continuation Assertion {{ICA}} to
+the IdP. The assertion attests that the gateway's authorization
+server accepted the first grant. The IdP checks current policy and
+issues a second grant for the file service. Compare the two grants
+in {{walkthrough}}.
 
 ~~~
                           For the gateway    For the file service
@@ -146,6 +150,14 @@ The IdP checks two permissions. May this gateway continue requests
 for this agent? May this agent read files for Alice here? The IdP
 records the first permission in a Continuation Association.
 Permission to invoke a tool alone cannot answer either question.
+
+**Why return to the IdP?** OAuth Identity and Authorization
+Chaining Across Domains {{ID-CHAINING}} allows the gateway's own
+authorization server to issue the next grant. That approach
+requires the file service to trust that server as a grant issuer.
+Here the IdP checks the agent's current authority at every hop.
+The file service can process the new grant under {{FEDERATION}}
+with DPoP at its token endpoint ({{target-processing}}).
 
 ## Protocol Overview {#overview}
 
@@ -1787,17 +1799,6 @@ and {{FEDERATION}} and needs from the specifications it profiles,
 assessed against
 ICA-02, ID-JAG-06, WAG-02, and the 2026-10-09 revision of
 {{FEDERATION}}.
-
-**Who issues the next grant?** Under {{ID-CHAINING}}, an
-authorization server in the gateway's domain can issue a JWT
-authorization grant for the next domain. The target trusts each
-gateway-domain server whose grants it accepts. That design need
-not consult the governing IdP at every hop.
-
-Here the target already trusts the governing IdP. Each hop returns
-to that IdP for a decision under current policy. A downstream RAS
-and API can process the grant under {{FEDERATION}} with DPoP at
-the RAS token endpoint ({{target-processing}}).
 
 ## Changes to ICA {#ica-changes}
 
