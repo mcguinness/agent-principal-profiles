@@ -1308,10 +1308,11 @@ workload credential in `subject_token` ({{imported-jwt-input}}).
 **Authentication-context resolution.** {{RFC8693}} requires a subject
 token even when client authentication identifies the agent.
 
-* The client MUST repeat the authentication JWT byte for byte as
-  `subject_token`. This is the RFC 7523 assertion or, for {{INPUTS}},
-  the JWT-SVID, WIT-SVID, or Client Attestation JWT. An accompanying
-  proof-of-possession JWT cannot serve as the subject token.
+* A client authenticated with a JWT MUST repeat that JWT byte for
+  byte as `subject_token`. This is the RFC 7523 assertion or, for
+  {{INPUTS}}, the JWT-SVID, WIT-SVID, or Client Attestation JWT.
+  An accompanying proof-of-possession JWT cannot serve as the
+  subject token.
 * The IdP MUST reject a subject token that is not byte-identical to the
   credential presented for authentication. This prevents a client from
   substituting another party's assertion as the subject.

@@ -2123,7 +2123,7 @@ def wag(ctx, dpop_key="k"):
 
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
       "self-acting registration",
-      "core: Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
+      "core: WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
       needs=("self_acting",))
 def p14(ctx):
     # The WAG names the registration the client registration association
