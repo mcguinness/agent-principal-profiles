@@ -2203,9 +2203,10 @@ trigger a weaker mode.
 {: title="Access-token protection at redemption"}
 
 When the grant and access token both use DPoP, one proof satisfies
-both checks. For a bound grant with mutual TLS, the request carries
-both the grant proof and the client certificate. Step 2 of
-{{redemption-common}} specifies the errors for missing proofs.
+both checks, so the access token is bound to the grant key. For a
+bound grant with mutual TLS, the request carries both the grant proof
+and the client certificate. Step 2 of {{redemption-common}} specifies
+the errors for missing proofs.
 
 * **DPoP.** `cnf.jkt` identifies the validated proof key.
 * **Mutual TLS.** `cnf.x5t#S256` identifies the validated certificate.
