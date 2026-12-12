@@ -190,7 +190,7 @@ Table of Contents
    Attestation inputs apply to delegated and self-acting access.  A
    client authenticated by X.509-SVID presents no JWT to repeat as the
    self-acting subject token, so the X.509-SVID input applies to
-   delegated access only ("Self-Acting Issuance: WAG" in [FEDERATION]).
+   delegated access only ("WAG Request" in [FEDERATION]).
 
 5.  Common Rules for These Inputs
 
