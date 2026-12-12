@@ -170,36 +170,22 @@ Table of Contents
 
 1.2.  Scope
 
-   This profile covers IdP-to-resource-domain provisioning for delegated
-   Federation, and a platform applying the IdP's administrative state to
-   agents it hosts (Section 11).  It does not define:
+   This profile covers how the IdP provisions agents in a resource
+   domain for delegated access.  It also covers how a platform applies
+   the IdP's administrative decisions to agents it hosts (Section 11).
+   Deployments can check the status of grants and access tokens
+   independently of provisioning.
 
-   *  Platform enrollment or administration of Identity Bindings and
-      Client Associations; [AGENT-MANAGEMENT] defines that separate
-      interface.
+   Platform enrollment and the management of identity bindings and
+   client permissions use a separate interface ([AGENT-MANAGEMENT]).
+   This profile defines no new lifecycle state machine, signed
+   eligibility lease, authorization cutoff, or distributed ordering
+   protocol.
 
-   *  A new lifecycle state machine, signed eligibility lease,
-      authorization cutoff, or distributed ordering protocol.
-
-   *  Automatic translation of binding or delegation withdrawal into the
-      authorization already derived from affected grants, or a WAG wire
-      profile beyond the status claim of Section 9.3.  A known ID-JAG's
-      derived authorization can be revoked under Appendix A.4; grant
-      status rejects later redemption of a grant whose authority was
-      withdrawn.
-
-   *  Without grant status, a guarantee that a disable-and-reenable
-      cycle invalidates a grant issued before the disablement and first
-      redeemed after the reactivation (Section 13.3).
-
-   *  Runtime containment: stopping executions, tool calls, or network
-      access.  Administrative disablement stops new authorization and
-      revokes RAS sessions, and access-token status (Section 9.2) lets
-      an offline API reject revoked tokens before they expire; immediate
-      containment needs complementary runtime enforcement (Section 8.1).
-
-   Section 7, Section 8, and Section 13.3 state the recovery and
-   enforcement limits.
+   Disabling an agent limits its access.  Stopping running code, tool
+   calls, or network traffic requires separate runtime controls.
+   Section 10 explains which authorizations each change affects.
+   Section 8.1 explains when the API sees the change.
 
 2.  Lifecycle Overview
 
@@ -233,6 +219,11 @@ Table of Contents
    disablement first so that the service revokes the old sessions before
    it applies the activation (Section 4.1).
 
+   *What if the client still holds an unused grant?* Suppose the client
+   first presents a grant from 12:01 after reactivation.  The
+   disablement alone does not guarantee rejection of that grant.  The
+   RAS can check grant status at redemption (Section 13.3).
+
 2.1.  Which Decisions Change?
 
    *  *Can this agent obtain access here?* The IdP provisions the agent
@@ -243,8 +234,10 @@ Table of Contents
 
    *  *Can the RAS accept this grant?* With grant status, the RAS checks
       the status published by the IdP when the client presents the grant
-      (Section 9.3).  A change to grant status alone leaves tokens
-      already issued from the grant unaffected.
+      (Section 9.3).  This check applies to grants for delegated access
+      and to Workload Authorization Grants (WAGs) for self-acting
+      access.  A change to grant status alone leaves tokens already
+      issued from the grant unaffected.
 
    *  *Can the API accept this access token?* With access-token status,
       the API checks the status published by the RAS (Section 9.2).
@@ -976,12 +969,16 @@ Table of Contents
                                   Table 5
 
    [FEDERATION] defines the binding, association, and delegation
-   relationships.  Grant-derived revocation under Appendix A.4 can
-   target known ID-JAGs.  Determining all grants affected by withdrawal
-   of a binding or delegation remains an IdP responsibility; the agent
-   identity alone cannot identify that set.  OAuth token revocation
-   [RFC7009] can revoke a known token at its issuing server but is not a
-   principal-provisioning or cross-domain notification protocol.
+   relationships.  Withdrawing a binding or delegation does not
+   automatically revoke the sessions that depend on it.  The IdP
+   identifies the affected grants.  The agent's identity alone cannot
+   identify that set.
+
+   Grant status (Section 9.3) lets the RAS reject a withdrawn grant at
+   redemption.  For a known ID-JAG, Appendix A.4 can also revoke
+   sessions derived from the grant.  OAuth token revocation [RFC7009]
+   can revoke a known token at its issuing server.  It neither
+   provisions principals nor notifies other domains.
 
    [WISE] can inform the IdP about workloads and credentials.  The IdP
    evaluates those changes against its Identity Bindings before deciding

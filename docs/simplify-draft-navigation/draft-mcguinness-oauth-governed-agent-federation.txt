@@ -1257,21 +1257,13 @@ Table of Contents
    These steps describe processing order.  Section 5.7 and Section 6.1
    determine which failure the IdP reports.
 
-   *Where to find the requirements.* Section 6.3 gives the common
-   request parameters.  Section 6.4 covers agent resolution and client
-   permission.  Section 6.5 covers authorization.  Section 6.6 defines
-   the common grant claims and lifetime.  For the complete rules, follow
-   the path for the requested grant.
+   Both grant paths use the agent resolution rules in Section 6.4.
 
    *  *Delegated access.* Section 6.7 covers the user's credential, user
       resolution, the actor claim, and ID-JAG issuance.
 
-   *  *Self-acting access.* Section 6.8 follows the same five steps for
-      a WAG.  Section 10.3.1 covers the exception to registration at the
-      target RAS.
-
-   Both paths use the configuration in Section 6.2, the authentication
-   rules in Section 5.5, and the grant protection rules in Section 5.4.
+   *  *Self-acting access.* Section 6.8 covers the agent's credential,
+      authorization to act on its own behalf, and WAG issuance.
 
    *Which token goes in which parameter?*
 

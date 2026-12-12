@@ -2924,38 +2924,30 @@ protection rules (<a href="#grant-protection" class="auto internal xref">Section
       </ol>
 <p id="section-6-3">These steps describe processing order. <a href="#errors" class="auto internal xref">Section 5.7</a> and
 <a href="#issuance-errors" class="auto internal xref">Section 6.1</a> determine which failure the IdP reports.<a href="#section-6-3" class="pilcrow">¶</a></p>
-<p id="section-6-4"><strong>Where to find the requirements.</strong> <a href="#issuance-request" class="auto internal xref">Section 6.3</a> gives the
-common request parameters. <a href="#identity" class="auto internal xref">Section 6.4</a> covers agent resolution and
-client permission. <a href="#issuance-authorization" class="auto internal xref">Section 6.5</a> covers authorization.
-<a href="#grant-common" class="auto internal xref">Section 6.6</a> defines the common grant claims and lifetime.
-For the complete rules, follow the path for the requested grant.<a href="#section-6-4" class="pilcrow">¶</a></p>
+<p id="section-6-4">Both grant paths use the agent resolution rules in <a href="#identity" class="auto internal xref">Section 6.4</a>.<a href="#section-6-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6-5.1">
           <p id="section-6-5.1.1"><strong>Delegated access.</strong> <a href="#exchange-request" class="auto internal xref">Section 6.7</a> covers the user's
 credential, user resolution, the actor claim, and ID-JAG issuance.<a href="#section-6-5.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-6-5.2">
-          <p id="section-6-5.2.1"><strong>Self-acting access.</strong> <a href="#wag-issuance" class="auto internal xref">Section 6.8</a> follows the same five
-steps for a WAG. <a href="#registration-free-idp" class="auto internal xref">Section 10.3.1</a> covers the exception
-to registration at the target RAS.<a href="#section-6-5.2.1" class="pilcrow">¶</a></p>
+          <p id="section-6-5.2.1"><strong>Self-acting access.</strong> <a href="#wag-issuance" class="auto internal xref">Section 6.8</a> covers the agent's
+credential, authorization to act on its own behalf, and WAG issuance.<a href="#section-6-5.2.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-6-6">Both paths use the configuration in <a href="#flow-configuration" class="auto internal xref">Section 6.2</a>, the
-authentication rules in <a href="#algorithms" class="auto internal xref">Section 5.5</a>, and the grant protection
-rules in <a href="#grant-protection" class="auto internal xref">Section 5.4</a>.<a href="#section-6-6" class="pilcrow">¶</a></p>
-<p id="section-6-7"><strong>Which token goes in which parameter?</strong><a href="#section-6-7" class="pilcrow">¶</a></p>
-<p id="section-6-8">Trusted configuration for the client, profile, and target selects the
+<p id="section-6-6"><strong>Which token goes in which parameter?</strong><a href="#section-6-6" class="pilcrow">¶</a></p>
+<p id="section-6-7">Trusted configuration for the client, profile, and target selects the
 resolution mode. Actor-token parameters never select it
 (<a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a>). Each request includes both the common
 parameters and the parameters for its grant (<a href="#root-request" class="auto internal xref">Section 6.7.1</a>,
-<a href="#wag-request" class="auto internal xref">Section 6.8.1</a>).<a href="#section-6-8" class="pilcrow">¶</a></p>
-<p id="section-6-9">In authentication-context mode, the IdP identifies the agent from
+<a href="#wag-request" class="auto internal xref">Section 6.8.1</a>).<a href="#section-6-7" class="pilcrow">¶</a></p>
+<p id="section-6-8">In authentication-context mode, the IdP identifies the agent from
 the identity it validates during client authentication. In
-presented-evidence mode, the client authenticates separately.<a href="#section-6-9" class="pilcrow">¶</a></p>
-<p id="section-6-10">The JWT type in the table is <code>urn:ietf:params:oauth:token-type:jwt</code>.
+presented-evidence mode, the client authenticates separately.<a href="#section-6-8" class="pilcrow">¶</a></p>
+<p id="section-6-9">The JWT type in the table is <code>urn:ietf:params:oauth:token-type:jwt</code>.
 For its grant and mode, the request <span class="bcp14">MUST</span> carry the parameters in
 the corresponding row below. Where the row says "Omit both", the
-request <span class="bcp14">MUST NOT</span> carry <code>actor_token</code> or <code>actor_token_type</code>.<a href="#section-6-10" class="pilcrow">¶</a></p>
+request <span class="bcp14">MUST NOT</span> carry <code>actor_token</code> or <code>actor_token_type</code>.<a href="#section-6-9" class="pilcrow">¶</a></p>
 <span id="name-issuance-request-by-grant-a"></span><table class="center" id="table-5">
         <caption>
 <a href="#table-5" class="selfRef">Table 5</a>:
@@ -2992,8 +2984,8 @@ request <span class="bcp14">MUST NOT</span> carry <code>actor_token</code> or <c
           </tr>
         </tbody>
       </table>
-<p id="section-6-12"><a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a> and <a href="#issuance-errors" class="auto internal xref">Section 6.1</a> specify how the IdP rejects
-requests that depart from these rules.<a href="#section-6-12" class="pilcrow">¶</a></p>
+<p id="section-6-11"><a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a> and <a href="#issuance-errors" class="auto internal xref">Section 6.1</a> specify how the IdP rejects
+requests that depart from these rules.<a href="#section-6-11" class="pilcrow">¶</a></p>
 <div id="issuance-errors">
 <section id="section-6.1">
         <h3 id="name-issuance-errors">
