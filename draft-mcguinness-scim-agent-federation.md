@@ -156,7 +156,7 @@ its relationships.
 |---|---|
 | OAuthClient ({{OAUTH-CLIENT}}) | Which OAuth client does this IdP admit? |
 | Agent | Which stable principal does the enterprise govern? |
-| AgentIdentityBinding | Which client or workload credential maps to that principal? |
+| AgentIdentityBinding | Which validated client or workload identity resolves to that principal? |
 | AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
 
 One Agent can have several bindings. One OAuthClient can participate
