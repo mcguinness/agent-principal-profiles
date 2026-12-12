@@ -1122,21 +1122,12 @@ The IdP makes five decisions for each token exchange.
 These steps describe processing order. {{errors}} and
 {{issuance-errors}} determine which failure the IdP reports.
 
-**Where to find the requirements.** {{issuance-request}} gives the
-common request parameters. {{identity}} covers agent resolution and
-client permission. {{issuance-authorization}} covers authorization.
-{{grant-common}} defines the common grant claims and lifetime.
-For the complete rules, follow the path for the requested grant.
+Both grant paths use the agent resolution rules in {{identity}}.
 
 * **Delegated access.** {{exchange-request}} covers the user's
   credential, user resolution, the actor claim, and ID-JAG issuance.
-* **Self-acting access.** {{wag-issuance}} follows the same five
-  steps for a WAG. {{registration-free-idp}} covers the exception
-  to registration at the target RAS.
-
-Both paths use the configuration in {{flow-configuration}}, the
-authentication rules in {{algorithms}}, and the grant protection
-rules in {{grant-protection}}.
+* **Self-acting access.** {{wag-issuance}} covers the agent's
+  credential, authorization to act on its own behalf, and WAG issuance.
 
 **Which token goes in which parameter?**
 

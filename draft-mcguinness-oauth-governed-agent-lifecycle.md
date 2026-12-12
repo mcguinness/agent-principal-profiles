@@ -146,32 +146,22 @@ Can the API still accept the old token?
 
 ## Scope
 
-This profile covers IdP-to-resource-domain provisioning for delegated
-Federation, and a platform applying the IdP's administrative state to
-agents it hosts ({{platform-hosted}}). It does not define:
+This profile covers how the IdP provisions agents in a resource
+domain for delegated access. It also covers how a platform applies
+the IdP's administrative decisions to agents it hosts
+({{platform-hosted}}). Deployments can check the status of grants
+and access tokens independently of provisioning.
 
-* Platform enrollment or administration of Identity Bindings and Client
-  Associations; {{AGENT-MANAGEMENT}} defines that separate interface.
-* A new lifecycle state machine, signed eligibility lease, authorization
-  cutoff, or distributed ordering protocol.
-* Automatic translation of binding or delegation withdrawal into the
-  authorization already derived from affected grants, or a WAG wire
-  profile beyond the `status` claim of {{grant-status}}. A known
-  ID-JAG's derived authorization can be revoked under
-  {{grant-revocation}}; grant status rejects later redemption of a grant
-  whose authority was withdrawn.
-* Without grant status, a guarantee that a disable-and-reenable cycle
-  invalidates a grant issued before the disablement and first redeemed
-  after the reactivation ({{missed-transitions}}).
-* Runtime containment: stopping executions, tool calls, or network
-  access. Administrative disablement stops new authorization and
-  revokes RAS sessions, and access-token status ({{access-token-status}})
-  lets an offline API reject revoked tokens before they expire;
-  immediate containment needs complementary runtime enforcement
-  ({{api-enforcement}}).
+Platform enrollment and the management of identity bindings and
+client permissions use a separate interface ({{AGENT-MANAGEMENT}}).
+This profile defines no new lifecycle state machine, signed
+eligibility lease, authorization cutoff, or distributed ordering
+protocol.
 
-{{recovery}}, {{enforcement}}, and {{missed-transitions}} state the
-recovery and enforcement limits.
+Disabling an agent limits its access. Stopping running code, tool
+calls, or network traffic requires separate runtime controls.
+{{relationship-changes}} explains which authorizations each change
+affects. {{api-enforcement}} explains when the API sees the change.
 
 # Lifecycle Overview {#overview}
 
@@ -197,6 +187,11 @@ current state would show an active agent. The IdP delivers the
 disablement first so that the service revokes the old sessions
 before it applies the activation ({{delivery}}).
 
+**What if the client still holds an unused grant?** Suppose the
+client first presents a grant from 12:01 after reactivation.
+The disablement alone does not guarantee rejection of that grant.
+The RAS can check grant status at redemption ({{missed-transitions}}).
+
 ## Which Decisions Change?
 
 * **Can this agent obtain access here?** The IdP provisions the agent
@@ -206,7 +201,9 @@ before it applies the activation ({{delivery}}).
   if the IdP reactivates the agent ({{eligibility}}).
 * **Can the RAS accept this grant?** With grant status, the RAS
   checks the status published by the IdP when the client presents
-  the grant ({{grant-status}}). A change to grant status alone leaves
+  the grant ({{grant-status}}). This check applies to grants for
+  delegated access and to Workload Authorization Grants (WAGs)
+  for self-acting access. A change to grant status alone leaves
   tokens already issued from the grant unaffected.
 * **Can the API accept this access token?** With access-token status,
   the API checks the status published by the RAS ({{access-token-status}}).
@@ -846,13 +843,16 @@ derived from the grant.
 | Apply Local Suspension | Deny the agent in this resource domain regardless of upstream state; upstream activation cannot clear it |
 
 {{FEDERATION}} defines the binding, association, and delegation
-relationships.
-Grant-derived revocation under {{grant-revocation}} can target known
-ID-JAGs. Determining all grants affected by withdrawal of a binding or
-delegation remains an IdP responsibility; the agent identity alone
-cannot identify that set. OAuth token revocation {{RFC7009}} can revoke a known token at its
-issuing server but is not a principal-provisioning or cross-domain
-notification protocol.
+relationships. Withdrawing a binding or delegation does not
+automatically revoke the sessions that depend on it. The IdP
+identifies the affected grants. The agent's identity alone cannot
+identify that set.
+
+Grant status ({{grant-status}}) lets the RAS reject a withdrawn
+grant at redemption. For a known ID-JAG, {{grant-revocation}} can
+also revoke sessions derived from the grant. OAuth token revocation
+{{RFC7009}} can revoke a known token at its issuing server. It
+neither provisions principals nor notifies other domains.
 
 {{WISE}} can inform the IdP about workloads and credentials. The IdP evaluates those changes against its Identity Bindings before deciding on
 agent-wide action. Sharing a credential source does not merge principals;

@@ -99,8 +99,8 @@ which OAuth clients may use that identity. This profile lets a
 platform manage those relationships at the IdP through SCIM.
 {{OAUTH-CLIENT}} covers the client registration itself.
 
-An Identity Binding determines which credential identifies an
-Agent Principal. A Client Association determines whether a client
+An Identity Binding maps a validated client or workload identity
+to an Agent Principal. A Client Association determines whether a client
 may use that binding. Changing either can change who can obtain
 a grant as the agent. The IdP authorizes each relationship
 separately ({{trust}}). A connector can manage only the identities

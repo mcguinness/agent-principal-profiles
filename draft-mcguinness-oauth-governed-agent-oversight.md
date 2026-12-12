@@ -176,25 +176,17 @@ request while the client waits.
 
 ## Scope {#scope}
 
-This document covers governed grant issuance at the IdP, including
-continuation ({{CONTINUATION}}), governed grant redemption at the RAS,
-and oversight of individual actions at an API. It does not cover:
+This document covers oversight when the IdP issues a grant, when
+the RAS redeems it, and when an API performs an individual action.
+Issuance includes requests to continue an agent's work at another
+service ({{CONTINUATION}}).
 
-* approval of a task, which Mission-Bound Authorization addresses
-  ({{MISSION-APPROVAL}});
-* multi-party approval or the provenance of an approver's authority;
-* the approval channel or its user interface;
-* the format or transport of notices to overseers;
-* deferral of a registration-free WAG's issuance or redemption, which
-  {{FEDERATION}} refuses where policy requires approval ("Optional
-  Registration-Free Redemption" in {{FEDERATION}}): deferred issuance
-  records the target RAS registration, and a deferral code is bound to
-  the authenticated client;
-* completion of an approved access request as a token under {{AROP}}
-  at the IdP ({{open-items}}); or
-* continuation from an authorization whose redemption was deferred,
-  beyond making that authorization ineligible for it
-  ({{redemption-refresh}}, {{open-items}}).
+Approval covers one request or action. Mission-Bound Authorization
+addresses approval of a task ({{MISSION-APPROVAL}}). This profile
+leaves multi-party approval, the source of an approver's authority,
+the approval channel, and its user interface to the deployment.
+It also leaves the format and delivery of notices to overseers
+unspecified.
 
 This document defines no new token format, claim, error code, grant
 type, or request parameter.
@@ -216,7 +208,10 @@ The operation that waits determines what the person approves.
 ## Approval Before Grant Issuance
 
 The client requests `files.write` and opts in to deferral. The
-IdP holds the request until Alice decides.
+IdP holds the request until Alice decides. In this example, the
+client uses Demonstrating Proof of Possession (DPoP) key K. If
+Alice approves and the checks pass, the IdP issues an Identity
+Assertion JWT Authorization Grant (ID-JAG) bound to K.
 
 ~~~
 Client          IdP              Alice            RAS
@@ -259,10 +254,11 @@ Client          IdP              Alice            RAS
 Agent Principal, Identity Binding, Client Association, acting
 relationship, Delegation Authorization, Agent Authorization, Governance
 Tenant, Target Tenant, actor gate, and resource authorization server
-(RAS) follow {{FEDERATION}}. ID-JAG and WAG {{WAG}} refer to the grants
-as {{FEDERATION}} profiles them. Deferral code, deferred response,
-completion mode, and originating grant follow {{DTR}}. Local Suspension
-and grant-derived revocation follow {{AGENT-LIFECYCLE}}.
+(RAS) follow {{FEDERATION}}. ID-JAG and Workload Authorization
+Grant (WAG) {{WAG}} refer to the grants as {{FEDERATION}} profiles
+them. Deferral code, deferred response, completion mode, and
+originating grant follow {{DTR}}. Local Suspension and grant-derived
+revocation follow {{AGENT-LIFECYCLE}}.
 
 This document defines these terms:
 
@@ -361,10 +357,10 @@ define how such acts are recorded.
 
 # Deferred Governed Issuance {#deferred-issuance}
 
-This section profiles {{DTR}} for governed token exchange requests at
-the IdP: ID-JAG and WAG requests under {{FEDERATION}}, and continuation
-requests under {{CONTINUATION}}. A pending governed request moves
-through these steps, which the subsections define:
+This section profiles {{DTR}} for ID-JAG and WAG requests under
+{{FEDERATION}} and continuation requests under {{CONTINUATION}}.
+The table follows a request from the client's opt-in to the
+IdP's final response.
 
 | Event | IdP action | Result |
 |---|---|---|
@@ -391,6 +387,12 @@ that request, whatever its client authentication method. This narrows
 `private_key_jwt` omit DPoP: under this document the deferral code and
 the grant it yields are bound to one key, so the client redeems that
 grant with `jwt-dpop` ("Grant Protection" in {{FEDERATION}}).
+
+For deferred issuance, the IdP records the client's registration
+at the target RAS. A registration-free WAG names no client at that
+RAS. If policy requires approval for such a WAG, the IdP rejects
+the request without deferring it ("Optional Registration-Free
+Redemption" in {{FEDERATION}}).
 
 When policy requires human in the loop and the request does not include
 `deferred` or does not present a DPoP proof, the IdP MUST NOT return a
@@ -513,6 +515,10 @@ client's user. A client that can present the URI to the user includes
 
 ## Resolution {#resolution}
 
+This profile covers token issuance under {{AROP}} at the RAS
+({{redemption-approval}}). It leaves the use of that mechanism at
+the IdP open ({{open-items}}).
+
 Before issuing a grant in response to a poll, the IdP MUST re-evaluate
 the request under {{Section 11.7 of DTR}} and, in addition, MUST confirm
 that:
@@ -624,8 +630,12 @@ no authority at another server ({{redemption-refresh}}).
 
 The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
 RAS" in {{FEDERATION}}. This includes root and onward grants under
-{{CONTINUATION}}. This section profiles {{DTR}} for an approver's
-decision. It excludes delays for other reasons, such as fraud review.
+{{CONTINUATION}}. If the RAS defers redemption, the resulting
+authorization cannot support a further continuation
+({{redemption-refresh}}).
+
+This section profiles {{DTR}} for an approver's decision. It
+excludes delays for other reasons, such as fraud review.
 
 **When does the client receive a token?** Approval alone does not
 deliver a token. When the client next polls, the RAS checks the
@@ -665,6 +675,12 @@ A client that can wait for an approver includes `deferred` in the
 that request, whatever its client authentication method, as for
 deferred issuance ({{opt-in}}). For a grant that contains `cnf.jkt`,
 that proof is the grant proof.
+
+The RAS binds the deferral code to the authenticated client.
+Redemption of a registration-free WAG omits client authentication.
+If policy requires approval for such a WAG, the RAS rejects the
+redemption without deferring it ("Optional Registration-Free
+Redemption" in {{FEDERATION}}).
 
 The RAS MUST NOT return a deferred response to a redemption request
 that does not include `deferred` or does not present a DPoP proof. It
