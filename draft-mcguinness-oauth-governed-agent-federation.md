@@ -2217,9 +2217,9 @@ A successful poll for deferred redemption always yields a DPoP-bound
 access token ({{OVERSIGHT}}). On refresh, apply the resource's current
 configuration using the refresh request's proof ({{ras-refresh}}).
 
-The RAS MUST NOT copy the grant's `cnf` into an access token whose
-binding will not be enforced. Clients and APIs MUST NOT treat a
-constrained token as an unconstrained bearer token or bypass an
+**Enforcement.** The RAS MUST NOT copy the grant's `cnf` into an access
+token whose binding will not be enforced. Clients and APIs MUST NOT
+treat a constrained token as an unconstrained bearer token or bypass an
 unrecognized confirmation method.
 
 # Access at the Resource Server {#api-processing}
