@@ -1093,23 +1093,31 @@ grants or refresh tokens.
 
 The IdP makes five decisions for each token exchange.
 
-1. **Can the IdP trust the request?** Authenticate the client.
-   Check the request and grant proof. Use trusted configuration
-   to select the resolution mode. Validate its input. For delegated
-   access, also validate the subject token.
-2. **Which agent is this?** Use an enabled Identity Binding to
-   resolve one active Agent Principal and its Governance Tenant.
+1. **Can the IdP trust the request?** Authenticate the client
+   ({{algorithms}}). Check the request ({{issuance-request}}) and
+   grant proof ({{grant-protection}}). Use trusted configuration to
+   select the resolution mode. Validate its input ({{evidence}},
+   {{actor-inputs}}). For delegated access, also validate the
+   subject token ({{subject-token-validation}}).
+2. **Which agent is this?** Use an enabled Identity Binding
+   ({{identity-binding}}) to resolve one active Agent Principal and
+   its Governance Tenant ({{canonical-identity}}).
 3. **May this client use that binding?** Check that the Client
    Association permits this client to use the binding with the
-   selected credential class for the requested acting relationship.
+   selected credential class for the requested acting relationship
+   ({{identity-binding}}).
 4. **May the agent make this request?** For delegated access,
-   resolve one user. Determine the Target Tenant from the resource.
-   Resolve the client's registration at the target RAS, except for
-   a registration-free WAG. Check the acting relationship, target,
-   and requested authority.
+   resolve one user ({{idp-subject-resolution}}). Determine the
+   Target Tenant from the resource ({{issuance-request}}). Resolve
+   the client's registration at the target RAS
+   ({{flow-configuration}}), except for a registration-free WAG
+   ({{registration-free-idp}}). Check the acting relationship,
+   target, and requested authority ({{issuance-authorization}}).
 5. **Which grant does the client receive?** Apply the grant
-   protection rules. Issue an ID-JAG or a WAG with the required
-   claims and lifetime.
+   protection rules ({{grant-protection}}). Issue an ID-JAG
+   ({{actor-construction}}, {{grant-issuance}}) or a WAG
+   ({{wag-claims}}) with the required claims and lifetime
+   ({{grant-common}}).
 
 These steps describe processing order. {{errors}} and
 {{issuance-errors}} determine which failure the IdP reports.
