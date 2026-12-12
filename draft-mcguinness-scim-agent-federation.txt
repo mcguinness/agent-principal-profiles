@@ -4,8 +4,8 @@
 
 System for Cross-domain Identity Management                K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        11 December 2026
-Expires: 14 June 2027
+Intended status: Standards Track                        12 December 2026
+Expires: 15 June 2027
 
 
               SCIM Profile for Agent Principal Management
@@ -13,23 +13,18 @@ Expires: 14 June 2027
 
 Abstract
 
-   This document profiles the System for Cross-domain Identity
-   Management (SCIM) for platform-to-identity-provider management of
-   enterprise-governed Agent Principals, Identity Bindings, and Client
-   Associations.  It extends the SCIM Agent resource with the
-   principal's issuer-qualified identity and defines resources for
-   identity and client-use relationships.  A dedicated-client binding
-   administers both decisions together; shared-client permissions use
-   separate Client Associations.  Both reference OAuthClient resources
-   from the generic SCIM client-management profile.  Shared clients use
-   independent workload bindings to distinguish the agents they
-   exercise.
+   A platform can use one OAuth client for several agents.  The identity
+   provider needs to know which workload identifies each agent and which
+   clients may use that identity.
 
-   The profile reuses SCIM operations, discovery, and conditional
-   updates.  It defines how approved management changes affect new grant
-   issuance; it does not establish credential-authority trust, grant
-   user delegation, or revoke previously issued downstream
-   authorization.
+   This profile uses the System for Cross-domain Identity Management
+   (SCIM) to manage these relationships.  It extends the Agent resource
+   and defines resources for identity bindings and client permissions.
+   It uses existing SCIM operations, discovery, and conditional updates.
+
+   Approved changes affect new grants.  They do not establish trust in
+   credential issuers, authorize an agent to act for a user, or revoke
+   access that another service already issued.
 
 About This Document
 
@@ -65,7 +60,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 June 2027.
+   This Internet-Draft will expire on 15 June 2027.
 
 Copyright Notice
 
@@ -84,39 +79,42 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Scope
-   2.  Conventions and Terminology
-   3.  Conformance and Administrative Trust
-   4.  Resources and Schemas
-     4.1.  Common Attributes and References
-     4.2.  Agent Federation Extension
-     4.3.  Identity Binding
-       4.3.1.  Credential Classes
-       4.3.2.  Binding Uniqueness and Changes
-     4.4.  Client Association
-   5.  SCIM Operations
-     5.1.  Creation and Retry Recovery
-     5.2.  Updates and Concurrency
-     5.3.  Deletion
-     5.4.  Query and Reconciliation
-     5.5.  Discovery
-     5.6.  Errors
-   6.  Effect on Grant Issuance
-   7.  Platform-Hosted Agents
-   8.  Implementation Considerations
-     8.1.  Provisioning Client
-     8.2.  Service Provider
-   9.  Security Considerations
-     9.1.  Administrative Privilege and Confused Deputies
-     9.2.  Independent Controls and Stale State
-   10. Privacy Considerations
-   11. IANA Considerations
-     11.1.  Agent Federation Extension
-     11.2.  Agent Identity Binding
-     11.3.  Agent Client Association
-   12. References
-     12.1.  Normative References
-     12.2.  Informative References
+     1.1.  Motivating Example
+     1.2.  Scope
+   2.  Provisioning Overview
+     2.1.  Onboarding an Agent with a Shared Client
+   3.  Conventions and Terminology
+   4.  Conformance and Administrative Trust
+   5.  Resources and Schemas
+     5.1.  Common Attributes and References
+     5.2.  Agent Federation Extension
+     5.3.  Identity Binding
+       5.3.1.  Credential Classes
+       5.3.2.  Binding Uniqueness and Changes
+     5.4.  Client Association
+   6.  SCIM Operations
+     6.1.  Creation and Retry Recovery
+     6.2.  Updates and Concurrency
+     6.3.  Deletion
+     6.4.  Query and Reconciliation
+     6.5.  Discovery
+     6.6.  Errors
+   7.  Effect on Grant Issuance
+   8.  Platform-Hosted Agents
+   9.  Implementation Considerations
+     9.1.  Provisioning Client
+     9.2.  Service Provider
+   10. Security Considerations
+     10.1.  Administrative Privilege and Confused Deputies
+     10.2.  Independent Controls and Stale State
+   11. Privacy Considerations
+   12. IANA Considerations
+     12.1.  Agent Federation Extension
+     12.2.  Agent Identity Binding
+     12.3.  Agent Client Association
+   13. References
+     13.1.  Normative References
+     13.2.  Informative References
    Appendix A.  Example: Platform Onboarding
      A.1.  Obtain the OAuthClient Reference
      A.2.  Create an Inactive Agent
@@ -139,80 +137,42 @@ Table of Contents
 
 1.  Introduction
 
-   Agent Principal Federation [FEDERATION] separates the identity of an
-   Agent Principal from its resolution inputs, permitted OAuth clients,
-   user delegations, and resource permissions.  Its token protocol
-   assumes that the corresponding administrative relationships already
-   exist.  This document manages Agent Principals, Identity Bindings,
-   and Client Associations at the IdP.  OAuth client identity and
-   configuration are managed separately through [OAUTH-CLIENT].
+   Agent Principal Federation [FEDERATION] assumes that the identity
+   provider (IdP) knows which credentials identify each agent and which
+   OAuth clients may use that identity.  This profile lets a platform
+   manage those relationships at the IdP through SCIM.  [OAUTH-CLIENT]
+   covers the client registration itself.
 
-    Dedicated client                     Shared client
+   An Identity Binding maps a validated client or workload identity to
+   an Agent Principal.  A Client Association determines whether a client
+   may use that binding.  Changing either can change who can obtain a
+   grant as the agent.  The IdP authorizes each relationship separately
+   (Section 4).  A connector can manage only the identities and
+   permissions the IdP delegates to it.
 
-    OAuthClient                          External workload identity
-         |                                         |
-    Identity Binding                     Identity Binding
-         |                                         |
-         v                                         v
-       Agent                                     Agent
+   Administrative policy can approve a change in advance.  This profile
+   defines no interactive approval workflow.
 
-    Dedicated binding: identity + client-use permission
-    Shared client: OAuthClient -- Client Association -> Identity Binding
+   Provisioning these relationships grants neither user delegation nor
+   resource access.  [FEDERATION] defines the checks at token issuance
+   and use.  [LIFECYCLE] covers the separate interface from the IdP to
+   the resource domain, including revocation when an agent becomes
+   inactive.
 
-   Because Identity Bindings and Client Associations decide which
-   authenticated clients and workloads can obtain authorization as an
-   Agent Principal, administering them is authorization management
-   rather than descriptive provisioning.  Each relationship is
-   authorized separately (Section 3).
+1.1.  Motivating Example
 
-   A platform can administer only the identities and permissions
-   delegated to its connector.  The IdP remains the authority for the
-   Agent Principal and the decision to accept each relationship.
-   Approval can be established by administrative policy before
-   provisioning; this profile defines no interactive approval workflow.
+   A platform wants a new agent to use the same OAuth client as its
+   other agents.  The IdP needs to know which workload identifies the
+   new agent and whether the shared client may use that identity.
 
-   The management resources correspond to existing federation concepts:
+   Section 2 shows how a connector sets up both relationships before it
+   enables the agent.
 
-    +========================+========================================+
-    | Resource               | Question it answers                    |
-    +========================+========================================+
-    | OAuthClient            | Which OAuth client is admitted at this |
-    | ([OAUTH-CLIENT])       | IdP?                                   |
-    +------------------------+----------------------------------------+
-    | Agent                  | Which stable principal does the        |
-    |                        | enterprise govern?                     |
-    +------------------------+----------------------------------------+
-    | AgentIdentityBinding   | Which validated client or workload     |
-    |                        | identity resolves to that principal?   |
-    +------------------------+----------------------------------------+
-    | AgentClientAssociation | May this OAuth client use this binding |
-    |                        | for delegated ID-JAG issuance?         |
-    +------------------------+----------------------------------------+
-
-                                  Table 1
-
-   Successful provisioning does not authorize user delegation or
-   resource access.  Token processing continues to apply every
-   applicable check in [FEDERATION].  Across the family, this document
-   establishes the relationships at the IdP, [FEDERATION] exercises them
-   to obtain authorization, and [LIFECYCLE] carries the principal's
-   administrative state into the resource domain and revokes what
-   depends on it.  That IdP-to-resource-domain interface is separate
-   from this platform-to-IdP interface.
-
-   OAuthClient can represent a locally registered client or local
-   admission of a CIMD client.  This profile references that resource;
-   it does not copy registration metadata, keys, or CIMD documents into
-   Agent resources.  An OAuthClient can participate in multiple Client
-   Associations.  An Agent can have multiple Identity Bindings.  Neither
-   relationship makes the OAuth client and Agent Principal the same
-   identity.
-
-1.1.  Scope
+1.2.  Scope
 
    This profile defines explicit bindings and associations for delegated
    ID-JAG issuance, and registration of platform-hosted agents for
-   governance without issuance (Section 7).  It supports the federation
+   governance without issuance (Section 8).  It supports the federation
    draft's dedicated-client, SPIFFE, Client Attestation, and existing
    platform JWT resolution inputs of [FEDERATION] and [INPUTS].
    Implementations need only support the credential classes they accept
@@ -236,7 +196,77 @@ Table of Contents
    *  A portable policy language, automatic principal merging, and a WAG
       wire composition.
 
-2.  Conventions and Terminology
+2.  Provisioning Overview
+
+   The connector uses four SCIM resources to manage an agent and its
+   relationships.
+
+    +========================+========================================+
+    | Resource               | Question it answers                    |
+    +========================+========================================+
+    | OAuthClient            | Which OAuth client does this IdP       |
+    | ([OAUTH-CLIENT])       | admit?                                 |
+    +------------------------+----------------------------------------+
+    | Agent                  | Which stable principal does the        |
+    |                        | enterprise govern?                     |
+    +------------------------+----------------------------------------+
+    | AgentIdentityBinding   | Which validated client or workload     |
+    |                        | identity resolves to that principal?   |
+    +------------------------+----------------------------------------+
+    | AgentClientAssociation | May this OAuth client use this binding |
+    |                        | for delegated ID-JAG issuance?         |
+    +------------------------+----------------------------------------+
+
+                                  Table 1
+
+   One Agent can have several bindings.  One OAuthClient can participate
+   in several associations.  The OAuthClient represents a local
+   registration or local admission of a Client ID Metadata Document
+   (CIMD) client.  Agent resources reference the registration through
+   these relationships.  They store no copies of client metadata, keys,
+   or CIMD documents.
+
+2.1.  Onboarding an Agent with a Shared Client
+
+   In Appendix A, the IdP already trusts the platform's credential
+   issuer.  It permits the connector to manage the relationships for the
+   new agent.  The connector uses an existing OAuthClient resource for
+   the shared client.
+
+   1.  *Create the agent.* The connector creates an inactive Agent.  The
+       IdP assigns it the subject agent-42.  The IdP issuer and that
+       subject together identify the Agent Principal.
+
+   2.  *Bind the workload.* The connector creates an
+       AgentIdentityBinding.  It maps the approved issuer and workload
+       subject workload-7 to the agent.
+
+   3.  *Allow the shared client.* The connector creates an
+       AgentClientAssociation.  It permits platform-sso to use this
+       binding for delegated access.
+
+   4.  *Enable the agent.* The connector sets the Agent's active
+       attribute to true.  The IdP can now consider grant requests.  It
+       still checks user delegation.  The service still decides whether
+       to allow access.
+
+   *What changes for a dedicated client?* The administrator uses one
+   binding both to identify the agent and to permit that client to use
+   it.  The shared client in the example needs a separate permission.
+
+    Dedicated client                     Shared client
+
+    OAuthClient                          External workload identity
+         |                                         |
+    Identity Binding                     Identity Binding
+         |                                         |
+         v                                         v
+       Agent                                     Agent
+
+    Dedicated binding: identity + client-use permission
+    Shared client: OAuthClient -- Client Association -> Identity Binding
+
+3.  Conventions and Terminology
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -269,10 +299,10 @@ Table of Contents
    subject).  SCIM resource identifiers and connector correlation
    identifiers serve management purposes and do not replace that pair.
 
-3.  Conformance and Administrative Trust
+4.  Conformance and Administrative Trust
 
-   A conforming Service Provider supports the resources in Section 4,
-   the operations in Section 5, and their effects in Section 6.  A
+   A conforming Service Provider supports the resources in Section 5,
+   the operations in Section 6, and their effects in Section 7.  A
    conforming Provisioning Client uses those representations and
    operations within its administrative authorization.
 
@@ -324,7 +354,7 @@ Table of Contents
    profile.  Rejection uses SCIM errors rather than a new approval
    state.
 
-4.  Resources and Schemas
+5.  Resources and Schemas
 
    The SCIM service exposes the following resource types.  This document
    defines only the Agent extension and the two relationship schemas;
@@ -361,7 +391,7 @@ Table of Contents
    explicit local administrative authorization; the API provides no
    automatic attachment based on names or credentials.
 
-4.1.  Common Attributes and References
+5.1.  Common Attributes and References
 
    Agent, AgentIdentityBinding, and AgentClientAssociation use SCIM
    schemas, id, externalId, and meta.  The rules below apply to those
@@ -393,7 +423,7 @@ Table of Contents
    immutable, single-valued, returned by default, and have uniqueness
    none.  String values are case-exact.  Exceptions appear with each
    table. credentialClass is a case-exact enumeration: /Schemas MUST
-   publish accepted values from Section 4.3.1 as canonicalValues.
+   publish accepted values from Section 5.3.1 as canonicalValues.
    Values outside the advertised set are rejected with invalidValue.
    The common attributes retain SCIM's characteristics except for the
    externalId uniqueness rule in those conventions.  Attribute-name
@@ -406,7 +436,7 @@ Table of Contents
    requiredness is given in its resource table.  Identity values MUST
    NOT be normalized, case-folded, or matched by prefix.
 
-4.2.  Agent Federation Extension
+5.2.  Agent Federation Extension
 
    The Agent resource uses [SCIM-AGENT], including its agentUserName,
    displayName, and active attributes.  It adds the required extension:
@@ -451,7 +481,7 @@ Table of Contents
    platform does not change the federation identity or grant
    permissions.
 
-4.3.  Identity Binding
+5.3.  Identity Binding
 
    An AgentIdentityBinding links one resolution identity to one Agent.
    For dedicated-client resolution it references an OAuthClient.  For
@@ -467,7 +497,7 @@ Table of Contents
      | agent            | complex | Reference to the Agent whose     |
      |                  |         | principal is resolved            |
      +------------------+---------+----------------------------------+
-     | credentialClass  | string  | Input class from Section 4.3.1   |
+     | credentialClass  | string  | Input class from Section 5.3.1   |
      +------------------+---------+----------------------------------+
      | client           | complex | OAuthClient reference; required  |
      |                  |         | only for dedicated-client        |
@@ -508,7 +538,7 @@ Table of Contents
 
    *  For all other classes, sourceAuthority and sourceSubject MUST be
       present and client MUST be absent.  The external identity is
-      validated and matched under Section 4.3.1; an OAuthClient
+      validated and matched under Section 5.3.1; an OAuthClient
       reference cannot substitute for that evidence.
 
    Every referenced OAuthClient's authorizationServer MUST equal the
@@ -554,7 +584,7 @@ Table of Contents
    that attester and client.  Adding or removing them requires a new
    binding.
 
-4.3.1.  Credential Classes
+5.3.1.  Credential Classes
 
    These names identify management input classes, not OAuth token types
    or new credential formats.  Each class uses its validation and
@@ -590,7 +620,7 @@ Table of Contents
                                   Table 5
 
    dedicated-client instead uses the OAuthClient reference defined in
-   Section 4.3.  It retains the authentication requirements of
+   Section 5.3.  It retains the authentication requirements of
    [FEDERATION]; creating a reference neither configures a new
    authentication method nor supplies workload provenance.  In that
    profile's private_key_jwt path, the validated assertion issuer and
@@ -624,7 +654,7 @@ Table of Contents
    them.  A signing-key identifier, URL, or possession of a credential
    is not administrative permission to establish a binding.
 
-4.3.2.  Binding Uniqueness and Changes
+5.3.2.  Binding Uniqueness and Changes
 
    The Service Provider MUST reject duplicate bindings in the same
    Governance Tenant, regardless of active state.  The uniqueness key
@@ -660,7 +690,7 @@ Table of Contents
    replacement binding receives a new SCIM id, so existing associations
    do not silently authorize its use.
 
-4.4.  Client Association
+5.4.  Client Association
 
    An AgentClientAssociation permits one authenticated IdP OAuth client
    to use one external-identity binding for delegated ID-JAG issuance.
@@ -687,10 +717,10 @@ Table of Contents
 
                                   Table 7
 
-   active has the same characteristics as in Section 4.3.  The reference
+   active has the same characteristics as in Section 5.3.  The reference
    target type of binding is AgentIdentityBinding; that of client is
    OAuthClient.  Each uses the value and $ref characteristics in
-   Section 4.1.  The client reference carries a SCIM id, not client_id.
+   Section 5.1.  The client reference carries a SCIM id, not client_id.
 
    The binding determines the Agent and permitted credential class.  An
    association MUST NOT be interpreted as permission to use another
@@ -720,7 +750,7 @@ Table of Contents
    independently configured and evaluated by the IdP.  This resource
    does not express or override them.
 
-5.  SCIM Operations
+6.  SCIM Operations
 
    This section applies to Agent, AgentIdentityBinding, and
    AgentClientAssociation.  OAuthClient operations follow
@@ -732,9 +762,9 @@ Table of Contents
    concurrency rules.  SCIM Bulk and cross-resource transactions are not
    required.  All requests and responses use existing SCIM message
    formats and status codes, including the conflict and precondition
-   responses in Section 5.2.
+   responses in Section 6.2.
 
-5.1.  Creation and Retry Recovery
+6.1.  Creation and Retry Recovery
 
    An Agent creation allocates a new principal unless an administrator
    has already established its representation outside this creation
@@ -762,9 +792,9 @@ Table of Contents
 
    This profile's externalId uniqueness narrows generic SCIM behavior.
    It applies to live resources.  Deletion and stale-writer handling
-   follow Section 5.3; no exactly-once delivery guarantee is implied.
+   follow Section 6.3; no exactly-once delivery guarantee is implied.
 
-5.2.  Updates and Concurrency
+6.2.  Updates and Concurrency
 
    ETags, If-Match, the conditional requirement for activating an
    inactive resource, and PUT handling of immutable values follow the
@@ -783,10 +813,10 @@ Table of Contents
    new resource.  Ordinary descriptive Agent edits do not change
    bindings, associations, or delegation.
 
-5.3.  Deletion
+6.3.  Deletion
 
    DELETE of an agent-management resource prevents its use for new grant
-   issuance under Section 6.  It does not revoke already-issued tokens.
+   issuance under Section 7.  It does not revoke already-issued tokens.
    The Service Provider MUST NOT reuse a deleted SCIM id or an Agent
    Principal's qualified identity.
 
@@ -833,9 +863,9 @@ Table of Contents
    or activation with a missing target MUST be rejected.
 
    A later POST with a previously used externalId is a new creation,
-   requiring current authorization and receiving a new id (Section 8.1).
+   requiring current authorization and receiving a new id (Section 9.1).
 
-5.4.  Query and Reconciliation
+6.4.  Query and Reconciliation
 
    The Service Provider MUST support paginated collection reads and the
    following eq filters, together with and combinations:
@@ -872,22 +902,22 @@ Table of Contents
    solely because they were absent from an incomplete or failed listing.
    This profile defines no change feed or event type.
 
-5.5.  Discovery
+6.5.  Discovery
 
    The Service Provider MUST expose /ServiceProviderConfig,
    /ResourceTypes, and /Schemas under Section 4 of [RFC7644].  It
    advertises PATCH, filtering, and ETag support.  Each ResourceType
-   gives the endpoint in Section 4 and the schema defined for that
+   gives the endpoint in Section 5 and the schema defined for that
    resource; Agent includes the federation extension in schemaExtensions
    with required: true.
 
    The /Schemas representations MUST describe the characteristics in
-   Section 4.1, Section 4.2, Section 4.3, and Section 4.4.  Discovery
+   Section 5.1, Section 5.2, Section 5.3, and Section 5.4.  Discovery
    advertises syntax and capabilities; it does not approve a connector,
    credential authority, or relationship.  Unsupported credential
-   classes remain subject to Section 4.3.1 (Section 8.1).
+   classes remain subject to Section 5.3.1 (Section 9.1).
 
-5.6.  Errors
+6.6.  Errors
 
    Errors follow Section 3.12 of [RFC7644].  The following mappings make
    the profile's failures predictable:
@@ -921,10 +951,10 @@ Table of Contents
 
    Standard SCIM request syntax, filter, authentication, and not-found
    errors retain their meanings.  Responses MUST NOT reveal cross-tenant
-   resource existence.  Section 8.2 covers diagnostics for authorized
+   resource existence.  Section 9.2 covers diagnostics for authorized
    administrators.
 
-6.  Effect on Grant Issuance
+7.  Effect on Grant Issuance
 
    For new issuance, the IdP evaluates the conjunction of:
 
@@ -971,13 +1001,13 @@ Table of Contents
    relationship revocation event or automatic cancellation of existing
    work.
 
-7.  Platform-Hosted Agents
+8.  Platform-Hosted Agents
 
    A platform can host agents that use only its own resources, so the
    IdP issues them no grants.  Registering such agents as Agents gives
    the IdP inventory and governance over them without placing the IdP in
    the platform's runtime path.  A registered Agent has no Identity
-   Binding or Client Association, so under Section 6 it obtains no
+   Binding or Client Association, so under Section 7 it obtains no
    grant.
 
    For a registered Agent:
@@ -997,7 +1027,7 @@ Table of Contents
       ([LIFECYCLE]).
 
    *  *Retirement:* When the platform deletes the agent, the connector
-      deletes the Agent (Section 5.3).  Its qualified identity is not
+      deletes the Agent (Section 6.3).  Its qualified identity is not
       reused.
 
    *  *Approval:* IdP policy MAY create registered Agents with active:
@@ -1014,7 +1044,7 @@ Table of Contents
    to the same Agent, with the client-use permission [FEDERATION]
    requires before any governed grant.  For delegated ID-JAG issuance, a
    dedicated-client binding carries it, and an external-identity binding
-   needs a Client Association (Section 4.4); this profile manages no
+   needs a Client Association (Section 5.4); this profile manages no
    client-use permission for self-acting issuance.  [FEDERATION] then
    applies, and the Agent Principal identifier and its governance
    history do not change.
@@ -1025,34 +1055,34 @@ Table of Contents
    hosted agent from registration to retirement, and [LIFECYCLE] shows
    its signals, disablement, and re-enablement.
 
-8.  Implementation Considerations
+9.  Implementation Considerations
 
    These considerations add no requirements.  They describe how a
    Provisioning Client and a Service Provider meet the requirements of
    the sections cited.
 
-8.1.  Provisioning Client
+9.1.  Provisioning Client
 
    *  *Reversible disablement:* Clients that need reversible disablement
       use active: false, not DELETE; a later POST receives a new id
-      (Section 5.3).  To prevent an old connector from recreating
+      (Section 6.3).  To prevent an old connector from recreating
       deleted records, administrators withdraw that connector's create
       authority; DELETE alone does not revoke its management
       credentials.
 
    *  *Credential classes:* The connector and the IdP agree on usable
       input classes during trust setup.  Schema discovery advertises
-      supported classes; it does not authorize their use (Section 5.5).
+      supported classes; it does not authorize their use (Section 6.5).
 
-8.2.  Service Provider
+9.2.  Service Provider
 
    *  *Diagnostics:* Authorized administrators need sufficient
       diagnostics to distinguish configuration and permission failures
       without exposing credentials or key material.
 
-9.  Security Considerations
+10.  Security Considerations
 
-9.1.  Administrative Privilege and Confused Deputies
+10.1.  Administrative Privilege and Confused Deputies
 
    Binding and association writes can enable impersonation of an Agent
    Principal.  The Service Provider MUST check the connector's authority
@@ -1067,7 +1097,7 @@ Table of Contents
    client key cannot authorize an administrative write by itself.
    References do not permit cross-tenant attachment or SSRF.
 
-9.2.  Independent Controls and Stale State
+10.2.  Independent Controls and Stale State
 
    OAuthClient, Agent, binding, and association enablement have distinct
    effects.  An owner, group, or display-name update MUST NOT implicitly
@@ -1095,7 +1125,7 @@ Table of Contents
    Audit records SHOULD identify principals and configuration changes
    without retaining reusable workload credentials.
 
-10.  Privacy Considerations
+11.  Privacy Considerations
 
    The profile correlates platform records, workload identities,
    enterprise principals, and OAuth clients.  SCIM readers SHOULD
@@ -1105,14 +1135,14 @@ Table of Contents
    authorization is independent of permission to exercise the agent at a
    token endpoint.
 
-11.  IANA Considerations
+12.  IANA Considerations
 
    This document requests the following entries in the SCIM Schema URIs
    registry using Section 10.3.2 of [RFC7643].  The proposed core:2.0
    namespace registrations require Expert Review and RFC publication
    under Section 10.3.1 of [RFC7643].
 
-11.1.  Agent Federation Extension
+12.1.  Agent Federation Extension
 
    *  Schema URI: urn:ietf:params:scim:schemas:extension:agent-
       federation:2.0:Agent
@@ -1124,11 +1154,11 @@ Table of Contents
    *  Purpose: Expose the IdP-qualified Agent Principal represented by a
       SCIM Agent resource.
 
-   *  Single-value Attributes: issuer, subject, defined in Section 4.2.
+   *  Single-value Attributes: issuer, subject, defined in Section 5.2.
 
    *  Multi-valued Attributes: None.
 
-11.2.  Agent Identity Binding
+12.2.  Agent Identity Binding
 
    *  Schema URI:
       urn:ietf:params:scim:schemas:core:2.0:AgentIdentityBinding
@@ -1142,11 +1172,11 @@ Table of Contents
 
    *  Single-value Attributes: agent, credentialClass, client,
       sourceAuthority, sourceSubject, clientInstanceId, receiverScope,
-      and active, defined in Section 4.3.
+      and active, defined in Section 5.3.
 
-   *  Multi-valued Attributes: selectors, defined in Section 4.3.
+   *  Multi-valued Attributes: selectors, defined in Section 5.3.
 
-11.3.  Agent Client Association
+12.3.  Agent Client Association
 
    *  Schema URI:
       urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation
@@ -1159,7 +1189,7 @@ Table of Contents
       Binding for delegated ID-JAG issuance.
 
    *  Single-value Attributes: binding, client, active, defined in
-      Section 4.4.
+      Section 5.4.
 
    *  Multi-valued Attributes: None.
 
@@ -1167,9 +1197,9 @@ Table of Contents
    is registered.  Credential-class names are local to this profile's
    schema.
 
-12.  References
+13.  References
 
-12.1.  Normative References
+13.1.  Normative References
 
    [OAUTH-CLIENT]
               McGuinness, K., "SCIM Profile for OAuth 2.0 Client
@@ -1242,7 +1272,7 @@ Table of Contents
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
 
-12.2.  Informative References
+13.2.  Informative References
 
    [LIFECYCLE]
               McGuinness, K., "Agent Principal Lifecycle Profile", Work

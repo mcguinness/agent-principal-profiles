@@ -7,20 +7,16 @@
 <title>SCIM Profile for Agent Principal Management</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This document profiles the System for Cross-domain Identity Management
-(SCIM) for platform-to-identity-provider management of
-enterprise-governed Agent Principals, Identity Bindings, and Client
-Associations. It extends the SCIM Agent
-resource with the principal's issuer-qualified identity and defines
-resources for identity and client-use relationships. A dedicated-client
-binding administers both decisions together; shared-client permissions
-use separate Client Associations. Both reference OAuthClient resources
-from the generic SCIM client-management profile. Shared clients use
-independent workload bindings to distinguish the agents they exercise. 
-       The profile reuses SCIM operations, discovery, and conditional updates.
-It defines how approved management changes affect new grant issuance; it
-does not establish credential-authority trust, grant user delegation, or
-revoke previously issued downstream authorization. 
+       A platform can use one OAuth client for several agents. The
+identity provider needs to know which workload identifies each agent
+and which clients may use that identity. 
+       This profile uses the System for Cross-domain Identity Management
+(SCIM) to manage these relationships. It extends the Agent resource
+and defines resources for identity bindings and client permissions.
+It uses existing SCIM operations, discovery, and conditional updates. 
+       Approved changes affect new grants. They do not establish trust in
+credential issuers, authorize an agent to act for a user, or revoke
+access that another service already issued. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="SCIM" name="keyword">
@@ -1060,7 +1056,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 14 June 2027</td>
+<td class="center">Expires 15 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1073,12 +1069,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-scim-agent-federation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-11" class="published">11 December 2026</time>
+<time datetime="2026-12-12" class="published">12 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-14">14 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-15">15 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1091,20 +1087,16 @@ svg {
 <h1 id="title">SCIM Profile for Agent Principal Management</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This document profiles the System for Cross-domain Identity Management
-(SCIM) for platform-to-identity-provider management of
-enterprise-governed Agent Principals, Identity Bindings, and Client
-Associations. It extends the SCIM Agent
-resource with the principal's issuer-qualified identity and defines
-resources for identity and client-use relationships. A dedicated-client
-binding administers both decisions together; shared-client permissions
-use separate Client Associations. Both reference OAuthClient resources
-from the generic SCIM client-management profile. Shared clients use
-independent workload bindings to distinguish the agents they exercise.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">The profile reuses SCIM operations, discovery, and conditional updates.
-It defines how approved management changes affect new grant issuance; it
-does not establish credential-authority trust, grant user delegation, or
-revoke previously issued downstream authorization.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">A platform can use one OAuth client for several agents. The
+identity provider needs to know which workload identifies each agent
+and which clients may use that identity.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This profile uses the System for Cross-domain Identity Management
+(SCIM) to manage these relationships. It extends the Agent resource
+and defines resources for identity bindings and client permissions.
+It uses existing SCIM operations, discovery, and conditional updates.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">Approved changes affect new grants. They do not establish trust in
+credential issuers, authorize an agent to act for a user, or revoke
+access that another service already issued.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1141,7 +1133,7 @@ revoke previously issued downstream authorization.<a href="#section-abstract-2" 
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 14 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 15 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1174,180 +1166,191 @@ revoke previously issued downstream authorization.<a href="#section-abstract-2" 
             <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
-                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-scope" class="internal xref">Scope</a></p>
+                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-motivating-example" class="internal xref">Motivating Example</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.2">
+                <p id="section-toc.1-1.1.2.2.1" class="keepWithNext"><a href="#section-1.2" class="auto internal xref">1.2</a>.  <a href="#name-scope" class="internal xref">Scope</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
-            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-terminology" class="internal xref">Conventions and Terminology</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
-            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-conformance-and-administrat" class="internal xref">Conformance and Administrative Trust</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
-            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-resources-and-schemas" class="internal xref">Resources and Schemas</a></p>
+            <p id="section-toc.1-1.2.1"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-provisioning-overview" class="internal xref">Provisioning Overview</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1">
-                <p id="section-toc.1-1.4.2.1.1"><a href="#section-4.1" class="auto internal xref">4.1</a>.  <a href="#name-common-attributes-and-refer" class="internal xref">Common Attributes and References</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2">
-                <p id="section-toc.1-1.4.2.2.1"><a href="#section-4.2" class="auto internal xref">4.2</a>.  <a href="#name-agent-federation-extension" class="internal xref">Agent Federation Extension</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.3">
-                <p id="section-toc.1-1.4.2.3.1"><a href="#section-4.3" class="auto internal xref">4.3</a>.  <a href="#name-identity-binding" class="internal xref">Identity Binding</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.3.2.1">
-                    <p id="section-toc.1-1.4.2.3.2.1.1"><a href="#section-4.3.1" class="auto internal xref">4.3.1</a>.  <a href="#name-credential-classes" class="internal xref">Credential Classes</a></p>
-</li>
-                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.3.2.2">
-                    <p id="section-toc.1-1.4.2.3.2.2.1"><a href="#section-4.3.2" class="auto internal xref">4.3.2</a>.  <a href="#name-binding-uniqueness-and-chan" class="internal xref">Binding Uniqueness and Changes</a></p>
-</li>
-                </ul>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.4">
-                <p id="section-toc.1-1.4.2.4.1"><a href="#section-4.4" class="auto internal xref">4.4</a>.  <a href="#name-client-association" class="internal xref">Client Association</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.1">
+                <p id="section-toc.1-1.2.2.1.1"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-onboarding-an-agent-with-a-" class="internal xref">Onboarding an Agent with a Shared Client</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-conventions-and-terminology" class="internal xref">Conventions and Terminology</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-conformance-and-administrat" class="internal xref">Conformance and Administrative Trust</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
-            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-scim-operations" class="internal xref">SCIM Operations</a></p>
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-resources-and-schemas" class="internal xref">Resources and Schemas</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
-                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-creation-and-retry-recovery" class="internal xref">Creation and Retry Recovery</a></p>
+                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-common-attributes-and-refer" class="internal xref">Common Attributes and References</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
-                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-updates-and-concurrency" class="internal xref">Updates and Concurrency</a></p>
+                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-agent-federation-extension" class="internal xref">Agent Federation Extension</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
-                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-deletion" class="internal xref">Deletion</a></p>
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-identity-binding" class="internal xref">Identity Binding</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3.2.1">
+                    <p id="section-toc.1-1.5.2.3.2.1.1"><a href="#section-5.3.1" class="auto internal xref">5.3.1</a>.  <a href="#name-credential-classes" class="internal xref">Credential Classes</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3.2.2">
+                    <p id="section-toc.1-1.5.2.3.2.2.1"><a href="#section-5.3.2" class="auto internal xref">5.3.2</a>.  <a href="#name-binding-uniqueness-and-chan" class="internal xref">Binding Uniqueness and Changes</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.4">
-                <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-query-and-reconciliation" class="internal xref">Query and Reconciliation</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.5">
-                <p id="section-toc.1-1.5.2.5.1"><a href="#section-5.5" class="auto internal xref">5.5</a>.  <a href="#name-discovery" class="internal xref">Discovery</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.6">
-                <p id="section-toc.1-1.5.2.6.1"><a href="#section-5.6" class="auto internal xref">5.6</a>.  <a href="#name-errors" class="internal xref">Errors</a></p>
+                <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-client-association" class="internal xref">Client Association</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
-            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-effect-on-grant-issuance" class="internal xref">Effect on Grant Issuance</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
-            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-platform-hosted-agents" class="internal xref">Platform-Hosted Agents</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
-            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-implementation-consideratio" class="internal xref">Implementation Considerations</a></p>
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-scim-operations" class="internal xref">SCIM Operations</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.1">
-                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="auto internal xref">8.1</a>.  <a href="#name-provisioning-client" class="internal xref">Provisioning Client</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
+                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-creation-and-retry-recovery" class="internal xref">Creation and Retry Recovery</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.2">
-                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-service-provider" class="internal xref">Service Provider</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
+                <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-updates-and-concurrency" class="internal xref">Updates and Concurrency</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
+                <p id="section-toc.1-1.6.2.3.1"><a href="#section-6.3" class="auto internal xref">6.3</a>.  <a href="#name-deletion" class="internal xref">Deletion</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4">
+                <p id="section-toc.1-1.6.2.4.1"><a href="#section-6.4" class="auto internal xref">6.4</a>.  <a href="#name-query-and-reconciliation" class="internal xref">Query and Reconciliation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.5">
+                <p id="section-toc.1-1.6.2.5.1"><a href="#section-6.5" class="auto internal xref">6.5</a>.  <a href="#name-discovery" class="internal xref">Discovery</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.6">
+                <p id="section-toc.1-1.6.2.6.1"><a href="#section-6.6" class="auto internal xref">6.6</a>.  <a href="#name-errors" class="internal xref">Errors</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-effect-on-grant-issuance" class="internal xref">Effect on Grant Issuance</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-platform-hosted-agents" class="internal xref">Platform-Hosted Agents</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
-            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-implementation-consideratio" class="internal xref">Implementation Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.1">
-                <p id="section-toc.1-1.9.2.1.1"><a href="#section-9.1" class="auto internal xref">9.1</a>.  <a href="#name-administrative-privilege-an" class="internal xref">Administrative Privilege and Confused Deputies</a></p>
+                <p id="section-toc.1-1.9.2.1.1"><a href="#section-9.1" class="auto internal xref">9.1</a>.  <a href="#name-provisioning-client" class="internal xref">Provisioning Client</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.2">
-                <p id="section-toc.1-1.9.2.2.1"><a href="#section-9.2" class="auto internal xref">9.2</a>.  <a href="#name-independent-controls-and-st" class="internal xref">Independent Controls and Stale State</a></p>
+                <p id="section-toc.1-1.9.2.2.1"><a href="#section-9.2" class="auto internal xref">9.2</a>.  <a href="#name-service-provider" class="internal xref">Service Provider</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
-            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
-            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
-                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-agent-federation-extension-2" class="internal xref">Agent Federation Extension</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.1">
+                <p id="section-toc.1-1.10.2.1.1"><a href="#section-10.1" class="auto internal xref">10.1</a>.  <a href="#name-administrative-privilege-an" class="internal xref">Administrative Privilege and Confused Deputies</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.2">
-                <p id="section-toc.1-1.11.2.2.1"><a href="#section-11.2" class="auto internal xref">11.2</a>.  <a href="#name-agent-identity-binding" class="internal xref">Agent Identity Binding</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.3">
-                <p id="section-toc.1-1.11.2.3.1"><a href="#section-11.3" class="auto internal xref">11.3</a>.  <a href="#name-agent-client-association" class="internal xref">Agent Client Association</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.2">
+                <p id="section-toc.1-1.10.2.2.1"><a href="#section-10.2" class="auto internal xref">10.2</a>.  <a href="#name-independent-controls-and-st" class="internal xref">Independent Controls and Stale State</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
-            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-references" class="internal xref">References</a></p>
+            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
-                <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+                <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-agent-federation-extension-2" class="internal xref">Agent Federation Extension</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2">
-                <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+                <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-agent-identity-binding" class="internal xref">Agent Identity Binding</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.3">
+                <p id="section-toc.1-1.12.2.3.1"><a href="#section-12.3" class="auto internal xref">12.3</a>.  <a href="#name-agent-client-association" class="internal xref">Agent Client Association</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
-            <p id="section-toc.1-1.13.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-platform-onboarding" class="internal xref">Example: Platform Onboarding</a></p>
+            <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-references" class="internal xref">References</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.1">
-                <p id="section-toc.1-1.13.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-obtain-the-oauthclient-refe" class="internal xref">Obtain the OAuthClient Reference</a></p>
+                <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.2">
-                <p id="section-toc.1-1.13.2.2.1"><a href="#appendix-A.2" class="auto internal xref">A.2</a>.  <a href="#name-create-an-inactive-agent" class="internal xref">Create an Inactive Agent</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.3">
-                <p id="section-toc.1-1.13.2.3.1"><a href="#appendix-A.3" class="auto internal xref">A.3</a>.  <a href="#name-bind-the-workload-identity" class="internal xref">Bind the Workload Identity</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.4">
-                <p id="section-toc.1-1.13.2.4.1"><a href="#appendix-A.4" class="auto internal xref">A.4</a>.  <a href="#name-authorize-client-use" class="internal xref">Authorize Client Use</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5">
-                <p id="section-toc.1-1.13.2.5.1"><a href="#appendix-A.5" class="auto internal xref">A.5</a>.  <a href="#name-enable-the-agent" class="internal xref">Enable the Agent</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.6">
-                <p id="section-toc.1-1.13.2.6.1"><a href="#appendix-A.6" class="auto internal xref">A.6</a>.  <a href="#name-recover-a-lost-creation-res" class="internal xref">Recover a Lost Creation Response</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.7">
-                <p id="section-toc.1-1.13.2.7.1"><a href="#appendix-A.7" class="auto internal xref">A.7</a>.  <a href="#name-find-bindings-and-dependenc" class="internal xref">Find Bindings and Dependencies</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.8">
-                <p id="section-toc.1-1.13.2.8.1"><a href="#appendix-A.8" class="auto internal xref">A.8</a>.  <a href="#name-disable-one-binding" class="internal xref">Disable One Binding</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.9">
-                <p id="section-toc.1-1.13.2.9.1"><a href="#appendix-A.9" class="auto internal xref">A.9</a>.  <a href="#name-rejection-and-boundary-exam" class="internal xref">Rejection and Boundary Examples</a></p>
+                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
-            <p id="section-toc.1-1.14.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-example-dedicated-client" class="internal xref">Example: Dedicated Client</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
-            <p id="section-toc.1-1.15.1"><a href="#appendix-C" class="auto internal xref">Appendix C</a>.  <a href="#name-schema-and-resourcetype-rep" class="internal xref">Schema and ResourceType Representations</a></p>
+            <p id="section-toc.1-1.14.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-example-platform-onboarding" class="internal xref">Example: Platform Onboarding</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.1">
-                <p id="section-toc.1-1.15.2.1.1"><a href="#appendix-C.1" class="auto internal xref">C.1</a>.  <a href="#name-agentfederation-schema" class="internal xref">AgentFederation Schema</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.1">
+                <p id="section-toc.1-1.14.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-obtain-the-oauthclient-refe" class="internal xref">Obtain the OAuthClient Reference</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.2">
-                <p id="section-toc.1-1.15.2.2.1"><a href="#appendix-C.2" class="auto internal xref">C.2</a>.  <a href="#name-agentidentitybinding-schema" class="internal xref">AgentIdentityBinding Schema</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.2">
+                <p id="section-toc.1-1.14.2.2.1"><a href="#appendix-A.2" class="auto internal xref">A.2</a>.  <a href="#name-create-an-inactive-agent" class="internal xref">Create an Inactive Agent</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.3">
-                <p id="section-toc.1-1.15.2.3.1"><a href="#appendix-C.3" class="auto internal xref">C.3</a>.  <a href="#name-agentclientassociation-sche" class="internal xref">AgentClientAssociation Schema</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.3">
+                <p id="section-toc.1-1.14.2.3.1"><a href="#appendix-A.3" class="auto internal xref">A.3</a>.  <a href="#name-bind-the-workload-identity" class="internal xref">Bind the Workload Identity</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.4">
-                <p id="section-toc.1-1.15.2.4.1"><a href="#appendix-C.4" class="auto internal xref">C.4</a>.  <a href="#name-resource-types" class="internal xref">Resource Types</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.4">
+                <p id="section-toc.1-1.14.2.4.1"><a href="#appendix-A.4" class="auto internal xref">A.4</a>.  <a href="#name-authorize-client-use" class="internal xref">Authorize Client Use</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.5">
+                <p id="section-toc.1-1.14.2.5.1"><a href="#appendix-A.5" class="auto internal xref">A.5</a>.  <a href="#name-enable-the-agent" class="internal xref">Enable the Agent</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.6">
+                <p id="section-toc.1-1.14.2.6.1"><a href="#appendix-A.6" class="auto internal xref">A.6</a>.  <a href="#name-recover-a-lost-creation-res" class="internal xref">Recover a Lost Creation Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.7">
+                <p id="section-toc.1-1.14.2.7.1"><a href="#appendix-A.7" class="auto internal xref">A.7</a>.  <a href="#name-find-bindings-and-dependenc" class="internal xref">Find Bindings and Dependencies</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.8">
+                <p id="section-toc.1-1.14.2.8.1"><a href="#appendix-A.8" class="auto internal xref">A.8</a>.  <a href="#name-disable-one-binding" class="internal xref">Disable One Binding</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.9">
+                <p id="section-toc.1-1.14.2.9.1"><a href="#appendix-A.9" class="auto internal xref">A.9</a>.  <a href="#name-rejection-and-boundary-exam" class="internal xref">Rejection and Boundary Examples</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
+            <p id="section-toc.1-1.15.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-example-dedicated-client" class="internal xref">Example: Dedicated Client</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
-            <p id="section-toc.1-1.16.1"><a href="#appendix-D" class="auto internal xref">Appendix D</a>.  <a href="#name-document-history" class="internal xref">Document History</a></p>
+            <p id="section-toc.1-1.16.1"><a href="#appendix-C" class="auto internal xref">Appendix C</a>.  <a href="#name-schema-and-resourcetype-rep" class="internal xref">Schema and ResourceType Representations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.1">
+                <p id="section-toc.1-1.16.2.1.1"><a href="#appendix-C.1" class="auto internal xref">C.1</a>.  <a href="#name-agentfederation-schema" class="internal xref">AgentFederation Schema</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.2">
+                <p id="section-toc.1-1.16.2.2.1"><a href="#appendix-C.2" class="auto internal xref">C.2</a>.  <a href="#name-agentidentitybinding-schema" class="internal xref">AgentIdentityBinding Schema</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.3">
+                <p id="section-toc.1-1.16.2.3.1"><a href="#appendix-C.3" class="auto internal xref">C.3</a>.  <a href="#name-agentclientassociation-sche" class="internal xref">AgentClientAssociation Schema</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.4">
+                <p id="section-toc.1-1.16.2.4.1"><a href="#appendix-C.4" class="auto internal xref">C.4</a>.  <a href="#name-resource-types" class="internal xref">Resource Types</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
-            <p id="section-toc.1-1.17.1"><a href="#appendix-E" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
+            <p id="section-toc.1-1.17.1"><a href="#appendix-D" class="auto internal xref">Appendix D</a>.  <a href="#name-document-history" class="internal xref">Document History</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
-            <p id="section-toc.1-1.18.1"><a href="#appendix-F" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+            <p id="section-toc.1-1.18.1"><a href="#appendix-E" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19">
+            <p id="section-toc.1-1.19.1"><a href="#appendix-F" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
 </li>
         </ul>
 </nav>
@@ -1358,39 +1361,82 @@ revoke previously issued downstream authorization.<a href="#section-abstract-2" 
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> separates the identity of an
-Agent Principal from its resolution inputs, permitted OAuth clients,
-user delegations, and resource permissions. Its token protocol assumes
-that the corresponding administrative relationships already exist. This
-document manages Agent Principals, Identity Bindings, and Client
-Associations at the IdP. OAuth client identity and configuration are
-managed separately through <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-1-2">
-<pre>
- Dedicated client                     Shared client
-
- OAuthClient                          External workload identity
-      |                                         |
- Identity Binding                     Identity Binding
-      |                                         |
-      v                                         v
-    Agent                                     Agent
-
- Dedicated binding: identity + client-use permission
- Shared client: OAuthClient -- Client Association -&gt; Identity Binding
-</pre><a href="#section-1-2" class="pilcrow">¶</a>
+<p id="section-1-1">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> assumes that the identity
+provider (IdP) knows which credentials identify each agent and
+which OAuth clients may use that identity. This profile lets a
+platform manage those relationships at the IdP through SCIM.
+<span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> covers the client registration itself.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">An Identity Binding maps a validated client or workload identity
+to an Agent Principal. A Client Association determines whether a client
+may use that binding. Changing either can change who can obtain
+a grant as the agent. The IdP authorizes each relationship
+separately (<a href="#trust" class="auto internal xref">Section 4</a>). A connector can manage only the identities
+and permissions the IdP delegates to it.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">Administrative policy can approve a change in advance. This profile
+defines no interactive approval workflow.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-4">Provisioning these relationships grants neither user delegation
+nor resource access. <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines the checks at token
+issuance and use. <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span> covers the separate interface from
+the IdP to the resource domain, including revocation when an agent
+becomes inactive.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<div id="motivation">
+<section id="section-1.1">
+        <h3 id="name-motivating-example">
+<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-motivating-example" class="section-name selfRef">Motivating Example</a>
+        </h3>
+<p id="section-1.1-1">A platform wants a new agent to use the same OAuth client as its
+other agents. The IdP needs to know which workload identifies the
+new agent and whether the shared client may use that identity.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<p id="section-1.1-2"><a href="#overview" class="auto internal xref">Section 2</a> shows how a connector sets up both relationships
+before it enables the agent.<a href="#section-1.1-2" class="pilcrow">¶</a></p>
+</section>
 </div>
-<p id="section-1-3">Because Identity Bindings and Client Associations decide which
-authenticated clients and workloads can obtain authorization as an
-Agent Principal, administering them is authorization management rather
-than descriptive provisioning. Each relationship is authorized
-separately (<a href="#trust" class="auto internal xref">Section 3</a>).<a href="#section-1-3" class="pilcrow">¶</a></p>
-<p id="section-1-4">A platform can administer only the identities and permissions delegated
-to its connector. The IdP remains the authority for the Agent Principal
-and the decision to accept each relationship. Approval can be
-established by administrative policy before provisioning; this profile
-defines no interactive approval workflow.<a href="#section-1-4" class="pilcrow">¶</a></p>
-<p id="section-1-5">The management resources correspond to existing federation concepts:<a href="#section-1-5" class="pilcrow">¶</a></p>
+<div id="scope">
+<section id="section-1.2">
+        <h3 id="name-scope">
+<a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
+        </h3>
+<p id="section-1.2-1">This profile defines explicit bindings and associations for delegated
+ID-JAG issuance, and registration of platform-hosted agents for
+governance without issuance (<a href="#platform-hosted" class="auto internal xref">Section 8</a>). It supports the
+federation draft's dedicated-client, SPIFFE, Client Attestation, and
+existing platform JWT resolution inputs of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> and
+<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>. Implementations need only support the credential classes
+they accept under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-2">The following remain outside this profile:<a href="#section-1.2-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1.2-3.1">
+            <p id="section-1.2-3.1.1">Establishing trust in a new credential authority. Trust remains a
+prerequisite, not an effect of a binding write. OAuth client
+registration is defined separately by <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.2-3.2">
+            <p id="section-1.2-3.2.1">User delegation, resource permissions, and cross-domain user linking.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.2-3.3">
+            <p id="section-1.2-3.3.1">Runtime enrollment, credential issuance, key custody, and instance
+continuity.<a href="#section-1.2-3.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.2-3.4">
+            <p id="section-1.2-3.4.1">Relationship-change events and revocation of outstanding
+authorization.<a href="#section-1.2-3.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.2-3.5">
+            <p id="section-1.2-3.5.1">A portable policy language, automatic principal merging, and a WAG
+wire composition.<a href="#section-1.2-3.5.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="overview">
+<section id="section-2">
+      <h2 id="name-provisioning-overview">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-provisioning-overview" class="section-name selfRef">Provisioning Overview</a>
+      </h2>
+<p id="section-2-1">The connector uses four SCIM resources to manage an agent and
+its relationships.<a href="#section-2-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
         <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1402,7 +1448,7 @@ defines no interactive approval workflow.<a href="#section-1-4" class="pilcrow">
         <tbody>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">OAuthClient (<span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>)</td>
-            <td class="text-left" rowspan="1" colspan="1">Which OAuth client is admitted at this IdP?</td>
+            <td class="text-left" rowspan="1" colspan="1">Which OAuth client does this IdP admit?</td>
           </tr>
           <tr>
             <td class="text-left" rowspan="1" colspan="1">Agent</td>
@@ -1418,175 +1464,182 @@ defines no interactive approval workflow.<a href="#section-1-4" class="pilcrow">
           </tr>
         </tbody>
       </table>
-<p id="section-1-7">Successful provisioning does not authorize user delegation or resource
-access. Token processing continues to apply every applicable check in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Across the family, this document establishes the
-relationships at the IdP, <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> exercises them to obtain
-authorization, and <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span> carries the principal's administrative
-state into the resource domain and revokes what depends on it. That
-IdP-to-resource-domain interface is separate from this platform-to-IdP
-interface.<a href="#section-1-7" class="pilcrow">¶</a></p>
-<p id="section-1-8">OAuthClient can represent a locally registered client or local admission
-of a CIMD client. This profile references that resource; it does not
-copy registration metadata, keys, or CIMD documents into Agent
-resources. An OAuthClient can participate in multiple Client
-Associations. An Agent can have multiple Identity Bindings. Neither
-relationship makes the OAuth client and Agent Principal the same
-identity.<a href="#section-1-8" class="pilcrow">¶</a></p>
-<div id="scope">
-<section id="section-1.1">
-        <h3 id="name-scope">
-<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
+<p id="section-2-3">One Agent can have several bindings. One OAuthClient can participate
+in several associations. The OAuthClient represents a local
+registration or local admission of a Client ID Metadata Document
+(CIMD) client. Agent resources reference the registration through
+these relationships. They store no copies of client metadata, keys,
+or CIMD documents.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<div id="onboarding-an-agent-with-a-shared-client">
+<section id="section-2.1">
+        <h3 id="name-onboarding-an-agent-with-a-">
+<a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-onboarding-an-agent-with-a-" class="section-name selfRef">Onboarding an Agent with a Shared Client</a>
         </h3>
-<p id="section-1.1-1">This profile defines explicit bindings and associations for delegated
-ID-JAG issuance, and registration of platform-hosted agents for
-governance without issuance (<a href="#platform-hosted" class="auto internal xref">Section 7</a>). It supports the
-federation draft's dedicated-client, SPIFFE, Client Attestation, and
-existing platform JWT resolution inputs of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> and
-<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>. Implementations need only support the credential classes
-they accept under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
-<p id="section-1.1-2">The following remain outside this profile:<a href="#section-1.1-2" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-1.1-3.1">
-            <p id="section-1.1-3.1.1">Establishing trust in a new credential authority. Trust remains a
-prerequisite, not an effect of a binding write. OAuth client
-registration is defined separately by <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-1.1-3.1.1" class="pilcrow">¶</a></p>
+<p id="section-2.1-1">In <a href="#example" class="auto internal xref">Appendix A</a>, the IdP already trusts the platform's credential
+issuer. It permits the connector to manage the relationships for
+the new agent. The connector uses an existing OAuthClient resource
+for the shared client.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-2.1-2">
+<li id="section-2.1-2.1">
+            <p id="section-2.1-2.1.1"><strong>Create the agent.</strong> The connector creates an inactive Agent.
+The IdP assigns it the subject <code>agent-42</code>. The IdP issuer and
+that subject together identify the Agent Principal.<a href="#section-2.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.2">
-            <p id="section-1.1-3.2.1">User delegation, resource permissions, and cross-domain user linking.<a href="#section-1.1-3.2.1" class="pilcrow">¶</a></p>
+          <li id="section-2.1-2.2">
+            <p id="section-2.1-2.2.1"><strong>Bind the workload.</strong> The connector creates an
+AgentIdentityBinding. It maps the approved issuer and workload
+subject <code>workload-7</code> to the agent.<a href="#section-2.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.3">
-            <p id="section-1.1-3.3.1">Runtime enrollment, credential issuance, key custody, and instance
-continuity.<a href="#section-1.1-3.3.1" class="pilcrow">¶</a></p>
+          <li id="section-2.1-2.3">
+            <p id="section-2.1-2.3.1"><strong>Allow the shared client.</strong> The connector creates an
+AgentClientAssociation. It permits <code>platform-sso</code> to use this
+binding for delegated access.<a href="#section-2.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.4">
-            <p id="section-1.1-3.4.1">Relationship-change events and revocation of outstanding
-authorization.<a href="#section-1.1-3.4.1" class="pilcrow">¶</a></p>
+          <li id="section-2.1-2.4">
+            <p id="section-2.1-2.4.1"><strong>Enable the agent.</strong> The connector sets the Agent's <code>active</code>
+attribute to true. The IdP can now consider grant requests.
+It still checks user delegation. The service still decides
+whether to allow access.<a href="#section-2.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.1-3.5">
-            <p id="section-1.1-3.5.1">A portable policy language, automatic principal merging, and a WAG
-wire composition.<a href="#section-1.1-3.5.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
+        </ol>
+<p id="section-2.1-3"><strong>What changes for a dedicated client?</strong> The administrator
+uses one binding both to identify the agent and to permit that
+client to use it. The shared client in the example needs a separate
+permission.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-2.1-4">
+<pre>
+ Dedicated client                     Shared client
+
+ OAuthClient                          External workload identity
+      |                                         |
+ Identity Binding                     Identity Binding
+      |                                         |
+      v                                         v
+    Agent                                     Agent
+
+ Dedicated binding: identity + client-use permission
+ Shared client: OAuthClient -- Client Association -&gt; Identity Binding
+</pre><a href="#section-2.1-4" class="pilcrow">¶</a>
+</div>
 </section>
 </div>
 </section>
 </div>
 <div id="conventions-and-terminology">
-<section id="section-2">
+<section id="section-3">
       <h2 id="name-conventions-and-terminology">
-<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-conventions-and-terminology" class="section-name selfRef">Conventions and Terminology</a>
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-conventions-and-terminology" class="section-name selfRef">Conventions and Terminology</a>
       </h2>
-<p id="section-2-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
+<p id="section-3-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in <span>[<a href="#BCP14" class="cite xref">BCP14</a>]</span> (<a href="#RFC2119" class="auto internal xref">RFC2119</a>) (<a href="#RFC8174" class="auto internal xref">RFC8174</a>) when, and only when, they
-appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">SCIM attributes, resource types, and operations follow <span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span> and
+appear in all capitals, as shown here.<a href="#section-3-1" class="pilcrow">¶</a></p>
+<p id="section-3-2">SCIM attributes, resource types, and operations follow <span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span> and
 <span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. Agent Principal, Identity Binding, Client Association,
-credential class, and Governance Tenant follow <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-2-2" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-2-3">
-        <dt id="section-2-3.1">Provisioning Client:</dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.2">
-          <p id="section-2-3.2.1">A purpose-built platform SCIM connector for the resource types in this
+credential class, and Governance Tenant follow <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-3-2" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3-3">
+        <dt id="section-3-3.1">Provisioning Client:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-3.2">
+          <p id="section-3-3.2.1">A purpose-built platform SCIM connector for the resource types in this
 profile. Generic User/Group connectors do not imply support for these
 endpoints. It is not necessarily
-an OAuth client permitted to exercise an Agent Principal.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
+an OAuth client permitted to exercise an Agent Principal.<a href="#section-3-3.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-2-3.3">Service Provider:</dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.4">
-          <p id="section-2-3.4.1">The IdP's SCIM service, including the administration of configuration
+<dt id="section-3-3.3">Service Provider:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-3.4">
+          <p id="section-3-3.4.1">The IdP's SCIM service, including the administration of configuration
 used by its grant issuer. The resource-domain SCIM service that
 accepts IdP provisioning is the Receiver of <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>, not a Service Provider
-in this document's sense.<a href="#section-2-3.4.1" class="pilcrow">¶</a></p>
+in this document's sense.<a href="#section-3-3.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-2-3.5">Provisioning Domain:</dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.6">
-          <p id="section-2-3.6.1">The scope of one Provisioning Client's management authority within
+<dt id="section-3-3.5">Provisioning Domain:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-3.6">
+          <p id="section-3-3.6.1">The scope of one Provisioning Client's management authority within
 one Governance Tenant. The Service Provider establishes this scope
 from authenticated administrative context. Credential rotation need
-not change the Provisioning Domain.<a href="#section-2-3.6.1" class="pilcrow">¶</a></p>
+not change the Provisioning Domain.<a href="#section-3-3.6.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
-<p id="section-2-4">The federation identity is the pair (IdP issuer, Agent Principal
+<p id="section-3-4">The federation identity is the pair (IdP issuer, Agent Principal
 subject). SCIM resource identifiers and connector correlation
-identifiers serve management purposes and do not replace that pair.<a href="#section-2-4" class="pilcrow">¶</a></p>
+identifiers serve management purposes and do not replace that pair.<a href="#section-3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="trust">
-<section id="section-3">
+<section id="section-4">
       <h2 id="name-conformance-and-administrat">
-<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-conformance-and-administrat" class="section-name selfRef">Conformance and Administrative Trust</a>
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-conformance-and-administrat" class="section-name selfRef">Conformance and Administrative Trust</a>
       </h2>
-<p id="section-3-1">A conforming Service Provider supports the resources in <a href="#resources" class="auto internal xref">Section 4</a>,
-the operations in <a href="#operations" class="auto internal xref">Section 5</a>, and their effects in <a href="#issuance" class="auto internal xref">Section 6</a>. A
+<p id="section-4-1">A conforming Service Provider supports the resources in <a href="#resources" class="auto internal xref">Section 5</a>,
+the operations in <a href="#operations" class="auto internal xref">Section 6</a>, and their effects in <a href="#issuance" class="auto internal xref">Section 7</a>. A
 conforming Provisioning Client uses those representations and operations
-within its administrative authorization.<a href="#section-3-1" class="pilcrow">¶</a></p>
-<p id="section-3-2">Before provisioning, administrators establish:<a href="#section-3-2" class="pilcrow">¶</a></p>
+within its administrative authorization.<a href="#section-4-1" class="pilcrow">¶</a></p>
+<p id="section-4-2">Before provisioning, administrators establish:<a href="#section-4-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-3-3.1">
-          <p id="section-3-3.1.1">The authenticated connector, Governance Tenant, and Provisioning
-Domain.<a href="#section-3-3.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-4-3.1">
+          <p id="section-4-3.1.1">The authenticated connector, Governance Tenant, and Provisioning
+Domain.<a href="#section-4-3.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-3.2">
-          <p id="section-3-3.2.1">The credential authorities, validation profiles, and source-identity
-ranges the connector may use in Identity Bindings.<a href="#section-3-3.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-3.2">
+          <p id="section-4-3.2.1">The credential authorities, validation profiles, and source-identity
+ranges the connector may use in Identity Bindings.<a href="#section-4-3.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-3.3">
-          <p id="section-3-3.3.1">The IdP OAuthClient resources the connector may reference in bindings
+        <li class="normal" id="section-4-3.3">
+          <p id="section-4-3.3.1">The IdP OAuthClient resources the connector may reference in bindings
 and associations, and any separate client-management permissions under
 <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. Referencing an existing client does not require
 permission to create it or change its metadata. Client-management
-permission does not imply binding or association permission.<a href="#section-3-3.3.1" class="pilcrow">¶</a></p>
+permission does not imply binding or association permission.<a href="#section-4-3.3.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-3-4">Authentication and authorization of SCIM requests follow
+<p id="section-4-4">Authentication and authorization of SCIM requests follow
 <span><a href="https://rfc-editor.org/rfc/rfc7644#section-2" class="relref">Section 2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. This profile defines no new management-token
-format or OAuth scope vocabulary.<a href="#section-3-4" class="pilcrow">¶</a></p>
-<p id="section-3-5">The Service Provider <span class="bcp14">MUST</span> authorize each operation and security-relevant
-attribute against this administrative context. In particular:<a href="#section-3-5" class="pilcrow">¶</a></p>
+format or OAuth scope vocabulary.<a href="#section-4-4" class="pilcrow">¶</a></p>
+<p id="section-4-5">The Service Provider <span class="bcp14">MUST</span> authorize each operation and security-relevant
+attribute against this administrative context. In particular:<a href="#section-4-5" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-3-6.1">
-          <p id="section-3-6.1.1">Authority to create or describe an Agent <span class="bcp14">MUST NOT</span> imply authority to
+<li class="normal" id="section-4-6.1">
+          <p id="section-4-6.1.1">Authority to create or describe an Agent <span class="bcp14">MUST NOT</span> imply authority to
 establish its bindings or client permissions. A dedicated-client
-binding write requires both binding and client-use authority.<a href="#section-3-6.1.1" class="pilcrow">¶</a></p>
+binding write requires both binding and client-use authority.<a href="#section-4-6.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-6.2">
-          <p id="section-3-6.2.1">Binding administration <span class="bcp14">MUST</span> be restricted to approved credential
-classes, authorities, source identities, and destination agents.<a href="#section-3-6.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-6.2">
+          <p id="section-4-6.2.1">Binding administration <span class="bcp14">MUST</span> be restricted to approved credential
+classes, authorities, source identities, and destination agents.<a href="#section-4-6.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-6.3">
-          <p id="section-3-6.3.1">Association administration <span class="bcp14">MUST</span> be restricted to approved OAuth
-clients and bindings for delegated ID-JAG issuance.<a href="#section-3-6.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-6.3">
+          <p id="section-4-6.3.1">Association administration <span class="bcp14">MUST</span> be restricted to approved OAuth
+clients and bindings for delegated ID-JAG issuance.<a href="#section-4-6.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-6.4">
-          <p id="section-3-6.4.1">Permission to disable a resource <span class="bcp14">MUST NOT</span> imply permission to enable
+        <li class="normal" id="section-4-6.4">
+          <p id="section-4-6.4.1">Permission to disable a resource <span class="bcp14">MUST NOT</span> imply permission to enable
 it. An active resource is an approved relationship, not a pending
-request.<a href="#section-3-6.4.1" class="pilcrow">¶</a></p>
+request.<a href="#section-4-6.4.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-3-6.5">
-          <p id="section-3-6.5.1">Resource references <span class="bcp14">MUST</span> resolve within the authorized Governance
+        <li class="normal" id="section-4-6.5">
+          <p id="section-4-6.5.1">Resource references <span class="bcp14">MUST</span> resolve within the authorized Governance
 Tenant. A request attribute, URI, or discovered key <span class="bcp14">MUST NOT</span> expand
-the caller's administrative scope.<a href="#section-3-6.5.1" class="pilcrow">¶</a></p>
+the caller's administrative scope.<a href="#section-4-6.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-3-7">These permissions can be delegated together, but each decision remains
+<p id="section-4-7">These permissions can be delegated together, but each decision remains
 independent. Policy may authorize an operation automatically; no
 per-resource human approval is required by this profile. Rejection uses
-SCIM errors rather than a new approval state.<a href="#section-3-7" class="pilcrow">¶</a></p>
+SCIM errors rather than a new approval state.<a href="#section-4-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="resources">
-<section id="section-4">
+<section id="section-5">
       <h2 id="name-resources-and-schemas">
-<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-resources-and-schemas" class="section-name selfRef">Resources and Schemas</a>
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-resources-and-schemas" class="section-name selfRef">Resources and Schemas</a>
       </h2>
-<p id="section-4-1">The SCIM service exposes the following resource types. This document
+<p id="section-5-1">The SCIM service exposes the following resource types. This document
 defines only the Agent extension and the two relationship schemas;
 OAuthClient and the core Agent schema come from their respective
-profiles.<a href="#section-4-1" class="pilcrow">¶</a></p>
+profiles.<a href="#section-5-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-2">
         <caption><a href="#table-2" class="selfRef">Table 2</a></caption>
 <thead>
@@ -1622,79 +1675,79 @@ profiles.<a href="#section-4-1" class="pilcrow">¶</a></p>
           </tr>
         </tbody>
       </table>
-<p id="section-4-3">The Service Provider <span class="bcp14">MUST</span> expose referenced OAuth clients under
+<p id="section-5-3">The Service Provider <span class="bcp14">MUST</span> expose referenced OAuth clients under
 <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> in the same authorized SCIM service. Existing
 registrations can be represented without changing their OAuth client
 identifiers or keys. Connectors can discover an authorized resource by
 its issuer and <code>clientId</code> and then reference its SCIM <code>id</code>. They need
 not create a client for each Agent. Client creation and CIMD admission
-remain separately authorized.<a href="#section-4-3" class="pilcrow">¶</a></p>
-<p id="section-4-4">These are management representations, not requirements on an IdP's
+remain separately authorized.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-4">These are management representations, not requirements on an IdP's
 internal database. An existing principal <span class="bcp14">MAY</span> be exposed as the Agent
 resource without creating a second authorization principal. Establishing
 that representation for an existing principal requires explicit local
 administrative authorization; the API provides no automatic attachment
-based on names or credentials.<a href="#section-4-4" class="pilcrow">¶</a></p>
+based on names or credentials.<a href="#section-5-4" class="pilcrow">¶</a></p>
 <div id="common">
-<section id="section-4.1">
+<section id="section-5.1">
         <h3 id="name-common-attributes-and-refer">
-<a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-common-attributes-and-refer" class="section-name selfRef">Common Attributes and References</a>
+<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-common-attributes-and-refer" class="section-name selfRef">Common Attributes and References</a>
         </h3>
-<p id="section-4.1-1">Agent, AgentIdentityBinding, and AgentClientAssociation use SCIM
+<p id="section-5.1-1">Agent, AgentIdentityBinding, and AgentClientAssociation use SCIM
 <code>schemas</code>, <code>id</code>, <code>externalId</code>, and <code>meta</code>. The rules below apply to
 those three types; OAuthClient attribute and operation rules remain
-those of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
+those of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-4.1-2.1">
-            <p id="section-4.1-2.1.1"><strong>Common conventions:</strong> <code>externalId</code> correlation, identifiers,
+<li class="normal" id="section-5.1-2.1">
+            <p id="section-5.1-2.1.1"><strong>Common conventions:</strong> <code>externalId</code> correlation, identifiers,
 versions, conditional writes, explicit <code>active</code> state, incremental
 reads, and durable restriction follow the common provisioning
 conventions of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. Here <code>externalId</code> identifies the
-connector's record, not a principal, and remains readWrite.<a href="#section-4.1-2.1.1" class="pilcrow">¶</a></p>
+connector's record, not a principal, and remains readWrite.<a href="#section-5.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-4.1-2.2">
-            <p id="section-4.1-2.2.1"><strong>Stable identity:</strong> SCIM <code>id</code> and the federation subject remain
+          <li class="normal" id="section-5.1-2.2">
+            <p id="section-5.1-2.2.1"><strong>Stable identity:</strong> SCIM <code>id</code> and the federation subject remain
 server-assigned and non-reassignable. Changing <code>externalId</code> cannot
 redirect a reference or change the Agent Principal. Version changes
-cover all modifications visible through this interface.<a href="#section-4.1-2.2.1" class="pilcrow">¶</a></p>
+cover all modifications visible through this interface.<a href="#section-5.1-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-4.1-2.3">
-            <p id="section-4.1-2.3.1"><strong>References:</strong> A relationship reference is a single-valued complex
+          <li class="normal" id="section-5.1-2.3">
+            <p id="section-5.1-2.3.1"><strong>References:</strong> A relationship reference is a single-valued complex
 attribute. Its <span class="bcp14">REQUIRED</span> string <code>value</code> is the target resource's SCIM
 <code>id</code>; its <span class="bcp14">OPTIONAL</span> read-only <code>$ref</code> is a reference to that resource,
 with <code>referenceTypes</code> set to the named target type. The Service
 Provider resolves <code>value</code> locally and <span class="bcp14">MUST NOT</span> fetch a caller-supplied
 <code>$ref</code> to establish the relationship. An <span class="bcp14">OPTIONAL</span> read-only string
-<code>display</code> can supply a human-readable label; it is never a lookup key.<a href="#section-4.1-2.3.1" class="pilcrow">¶</a></p>
+<code>display</code> can supply a human-readable label; it is never a lookup key.<a href="#section-5.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-4.1-3">The schema tables below and JSON definitions in <a href="#schema-json" class="auto internal xref">Appendix C</a> are
+<p id="section-5.1-3">The schema tables below and JSON definitions in <a href="#schema-json" class="auto internal xref">Appendix C</a> are
 normative. Unless specified otherwise, attributes are required,
 immutable, single-valued, returned by default, and have uniqueness
 <code>none</code>. String values are case-exact. Exceptions appear with each table.
 <code>credentialClass</code> is a case-exact enumeration: <code>/Schemas</code> <span class="bcp14">MUST</span> publish
-accepted values from <a href="#classes" class="auto internal xref">Section 4.3.1</a> as <code>canonicalValues</code>. Values outside
+accepted values from <a href="#classes" class="auto internal xref">Section 5.3.1</a> as <code>canonicalValues</code>. Values outside
 the advertised set are rejected with <code>invalidValue</code>. The common
 attributes retain SCIM's characteristics except for the <code>externalId</code>
 uniqueness rule in those conventions. Attribute-name processing remains
-that of SCIM, independently of case-exact identity values.<a href="#section-4.1-3" class="pilcrow">¶</a></p>
-<p id="section-4.1-4">Reference sub-attributes have <code>value</code> mutability <code>immutable</code>; <code>$ref</code> and
+that of SCIM, independently of case-exact identity values.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">Reference sub-attributes have <code>value</code> mutability <code>immutable</code>; <code>$ref</code> and
 <code>display</code> have mutability <code>readOnly</code>. They use uniqueness <code>none</code> and
 returned <code>default</code>. <code>display</code> has <code>caseExact: false</code>. A reference's
 requiredness is given in its resource table. Identity values <span class="bcp14">MUST NOT</span> be
-normalized, case-folded, or matched by prefix.<a href="#section-4.1-4" class="pilcrow">¶</a></p>
+normalized, case-folded, or matched by prefix.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="agent-schema">
-<section id="section-4.2">
+<section id="section-5.2">
         <h3 id="name-agent-federation-extension">
-<a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-agent-federation-extension" class="section-name selfRef">Agent Federation Extension</a>
+<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-agent-federation-extension" class="section-name selfRef">Agent Federation Extension</a>
         </h3>
-<p id="section-4.2-1">The Agent resource uses <span>[<a href="#SCIM-AGENT" class="cite xref">SCIM-AGENT</a>]</span>, including its <code>agentUserName</code>,
-<code>displayName</code>, and <code>active</code> attributes. It adds the required extension:<a href="#section-4.2-1" class="pilcrow">¶</a></p>
-<p id="section-4.2-2"><code>urn:ietf:params:scim:schemas:extension:agent-federation:2.0:Agent</code><a href="#section-4.2-2" class="pilcrow">¶</a></p>
-<p id="section-4.2-3">The extension name is <code>AgentFederation</code>. Both attributes are read-only
-strings. <code>subject</code> is required; <code>issuer</code> is optional.<a href="#section-4.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.2-1">The Agent resource uses <span>[<a href="#SCIM-AGENT" class="cite xref">SCIM-AGENT</a>]</span>, including its <code>agentUserName</code>,
+<code>displayName</code>, and <code>active</code> attributes. It adds the required extension:<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.2-2"><code>urn:ietf:params:scim:schemas:extension:agent-federation:2.0:Agent</code><a href="#section-5.2-2" class="pilcrow">¶</a></p>
+<p id="section-5.2-3">The extension name is <code>AgentFederation</code>. Both attributes are read-only
+strings. <code>subject</code> is required; <code>issuer</code> is optional.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
           <caption><a href="#table-3" class="selfRef">Table 3</a></caption>
 <thead>
@@ -1718,7 +1771,7 @@ strings. <code>subject</code> is required; <code>issuer</code> is optional.<a hr
             </tr>
           </tbody>
         </table>
-<p id="section-4.2-5">The Service Provider assigns <code>subject</code> when creating the Agent. Its
+<p id="section-5.2-5">The Service Provider assigns <code>subject</code> when creating the Agent. Its
 issuer is fixed by the SCIM service's authenticated Provisioning Domain;
 if returned explicitly, <code>issuer</code> <span class="bcp14">MUST</span> equal that configured value. The
 pair remains the federation identity even when <code>issuer</code> is omitted. The
@@ -1730,27 +1783,27 @@ SCIM processing and <span class="bcp14">MUST NOT</span> select an existing princ
 <span class="bcp14">MUST</span> be unique and non-reassignable across all Governance Tenants
 sharing that issuer, as required by <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Changing the
 administrative authority represented by the principal is not an update
-of these attributes.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
-<p id="section-4.2-6">For this profile, <code>active: false</code> prevents new grants involving the
+of these attributes.<a href="#section-5.2-5" class="pilcrow">¶</a></p>
+<p id="section-5.2-6">For this profile, <code>active: false</code> prevents new grants involving the
 principal. <code>active: true</code> permits evaluation of the other required
 relationships; it does not bypass IdP policy, suspension, or delegation
 checks. The Service Provider <span class="bcp14">MUST</span> authorize changes to <code>active</code>
 separately from descriptive edits. Renaming the Agent, changing its
 owners, or changing its <code>externalId</code> in an upstream platform does not
-change the federation identity or grant permissions.<a href="#section-4.2-6" class="pilcrow">¶</a></p>
+change the federation identity or grant permissions.<a href="#section-5.2-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="binding-schema">
-<section id="section-4.3">
+<section id="section-5.3">
         <h3 id="name-identity-binding">
-<a href="#section-4.3" class="section-number selfRef">4.3. </a><a href="#name-identity-binding" class="section-name selfRef">Identity Binding</a>
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-identity-binding" class="section-name selfRef">Identity Binding</a>
         </h3>
-<p id="section-4.3-1">An <code>AgentIdentityBinding</code> links one resolution identity to one Agent.
+<p id="section-5.3-1">An <code>AgentIdentityBinding</code> links one resolution identity to one Agent.
 For dedicated-client resolution it references an OAuthClient. For
 workload resolution it names an external identity under an approved
 credential authority. The credential class determines which
-representation applies. Its schema URI is:<a href="#section-4.3-1" class="pilcrow">¶</a></p>
-<p id="section-4.3-2"><code>urn:ietf:params:scim:schemas:core:2.0:AgentIdentityBinding</code><a href="#section-4.3-2" class="pilcrow">¶</a></p>
+representation applies. Its schema URI is:<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<p id="section-5.3-2"><code>urn:ietf:params:scim:schemas:core:2.0:AgentIdentityBinding</code><a href="#section-5.3-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-4">
           <caption><a href="#table-4" class="selfRef">Table 4</a></caption>
 <thead>
@@ -1773,7 +1826,7 @@ representation applies. Its schema URI is:<a href="#section-4.3-1" class="pilcro
                 <code>credentialClass</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">string</td>
-              <td class="text-left" rowspan="1" colspan="1">Input class from <a href="#classes" class="auto internal xref">Section 4.3.1</a>
+              <td class="text-left" rowspan="1" colspan="1">Input class from <a href="#classes" class="auto internal xref">Section 5.3.1</a>
 </td>
             </tr>
             <tr>
@@ -1829,35 +1882,35 @@ representation applies. Its schema URI is:<a href="#section-4.3-1" class="pilcro
             </tr>
           </tbody>
         </table>
-<p id="section-4.3-4"><code>selectors</code> is optional and multi-valued. <code>active</code> is required and
+<p id="section-5.3-4"><code>selectors</code> is optional and multi-valued. <code>active</code> is required and
 readWrite. Creation and PUT <span class="bcp14">MUST</span> supply an explicit boolean; removal is
 invalid. Only true permits use, subject to the remaining checks. The
 reference target type of <code>agent</code> is Agent; that of <code>client</code> is
 OAuthClient. <code>client</code>, <code>sourceAuthority</code>, and <code>sourceSubject</code>
 have schema characteristic <code>required: false</code> with these conditional
-requirements:<a href="#section-4.3-4" class="pilcrow">¶</a></p>
+requirements:<a href="#section-5.3-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-4.3-5.1">
-            <p id="section-4.3-5.1.1">For <code>dedicated-client</code>, <code>client</code> <span class="bcp14">MUST</span> be present and
+<li class="normal" id="section-5.3-5.1">
+            <p id="section-5.3-5.1.1">For <code>dedicated-client</code>, <code>client</code> <span class="bcp14">MUST</span> be present and
 <code>sourceAuthority</code>, <code>sourceSubject</code>, and <code>selectors</code> <span class="bcp14">MUST</span> be absent.
 The IdP resolves the authenticated client to the referenced
 OAuthClient using its configured authorization-server issuer and exact
-<code>client_id</code>.<a href="#section-4.3-5.1.1" class="pilcrow">¶</a></p>
+<code>client_id</code>.<a href="#section-5.3-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-4.3-5.2">
-            <p id="section-4.3-5.2.1">For all other classes, <code>sourceAuthority</code> and <code>sourceSubject</code> <span class="bcp14">MUST</span> be
+          <li class="normal" id="section-5.3-5.2">
+            <p id="section-5.3-5.2.1">For all other classes, <code>sourceAuthority</code> and <code>sourceSubject</code> <span class="bcp14">MUST</span> be
 present and <code>client</code> <span class="bcp14">MUST</span> be absent. The external identity is
-validated and matched under <a href="#classes" class="auto internal xref">Section 4.3.1</a>; an OAuthClient reference
-cannot substitute for that evidence.<a href="#section-4.3-5.2.1" class="pilcrow">¶</a></p>
+validated and matched under <a href="#classes" class="auto internal xref">Section 5.3.1</a>; an OAuthClient reference
+cannot substitute for that evidence.<a href="#section-5.3-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-4.3-6">Every referenced OAuthClient's <code>authorizationServer</code> <span class="bcp14">MUST</span> equal the
+<p id="section-5.3-6">Every referenced OAuthClient's <code>authorizationServer</code> <span class="bcp14">MUST</span> equal the
 governing IdP issuer from the Provisioning Domain, and be authorized in
 the same Governance Tenant. A CIMD URL is taken from the referenced
 client's <code>clientId</code>; its document origin is not the IdP issuer. Client
 metadata and key changes follow <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> and do not change this
-binding.<a href="#section-4.3-6" class="pilcrow">¶</a></p>
-<p id="section-4.3-7">A dedicated-client binding explicitly administers identity resolution
+binding.<a href="#section-5.3-6" class="pilcrow">¶</a></p>
+<p id="section-5.3-7">A dedicated-client binding explicitly administers identity resolution
 and Client Association together: <code>client</code> identifies the resolution
 source; the active binding permits that client to use it for delegated
 ID-JAG issuance. Creation and activation <span class="bcp14">MUST</span> be authorized for both
@@ -1867,8 +1920,8 @@ authentication.
 No separate AgentClientAssociation is used for this class. Withdrawing
 client use deactivates the binding without changing the Agent Principal.
 Other input classes keep identity resolution and client-use permission
-in separate resources.<a href="#section-4.3-7" class="pilcrow">¶</a></p>
-<p id="section-4.3-8">Each <code>selectors</code> element has <span class="bcp14">REQUIRED</span> single-valued string attributes
+in separate resources.<a href="#section-5.3-7" class="pilcrow">¶</a></p>
+<p id="section-5.3-8">Each <code>selectors</code> element has <span class="bcp14">REQUIRED</span> single-valued string attributes
 <code>path</code> and <code>value</code>, both immutable, case-exact, returned by default, and
 with uniqueness <code>none</code>. <code>path</code> is a JSON Pointer string under
 <span><a href="https://rfc-editor.org/rfc/rfc6901#section-5" class="relref">Section 5</a> of [<a href="#RFC6901" class="cite xref">RFC6901</a>]</span>. <code>value</code> is the expected claim value.
@@ -1878,8 +1931,8 @@ Selectors are permitted only for <code>platform-jwt</code>; they cannot replace
 <code>sourceAuthority</code> or <code>sourceSubject</code>. Adding, removing, or changing
 selectors after creation requires a new binding, including when the
 original binding had no selectors. This narrows SCIM's permission to
-initially populate an unassigned immutable attribute.<a href="#section-4.3-8" class="pilcrow">¶</a></p>
-<p id="section-4.3-9"><code>clientInstanceId</code> and <code>receiverScope</code> are optional, single-valued,
+initially populate an unassigned immutable attribute.<a href="#section-5.3-8" class="pilcrow">¶</a></p>
+<p id="section-5.3-9"><code>clientInstanceId</code> and <code>receiverScope</code> are optional, single-valued,
 immutable, case-exact strings, returned by default, with uniqueness
 <code>none</code>. They are permitted only for <code>client-attestation</code>, where they
 make a managed-installation binding (<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>), and <span class="bcp14">MUST</span> be both
@@ -1889,17 +1942,17 @@ Receiver Scope configured for that attester and client. The Service
 Provider <span class="bcp14">MUST</span> reject a binding whose level, client-level or
 installation-level, differs from the resolution level configured for
 that attester and client. Adding or removing them requires a new
-binding.<a href="#section-4.3-9" class="pilcrow">¶</a></p>
+binding.<a href="#section-5.3-9" class="pilcrow">¶</a></p>
 <div id="classes">
-<section id="section-4.3.1">
+<section id="section-5.3.1">
           <h4 id="name-credential-classes">
-<a href="#section-4.3.1" class="section-number selfRef">4.3.1. </a><a href="#name-credential-classes" class="section-name selfRef">Credential Classes</a>
+<a href="#section-5.3.1" class="section-number selfRef">5.3.1. </a><a href="#name-credential-classes" class="section-name selfRef">Credential Classes</a>
           </h4>
-<p id="section-4.3.1-1">These names identify management input classes, not OAuth token types or
+<p id="section-5.3.1-1">These names identify management input classes, not OAuth token types or
 new credential formats. Each class uses its validation and presentation
 rules from <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> or, for the SPIFFE and Client Attestation
 classes, <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>. The following classes use external identity
-fields:<a href="#section-4.3.1-1" class="pilcrow">¶</a></p>
+fields:<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-5">
             <caption><a href="#table-5" class="selfRef">Table 5</a></caption>
 <thead>
@@ -1950,19 +2003,19 @@ fields:<a href="#section-4.3.1-1" class="pilcrow">¶</a></p>
               </tr>
             </tbody>
           </table>
-<p id="section-4.3.1-3"><code>dedicated-client</code> instead uses the OAuthClient reference defined in
-<a href="#binding-schema" class="auto internal xref">Section 4.3</a>. It retains the authentication requirements of
+<p id="section-5.3.1-3"><code>dedicated-client</code> instead uses the OAuthClient reference defined in
+<a href="#binding-schema" class="auto internal xref">Section 5.3</a>. It retains the authentication requirements of
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; creating a reference neither configures a new
 authentication method nor supplies workload provenance.
 In that profile's <code>private_key_jwt</code> path, the validated assertion issuer
 and subject both identify the referenced OAuthClient's <code>clientId</code>.
-The reference does not replace those authentication checks.<a href="#section-4.3.1-3" class="pilcrow">¶</a></p>
-<p id="section-4.3.1-4">A trust domain name is the authority component of the SPIFFE ID; for
+The reference does not replace those authentication checks.<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-4">A trust domain name is the authority component of the SPIFFE ID; for
 example, <code>platform.example</code> for <code>spiffe://platform.example/agents/a7</code>.
 The Service Provider <span class="bcp14">MUST</span> require it to equal the subject's trust domain
 name. For <code>client-attestation</code>, the attester identifier references
-preconfigured trust; it need not be an <code>iss</code> claim in the credential.<a href="#section-4.3.1-4" class="pilcrow">¶</a></p>
-<p id="section-4.3.1-5">For the SPIFFE classes, the Service Provider <span class="bcp14">MUST</span> reject a
+preconfigured trust; it need not be an <code>iss</code> claim in the credential.<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-5">For the SPIFFE classes, the Service Provider <span class="bcp14">MUST</span> reject a
 <code>sourceSubject</code> that is not a valid SPIFFE ID (Section 2 of
 <span>[<a href="#SPIFFE-ID" class="cite xref">SPIFFE-ID</a>]</span>), including one whose trust domain name is not lowercase.
 This profile also stores one spelling of each SPIFFE ID: although
@@ -1973,22 +2026,22 @@ name, the case-exact values of two bindings are then equal exactly when
 the IdP's comparison of SPIFFE IDs ("Qualified Identities" in
 <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>) finds the same SPIFFE ID, and a validated SPIFFE ID whose
 scheme differs from the stored one only in case still matches the
-binding.<a href="#section-4.3.1-5" class="pilcrow">¶</a></p>
-<p id="section-4.3.1-6">The Service Provider <span class="bcp14">MUST</span> resolve these values and the Governance Tenant
+binding.<a href="#section-5.3.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-6">The Service Provider <span class="bcp14">MUST</span> resolve these values and the Governance Tenant
 to one approved validation configuration, including applicable
 client-registration context. Unknown, unsupported, or ambiguous
 configurations <span class="bcp14">MUST</span> be rejected. This interface does not create them. A
 signing-key identifier, URL, or possession of a credential is not
-administrative permission to establish a binding.<a href="#section-4.3.1-6" class="pilcrow">¶</a></p>
+administrative permission to establish a binding.<a href="#section-5.3.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="binding-uniqueness-and-changes">
-<section id="section-4.3.2">
+<section id="section-5.3.2">
           <h4 id="name-binding-uniqueness-and-chan">
-<a href="#section-4.3.2" class="section-number selfRef">4.3.2. </a><a href="#name-binding-uniqueness-and-chan" class="section-name selfRef">Binding Uniqueness and Changes</a>
+<a href="#section-5.3.2" class="section-number selfRef">5.3.2. </a><a href="#name-binding-uniqueness-and-chan" class="section-name selfRef">Binding Uniqueness and Changes</a>
           </h4>
-<p id="section-4.3.2-1">The Service Provider <span class="bcp14">MUST</span> reject duplicate bindings in the same
-Governance Tenant, regardless of active state. The uniqueness key is:<a href="#section-4.3.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.3.2-1">The Service Provider <span class="bcp14">MUST</span> reject duplicate bindings in the same
+Governance Tenant, regardless of active state. The uniqueness key is:<a href="#section-5.3.2-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-6">
             <caption><a href="#table-6" class="selfRef">Table 6</a></caption>
 <thead>
@@ -2012,37 +2065,37 @@ Governance Tenant, regardless of active state. The uniqueness key is:<a href="#s
               </tr>
             </tbody>
           </table>
-<p id="section-4.3.2-3">The selector set is compared by decoded JSON Pointer paths and exact
+<p id="section-5.3.2-3">The selector set is compared by decoded JSON Pointer paths and exact
 expected values, independent of array order. The Agent reference is not
 part of this uniqueness key: duplicating an identity does not authorize
-a second principal.<a href="#section-4.3.2-3" class="pilcrow">¶</a></p>
-<p id="section-4.3.2-4">Different selector sets can overlap. The runtime requirement to resolve
+a second principal.<a href="#section-5.3.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.3.2-4">Different selector sets can overlap. The runtime requirement to resolve
 exactly one active binding remains in force; an ambiguous match <span class="bcp14">MUST NOT</span>
-issue a grant. Management acceptance does not waive that check.<a href="#section-4.3.2-4" class="pilcrow">¶</a></p>
-<p id="section-4.3.2-5">Changing the client reference, source identity, or destination Agent
+issue a grant. Management acceptance does not waive that check.<a href="#section-5.3.2-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.2-5">Changing the client reference, source identity, or destination Agent
 requires a new binding; it is not an in-place credential rotation.
 Rotation of an authority's signing keys follows its preconfigured trust
 mechanism and need not change the binding. An authorized replacement
 binding receives a new SCIM <code>id</code>, so existing associations do not
-silently authorize its use.<a href="#section-4.3.2-5" class="pilcrow">¶</a></p>
+silently authorize its use.<a href="#section-5.3.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="association-schema">
-<section id="section-4.4">
+<section id="section-5.4">
         <h3 id="name-client-association">
-<a href="#section-4.4" class="section-number selfRef">4.4. </a><a href="#name-client-association" class="section-name selfRef">Client Association</a>
+<a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-client-association" class="section-name selfRef">Client Association</a>
         </h3>
-<p id="section-4.4-1">An <code>AgentClientAssociation</code> permits one authenticated IdP OAuth client
+<p id="section-5.4-1">An <code>AgentClientAssociation</code> permits one authenticated IdP OAuth client
 to use one external-identity binding for delegated ID-JAG issuance. A
 dedicated-client binding carries its own permission and <span class="bcp14">MUST NOT</span> be
 referenced here. Multiple resources can express an explicitly enumerated
 binding set. This is an explicit narrowing of Federation's
 policy-defined binding sets to one binding per resource. This profile
 defines no predicates that automatically cover future bindings. Its
-schema URI is:<a href="#section-4.4-1" class="pilcrow">¶</a></p>
-<p id="section-4.4-2"><code>urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation</code><a href="#section-4.4-2" class="pilcrow">¶</a></p>
+schema URI is:<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<p id="section-5.4-2"><code>urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation</code><a href="#section-5.4-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-7">
           <caption><a href="#table-7" class="selfRef">Table 7</a></caption>
 <thead>
@@ -2076,69 +2129,69 @@ schema URI is:<a href="#section-4.4-1" class="pilcrow">¶</a></p>
             </tr>
           </tbody>
         </table>
-<p id="section-4.4-4"><code>active</code> has the same characteristics as in <a href="#binding-schema" class="auto internal xref">Section 4.3</a>. The
+<p id="section-5.4-4"><code>active</code> has the same characteristics as in <a href="#binding-schema" class="auto internal xref">Section 5.3</a>. The
 reference target type of <code>binding</code> is AgentIdentityBinding; that of
 <code>client</code> is OAuthClient. Each uses the <code>value</code> and <code>$ref</code>
-characteristics in <a href="#common" class="auto internal xref">Section 4.1</a>. The client reference carries a SCIM <code>id</code>,
-not <code>client_id</code>.<a href="#section-4.4-4" class="pilcrow">¶</a></p>
-<p id="section-4.4-5">The binding determines the Agent and permitted credential class. An
+characteristics in <a href="#common" class="auto internal xref">Section 5.1</a>. The client reference carries a SCIM <code>id</code>,
+not <code>client_id</code>.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
+<p id="section-5.4-5">The binding determines the Agent and permitted credential class. An
 association <span class="bcp14">MUST NOT</span> be interpreted as permission to use another binding
 to the same Agent, even with the same credential class. For
 external-identity resolution, the reference independently selects the
 client permitted to present that identity; it need not identify the
 workload credential's subject. The client's <code>authorizationServer</code> <span class="bcp14">MUST</span>
 equal the governing IdP issuer. A matching <code>client_id</code> at another
-authorization server does not qualify.<a href="#section-4.4-5" class="pilcrow">¶</a></p>
-<p id="section-4.4-6">For a CIMD client managed under <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>, <code>client.value</code> still
+authorization server does not qualify.<a href="#section-5.4-5" class="pilcrow">¶</a></p>
+<p id="section-5.4-6">For a CIMD client managed under <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>, <code>client.value</code> still
 references its SCIM <code>id</code>; its OAuth <code>client_id</code> remains the Client
 Identifier URL. Document discovery and local admission establish neither
 an Identity Binding nor a Client Association. Document metadata changes
-<span class="bcp14">MUST NOT</span> create or expand those relationships.<a href="#section-4.4-6" class="pilcrow">¶</a></p>
-<p id="section-4.4-7">The Service Provider <span class="bcp14">MUST</span> validate the referenced binding and client
+<span class="bcp14">MUST NOT</span> create or expand those relationships.<a href="#section-5.4-6" class="pilcrow">¶</a></p>
+<p id="section-5.4-7">The Service Provider <span class="bcp14">MUST</span> validate the referenced binding and client
 registration and authorize their use together. It <span class="bcp14">MUST</span> reject duplicate
 associations for the same binding and client in the Governance Tenant,
 regardless of active state. All client-use permissions in this profile
 apply only to delegated ID-JAG issuance. No per-resource flow attribute
 is needed; these permissions <span class="bcp14">MUST NOT</span> authorize WAG or another grant
-path.<a href="#section-4.4-7" class="pilcrow">¶</a></p>
-<p id="section-4.4-8">The association is necessary permission to use this binding.
+path.<a href="#section-5.4-7" class="pilcrow">¶</a></p>
+<p id="section-5.4-8">The association is necessary permission to use this binding.
 Target, scope, user delegation, and other policy constraints remain
 independently configured and evaluated by the IdP. This resource does
-not express or override them.<a href="#section-4.4-8" class="pilcrow">¶</a></p>
+not express or override them.<a href="#section-5.4-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="operations">
-<section id="section-5">
+<section id="section-6">
       <h2 id="name-scim-operations">
-<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-scim-operations" class="section-name selfRef">SCIM Operations</a>
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-scim-operations" class="section-name selfRef">SCIM Operations</a>
       </h2>
-<p id="section-5-1">This section applies to Agent, AgentIdentityBinding, and
-AgentClientAssociation. OAuthClient operations follow <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-5-1" class="pilcrow">¶</a></p>
-<p id="section-5-2">The Service Provider <span class="bcp14">MUST</span> support SCIM POST creation, individual and
+<p id="section-6-1">This section applies to Agent, AgentIdentityBinding, and
+AgentClientAssociation. OAuthClient operations follow <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">The Service Provider <span class="bcp14">MUST</span> support SCIM POST creation, individual and
 collection GET, PUT, PATCH, and DELETE for these resources. Both update
 methods apply the same authorization, reference, and concurrency rules.
 SCIM Bulk and cross-resource transactions are not required. All requests
 and responses use existing SCIM message formats and status codes,
-including the conflict and precondition responses in <a href="#concurrency" class="auto internal xref">Section 5.2</a>.<a href="#section-5-2" class="pilcrow">¶</a></p>
+including the conflict and precondition responses in <a href="#concurrency" class="auto internal xref">Section 6.2</a>.<a href="#section-6-2" class="pilcrow">¶</a></p>
 <div id="creation">
-<section id="section-5.1">
+<section id="section-6.1">
         <h3 id="name-creation-and-retry-recovery">
-<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-creation-and-retry-recovery" class="section-name selfRef">Creation and Retry Recovery</a>
+<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-creation-and-retry-recovery" class="section-name selfRef">Creation and Retry Recovery</a>
         </h3>
-<p id="section-5.1-1">An Agent creation allocates a new principal unless an administrator has
+<p id="section-6.1-1">An Agent creation allocates a new principal unless an administrator has
 already established its representation outside this creation operation.
 POST <span class="bcp14">MUST NOT</span> attach to an existing principal by matching
 <code>agentUserName</code>, <code>displayName</code>, <code>externalId</code>, or source credentials. To
 manage an existing Agent, the connector needs explicit access to that
-existing resource.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.1-2">For relationships, the referenced resource <span class="bcp14">MUST</span> exist in the authorized
+existing resource.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<p id="section-6.1-2">For relationships, the referenced resource <span class="bcp14">MUST</span> exist in the authorized
 Governance Tenant. It need not yet be active: the connector can stage an
 inactive Agent, its bindings, and its associations before enabling
 issuance. Each write is independently authorized; creation with <code>active:
-true</code> additionally requires enabling permission.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.1-3">If a creation response is lost and <code>externalId</code> was supplied, the
+true</code> additionally requires enabling permission.<a href="#section-6.1-2" class="pilcrow">¶</a></p>
+<p id="section-6.1-3">If a creation response is lost and <code>externalId</code> was supplied, the
 connector queries the same resource type by that value before retrying.
 Without it, the connector reconciles through authorized resource
 discovery before retrying; a repeat POST is not an idempotent operation.
@@ -2146,43 +2199,43 @@ A duplicate POST uses <code>409</code> with <code>scimType</code> <code>uniquene
 upsert. The Service Provider <span class="bcp14">MUST</span> serialize the uniqueness check with
 creation. The client <span class="bcp14">MUST</span> retrieve and compare the existing resource
 before treating a conflict as success. It <span class="bcp14">MUST NOT</span> silently overwrite a
-different existing relationship.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.1-4">This profile's externalId uniqueness narrows generic SCIM behavior.
+different existing relationship.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.1-4">This profile's externalId uniqueness narrows generic SCIM behavior.
 It applies to live resources. Deletion and stale-writer handling follow
-<a href="#deletion" class="auto internal xref">Section 5.3</a>; no exactly-once delivery guarantee is implied.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<a href="#deletion" class="auto internal xref">Section 6.3</a>; no exactly-once delivery guarantee is implied.<a href="#section-6.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="concurrency">
-<section id="section-5.2">
+<section id="section-6.2">
         <h3 id="name-updates-and-concurrency">
-<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-updates-and-concurrency" class="section-name selfRef">Updates and Concurrency</a>
+<a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-updates-and-concurrency" class="section-name selfRef">Updates and Concurrency</a>
         </h3>
-<p id="section-5.2-1">ETags, <code>If-Match</code>, the conditional requirement for activating an
+<p id="section-6.2-1">ETags, <code>If-Match</code>, the conditional requirement for activating an
 inactive resource, and PUT handling of immutable values follow the
 common provisioning conventions of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. They apply to
-Agent, AgentIdentityBinding, and AgentClientAssociation alike.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
-<p id="section-5.2-2">SCIM PATCH is atomic for one resource. An authorization or validation
+Agent, AgentIdentityBinding, and AgentClientAssociation alike.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+<p id="section-6.2-2">SCIM PATCH is atomic for one resource. An authorization or validation
 failure <span class="bcp14">MUST</span> leave that resource unchanged. Clients <span class="bcp14">MUST NOT</span> retry a
 stale update by fetching the new ETag and blindly overwriting the
 resource; they first reconcile the current state with the intended
 change. This prevents an old enablement from undoing a newer
-disablement.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
-<p id="section-5.2-3">Removing an optional value does not make an existing immutable
+disablement.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
+<p id="section-6.2-3">Removing an optional value does not make an existing immutable
 identity replaceable. Changing a relationship's identity requires a new
 resource. Ordinary descriptive Agent edits do not change bindings,
-associations, or delegation.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
+associations, or delegation.<a href="#section-6.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deletion">
-<section id="section-5.3">
+<section id="section-6.3">
         <h3 id="name-deletion">
-<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-deletion" class="section-name selfRef">Deletion</a>
+<a href="#section-6.3" class="section-number selfRef">6.3. </a><a href="#name-deletion" class="section-name selfRef">Deletion</a>
         </h3>
-<p id="section-5.3-1">DELETE of an agent-management resource prevents its use for new grant
-issuance under <a href="#issuance" class="auto internal xref">Section 6</a>. It does not revoke already-issued tokens.
+<p id="section-6.3-1">DELETE of an agent-management resource prevents its use for new grant
+issuance under <a href="#issuance" class="auto internal xref">Section 7</a>. It does not revoke already-issued tokens.
 The Service Provider <span class="bcp14">MUST NOT</span> reuse a deleted SCIM <code>id</code> or an Agent
-Principal's qualified identity.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
-<p id="section-5.3-2">Deletion has the following dependency effects:<a href="#section-5.3-2" class="pilcrow">¶</a></p>
+Principal's qualified identity.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
+<p id="section-6.3-2">Deletion has the following dependency effects:<a href="#section-6.3-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-8">
           <caption><a href="#table-8" class="selfRef">Table 8</a></caption>
 <thead>
@@ -2210,34 +2263,34 @@ Principal's qualified identity.<a href="#section-5.3-1" class="pilcrow">¶</a></
             </tr>
           </tbody>
         </table>
-<p id="section-5.3-4">OAuthClient deletion follows <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>, including CIMD
+<p id="section-6.3-4">OAuthClient deletion follows <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>, including CIMD
 readmission controls and the treatment of outstanding authorization. The
 rules here do not weaken that behavior. The Service Provider <span class="bcp14">MAY</span> retain
 dependent resources as non-effective references or cascade their
 deletion under documented administrative policy. Cascading deletion <span class="bcp14">MUST</span>
 be authorized for the affected dependents; otherwise they remain
 unusable. A new target receives a new SCIM <code>id</code> and <span class="bcp14">MUST NOT</span> inherit or
-repair the deleted resource's bindings or associations.<a href="#section-5.3-4" class="pilcrow">¶</a></p>
-<p id="section-5.3-5">GET of a retained dependent returns its original immutable <code>value</code>,
+repair the deleted resource's bindings or associations.<a href="#section-6.3-4" class="pilcrow">¶</a></p>
+<p id="section-6.3-5">GET of a retained dependent returns its original immutable <code>value</code>,
 omits <code>$ref</code> and <code>display</code> for a missing target, and retains its
 administrative <code>active</code> value. That value does not assert effective
 eligibility. GET of a deleted target or cascaded dependent returns 404.
 Direct and filtered reads allow authorized connectors to find and remove
 retained references. A missing target <span class="bcp14">MUST NOT</span> prevent an authorized
 disablement or deletion of a dependent resource. Creation or activation
-with a missing target <span class="bcp14">MUST</span> be rejected.<a href="#section-5.3-5" class="pilcrow">¶</a></p>
-<p id="section-5.3-6">A later POST with a previously used <code>externalId</code> is a new creation,
+with a missing target <span class="bcp14">MUST</span> be rejected.<a href="#section-6.3-5" class="pilcrow">¶</a></p>
+<p id="section-6.3-6">A later POST with a previously used <code>externalId</code> is a new creation,
 requiring current authorization and receiving a new <code>id</code>
-(<a href="#implementation-client" class="auto internal xref">Section 8.1</a>).<a href="#section-5.3-6" class="pilcrow">¶</a></p>
+(<a href="#implementation-client" class="auto internal xref">Section 9.1</a>).<a href="#section-6.3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="query">
-<section id="section-5.4">
+<section id="section-6.4">
         <h3 id="name-query-and-reconciliation">
-<a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-query-and-reconciliation" class="section-name selfRef">Query and Reconciliation</a>
+<a href="#section-6.4" class="section-number selfRef">6.4. </a><a href="#name-query-and-reconciliation" class="section-name selfRef">Query and Reconciliation</a>
         </h3>
-<p id="section-5.4-1">The Service Provider <span class="bcp14">MUST</span> support paginated collection reads and the
-following <code>eq</code> filters, together with <code>and</code> combinations:<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<p id="section-6.4-1">The Service Provider <span class="bcp14">MUST</span> support paginated collection reads and the
+following <code>eq</code> filters, together with <code>and</code> combinations:<a href="#section-6.4-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-9">
           <caption><a href="#table-9" class="selfRef">Table 9</a></caption>
 <thead>
@@ -2272,45 +2325,45 @@ following <code>eq</code> filters, together with <code>and</code> combinations:<
             </tr>
           </tbody>
         </table>
-<p id="section-5.4-3">OAuthClient queries follow <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. Collection reads <span class="bcp14">MUST</span>
+<p id="section-6.4-3">OAuthClient queries follow <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. Collection reads <span class="bcp14">MUST</span>
 return only resources within the caller's read permission. For a
 platform connector, an <code>externalId</code> lookup is scoped to its Provisioning
 Domain and resource type; another connector's correlation value cannot
 select its resource. An administrative reader spanning several domains
-cannot assume that externalId alone is unique.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
-<p id="section-5.4-4"><a href="#example-queries" class="auto internal xref">Appendix A.7</a> shows these filters in use.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
-<p id="section-5.4-5">Incremental reads on <code>meta.lastModified</code> follow the common provisioning
+cannot assume that externalId alone is unique.<a href="#section-6.4-3" class="pilcrow">¶</a></p>
+<p id="section-6.4-4"><a href="#example-queries" class="auto internal xref">Appendix A.7</a> shows these filters in use.<a href="#section-6.4-4" class="pilcrow">¶</a></p>
+<p id="section-6.4-5">Incremental reads on <code>meta.lastModified</code> follow the common provisioning
 conventions of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>. A connector <span class="bcp14">MUST NOT</span> delete records
 solely because they were absent from an incomplete or failed listing.
-This profile defines no change feed or event type.<a href="#section-5.4-5" class="pilcrow">¶</a></p>
+This profile defines no change feed or event type.<a href="#section-6.4-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="discovery">
-<section id="section-5.5">
+<section id="section-6.5">
         <h3 id="name-discovery">
-<a href="#section-5.5" class="section-number selfRef">5.5. </a><a href="#name-discovery" class="section-name selfRef">Discovery</a>
+<a href="#section-6.5" class="section-number selfRef">6.5. </a><a href="#name-discovery" class="section-name selfRef">Discovery</a>
         </h3>
-<p id="section-5.5-1">The Service Provider <span class="bcp14">MUST</span> expose <code>/ServiceProviderConfig</code>,
+<p id="section-6.5-1">The Service Provider <span class="bcp14">MUST</span> expose <code>/ServiceProviderConfig</code>,
 <code>/ResourceTypes</code>, and <code>/Schemas</code> under <span><a href="https://rfc-editor.org/rfc/rfc7644#section-4" class="relref">Section 4</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. It
 advertises PATCH, filtering, and ETag support. Each
-ResourceType gives the endpoint in <a href="#resources" class="auto internal xref">Section 4</a> and the schema defined
+ResourceType gives the endpoint in <a href="#resources" class="auto internal xref">Section 5</a> and the schema defined
 for that resource; Agent includes the federation extension in
-<code>schemaExtensions</code> with <code>required: true</code>.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
-<p id="section-5.5-2">The <code>/Schemas</code> representations <span class="bcp14">MUST</span> describe the characteristics in
-<a href="#common" class="auto internal xref">Section 4.1</a>, <a href="#agent-schema" class="auto internal xref">Section 4.2</a>, <a href="#binding-schema" class="auto internal xref">Section 4.3</a>, and
-<a href="#association-schema" class="auto internal xref">Section 4.4</a>. Discovery advertises syntax and capabilities;
+<code>schemaExtensions</code> with <code>required: true</code>.<a href="#section-6.5-1" class="pilcrow">¶</a></p>
+<p id="section-6.5-2">The <code>/Schemas</code> representations <span class="bcp14">MUST</span> describe the characteristics in
+<a href="#common" class="auto internal xref">Section 5.1</a>, <a href="#agent-schema" class="auto internal xref">Section 5.2</a>, <a href="#binding-schema" class="auto internal xref">Section 5.3</a>, and
+<a href="#association-schema" class="auto internal xref">Section 5.4</a>. Discovery advertises syntax and capabilities;
 it does not approve a connector, credential authority, or relationship.
-Unsupported credential classes remain subject to <a href="#classes" class="auto internal xref">Section 4.3.1</a>
-(<a href="#implementation-client" class="auto internal xref">Section 8.1</a>).<a href="#section-5.5-2" class="pilcrow">¶</a></p>
+Unsupported credential classes remain subject to <a href="#classes" class="auto internal xref">Section 5.3.1</a>
+(<a href="#implementation-client" class="auto internal xref">Section 9.1</a>).<a href="#section-6.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="errors">
-<section id="section-5.6">
+<section id="section-6.6">
         <h3 id="name-errors">
-<a href="#section-5.6" class="section-number selfRef">5.6. </a><a href="#name-errors" class="section-name selfRef">Errors</a>
+<a href="#section-6.6" class="section-number selfRef">6.6. </a><a href="#name-errors" class="section-name selfRef">Errors</a>
         </h3>
-<p id="section-5.6-1">Errors follow <span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. The following mappings make
-the profile's failures predictable:<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+<p id="section-6.6-1">Errors follow <span><a href="https://rfc-editor.org/rfc/rfc7644#section-3.12" class="relref">Section 3.12</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. The following mappings make
+the profile's failures predictable:<a href="#section-6.6-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-10">
           <caption><a href="#table-10" class="selfRef">Table 10</a></caption>
 <thead>
@@ -2358,46 +2411,46 @@ the profile's failures predictable:<a href="#section-5.6-1" class="pilcrow">¶</
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-3">Standard SCIM request syntax, filter, authentication, and not-found
+<p id="section-6.6-3">Standard SCIM request syntax, filter, authentication, and not-found
 errors retain their meanings. Responses <span class="bcp14">MUST NOT</span> reveal cross-tenant
-resource existence. <a href="#implementation-sp" class="auto internal xref">Section 8.2</a> covers diagnostics for
-authorized administrators.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
+resource existence. <a href="#implementation-sp" class="auto internal xref">Section 9.2</a> covers diagnostics for
+authorized administrators.<a href="#section-6.6-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="issuance">
-<section id="section-6">
+<section id="section-7">
       <h2 id="name-effect-on-grant-issuance">
-<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-effect-on-grant-issuance" class="section-name selfRef">Effect on Grant Issuance</a>
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-effect-on-grant-issuance" class="section-name selfRef">Effect on Grant Issuance</a>
       </h2>
-<p id="section-6-1">For new issuance, the IdP evaluates the conjunction of:<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-7-1">For new issuance, the IdP evaluates the conjunction of:<a href="#section-7-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6-2.1">
-          <p id="section-6-2.1.1">An active OAuthClient whose issuer-qualified <code>clientId</code> matches the
-authenticated client.<a href="#section-6-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-7-2.1">
+          <p id="section-7-2.1.1">An active OAuthClient whose issuer-qualified <code>clientId</code> matches the
+authenticated client.<a href="#section-7-2.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-6-2.2">
-          <p id="section-6-2.2.1">An eligible Agent Principal represented by an active Agent.<a href="#section-6-2.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-7-2.2">
+          <p id="section-7-2.2.1">An eligible Agent Principal represented by an active Agent.<a href="#section-7-2.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-6-2.3">
-          <p id="section-6-2.3.1">Exactly one matching, active Identity Binding whose Agent exists.
+        <li class="normal" id="section-7-2.3">
+          <p id="section-7-2.3.1">Exactly one matching, active Identity Binding whose Agent exists.
 Dedicated-client matching uses the authenticated OAuthClient
 reference; other classes use the independently validated external
-identity.<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
+identity.<a href="#section-7-2.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-6-2.4">
-          <p id="section-6-2.4.1">Client-use permission for delegated ID-JAG issuance: either the active
+        <li class="normal" id="section-7-2.4">
+          <p id="section-7-2.4.1">Client-use permission for delegated ID-JAG issuance: either the active
 dedicated-client binding's <code>client</code>, or an active
 AgentClientAssociation referencing the matched external-identity
-binding and authenticated OAuthClient.<a href="#section-6-2.4.1" class="pilcrow">¶</a></p>
+binding and authenticated OAuthClient.<a href="#section-7-2.4.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-6-2.5">
-          <p id="section-6-2.5.1">All remaining credential, delegation, target, and policy checks in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-6-2.5.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-7-2.5">
+          <p id="section-7-2.5.1">All remaining credential, delegation, target, and policy checks in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-7-2.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-6-3">Missing configuration is not implicit permission. Disabling an Agent
+<p id="section-7-3">Missing configuration is not implicit permission. Disabling an Agent
 blocks every path to that principal. Disabling one binding or
 association blocks only its use; independent approved relationships
 remain available. Disabling an OAuthClient blocks dedicated-client
@@ -2405,119 +2458,119 @@ resolution through it and its use of every association, without
 disabling the associated Agent Principals or independent workload
 bindings. Client registration alone establishes neither an Identity
 Binding nor a Client Association. Re-enabling a parent does not change a
-child's explicit disabled state.<a href="#section-6-3" class="pilcrow">¶</a></p>
-<p id="section-6-4">The durable restriction rule of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> applies with the IdP
+child's explicit disabled state.<a href="#section-7-3" class="pilcrow">¶</a></p>
+<p id="section-7-4">The durable restriction rule of <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> applies with the IdP
 grant decision point as the decision point: an inactive resource or a
 deny marker <span class="bcp14">MUST</span> be observable there before a restrictive write is
 reported successful. After a failed write the connector reconciles
-current state before retrying.<a href="#section-6-4" class="pilcrow">¶</a></p>
-<p id="section-6-5">This is a new-issuance guarantee, not a downstream revocation bound. The
+current state before retrying.<a href="#section-7-4" class="pilcrow">¶</a></p>
+<p id="section-7-5">This is a new-issuance guarantee, not a downstream revocation bound. The
 IdP's refresh-token subject processing still makes a new issuance
 decision and therefore applies these restrictions. Previously issued
 ID-JAGs, resource access tokens, and RAS refresh authorizations require
 their own validation and revocation processing. <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span> addresses
 agent-wide propagation; this document defines no selective relationship
-revocation event or automatic cancellation of existing work.<a href="#section-6-5" class="pilcrow">¶</a></p>
+revocation event or automatic cancellation of existing work.<a href="#section-7-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="platform-hosted">
-<section id="section-7">
+<section id="section-8">
       <h2 id="name-platform-hosted-agents">
-<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-platform-hosted-agents" class="section-name selfRef">Platform-Hosted Agents</a>
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-platform-hosted-agents" class="section-name selfRef">Platform-Hosted Agents</a>
       </h2>
-<p id="section-7-1">A platform can host agents that use only its own resources, so the IdP
+<p id="section-8-1">A platform can host agents that use only its own resources, so the IdP
 issues them no grants. Registering such agents as Agents gives the IdP
 inventory and governance over them without placing the IdP in the
 platform's runtime path. A registered Agent has no Identity Binding or
-Client Association, so under <a href="#issuance" class="auto internal xref">Section 6</a> it obtains no grant.<a href="#section-7-1" class="pilcrow">¶</a></p>
-<p id="section-7-2">For a registered Agent:<a href="#section-7-2" class="pilcrow">¶</a></p>
+Client Association, so under <a href="#issuance" class="auto internal xref">Section 7</a> it obtains no grant.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">For a registered Agent:<a href="#section-8-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7-3.1">
-          <p id="section-7-3.1.1"><strong>Registration:</strong> The connector sets <code>externalId</code> to the platform's
+<li class="normal" id="section-8-3.1">
+          <p id="section-8-3.1.1"><strong>Registration:</strong> The connector sets <code>externalId</code> to the platform's
 identifier for the agent and supplies descriptive attributes such as
 <code>displayName</code>, <code>description</code>, and <code>owners</code>. A platform that sends WISE
 events about the agent uses their workload identifier URI
 (<span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>). The Service Provider
 assigns <code>AgentFederation.subject</code>; the platform retains the qualified
-Agent Principal identifier as its correlation to the Agent.<a href="#section-7-3.1.1" class="pilcrow">¶</a></p>
+Agent Principal identifier as its correlation to the Agent.<a href="#section-8-3.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-7-3.2">
-          <p id="section-7-3.2.1"><strong>Administrative state:</strong> The IdP decides <code>active</code>. Authority to
+        <li class="normal" id="section-8-3.2">
+          <p id="section-8-3.2.1"><strong>Administrative state:</strong> The IdP decides <code>active</code>. Authority to
 register or describe Agents <span class="bcp14">MUST NOT</span> include authority to set
 <code>active: true</code> on an Agent that the IdP disabled. The platform's own
-deactivation of an agent is local to the platform (<span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>).<a href="#section-7-3.2.1" class="pilcrow">¶</a></p>
+deactivation of an agent is local to the platform (<span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>).<a href="#section-8-3.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-7-3.3">
-          <p id="section-7-3.3.1"><strong>Retirement:</strong> When the platform deletes the agent, the connector
-deletes the Agent (<a href="#deletion" class="auto internal xref">Section 5.3</a>). Its qualified identity is not
-reused.<a href="#section-7-3.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-8-3.3">
+          <p id="section-8-3.3.1"><strong>Retirement:</strong> When the platform deletes the agent, the connector
+deletes the Agent (<a href="#deletion" class="auto internal xref">Section 6.3</a>). Its qualified identity is not
+reused.<a href="#section-8-3.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-7-3.4">
-          <p id="section-7-3.4.1"><strong>Approval:</strong> IdP policy <span class="bcp14">MAY</span> create registered Agents with
+        <li class="normal" id="section-8-3.4">
+          <p id="section-8-3.4.1"><strong>Approval:</strong> IdP policy <span class="bcp14">MAY</span> create registered Agents with
 <code>active: false</code> until it approves them. Until approval, the platform
 denies authorization for the agent, as for any inactive Agent. After
 activation, it authorizes from locally applied state without requiring
 the IdP on its runtime path. A deployment whose agents operate before
 approval does not use this policy; this profile defines no separate
-approval state.<a href="#section-7-3.4.1" class="pilcrow">¶</a></p>
+approval state.<a href="#section-8-3.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-7-4">The platform applies the IdP's administrative state to its own
+<p id="section-8-4">The platform applies the IdP's administrative state to its own
 authorization under <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>. To give the agent access beyond the
 platform later, an authorized administrator adds an Identity Binding to
 the same Agent, with the client-use permission <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires
 before any governed grant. For delegated ID-JAG issuance, a
 dedicated-client binding carries it, and an external-identity binding
-needs a Client Association (<a href="#association-schema" class="auto internal xref">Section 4.4</a>); this profile
+needs a Client Association (<a href="#association-schema" class="auto internal xref">Section 5.4</a>); this profile
 manages no client-use permission for self-acting issuance.
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> then applies, and the Agent Principal identifier and its
-governance history do not change.<a href="#section-7-4" class="pilcrow">¶</a></p>
-<p id="section-7-5">This profile defines registration by the platform. An IdP can also
+governance history do not change.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-8-5">This profile defines registration by the platform. An IdP can also
 discover hosted agents by reading a platform's agent inventory; that
 interface is outside this profile. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> follows one
 platform-hosted agent from registration to retirement, and
-<span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span> shows its signals, disablement, and re-enablement.<a href="#section-7-5" class="pilcrow">¶</a></p>
+<span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span> shows its signals, disablement, and re-enablement.<a href="#section-8-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="implementation">
-<section id="section-8">
+<section id="section-9">
       <h2 id="name-implementation-consideratio">
-<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-implementation-consideratio" class="section-name selfRef">Implementation Considerations</a>
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-implementation-consideratio" class="section-name selfRef">Implementation Considerations</a>
       </h2>
-<p id="section-8-1">These considerations add no requirements. They describe how a
+<p id="section-9-1">These considerations add no requirements. They describe how a
 Provisioning Client and a Service Provider meet the requirements of the
-sections cited.<a href="#section-8-1" class="pilcrow">¶</a></p>
+sections cited.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <div id="implementation-client">
-<section id="section-8.1">
+<section id="section-9.1">
         <h3 id="name-provisioning-client">
-<a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-provisioning-client" class="section-name selfRef">Provisioning Client</a>
+<a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-provisioning-client" class="section-name selfRef">Provisioning Client</a>
         </h3>
 <ul class="normal">
-<li class="normal" id="section-8.1-1.1">
-            <p id="section-8.1-1.1.1"><strong>Reversible disablement:</strong> Clients that need reversible disablement
+<li class="normal" id="section-9.1-1.1">
+            <p id="section-9.1-1.1.1"><strong>Reversible disablement:</strong> Clients that need reversible disablement
 use <code>active: false</code>, not DELETE; a later POST receives a new <code>id</code>
-(<a href="#deletion" class="auto internal xref">Section 5.3</a>). To prevent an old connector from recreating deleted
+(<a href="#deletion" class="auto internal xref">Section 6.3</a>). To prevent an old connector from recreating deleted
 records, administrators withdraw that connector's create authority;
-DELETE alone does not revoke its management credentials.<a href="#section-8.1-1.1.1" class="pilcrow">¶</a></p>
+DELETE alone does not revoke its management credentials.<a href="#section-9.1-1.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-8.1-1.2">
-            <p id="section-8.1-1.2.1"><strong>Credential classes:</strong> The connector and the IdP agree on usable
+          <li class="normal" id="section-9.1-1.2">
+            <p id="section-9.1-1.2.1"><strong>Credential classes:</strong> The connector and the IdP agree on usable
 input classes during trust setup. Schema discovery advertises
-supported classes; it does not authorize their use (<a href="#discovery" class="auto internal xref">Section 5.5</a>).<a href="#section-8.1-1.2.1" class="pilcrow">¶</a></p>
+supported classes; it does not authorize their use (<a href="#discovery" class="auto internal xref">Section 6.5</a>).<a href="#section-9.1-1.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="implementation-sp">
-<section id="section-8.2">
+<section id="section-9.2">
         <h3 id="name-service-provider">
-<a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-service-provider" class="section-name selfRef">Service Provider</a>
+<a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-service-provider" class="section-name selfRef">Service Provider</a>
         </h3>
 <ul class="normal">
-<li class="normal" id="section-8.2-1.1">
-            <p id="section-8.2-1.1.1"><strong>Diagnostics:</strong> Authorized administrators need sufficient
+<li class="normal" id="section-9.2-1.1">
+            <p id="section-9.2-1.1.1"><strong>Diagnostics:</strong> Authorized administrators need sufficient
 diagnostics to distinguish configuration and permission failures
-without exposing credentials or key material.<a href="#section-8.2-1.1.1" class="pilcrow">¶</a></p>
+without exposing credentials or key material.<a href="#section-9.2-1.1.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -2525,184 +2578,184 @@ without exposing credentials or key material.<a href="#section-8.2-1.1.1" class=
 </section>
 </div>
 <div id="security-considerations">
-<section id="section-9">
+<section id="section-10">
       <h2 id="name-security-considerations">
-<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
 <div id="administrative-privilege-and-confused-deputies">
-<section id="section-9.1">
+<section id="section-10.1">
         <h3 id="name-administrative-privilege-an">
-<a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-administrative-privilege-an" class="section-name selfRef">Administrative Privilege and Confused Deputies</a>
+<a href="#section-10.1" class="section-number selfRef">10.1. </a><a href="#name-administrative-privilege-an" class="section-name selfRef">Administrative Privilege and Confused Deputies</a>
         </h3>
-<p id="section-9.1-1">Binding and association writes can enable impersonation of an Agent
+<p id="section-10.1-1">Binding and association writes can enable impersonation of an Agent
 Principal. The Service Provider <span class="bcp14">MUST</span> check the connector's authority
 over both ends of each relationship, including on creation with disabled
 state and on later enablement. Permission to manage a platform catalog
 is not permission to bind its records to arbitrary enterprise
-principals.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.1-2">Credential-authority trust remains preconfigured. <code>sourceAuthority</code> is
+principals.<a href="#section-10.1-1" class="pilcrow">¶</a></p>
+<p id="section-10.1-2">Credential-authority trust remains preconfigured. <code>sourceAuthority</code> is
 an identifier to match, not a URL to fetch or an instruction to trust a
 new issuer. A valid workload credential or control of an OAuth client
 key cannot authorize an administrative write by itself. References do
-not permit cross-tenant attachment or SSRF.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+not permit cross-tenant attachment or SSRF.<a href="#section-10.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="independent-controls-and-stale-state">
-<section id="section-9.2">
+<section id="section-10.2">
         <h3 id="name-independent-controls-and-st">
-<a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-independent-controls-and-st" class="section-name selfRef">Independent Controls and Stale State</a>
+<a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-independent-controls-and-st" class="section-name selfRef">Independent Controls and Stale State</a>
         </h3>
-<p id="section-9.2-1">OAuthClient, Agent, binding, and association enablement have distinct
+<p id="section-10.2-1">OAuthClient, Agent, binding, and association enablement have distinct
 effects. An owner, group, or display-name update <span class="bcp14">MUST NOT</span> implicitly
 enable any of them. All writers to the underlying relationships,
 including local administrative interfaces, need to preserve the same
 semantics and invalidate the SCIM resource version when visible state
-changes.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
-<p id="section-9.2-2">A client key rotation or CIMD metadata update does not create a new
+changes.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
+<p id="section-10.2-2">A client key rotation or CIMD metadata update does not create a new
 Agent Principal or expand its bindings and associations. A shared
 client's authentication credential cannot select among agents without
 the resolution input required by <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Dedicated-client
 resolution proves the authenticated client identity, not an independent
-runtime.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
-<p id="section-9.2-3">ETags prevent stale conditional writes; they are not lifecycle versions
+runtime.<a href="#section-10.2-2" class="pilcrow">¶</a></p>
+<p id="section-10.2-3">ETags prevent stale conditional writes; they are not lifecycle versions
 and do not revoke previously issued tokens. A connector that retains
 create or enable permission can request new access after earlier
 disablement, subject to current policy. Administrators <span class="bcp14">SHOULD</span> withdraw
-that authority when the connector itself is compromised.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
-<p id="section-9.2-4">Management changes <span class="bcp14">SHOULD</span> be audited with the administrative actor,
+that authority when the connector itself is compromised.<a href="#section-10.2-3" class="pilcrow">¶</a></p>
+<p id="section-10.2-4">Management changes <span class="bcp14">SHOULD</span> be audited with the administrative actor,
 Provisioning Domain, affected resource, and changed relationships. Audit
 records <span class="bcp14">SHOULD</span> identify principals and configuration changes without
-retaining reusable workload credentials.<a href="#section-9.2-4" class="pilcrow">¶</a></p>
+retaining reusable workload credentials.<a href="#section-10.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="privacy-considerations">
-<section id="section-10">
+<section id="section-11">
       <h2 id="name-privacy-considerations">
-<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
+<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
       </h2>
-<p id="section-10-1">The profile correlates platform records, workload identities, enterprise
+<p id="section-11-1">The profile correlates platform records, workload identities, enterprise
 principals, and OAuth clients. SCIM readers <span class="bcp14">SHOULD</span> receive only the
 attributes and resources needed for their management role. Stable
 correlation identifiers and selectors <span class="bcp14">SHOULD</span> avoid personal data when
 opaque platform identifiers suffice. Read authorization is independent
-of permission to exercise the agent at a token endpoint.<a href="#section-10-1" class="pilcrow">¶</a></p>
+of permission to exercise the agent at a token endpoint.<a href="#section-11-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="iana">
-<section id="section-11">
+<section id="section-12">
       <h2 id="name-iana-considerations">
-<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
-<p id="section-11-1">This document requests the following entries in the SCIM Schema URIs
+<p id="section-12-1">This document requests the following entries in the SCIM Schema URIs
 registry using <span><a href="https://rfc-editor.org/rfc/rfc7643#section-10.3.2" class="relref">Section 10.3.2</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>. The proposed <code>core:2.0</code>
 namespace registrations require Expert Review and RFC publication under
-<span><a href="https://rfc-editor.org/rfc/rfc7643#section-10.3.1" class="relref">Section 10.3.1</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>.<a href="#section-11-1" class="pilcrow">¶</a></p>
+<span><a href="https://rfc-editor.org/rfc/rfc7643#section-10.3.1" class="relref">Section 10.3.1</a> of [<a href="#RFC7643" class="cite xref">RFC7643</a>]</span>.<a href="#section-12-1" class="pilcrow">¶</a></p>
 <div id="agent-federation-extension">
-<section id="section-11.1">
+<section id="section-12.1">
         <h3 id="name-agent-federation-extension-2">
-<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-agent-federation-extension-2" class="section-name selfRef">Agent Federation Extension</a>
+<a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-agent-federation-extension-2" class="section-name selfRef">Agent Federation Extension</a>
         </h3>
 <ul class="normal">
-<li class="normal" id="section-11.1-1.1">
-            <p id="section-11.1-1.1.1">Schema URI:
-<code>urn:ietf:params:scim:schemas:extension:agent-federation:2.0:Agent</code><a href="#section-11.1-1.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-12.1-1.1">
+            <p id="section-12.1-1.1.1">Schema URI:
+<code>urn:ietf:params:scim:schemas:extension:agent-federation:2.0:Agent</code><a href="#section-12.1-1.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-1.2">
-            <p id="section-11.1-1.2.1">Schema Name: Agent Federation<a href="#section-11.1-1.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.1-1.2">
+            <p id="section-12.1-1.2.1">Schema Name: Agent Federation<a href="#section-12.1-1.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-1.3">
-            <p id="section-11.1-1.3.1">Intended or Associated Resource Type: Agent<a href="#section-11.1-1.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.1-1.3">
+            <p id="section-12.1-1.3.1">Intended or Associated Resource Type: Agent<a href="#section-12.1-1.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-1.4">
-            <p id="section-11.1-1.4.1">Purpose: Expose the IdP-qualified Agent Principal represented by a
-SCIM Agent resource.<a href="#section-11.1-1.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.1-1.4">
+            <p id="section-12.1-1.4.1">Purpose: Expose the IdP-qualified Agent Principal represented by a
+SCIM Agent resource.<a href="#section-12.1-1.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-1.5">
-            <p id="section-11.1-1.5.1">Single-value Attributes: <code>issuer</code>, <code>subject</code>, defined in
-<a href="#agent-schema" class="auto internal xref">Section 4.2</a>.<a href="#section-11.1-1.5.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.1-1.5">
+            <p id="section-12.1-1.5.1">Single-value Attributes: <code>issuer</code>, <code>subject</code>, defined in
+<a href="#agent-schema" class="auto internal xref">Section 5.2</a>.<a href="#section-12.1-1.5.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-1.6">
-            <p id="section-11.1-1.6.1">Multi-valued Attributes: None.<a href="#section-11.1-1.6.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.1-1.6">
+            <p id="section-12.1-1.6.1">Multi-valued Attributes: None.<a href="#section-12.1-1.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="agent-identity-binding">
-<section id="section-11.2">
+<section id="section-12.2">
         <h3 id="name-agent-identity-binding">
-<a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-agent-identity-binding" class="section-name selfRef">Agent Identity Binding</a>
+<a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-agent-identity-binding" class="section-name selfRef">Agent Identity Binding</a>
         </h3>
 <ul class="normal">
-<li class="normal" id="section-11.2-1.1">
-            <p id="section-11.2-1.1.1">Schema URI:
-<code>urn:ietf:params:scim:schemas:core:2.0:AgentIdentityBinding</code><a href="#section-11.2-1.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-12.2-1.1">
+            <p id="section-12.2-1.1.1">Schema URI:
+<code>urn:ietf:params:scim:schemas:core:2.0:AgentIdentityBinding</code><a href="#section-12.2-1.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-1.2">
-            <p id="section-11.2-1.2.1">Schema Name: Agent Identity Binding<a href="#section-11.2-1.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.2-1.2">
+            <p id="section-12.2-1.2.1">Schema Name: Agent Identity Binding<a href="#section-12.2-1.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-1.3">
-            <p id="section-11.2-1.3.1">Intended or Associated Resource Type: AgentIdentityBinding<a href="#section-11.2-1.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.2-1.3">
+            <p id="section-12.2-1.3.1">Intended or Associated Resource Type: AgentIdentityBinding<a href="#section-12.2-1.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-1.4">
-            <p id="section-11.2-1.4.1">Purpose: Manage an approved resolution identity's binding to an Agent
-Principal.<a href="#section-11.2-1.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.2-1.4">
+            <p id="section-12.2-1.4.1">Purpose: Manage an approved resolution identity's binding to an Agent
+Principal.<a href="#section-12.2-1.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-1.5">
-            <p id="section-11.2-1.5.1">Single-value Attributes: <code>agent</code>, <code>credentialClass</code>, <code>client</code>,
+          <li class="normal" id="section-12.2-1.5">
+            <p id="section-12.2-1.5.1">Single-value Attributes: <code>agent</code>, <code>credentialClass</code>, <code>client</code>,
 <code>sourceAuthority</code>, <code>sourceSubject</code>, <code>clientInstanceId</code>,
-<code>receiverScope</code>, and <code>active</code>, defined in <a href="#binding-schema" class="auto internal xref">Section 4.3</a>.<a href="#section-11.2-1.5.1" class="pilcrow">¶</a></p>
+<code>receiverScope</code>, and <code>active</code>, defined in <a href="#binding-schema" class="auto internal xref">Section 5.3</a>.<a href="#section-12.2-1.5.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.2-1.6">
-            <p id="section-11.2-1.6.1">Multi-valued Attributes: <code>selectors</code>, defined in <a href="#binding-schema" class="auto internal xref">Section 4.3</a>.<a href="#section-11.2-1.6.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.2-1.6">
+            <p id="section-12.2-1.6.1">Multi-valued Attributes: <code>selectors</code>, defined in <a href="#binding-schema" class="auto internal xref">Section 5.3</a>.<a href="#section-12.2-1.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="agent-client-association">
-<section id="section-11.3">
+<section id="section-12.3">
         <h3 id="name-agent-client-association">
-<a href="#section-11.3" class="section-number selfRef">11.3. </a><a href="#name-agent-client-association" class="section-name selfRef">Agent Client Association</a>
+<a href="#section-12.3" class="section-number selfRef">12.3. </a><a href="#name-agent-client-association" class="section-name selfRef">Agent Client Association</a>
         </h3>
 <ul class="normal">
-<li class="normal" id="section-11.3-1.1">
-            <p id="section-11.3-1.1.1">Schema URI:
-<code>urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation</code><a href="#section-11.3-1.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-12.3-1.1">
+            <p id="section-12.3-1.1.1">Schema URI:
+<code>urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation</code><a href="#section-12.3-1.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.3-1.2">
-            <p id="section-11.3-1.2.1">Schema Name: Agent Client Association<a href="#section-11.3-1.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.3-1.2">
+            <p id="section-12.3-1.2.1">Schema Name: Agent Client Association<a href="#section-12.3-1.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.3-1.3">
-            <p id="section-11.3-1.3.1">Intended or Associated Resource Type: AgentClientAssociation<a href="#section-11.3-1.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.3-1.3">
+            <p id="section-12.3-1.3.1">Intended or Associated Resource Type: AgentClientAssociation<a href="#section-12.3-1.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.3-1.4">
-            <p id="section-11.3-1.4.1">Purpose: Manage an OAuth client's permission to use an Identity
-Binding for delegated ID-JAG issuance.<a href="#section-11.3-1.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.3-1.4">
+            <p id="section-12.3-1.4.1">Purpose: Manage an OAuth client's permission to use an Identity
+Binding for delegated ID-JAG issuance.<a href="#section-12.3-1.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.3-1.5">
-            <p id="section-11.3-1.5.1">Single-value Attributes: <code>binding</code>, <code>client</code>, <code>active</code>,
-defined in <a href="#association-schema" class="auto internal xref">Section 4.4</a>.<a href="#section-11.3-1.5.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.3-1.5">
+            <p id="section-12.3-1.5.1">Single-value Attributes: <code>binding</code>, <code>client</code>, <code>active</code>,
+defined in <a href="#association-schema" class="auto internal xref">Section 5.4</a>.<a href="#section-12.3-1.5.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.3-1.6">
-            <p id="section-11.3-1.6.1">Multi-valued Attributes: None.<a href="#section-11.3-1.6.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-12.3-1.6">
+            <p id="section-12.3-1.6.1">Multi-valued Attributes: None.<a href="#section-12.3-1.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-11.3-2">No new OAuth token type, event type, HTTP method, or SCIM error type is
-registered. Credential-class names are local to this profile's schema.<a href="#section-11.3-2" class="pilcrow">¶</a></p>
+<p id="section-12.3-2">No new OAuth token type, event type, HTTP method, or SCIM error type is
+registered. Credential-class names are local to this profile's schema.<a href="#section-12.3-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
 <div id="sec-combined-references">
-<section id="section-12">
+<section id="section-13">
       <h2 id="name-references">
-<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-references" class="section-name selfRef">References</a>
+<a href="#section-13" class="section-number selfRef">13. </a><a href="#name-references" class="section-name selfRef">References</a>
       </h2>
 <div id="sec-normative-references">
-<section id="section-12.1">
+<section id="section-13.1">
         <h3 id="name-normative-references">
-<a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
         </h3>
 <dl class="references">
 <dt id="OAUTH-CLIENT">[OAUTH-CLIENT]</dt>
@@ -2755,9 +2808,9 @@ registered. Credential-class names are local to this profile's schema.<a href="#
 </section>
 </div>
 <div id="sec-informative-references">
-<section id="section-12.2">
+<section id="section-13.2">
         <h3 id="name-informative-references">
-<a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
         </h3>
 <dl class="references">
 <dt id="LIFECYCLE">[LIFECYCLE]</dt>

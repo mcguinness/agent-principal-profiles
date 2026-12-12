@@ -4,8 +4,8 @@
 
 System for Cross-domain Identity Management                K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        11 December 2026
-Expires: 14 June 2027
+Intended status: Standards Track                        12 December 2026
+Expires: 15 June 2027
 
 
               SCIM Profile for OAuth 2.0 Client Management
@@ -62,7 +62,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 June 2027.
+   This Internet-Draft will expire on 15 June 2027.
 
 Copyright Notice
 
@@ -81,28 +81,30 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Scope
-   2.  Conventions and Administrative Authority
-   3.  Common Provisioning Conventions
-   4.  OAuthClient Resource
-     4.1.  Identity and Administrative Attributes
-     4.2.  Registration Metadata
-     4.3.  Client ID Metadata Documents
-     4.4.  Credentials and Extensions
-   5.  SCIM Operations
-     5.1.  Creation and Existing Registrations
-     5.2.  Read, Query, and Update
-     5.3.  Disablement and Deletion
-     5.4.  Errors
-   6.  Coexistence with Dynamic Registration
-   7.  Security Considerations
-   8.  Privacy Considerations
-   9.  IANA Considerations
-     9.1.  OAuthClient Resource
-     9.2.  Registration Metadata Extension
-   10. References
-     10.1.  Normative References
-     10.2.  Informative References
+     1.1.  Motivating Example
+     1.2.  Scope
+   2.  Registration Management Overview
+   3.  Conventions and Administrative Authority
+   4.  Common Provisioning Conventions
+   5.  OAuthClient Resource
+     5.1.  Identity and Administrative Attributes
+     5.2.  Registration Metadata
+     5.3.  Client ID Metadata Documents
+     5.4.  Credentials and Extensions
+   6.  SCIM Operations
+     6.1.  Creation and Existing Registrations
+     6.2.  Read, Query, and Update
+     6.3.  Disablement and Deletion
+     6.4.  Errors
+   7.  Coexistence with Dynamic Registration
+   8.  Security Considerations
+   9.  Privacy Considerations
+   10. IANA Considerations
+     10.1.  OAuthClient Resource
+     10.2.  Registration Metadata Extension
+   11. References
+     11.1.  Normative References
+     11.2.  Informative References
    Appendix A.  Example: Provision and Disable a Client
      A.1.  Register
      A.2.  Disable
@@ -118,46 +120,37 @@ Table of Contents
 
 1.  Introduction
 
-   An enterprise provisioning service needs to create, find, update, and
-   decommission OAuth client registrations.  OAuth Dynamic Client
-   Registration [RFC7591] and Client Registration Management [RFC7592]
-   define the registration model and their own HTTP interfaces.  SCIM
-   [RFC7643] [RFC7644] supplies a management interface with resource
-   discovery, collection queries, attribute-level updates, and
-   concurrency controls.
+   An enterprise provisioning service can use SCIM to create, find,
+   update, and decommission OAuth client registrations.  Each
+   OAuthClient resource represents one registration at one authorization
+   server.
 
-   [HUNT] first proposed representing OAuth registrations as SCIM
-   resources.  This document is a modernized successor proposal,
-   retaining that resource model and management approach.  It uses
-   current OAuth metadata and SCIM 2.0 semantics instead of the earlier
-   draft formats.  Appendix C describes its relationship to that work;
-   this proposal does not imply participation or endorsement by the
-   original authors.
+   OAuth Dynamic Client Registration [RFC7591] and Client Registration
+   Management [RFC7592] define the registration model and their own HTTP
+   interfaces.  SCIM [RFC7643] [RFC7644] adds resource discovery,
+   collection queries, attribute updates, and concurrency controls.
 
-   The managed object is one client registration at one authorization
-   server:
+   For a Client ID Metadata Document (CIMD) client [CIMD], SCIM manages
+   admission at this server.  The document supplies the metadata.  The
+   Client Identifier URL stays the same.  SCIM provides local
+   administrative state and a stable reference for relationships.  Other
+   deployments can use CIMD without SCIM.
 
-    SCIM provisioning client          Authorization server
-             |                       +---------------------+
-             +---- /OAuthClients --->| Client registration |
-                                     +----------+----------+
-                                                |
-                                     OAuth protocol use
+   [HUNT] first proposed SCIM resources for OAuth registrations.  This
+   proposal keeps that approach and uses current OAuth metadata and SCIM
+   2.0 semantics.  Appendix C describes the differences.  The proposal
+   implies no participation or endorsement by the original authors.
 
-   SCIM id identifies the management resource.  OAuth client_id
-   identifies the client at its authorization server.  Neither
-   automatically identifies a workload, runtime instance, or Agent
-   Principal.
+1.1.  Motivating Example
 
-   For Client ID Metadata Document (CIMD) clients [CIMD], the resource
-   manages local admission at the authorization server.  It retains the
-   Client Identifier URL; it does not allocate a replacement OAuth
-   identity.  The document supplies client metadata, while SCIM supplies
-   administrative state and a stable reference for local relationships.
-   This management option does not make SCIM provisioning a prerequisite
-   for CIMD use outside this profile.
+   A provisioning service needs to disable an OAuth client.  The
+   registration has a SCIM identifier and an OAuth client identifier.
+   Which one does the service use to change the registration?
 
-1.1.  Scope
+   Section 2 shows where each identifier belongs and what happens to
+   existing access when the service disables the client.
+
+1.2.  Scope
 
    This profile supports authenticated administrative provisioning.  A
    client may manage its own registration when explicitly authorized, or
@@ -165,7 +158,7 @@ Table of Contents
 
    The representation covers locally managed registration metadata and
    public key configuration by jwks_uri, or a reference to CIMD metadata
-   under Section 4.3.  It does not define:
+   under Section 5.3.  It does not define:
 
    *  Anonymous registration or a new registration access-token format.
 
@@ -184,7 +177,44 @@ Table of Contents
    interfaces for those deployments and features.  SCIM support does not
    require exposing either interface.
 
-2.  Conventions and Administrative Authority
+2.  Registration Management Overview
+
+   A connector manages the registration through the SCIM /OAuthClients
+   endpoint.  The OAuth client uses that registration when it
+   authenticates to the authorization server.
+
+    SCIM provisioning client          Authorization server
+             |                       +---------------------+
+             +---- /OAuthClients --->| Client registration |
+                                     +----------+----------+
+                                                |
+                                     OAuth protocol use
+
+   In Appendix A, the authorization server returns two identifiers for
+   the same registration.
+
+    +============+===================+================================+
+    | Identifier | Example           | Where it goes                  |
+    +============+===================+================================+
+    | SCIM id    | oc7               | The connector sends a PATCH to |
+    |            |                   | /scim/acme/OAuthClients/oc7.   |
+    +------------+-------------------+--------------------------------+
+    | SCIM       | platform-client-7 | The client uses this value as  |
+    | clientId   |                   | its OAuth client_id.           |
+    +------------+-------------------+--------------------------------+
+
+           Table 1: Managing a registration and using the client
+
+   Neither identifier automatically identifies a workload, a running
+   instance, or an Agent Principal.
+
+   The connector sets active to false to stop new authorization and
+   token issuance, including refresh.  An administrator can reactivate
+   the registration with separate authorization.  DELETE removes the
+   underlying registration.  In either case, an API that validates
+   tokens offline may still accept an existing token (Section 6.3).
+
+3.  Conventions and Administrative Authority
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -217,7 +247,7 @@ Table of Contents
    accepted by the SCIM interface; such use requires separately
    configured authorization.
 
-3.  Common Provisioning Conventions
+4.  Common Provisioning Conventions
 
    The conventions below apply to the OAuthClient resource.  The
    companion profiles for agent management and lifecycle reference them
@@ -283,7 +313,7 @@ Table of Contents
       queuing an update alone is insufficient.  An in-flight decision
       made before the restriction can still complete.
 
-4.  OAuthClient Resource
+5.  OAuthClient Resource
 
    The resource type is OAuthClient, exposed at /OAuthClients, with
    schema:
@@ -294,9 +324,9 @@ Table of Contents
    definitions through /ResourceTypes and /Schemas, and supported
    operations through /ServiceProviderConfig, advertising PATCH,
    filtering, and ETag support.  Appendix D provides the schema
-   definitions.  The core namespace registration follows Section 9.
+   definitions.  The core namespace registration follows Section 10.
 
-4.1.  Identity and Administrative Attributes
+5.1.  Identity and Administrative Attributes
 
    Common attributes id, externalId, and meta follow [RFC7643].  The
    additional attributes are:
@@ -323,7 +353,7 @@ Table of Contents
    |                        |       |          |        |selecting CIMD|
    |                        |       |          |        |metadata, as  |
    |                        |       |          |        |defined in    |
-   |                        |       |          |        |Section 4.3   |
+   |                        |       |          |        |Section 5.3   |
    +------------------------+-------+----------+--------+--------------+
    |active                  |boolean|readWrite |true    |Whether this  |
    |                        |       |          |        |registration  |
@@ -331,7 +361,7 @@ Table of Contents
    |                        |       |          |        |OAuth use     |
    +------------------------+-------+----------+--------+--------------+
 
-                                  Table 1
+                                  Table 2
 
    All are single-valued, returned by default, and have uniqueness none.
    String comparisons are case-exact.  The server populates both read-
@@ -350,12 +380,12 @@ Table of Contents
    references MUST NOT become effective again.  This prevents stale
    administrative references from authorizing a replacement resource.
 
-   externalId and active handling follow Section 3; externalId remains
+   externalId and active handling follow Section 4; externalId remains
    an administrative correlation value, not an OAuth identifier. active:
    true is necessary for use but does not override local suspension,
    metadata validation, or OAuth policy.
 
-4.2.  Registration Metadata
+5.2.  Registration Metadata
 
    Locally managed metadata uses this schema extension:
 
@@ -428,7 +458,7 @@ Table of Contents
    |                            |        |          | version         |
    +----------------------------+--------+----------+-----------------+
 
-                                 Table 2
+                                 Table 3
 
    Multi-valued attributes use arrays of strings, preserving the OAuth
    metadata representation rather than adding SCIM complex-value
@@ -448,7 +478,7 @@ Table of Contents
    receives 403.  A malformed endorsement (Section 3 of
    [ATTESTER-ENDORSEMENT]), or one the Service Provider's policy does
    not accept, receives 400 with invalidValue.  In either case the
-   request fails and the stored resource is unchanged (Section 5.4).  A
+   request fails and the stored resource is unchanged (Section 6.4).  A
    CIMD resource carries no client_attesters; its endorsements come from
    the document.
 
@@ -472,7 +502,7 @@ Table of Contents
    relying on requested capabilities.  Registration scope does not
    itself supply user consent, delegation, or resource authorization.
 
-4.3.  Client ID Metadata Documents
+5.3.  Client ID Metadata Documents
 
    When the authorization server supports [CIMD], the Service Provider
    MUST support its management through the following representation:
@@ -511,7 +541,7 @@ Table of Contents
     | through SCIM         |                                          |
     +----------------------+------------------------------------------+
 
-                                  Table 3
+                                  Table 4
 
    CIMD retrieval, validation, caching, and client authentication
    continue to follow [CIMD] during OAuth use.  SCIM neither freezes a
@@ -532,7 +562,7 @@ Table of Contents
    discovery parameter and does not require the SCIM service to host
    CIMD documents.
 
-4.4.  Credentials and Extensions
+5.4.  Credentials and Extensions
 
    jwks_uri configures public key discovery under RFC 7591.  Keys and
    their use remain subject to the configured authentication profile.
@@ -555,14 +585,14 @@ Table of Contents
    rules.  Unsupported metadata MUST NOT be silently reported as
    accepted configuration.
 
-5.  SCIM Operations
+6.  SCIM Operations
 
    The Service Provider MUST support POST, individual and paginated
    collection GET, PUT, PATCH, and DELETE under [RFC7644].  SCIM request
    and response formats apply, including application/scim+json,
    ListResponse, and Error.  SCIM Bulk is not required.
 
-5.1.  Creation and Existing Registrations
+6.1.  Creation and Existing Registrations
 
    POST creates one registration and returns its SCIM representation,
    Location, and ETag.  Creation MUST be authorized for the effective
@@ -590,7 +620,7 @@ Table of Contents
    values established by RFC 7591 omission defaults.  This materializes
    configuration without changing OAuth behavior; it does not require
    the original registration request to have supplied those values.
-   Unmapped metadata and credentials remain subject to Section 6.
+   Unmapped metadata and credentials remain subject to Section 7.
 
    An existing CIMD client's representation includes
    clientIdMetadataDocument.  When exposing an existing registration
@@ -599,7 +629,7 @@ Table of Contents
    explicit CIMD POST instead applies the requested active state under
    the caller's administrative authority.
 
-5.2.  Read, Query, and Update
+6.2.  Read, Query, and Update
 
    The Service Provider MUST support eq filters on id, externalId,
    authorizationServer, clientId, and active, including and
@@ -608,20 +638,20 @@ Table of Contents
    assume externalId alone is unique.
 
    Versions, conditional writes, explicit active state, PUT handling of
-   immutable values, and incremental reads follow Section 3.
+   immutable values, and incremental reads follow Section 4.
 
    PATCH and PUT retain their SCIM semantics.  The Service Provider MUST
    validate and authorize the resulting registration before committing
    the atomic resource change.  Removal of a required attribute,
-   including one conditionally required under Section 4.2, is invalid;
+   including one conditionally required under Section 5.2, is invalid;
    read-only attributes follow SCIM's read-only processing.  A mutation
    MUST NOT change unrelated agent bindings, consent, or resource
    permissions.
 
-5.3.  Disablement and Deletion
+6.3.  Disablement and Deletion
 
    Setting active: false disables the registration.  The durable
-   restriction rule in Section 3 applies with the authorization and
+   restriction rule in Section 4 applies with the authorization and
    token endpoints as the decision points: they MUST deny new
    authorization and issuance, including refresh decisions beginning
    after the response.  Reactivation requires separate administrative
@@ -650,7 +680,7 @@ Table of Contents
    eligibility: disabling a shared client does not declare its
    associated agents disabled.
 
-5.4.  Errors
+6.4.  Errors
 
     +============================================+====================+
     | Failure                                    | Response           |
@@ -679,17 +709,17 @@ Table of Contents
     | Failed conditional-write precondition      | 412                |
     +--------------------------------------------+--------------------+
 
-                                  Table 4
+                                  Table 5
 
    Other errors retain SCIM meanings.  OAuth DCR errors such as
    invalid_client_metadata are not substituted for SCIM error responses.
    Error details MUST NOT expose secrets or resources outside the
    caller's administrative scope.
 
-6.  Coexistence with Dynamic Registration
+7.  Coexistence with Dynamic Registration
 
    For locally managed metadata, the following coexistence rules apply.
-   CIMD metadata remains document-owned under Section 4.3; an RFC 7592
+   CIMD metadata remains document-owned under Section 5.3; an RFC 7592
    endpoint MUST NOT replace it with an independent, locally editable
    copy.
 
@@ -714,7 +744,7 @@ Table of Contents
          |           | registration access token                |
          +-----------+------------------------------------------+
 
-                                 Table 5
+                                 Table 6
 
    SCIM meta.location is not RFC 7592's registration_client_uri.  A
    registration access token and a SCIM management token are not
@@ -731,7 +761,7 @@ Table of Contents
    against the complete registration, including RFC 7591's exclusivity
    of jwks and jwks_uri.
 
-7.  Security Considerations
+8.  Security Considerations
 
    Key-source and redirect-URI changes can transfer control of a
    registration.  Servers MUST authorize them as security-sensitive
@@ -763,7 +793,7 @@ Table of Contents
    retain their existing meanings and MUST NOT contain secret material.
    This document defines no client-specific event or delivery guarantee.
 
-8.  Privacy Considerations
+9.  Privacy Considerations
 
    Client metadata can expose application deployments, contacts,
    redirect locations, and tenant relationships.  Query and event access
@@ -771,14 +801,14 @@ Table of Contents
    discovery does not justify exposing the complete registration to
    unauthenticated readers.
 
-9.  IANA Considerations
+10.  IANA Considerations
 
    This document requests registrations in the SCIM Schema URIs registry
    using Section 10.3.2 of [RFC7643].  Registration under core:2.0
    requires Expert Review and RFC publication under Section 10.3.1 of
    [RFC7643].
 
-9.1.  OAuthClient Resource
+10.1.  OAuthClient Resource
 
    *  Schema URI: urn:ietf:params:scim:schemas:core:2.0:OAuthClient
 
@@ -790,11 +820,11 @@ Table of Contents
       using SCIM.
 
    *  Single-value Attributes: authorizationServer, clientId,
-      clientIdMetadataDocument, and active, defined in Section 4.1.
+      clientIdMetadataDocument, and active, defined in Section 5.1.
 
    *  Multi-valued Attributes: None.
 
-9.2.  Registration Metadata Extension
+10.2.  Registration Metadata Extension
 
    *  Schema URI:
       urn:ietf:params:scim:schemas:extension:oauth:2.0:OAuthClient
@@ -808,18 +838,18 @@ Table of Contents
 
    *  Single-value Attributes: token_endpoint_auth_method, scope,
       jwks_uri, client_name, client_uri, logo_uri, tos_uri, policy_uri,
-      software_id, and software_version, defined in Section 4.2.
+      software_id, and software_version, defined in Section 5.2.
 
    *  Multi-valued Attributes: grant_types, response_types,
       redirect_uris, contacts, and client_attesters, defined in
-      Section 4.2.
+      Section 5.2.
 
    No OAuth client metadata, token-endpoint authentication method, or
    event type is registered by this document.
 
-10.  References
+11.  References
 
-10.1.  Normative References
+11.1.  Normative References
 
    [ATTESTER-ENDORSEMENT]
               McGuinness, K., "OAuth 2.0 Client Attester Endorsement",
@@ -886,7 +916,7 @@ Table of Contents
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
 
-10.2.  Informative References
+11.2.  Informative References
 
    [HUNT]     Hunt, P., Ansari, M., and A. Nadalin, "OAuth 2.0 SCIM
               Client Registration Profile", Work in Progress, Internet-
@@ -993,7 +1023,7 @@ A.2.  Disable
    }
 
    The server returns success after blocking new client use as specified
-   in Section 5.3.  Existing resource access follows the documented
+   in Section 6.3.  Existing resource access follows the documented
    token revocation policy; it is not inferred from the SCIM response.
 
 Appendix B.  Example: Admit a CIMD Client
@@ -1087,7 +1117,7 @@ Appendix C.  Relationship to the Original Proposal
       |                | defined interface                         |
       +----------------+-------------------------------------------+
 
-                                 Table 6
+                                 Table 7
 
    The earlier schema and endpoint formats are not claimed to be wire
    compatible with this proposal.  Deployment migration needs explicit
