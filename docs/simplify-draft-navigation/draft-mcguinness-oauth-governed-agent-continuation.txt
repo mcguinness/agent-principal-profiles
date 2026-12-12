@@ -81,24 +81,65 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Protocol Overview
+     1.2.  Scope
    2.  Conventions and Terminology
    3.  Establishing a Governed Chain
+     3.1.  Governed Chain Authorization
+     3.2.  Delegated Root
+     3.3.  Self-Acting Root and Agent Session
    4.  Root Redemption at the Gateway's RAS
    5.  Assertion Issuance
    6.  Continuation Exchange at the IdP
+     6.1.  Request
+     6.2.  Continuation Association
+     6.3.  Restrictions
+     6.4.  Validation
+     6.5.  Onward Grants
+       6.5.1.  Identity Preservation
+       6.5.2.  Path Disclosure
+       6.5.3.  Delegated: ID-JAG
+       6.5.4.  Self-Acting: WAG
+     6.6.  Errors
    7.  Onward Redemption and Access
    8.  Gateway Requirements
    9.  Chain Ending and Governance Events
    10. Conformance and Capability Advertisement
+     10.1.  Conformance Claims
+     10.2.  Metadata
    11. Implementation Considerations
+     11.1.  Identity Provider
+     11.2.  Continuing Client
    12. Security Considerations
+     12.1.  Gateway Compromise
+     12.2.  The Continuing Client Is Not an Actor
+     12.3.  Attribution Through an Intermediary
+     12.4.  Self-Acting Chains
+     12.5.  Induced Continuation
+     12.6.  Governance Events End the Chain
+     12.7.  Disablement Windows
    13. Privacy Considerations
    14. IANA Considerations
    15. References
      15.1.  Normative References
      15.2.  Informative References
    Appendix A.  Gateway Walkthrough
+     A.1.  Root Grant and Gateway Access Token
+     A.2.  Assertion
+     A.3.  Continuation
+     A.4.  Redemption at the Target
+     A.5.  Self-Acting Variant
+     A.6.  Two-Gateway Variant
+     A.7.  Scheduled Variant
+       A.7.1.  One-Time Setup
+       A.7.2.  Each Scheduled Run
+       A.7.3.  Withdrawal
+     A.8.  Negative Tests
    Appendix B.  Relationship to Other Specifications
+     B.1.  Changes to ICA
+     B.2.  Changes to FEDERATION
+     B.3.  Dependencies
+     B.4.  Open Items
    Document History
    Author's Address
 

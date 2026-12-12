@@ -84,23 +84,118 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Protocol Overview
+     1.2.  Following a Request
+     1.3.  Scope of the Profile
    2.  Conventions and Terminology
+     2.1.  Roles
+     2.2.  Terms
    3.  Federation Model
+     3.1.  Resource Domain Contract
+     3.2.  Authentication, Resolution, and Proof
+     3.3.  Canonical Identity and Tenant Boundaries
+     3.4.  Governance Boundary and Execution Independence
+     3.5.  Grant Paths
+       3.5.1.  Delegated and Self-Acting Access Compared
+     3.6.  Authorization Relationships
+       3.6.1.  Agent Authorization
+       3.6.2.  Delegation Authorization
+       3.6.3.  Authorization Lifetime
+       3.6.4.  Delegated Actor Authorization
    4.  Profiles and Common Rules
+     4.1.  Delegated Access with ID-JAG
+       4.1.1.  Relationship to Base Specifications
+     4.2.  Self-Acting Access with WAG
+     4.3.  Adoption Profiles
+     4.4.  Grant Protection
+     4.5.  Client Authentication and Algorithms
+     4.6.  Time, Replay, and Key Validation
+     4.7.  Token Endpoint Errors
+     4.8.  Profile Applicability and Downgrade Prevention
    5.  Grant Issuance at the IdP
+     5.1.  Issuance Errors
+     5.2.  Issuance Prerequisites
+     5.3.  Token Exchange Request
+     5.4.  Agent Resolution
+       5.4.1.  Agent Resolution Inputs
+       5.4.2.  Dedicated Client Identity
+       5.4.3.  Existing Platform JWT
+       5.4.4.  Bearer Evidence Limits
+       5.4.5.  Agent Resolution Input Validation
+       5.4.6.  Identity Binding
+     5.5.  Issuance Authorization
+     5.6.  Common Grant Claims, Lifetime, and Response
+     5.7.  Delegated Issuance: ID-JAG
+       5.7.1.  Request
+       5.7.2.  Subject Token Validation
+       5.7.3.  Subject Resolution
+       5.7.4.  Actor Resolution and Construction
+       5.7.5.  Grant Issuance
+     5.8.  Self-Acting Issuance: WAG
+       5.8.1.  Issuance Request
+       5.8.2.  Grant Claims
    6.  Grant Redemption at the RAS
+     6.1.  Redemption Request
+     6.2.  Redemption Checks
+     6.3.  User Resolution and Linking
+     6.4.  Agent Principal Correlation
+     6.5.  Access Token Issuance and Response
+       6.5.1.  Actor Preservation
+       6.5.2.  Access-Token Protection
    7.  Access at the Resource Server
+     7.1.  Profile Applicability
+     7.2.  Token Validation
+     7.3.  Delegated Access
+     7.4.  Self-Acting Access
+     7.5.  Error Responses
    8.  Continuing Access and Authorization Changes
+     8.1.  Client Token Reuse
+     8.2.  Applied Disablement and Revocation
    9.  Optional Capabilities
+     9.1.  Optional Just-in-Time Correlation
+     9.2.  Optional Opaque Access Tokens and Introspection
+     9.3.  Optional Registration-Free Redemption
+       9.3.1.  Issuance at the IdP
+       9.3.2.  Redemption by the Client
+       9.3.3.  Redemption at the RAS
+       9.3.4.  Access at the API
+     9.4.  Optional Policy Services
+     9.5.  Optional RAS Refresh Tokens
    10. Conformance and Capability Advertisement
+     10.1.  Conformance Claims
+     10.2.  Authorization Server and Client Metadata
+       10.2.1.  Authorization Server Metadata
+       10.2.2.  Client Metadata
+       10.2.3.  Capability Discovery
    11. Implementation Status
+     11.1.  Conformance Reference Implementation
    12. Security Considerations
+     12.1.  Unbound Grant Theft
+     12.2.  Credential and Token Confusion
+     12.3.  Error Disclosure
+     12.4.  Bearer Workload Evidence
+     12.5.  Dedicated-Client Key Compromise
+     12.6.  Registration-Free Redemption
+     12.7.  Credential Authority and Key Isolation
+     12.8.  Misuse by an Authorized Agent
+     12.9.  Authorization Changes and Revocation
+     12.10. External Approval
    13. Privacy Considerations
    14. IANA Considerations
+     14.1.  ID-JAG Grant Profile URIs
+     14.2.  WAG Grant Profile URIs
    15. References
      15.1.  Normative References
      15.2.  Informative References
    Appendix A.  Worked Exchanges and Input Variants
+     A.1.  Walkthrough: Dedicated Client
+       A.1.1.  Dedicated Client Authentication
+       A.1.2.  Exchange Request and Response
+       A.1.3.  Redemption Request and Response
+       A.1.4.  Protected Resource Request
+       A.1.5.  Renewal and Negative Tests
+       A.1.6.  Self-Acting Variant
+     A.2.  Input Variants
    Appendix B.  Differences from Base Specifications
    Appendix C.  Document History
    Acknowledgments

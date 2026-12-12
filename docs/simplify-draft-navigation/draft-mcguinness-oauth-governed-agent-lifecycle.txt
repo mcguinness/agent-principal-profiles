@@ -81,26 +81,60 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Scope
    2.  Conventions and Terminology
    3.  Conformance and Configuration
+     3.1.  Delivering Administrative Status
    4.  Identity and Local Correlation
+     4.1.  Just-in-Time Correlation
    5.  SCIM Provisioning
+     5.1.  Creation and Updates
+     5.2.  Applying Administrative State
+     5.3.  Effective Eligibility
    6.  Signals and Reconciliation
    7.  OAuth Enforcement
+     7.1.  Resource Enforcement and Delay
    8.  Token Status Lists
+     8.1.  Common Rules
+     8.2.  Access-Token Status
+     8.3.  Grant Status
    9.  Revocation Boundaries
+     9.1.  Self-Acting Access
    10. Platform-Hosted Agents
    11. Implementation Considerations
+     11.1.  Connector
+     11.2.  Receiver
    12. Security Considerations
+     12.1.  Provisioning Writers
+     12.2.  Events
+     12.3.  Missed Transitions and Reactivation
+     12.4.  Offline Tokens
+     12.5.  Token Status
    13. Privacy Considerations
    14. IANA Considerations
    15. References
      15.1.  Normative References
      15.2.  Informative References
    Appendix A.  Optional Shared Signals Profile
+     A.1.  Trust and Delivery
+     A.2.  SCIM Reconciliation Triggers
+     A.3.  Platform Signals to the IdP
+     A.4.  Grant-Derived Session Revocation
+     A.5.  Unit of Revocation
    Appendix B.  Shared Delegated Federation Walkthrough
+     B.1.  Correlate and Provision
+     B.2.  Activate and Exchange
+     B.3.  Disable and Re-enable
+     B.4.  Acceptance Checklist
    Appendix C.  Signal Examples
+     C.1.  Provisioning Change Notice
+     C.2.  Revoke Authorization Derived from an ID-JAG
    Appendix D.  Platform-Hosted Agent Example
+     D.1.  Report a Credential Change
+     D.2.  Report Anomalous Behavior
+     D.3.  Raise the Agent's Risk
+     D.4.  Disable the Agent
+     D.5.  Re-enable
    Appendix E.  Document History
    Acknowledgments
    Author's Address

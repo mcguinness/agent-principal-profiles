@@ -79,22 +79,55 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Scope
    2.  Conventions and Terminology
    3.  Conformance and Administrative Trust
    4.  Resources and Schemas
+     4.1.  Common Attributes and References
+     4.2.  Agent Federation Extension
+     4.3.  Identity Binding
+       4.3.1.  Credential Classes
+       4.3.2.  Binding Uniqueness and Changes
+     4.4.  Client Association
    5.  SCIM Operations
+     5.1.  Creation and Retry Recovery
+     5.2.  Updates and Concurrency
+     5.3.  Deletion
+     5.4.  Query and Reconciliation
+     5.5.  Discovery
+     5.6.  Errors
    6.  Effect on Grant Issuance
    7.  Platform-Hosted Agents
    8.  Implementation Considerations
+     8.1.  Provisioning Client
+     8.2.  Service Provider
    9.  Security Considerations
+     9.1.  Administrative Privilege and Confused Deputies
+     9.2.  Independent Controls and Stale State
    10. Privacy Considerations
    11. IANA Considerations
+     11.1.  Agent Federation Extension
+     11.2.  Agent Identity Binding
+     11.3.  Agent Client Association
    12. References
      12.1.  Normative References
      12.2.  Informative References
    Appendix A.  Example: Platform Onboarding
+     A.1.  Obtain the OAuthClient Reference
+     A.2.  Create an Inactive Agent
+     A.3.  Bind the Workload Identity
+     A.4.  Authorize Client Use
+     A.5.  Enable the Agent
+     A.6.  Recover a Lost Creation Response
+     A.7.  Find Bindings and Dependencies
+     A.8.  Disable One Binding
+     A.9.  Rejection and Boundary Examples
    Appendix B.  Example: Dedicated Client
    Appendix C.  Schema and ResourceType Representations
+     C.1.  AgentFederation Schema
+     C.2.  AgentIdentityBinding Schema
+     C.3.  AgentClientAssociation Schema
+     C.4.  Resource Types
    Appendix D.  Document History
    Acknowledgments
    Author's Address

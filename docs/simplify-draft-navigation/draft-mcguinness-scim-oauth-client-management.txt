@@ -81,21 +81,37 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Scope
    2.  Conventions and Administrative Authority
    3.  Common Provisioning Conventions
    4.  OAuthClient Resource
+     4.1.  Identity and Administrative Attributes
+     4.2.  Registration Metadata
+     4.3.  Client ID Metadata Documents
+     4.4.  Credentials and Extensions
    5.  SCIM Operations
+     5.1.  Creation and Existing Registrations
+     5.2.  Read, Query, and Update
+     5.3.  Disablement and Deletion
+     5.4.  Errors
    6.  Coexistence with Dynamic Registration
    7.  Security Considerations
    8.  Privacy Considerations
    9.  IANA Considerations
+     9.1.  OAuthClient Resource
+     9.2.  Registration Metadata Extension
    10. References
      10.1.  Normative References
      10.2.  Informative References
    Appendix A.  Example: Provision and Disable a Client
+     A.1.  Register
+     A.2.  Disable
    Appendix B.  Example: Admit a CIMD Client
    Appendix C.  Relationship to the Original Proposal
    Appendix D.  Schema and ResourceType Representations
+     D.1.  OAuthClient Schema
+     D.2.  OAuthClientMetadata Schema
+     D.3.  OAuthClient ResourceType
    Appendix E.  Document History
    Acknowledgments
    Author's Address

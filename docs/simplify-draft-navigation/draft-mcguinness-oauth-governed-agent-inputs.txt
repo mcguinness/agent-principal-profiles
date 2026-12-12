@@ -77,12 +77,21 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
+     1.1.  Conventions and Terminology
    2.  Conformance
    3.  Common Rules for These Inputs
+     3.1.  Qualified Identities
+     3.2.  Trust Bundles from Client Metadata
+     3.3.  Grant Lifetime
+     3.4.  Algorithms
    4.  SPIFFE JWT-SVID
    5.  Client Attestation
    6.  SPIFFE WIT-SVID and X.509-SVID Resolution
+     6.1.  WIT-SVID
+     6.2.  X.509-SVID
    7.  Implementation Considerations
+     7.1.  Resolution-Key Lifecycle
+     7.2.  Instance Keys at the RAS
    8.  Security Considerations
    9.  Privacy Considerations
    10. IANA Considerations
@@ -90,6 +99,9 @@ Table of Contents
      11.1.  Normative References
      11.2.  Informative References
    Appendix A.  Input Variants
+     A.1.  Identity Mapping Example
+     A.2.  Shared Platform Client with SPIFFE
+     A.3.  WIT-SVID and X.509-SVID
    Appendix B.  Document History
    Author's Address
 
