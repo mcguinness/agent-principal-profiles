@@ -1226,27 +1226,33 @@ Table of Contents
 
    The IdP makes five decisions for each token exchange.
 
-   1.  *Can the IdP trust the request?* Authenticate the client.  Check
-       the request and grant proof.  Use trusted configuration to select
-       the resolution mode.  Validate its input.  For delegated access,
-       also validate the subject token.
+   1.  *Can the IdP trust the request?* Authenticate the client
+       (Section 5.5).  Check the request (Section 6.3) and grant proof
+       (Section 5.4).  Use trusted configuration to select the
+       resolution mode.  Validate its input (Section 6.4.1,
+       Section 6.4.5).  For delegated access, also validate the subject
+       token (Section 6.7.2).
 
-   2.  *Which agent is this?* Use an enabled Identity Binding to resolve
-       one active Agent Principal and its Governance Tenant.
+   2.  *Which agent is this?* Use an enabled Identity Binding
+       (Section 6.4.6) to resolve one active Agent Principal and its
+       Governance Tenant (Section 4.3).
 
    3.  *May this client use that binding?* Check that the Client
        Association permits this client to use the binding with the
-       selected credential class for the requested acting relationship.
+       selected credential class for the requested acting relationship
+       (Section 6.4.6).
 
    4.  *May the agent make this request?* For delegated access, resolve
-       one user.  Determine the Target Tenant from the resource.
-       Resolve the client's registration at the target RAS, except for a
-       registration-free WAG.  Check the acting relationship, target,
-       and requested authority.
+       one user (Section 6.7.3).  Determine the Target Tenant from the
+       resource (Section 6.3).  Resolve the client's registration at the
+       target RAS (Section 6.2), except for a registration-free WAG
+       (Section 10.3.1).  Check the acting relationship, target, and
+       requested authority (Section 6.5).
 
    5.  *Which grant does the client receive?* Apply the grant protection
-       rules.  Issue an ID-JAG or a WAG with the required claims and
-       lifetime.
+       rules (Section 5.4).  Issue an ID-JAG (Section 6.7.4,
+       Section 6.7.5) or a WAG (Section 6.8.2) with the required claims
+       and lifetime (Section 6.6).
 
    These steps describe processing order.  Section 5.7 and Section 6.1
    determine which failure the IdP reports.

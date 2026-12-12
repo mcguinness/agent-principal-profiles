@@ -2887,31 +2887,39 @@ grants or refresh tokens.<a href="#section-5.8-4" class="pilcrow">¶</a></p>
 <p id="section-6-1">The IdP makes five decisions for each token exchange.<a href="#section-6-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-6-2">
 <li id="section-6-2.1">
-          <p id="section-6-2.1.1"><strong>Can the IdP trust the request?</strong> Authenticate the client.
-Check the request and grant proof. Use trusted configuration
-to select the resolution mode. Validate its input. For delegated
-access, also validate the subject token.<a href="#section-6-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-6-2.1.1"><strong>Can the IdP trust the request?</strong> Authenticate the client
+(<a href="#algorithms" class="auto internal xref">Section 5.5</a>). Check the request (<a href="#issuance-request" class="auto internal xref">Section 6.3</a>) and
+grant proof (<a href="#grant-protection" class="auto internal xref">Section 5.4</a>). Use trusted configuration to
+select the resolution mode. Validate its input (<a href="#evidence" class="auto internal xref">Section 6.4.1</a>,
+<a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a>). For delegated access, also validate the
+subject token (<a href="#subject-token-validation" class="auto internal xref">Section 6.7.2</a>).<a href="#section-6-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.2">
-          <p id="section-6-2.2.1"><strong>Which agent is this?</strong> Use an enabled Identity Binding to
-resolve one active Agent Principal and its Governance Tenant.<a href="#section-6-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-6-2.2.1"><strong>Which agent is this?</strong> Use an enabled Identity Binding
+(<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>) to resolve one active Agent Principal and
+its Governance Tenant (<a href="#canonical-identity" class="auto internal xref">Section 4.3</a>).<a href="#section-6-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.3">
           <p id="section-6-2.3.1"><strong>May this client use that binding?</strong> Check that the Client
 Association permits this client to use the binding with the
-selected credential class for the requested acting relationship.<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
+selected credential class for the requested acting relationship
+(<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.4">
           <p id="section-6-2.4.1"><strong>May the agent make this request?</strong> For delegated access,
-resolve one user. Determine the Target Tenant from the resource.
-Resolve the client's registration at the target RAS, except for
-a registration-free WAG. Check the acting relationship, target,
-and requested authority.<a href="#section-6-2.4.1" class="pilcrow">¶</a></p>
+resolve one user (<a href="#idp-subject-resolution" class="auto internal xref">Section 6.7.3</a>). Determine the
+Target Tenant from the resource (<a href="#issuance-request" class="auto internal xref">Section 6.3</a>). Resolve
+the client's registration at the target RAS
+(<a href="#flow-configuration" class="auto internal xref">Section 6.2</a>), except for a registration-free WAG
+(<a href="#registration-free-idp" class="auto internal xref">Section 10.3.1</a>). Check the acting relationship,
+target, and requested authority (<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>).<a href="#section-6-2.4.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.5">
           <p id="section-6-2.5.1"><strong>Which grant does the client receive?</strong> Apply the grant
-protection rules. Issue an ID-JAG or a WAG with the required
-claims and lifetime.<a href="#section-6-2.5.1" class="pilcrow">¶</a></p>
+protection rules (<a href="#grant-protection" class="auto internal xref">Section 5.4</a>). Issue an ID-JAG
+(<a href="#actor-construction" class="auto internal xref">Section 6.7.4</a>, <a href="#grant-issuance" class="auto internal xref">Section 6.7.5</a>) or a WAG
+(<a href="#wag-claims" class="auto internal xref">Section 6.8.2</a>) with the required claims and lifetime
+(<a href="#grant-common" class="auto internal xref">Section 6.6</a>).<a href="#section-6-2.5.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 <p id="section-6-3">These steps describe processing order. <a href="#errors" class="auto internal xref">Section 5.7</a> and
