@@ -404,9 +404,10 @@ request without a DPoP proof fails with `invalid_request` ("Grant
 Protection" in {{FEDERATION}}). Otherwise, the IdP rejects the request
 ({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
 delegated root issuance, and with `invalid_target` for self-acting root
-issuance and for any continuation. These are the errors {{FEDERATION}}
-assigns when approval requires a condition the selected composition
-cannot enforce ("Issuance Authorization" in {{FEDERATION}}), and, for a
+issuance and for any continuation. These are the errors that
+"Issuance Errors" in {{FEDERATION}} assigns when approval requires a
+condition the selected composition cannot enforce
+("Issuance Authorization" in {{FEDERATION}}), and, for a
 continuation, the code {{CONTINUATION}} uses for a target the chain's
 authorization does not permit, since a continuation uses the error
 codes of {{ICA}} ("Errors" in {{CONTINUATION}}); this document reuses
