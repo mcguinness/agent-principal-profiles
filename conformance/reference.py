@@ -1155,7 +1155,7 @@ class IdP(Server):
 
     def issue_wag(self, form, client_id, jkt):
         """Self-Acting Issuance: WAG, in authentication-context resolution (core)."""
-        # Issuance Request: no actor token, and the client's own assertion
+        # WAG Request: no actor token, and the client's own assertion
         # repeated byte for byte as the subject token.
         if self.clients[client_id]["mode"] != "authentication":
             raise OAuthError("invalid_request",

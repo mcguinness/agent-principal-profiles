@@ -424,11 +424,12 @@ session, governs what the chain may do.
   anchors it to the active agent session for the resolved Agent
   Principal and the Identity Binding it resolved through, creating one
   if none is active. An ended session is never revived.
-* **Refresh:** Completing steps 1 to 3 of "Self-Acting Issuance: WAG" in
-  {{FEDERATION}} through that binding refreshes the session: client
-  authentication, agent resolution through the binding, and the
-  self-acting Client Association check, whether or not issuance is then
-  authorized. The IdP MUST NOT refresh it on any other request,
+* **Refresh:** On a WAG request ("Self-Acting Issuance: WAG" in
+  {{FEDERATION}}), the IdP refreshes the session once it authenticates
+  the client, validates the resolution input, resolves the agent through
+  that same binding, and verifies the Client Association for self-acting
+  issuance. This applies even if the IdP then denies authorization.
+  The IdP MUST NOT refresh the session on any other request,
   including a continuation exchange or delegated issuance.
 * **Idle timeout:** The IdP MUST end an agent session that has not been
   refreshed within its configured idle timeout.
@@ -497,7 +498,10 @@ The continuing client sends the continuation request of
 {{Section 5.5.1 of ICA}}, with client authentication under
 {{Section 5.5.2 of ICA}} and a DPoP proof of the assertion's `cnf` key.
 The common parameters and rules of "Token Exchange Request" in
-{{FEDERATION}} apply to it, so these parameters are REQUIRED:
+{{FEDERATION}} apply. For the subject credential, the client follows
+{{ICA}} and sends the continuation assertion as `subject_token` with
+its corresponding `subject_token_type`. The following parameters
+are REQUIRED:
 
 | Parameter | Value |
 |---|---|

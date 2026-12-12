@@ -307,7 +307,7 @@ class Client:
 
     def wag_exchange(self, dpop_key="k", subject_token=None, resource=None):
         """A self-acting token exchange: the client's assertion repeated as the subject
-        token (core: Issuance Request, authentication-context resolution), for
+        token (core: WAG Request, authentication-context resolution), for
         `resource` unless another is named."""
         cfg = self.cfg
 

@@ -143,7 +143,7 @@ actor-token parameters omitted ("Agent Resolution Input Validation" in
 {{FEDERATION}}). The JWT-SVID, WIT-SVID, and Client Attestation inputs
 apply to delegated and self-acting access. A client authenticated by X.509-SVID presents no
 JWT to repeat as the self-acting subject token, so the X.509-SVID input
-applies to delegated access only ("Self-Acting Issuance: WAG" in
+applies to delegated access only ("WAG Request" in
 {{FEDERATION}}).
 
 # Common Rules for These Inputs
