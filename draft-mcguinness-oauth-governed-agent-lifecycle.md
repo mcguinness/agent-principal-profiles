@@ -120,29 +120,79 @@ or authorization timestamp.
 
 # Introduction
 
-At 12:01, an agent obtains an access token to read files for Alice.
-At 12:02, the enterprise disables the agent. At 12:03, it enables the
-agent again. Can the agent still use the access token from 12:01?
+Disabling an agent at its identity provider (IdP) stops new grants.
+A resource authorization server (RAS) may still hold active sessions
+for the agent. An API may continue to accept access tokens from
+those sessions.
 
-The answer depends on two things. Did the service apply the
-disablement? How does the API check the token?
+Agent Principal Federation {{FEDERATION}} identifies the agent
+across these systems. This profile defines how the resource domain
+learns of administrative changes, which authorizations it revokes,
+and when an API can enforce the decision.
 
-In {{example}}, the service applies the disablement at 12:02. Its
-resource authorization server (RAS) blocks new authorization and
-revokes the agent's existing sessions. An API that introspects the
-token on each request learns that it is inactive at its next check.
-An API using a cached response can still accept the token within
-its cache limits ({{api-enforcement}}). An API that validates a JWT
-access token offline, without access-token status
-({{access-token-status}}), can accept it until it expires.
+The IdP can provision an agent and its administrative state through
+SCIM. Shared Signals can prompt the service to check that state or
+revoke specific sessions. Independently, a RAS can check grant
+status and an API can check access-token status.
 
-At 12:03 the RAS can consider new requests. The revoked sessions stay
-revoked. If the service was unreachable during both changes, a check
-of current state alone would miss the disablement. The identity
-provider (IdP) delivers the disablement before the activation
-({{delivery}}).
+## Motivating Example {#motivation}
 
-**Which decision needs to change?**
+An agent obtains access to read files for Alice. The enterprise
+disables the agent and then enables it again. The service sees an
+active agent. Can it tell that it needs to revoke the old sessions?
+Can the API still accept the old token?
+
+{{overview}} follows the changes at the service and the API.
+
+## Scope
+
+This profile covers how the IdP provisions agents in a resource
+domain for delegated access. It also covers how a platform applies
+the IdP's administrative decisions to agents it hosts
+({{platform-hosted}}). Deployments can check the status of grants
+and access tokens independently of provisioning.
+
+Platform enrollment and the management of identity bindings and
+client permissions use a separate interface ({{AGENT-MANAGEMENT}}).
+This profile defines no new lifecycle state machine, signed
+eligibility lease, authorization cutoff, or distributed ordering
+protocol.
+
+Disabling an agent limits its access. Stopping running code, tool
+calls, or network traffic requires separate runtime controls.
+{{relationship-changes}} explains which authorizations each change
+affects. {{api-enforcement}} explains when the API sees the change.
+
+# Lifecycle Overview {#overview}
+
+In {{example}}, the enterprise disables an agent and enables it
+again one minute later. The service applies both changes as they
+happen. The RAS can revoke a session before the API learns about it.
+
+| Time | What happens at the service |
+|---|---|
+| 12:01 | The RAS issues an access token to read files for Alice. |
+| 12:02 | The service applies the disablement. The RAS blocks new authorization and revokes the agent's existing sessions. |
+| 12:03 | The RAS can consider new requests. The revoked sessions stay revoked. |
+
+**Can the API still accept the old token?** With introspection on
+each request, the API learns that the token is inactive at its
+next successful check. With a cached answer, the API may accept it
+within its cache limits ({{api-enforcement}}). An API that validates
+a JWT offline without access-token status ({{access-token-status}})
+may accept it until it expires.
+
+**What if the service missed both changes?** At 12:03, a check of
+current state would show an active agent. The IdP delivers the
+disablement first so that the service revokes the old sessions
+before it applies the activation ({{delivery}}).
+
+**What if the client still holds an unused grant?** Suppose the
+client first presents a grant from 12:01 after reactivation.
+The disablement alone does not guarantee rejection of that grant.
+The RAS can check grant status at redemption ({{missed-transitions}}).
+
+## Which Decisions Change?
 
 * **Can this agent obtain access here?** The IdP provisions the agent
   and its administrative state with SCIM ({{scim}}). The service
@@ -151,7 +201,9 @@ provider (IdP) delivers the disablement before the activation
   if the IdP reactivates the agent ({{eligibility}}).
 * **Can the RAS accept this grant?** With grant status, the RAS
   checks the status published by the IdP when the client presents
-  the grant ({{grant-status}}). A change to grant status alone leaves
+  the grant ({{grant-status}}). This check applies to grants for
+  delegated access and to Workload Authorization Grants (WAGs)
+  for self-acting access. A change to grant status alone leaves
   tokens already issued from the grant unaffected.
 * **Can the API accept this access token?** With access-token status,
   the API checks the status published by the RAS ({{access-token-status}}).
@@ -183,39 +235,9 @@ of both mechanisms.
 ~~~
 {: #lifecycle-model title="Administrative state and authorization revocation"}
 
-
 {{relationship-changes}} compares the effects of disabling an agent,
 disabling a binding, withdrawing an authorization, and revoking a
 credential or grant.
-
-## Scope
-
-This profile covers IdP-to-resource-domain provisioning for delegated
-Federation, and a platform applying the IdP's administrative state to
-agents it hosts ({{platform-hosted}}). It does not define:
-
-* Platform enrollment or administration of Identity Bindings and Client
-  Associations; {{AGENT-MANAGEMENT}} defines that separate interface.
-* A new lifecycle state machine, signed eligibility lease, authorization
-  cutoff, or distributed ordering protocol.
-* Automatic translation of binding or delegation withdrawal into the
-  authorization already derived from affected grants, or a WAG wire
-  profile beyond the `status` claim of {{grant-status}}. A known
-  ID-JAG's derived authorization can be revoked under
-  {{grant-revocation}}; grant status rejects later redemption of a grant
-  whose authority was withdrawn.
-* Without grant status, a guarantee that a disable-and-reenable cycle
-  invalidates a grant issued before the disablement and first redeemed
-  after the reactivation ({{missed-transitions}}).
-* Runtime containment: stopping executions, tool calls, or network
-  access. Administrative disablement stops new authorization and
-  revokes RAS sessions, and access-token status ({{access-token-status}})
-  lets an offline API reject revoked tokens before they expire;
-  immediate containment needs complementary runtime enforcement
-  ({{api-enforcement}}).
-
-{{recovery}}, {{enforcement}}, and {{missed-transitions}} state the
-recovery and enforcement limits.
 
 # Conventions and Terminology
 
@@ -613,23 +635,34 @@ deployment can claim ({{access-token-status}}):
 | Offline JWT validation | At token expiration, unless an independent local restriction takes effect earlier |
 | Offline JWT validation with access-token status ({{access-token-status}}) | When the API retrieves and validates a Status List Token that carries the token's changed status |
 
-Caching follows Federation and {{Section 4 of RFC7662}}. In particular,
-cached active responses cannot outlive token expiration or the
-configured freshness limit. Offline validation does not consult
-principal lifecycle state by itself. With a status list, the delay
-depends on when the RAS publishes the changed status, when the API
-retrieves the list, and the API's maximum status age; expiry of a
-cached list does not by itself show that a token is revoked. The RAS
-and API MUST configure token lifetimes, expiry leeway, caching, and any
-maximum status age consistently with their accepted revocation delay.
+**When does a cached answer expire?** Caching follows
+Federation and {{Section 4 of RFC7662}}. A cached active response
+expires no later than the earlier of token expiration and the
+configured freshness limit. Offline validation alone checks no
+principal lifecycle state.
 
+With a status list, three things affect the delay.
+
+1. When does the RAS publish the new status?
+2. When does the API retrieve the list?
+3. How old can the status be before the API requires fresher data?
+
+Expiry of a cached list alone tells the API nothing about whether
+the RAS revoked this token. The RAS and API MUST configure token
+lifetimes, expiry leeway, caching, and any maximum status age
+consistently with their accepted revocation delay.
+
+**When does the delay start?** The end-to-end delay starts
+when the governing IdP decides to disable the agent. A SCIM
+acknowledgment describes only part of the process.
 Deployments SHOULD document their expected and maximum disablement
-delays, including propagation, reconciliation, local application, token
-lifetime, and caching. A SCIM acknowledgment is not the starting point
-of an end-to-end guarantee from the governing IdP's original decision.
-Without a bound on propagation and enforcement, this profile claims no
-finite end-to-end denial bound. A local stale-state restriction can
-limit new issuance; it does not by itself revoke already-issued tokens.
+delays, including propagation, reconciliation, local application,
+token lifetime, and caching.
+
+Without limits on propagation and enforcement, this profile gives
+no finite upper bound on the time to denial. A local restriction
+on stale state can limit new issuance. That restriction alone does
+not revoke existing tokens.
 
 # Token Status Lists {#token-status}
 
@@ -810,13 +843,16 @@ derived from the grant.
 | Apply Local Suspension | Deny the agent in this resource domain regardless of upstream state; upstream activation cannot clear it |
 
 {{FEDERATION}} defines the binding, association, and delegation
-relationships.
-Grant-derived revocation under {{grant-revocation}} can target known
-ID-JAGs. Determining all grants affected by withdrawal of a binding or
-delegation remains an IdP responsibility; the agent identity alone
-cannot identify that set. OAuth token revocation {{RFC7009}} can revoke a known token at its
-issuing server but is not a principal-provisioning or cross-domain
-notification protocol.
+relationships. Withdrawing a binding or delegation does not
+automatically revoke the sessions that depend on it. The IdP
+identifies the affected grants. The agent's identity alone cannot
+identify that set.
+
+Grant status ({{grant-status}}) lets the RAS reject a withdrawn
+grant at redemption. For a known ID-JAG, {{grant-revocation}} can
+also revoke sessions derived from the grant. OAuth token revocation
+{{RFC7009}} can revoke a known token at its issuing server. It
+neither provisions principals nor notifies other domains.
 
 {{WISE}} can inform the IdP about workloads and credentials. The IdP evaluates those changes against its Identity Bindings before deciding on
 agent-wide action. Sharing a credential source does not merge principals;

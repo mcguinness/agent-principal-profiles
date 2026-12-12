@@ -93,84 +93,122 @@ informative:
 
 --- abstract
 
+An agent calls a gateway. The gateway needs to call a tool at
+another service. The tool cannot accept the token for the gateway.
+How can the tool tell which agent made the original request?
 
-The OAuth 2.0 Profile for Agent Principal Federation carries an
-enterprise-governed Agent Principal from an identity provider into one
-resource domain, as the actor of an Identity Assertion JWT Authorization Grant (ID-JAG) or
-the subject of a Workload Authorization Grant (WAG). A gateway that
-receives such an agent's request and calls resources in other domains
-for it holds neither the user's credential nor the agent's.
+This profile lets the gateway obtain a new grant from the same
+identity provider. The gateway presents an Identity Continuation
+Assertion as evidence of the original authorization. The identity
+provider checks the gateway's permission to continue and the agent's
+current authority for the next service.
 
-This document profiles the Identity Continuation Assertion for governed
-agents, with gateways as the primary deployment. The gateway obtains an
-attestation that its authorization server accepted the agent's grant
-and exchanges it at the identity provider for an onward grant. The
-onward grant names the same Agent Principal, and for delegated access
-the same user, as the agent's grant to the gateway; the gateway is its
-client, not an additional actor, and the grant lists the gateways on its
-path in a separate claim. The document extends the Identity
-Continuation Assertion to self-acting chains rooted in a WAG, and
-defines the permission a gateway needs to continue an agent's chain and
-the governance events that end it.
+The new grant names the gateway as client. It preserves the agent
+and, for delegated access, the user. A separate claim records the
+path through gateways. This profile also covers agents that act on
+their own behalf and defines when a chain ends.
 
 --- middle
 
 # Introduction
 
-An agent reaches a tool gateway, such as a Model Context Protocol (MCP)
-gateway reached through {{EMA}}, with an access token obtained under
-{{FEDERATION}}. The gateway selects a tool at request time and calls it
-in another resource domain, whose authorization server does not accept
-the gateway's token. The gateway holds neither the user's identity
-assertion nor the agent's credential, and calling the tool as itself
-would show the tool one client for every agent behind it: the
-shared-client problem that {{FEDERATION}} addresses.
+An agent can use an access token from Agent Principal Federation
+{{FEDERATION}} to call a gateway. The gateway may need to call a
+tool in another resource domain. The tool's authorization server
+does not accept the gateway's access token. If the gateway calls
+the tool under its own authority, every agent behind it looks the
+same to the tool.
 
-{{ICA}} lets a workload continue a request derived from an ID-JAG,
-through OAuth 2.0 Token Exchange {{RFC8693}}, to another resource
-authorization server (RAS) that trusts the same identity provider
-(IdP). Applied to governed agents, a gateway exchanges evidence of an
-accepted request for a new grant, and the IdP preserves the agent and
-user, checks that the gateway may continue for that agent, and
-authorizes access to the next resource. The agent's own client can
-continue a chain in the same way, as for scheduled work after the user
-signs out ({{walkthrough-scheduled}}).
+This profile uses an Identity Continuation Assertion {{ICA}} to
+obtain a new grant from the same identity provider (IdP). The
+assertion tells the IdP that the gateway's authorization server
+accepted the original grant. The IdP checks whether the gateway
+may continue for the agent and whether the agent may access the
+next resource. The new grant preserves the agent and, for delegated
+access, the user.
 
 OAuth Identity and Authorization Chaining Across Domains
-{{ID-CHAINING}} offers another route: an authorization server in the
-gateway's domain issues a JWT authorization grant that the next
-domain's authorization server accepts. In that topology, each target
-trusts the gateway-domain authorization servers whose grants it
-accepts, and Identity Chaining does not require consulting the
-governing IdP at each hop. This profile does: continuation returns to
-the IdP, which the target already trusts for governed grants and which
-applies the agent's current authorization and governance state at each
-hop. The gateway's domain contributes the CAI's attestation that its
-RAS accepted the originating grant, that the resulting authorization
-remains active and eligible for continuation, and that the continuing
-client is associated with it ({{Section 5.4 of ICA}}).
+{{ID-CHAINING}} allows an authorization server in the gateway's
+domain to issue the next grant. Each target then needs to trust
+that server as a grant issuer. In this profile, each target
+already trusts the governing IdP. Each hop returns to that IdP
+for a decision under current policy.
 
-The onward grant names the Agent Principal and acting relationship of
-the chain's root grant, and for delegated access the same user. The
-continuing client, typically a gateway, is its client, not an added
-actor, and a separate claim, `continuation_via`, discloses the gateways
-on the path ({{identity-preservation}}, {{continuation-via}}). A
-downstream RAS and API that implement {{FEDERATION}}, with DPoP at the
-RAS token endpoint, therefore accept it unchanged
-({{target-processing}}). This document also adds the
-Continuation Association, the IdP's permission for a client to continue
-an agent's chains; extends {{ICA}} to self-acting chains, anchored to an
-agent session; and ends chains on governance events.
-{{relationship-to-ica}} lists each change to {{ICA}} and
-{{FEDERATION}}.
+## Motivating Example {#motivation}
 
-## Protocol Overview {#overview}
+Alice asks an agent to read a file. The agent calls a gateway that
+selects a tool at the file service. The gateway has neither Alice's
+identity assertion nor the agent's credential. How can the file
+service recognize the same agent acting for Alice when the gateway
+makes the call? {{overview}} compares the two grants.
 
-An agent calls a tool gateway, and the gateway calls a tool in another
-resource domain for the same agent. Inbound, the gateway is the API for
-the agent's access token; outbound, it is the continuing client at the
-Continuation Assertion Issuer (CAI), the IdP, and the tool's RAS. Here
-the gateway's RAS also performs the CAI role.
+## Scope {#scope-boundaries}
+
+This document applies under these conditions:
+
+* **One IdP:** Every resource authorization server (RAS) in a chain
+  trusts the IdP that issued the root grant. Continuity across a
+  chain of IdPs is out of scope.
+* **One agent:** Continuation never changes the Agent Principal. A
+  continuing client is governed as a client, through its Continuation
+  Associations, its attribution as `client_id`, and its registrations.
+  One that exercises its own authority and needs authorization,
+  attribution, or disablement as a principal is an Agent Principal of
+  its own ("Governance Boundary and Execution Independence" in
+  {{FEDERATION}}), and its acting for another agent is multi-agent
+  delegation, which {{FEDERATION}} excludes.
+* **An accepted grant:** The gateway's access token comes from a RAS
+  that redeemed a governed grant. Where the IdP itself issues the
+  gateway's access tokens, there is no hop to continue.
+
+Whether a call still serves approved work is outside this document, as
+in {{FEDERATION}}. This document defines one claim, `continuation_via`
+({{continuation-via}}), and no new token format, error code, or
+request parameter.
+
+# Protocol Overview {#overview}
+
+In {{walkthrough}}, an agent calls a gateway to read a file for
+Alice. The IdP issues one grant for the gateway and another for the
+file service. Both are Identity Assertion JWT Authorization Grants
+(ID-JAGs) under {{FEDERATION}}.
+
+~~~
+                          For the gateway    For the file service
+User (sub)                alice-gw           alice-ras
+Agent (act.sub)           agent-42           agent-42
+Client (client_id)        analysis-gw        gateway-files
+Scope                     tools.invoke       files.read
+~~~
+{: title="Selected claims from the two delegated grants"}
+
+Both grants name Alice, even though the two services use different
+identifiers for her. The same IdP identifies the same agent in both.
+The gateway now acts as the OAuth client. Its registration at the
+file service is `gateway-files`. The second grant lists the gateway
+in `continuation_via` and keeps the agent in `act`
+({{identity-preservation}}, {{continuation-via}}).
+
+The IdP checks two permissions. May this gateway continue requests
+for this agent? May this agent read files for Alice here? The IdP
+records the first permission in a Continuation Association.
+Permission to invoke a tool alone cannot answer either question.
+
+The file service can process the new grant under {{FEDERATION}}
+with DPoP at its token endpoint ({{target-processing}}).
+
+## Continuing the Request
+
+The gateway receives a request as an API and sends the next request
+as a client. In this example, the gateway's RAS also acts as its
+Continuation Assertion Issuer (CAI).
+
+The CAI gives the gateway evidence that the RAS accepted the original
+grant. It also attests that the authorization remains active and
+eligible for continuation and that the continuing client is
+associated with that authorization ({{Section 5.4 of ICA}}). The
+gateway presents this assertion to the IdP in an OAuth Token
+Exchange {{RFC8693}}.
 
 ~~~
 Agent        IdP       GatewayRAS/CAI     Gateway        ToolRAS
@@ -210,35 +248,20 @@ Agent        IdP       GatewayRAS/CAI     Gateway        ToolRAS
 6. The tool's RAS processes the onward grant as any governed grant
    ({{target-processing}}).
 
-Three lifetimes are independent, as in {{Section 6 of ICA}}: a grant's
-short redemption window, the access token each RAS issues under its own
-policy, and the chain that the IdP holds. Ending a chain stops new
-continuations only. Grants and access tokens already issued, and any
-refresh token a target issues, keep their own lifetimes
-({{chain-ending}}). {{walkthrough}} shows the messages.
+**What happens when the chain ends?** The IdP stops issuing new
+continuations. Each grant keeps its own redemption window. Access
+tokens and any refresh tokens keep their own lifetimes
+({{chain-ending}}, {{Section 6 of ICA}}).
 
-## Scope {#scope-boundaries}
+A tool gateway can be a Model Context Protocol (MCP) gateway
+reached through {{EMA}}. An agent's own client can also continue
+a chain for scheduled work after the user signs out
+({{walkthrough-scheduled}}).
 
-This document applies under these conditions:
-
-* **One IdP:** Every RAS in a chain trusts the IdP that issued the
-  root grant. Continuity across a chain of IdPs is out of scope.
-* **One agent:** Continuation never changes the Agent Principal. A
-  continuing client is governed as a client, through its Continuation
-  Associations, its attribution as `client_id`, and its registrations.
-  One that exercises its own authority and needs authorization,
-  attribution, or disablement as a principal is an Agent Principal of
-  its own ("Governance Boundary and Execution Independence" in
-  {{FEDERATION}}), and its acting for another agent is multi-agent
-  delegation, which {{FEDERATION}} excludes.
-* **An accepted grant:** The gateway's access token comes from a RAS
-  that redeemed a governed grant. Where the IdP itself issues the
-  gateway's access tokens, there is no hop to continue.
-
-Whether a call still serves approved work is outside this document, as
-in {{FEDERATION}}. This document defines one claim, `continuation_via`
-({{continuation-via}}), and no new token format, error code, or
-request parameter.
+For self-acting access, the chain starts with a Workload
+Authorization Grant (WAG). An agent session anchors the chain.
+{{relationship-to-ica}} explains what this profile adds to {{ICA}}
+and {{FEDERATION}}.
 
 # Conventions and Terminology {#terms}
 

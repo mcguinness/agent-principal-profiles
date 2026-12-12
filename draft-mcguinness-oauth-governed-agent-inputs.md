@@ -52,34 +52,73 @@ informative:
 
 --- abstract
 
-This document defines optional agent-resolution input profiles for the
-OAuth 2.0 Profile for Agent Principal Federation, with which an
-enterprise identity provider resolves an authenticated client or
-workload identity to an enterprise-governed Agent Principal. The inputs
-are SPIFFE JWT-SVIDs, WIT-SVIDs, and X.509-SVIDs, and OAuth
-Attestation-Based Client Authentication, including resolution of managed
-installations by client instance identifier. Each profile satisfies the federation profile's
-agent-resolution input contract and is claimed separately.
+Several agents can share one OAuth client. The client's identifier
+alone cannot tell an enterprise identity provider which agent is
+making a request.
+
+This document defines optional ways to identify an Agent Principal
+during client authentication. The identity provider can use a SPIFFE
+credential or OAuth Client Attestation. An attestation can identify
+a managed installation when the deployment supports that binding.
+
+Each input follows the OAuth 2.0 Profile for Agent Principal
+Federation. Implementations claim support for each input separately.
 
 --- middle
 
 # Introduction
 
-{{FEDERATION}} resolves an authenticated OAuth client or workload
-identity to a governed Agent Principal through an Identity Binding. It
-defines the agent-resolution input contract, two inputs
-(dedicated-client identity and the existing platform JWT), and the
-issuance, redemption, and resource processing that every input shares.
+An enterprise identity provider (IdP) needs to identify the agent
+that requests access. A dedicated OAuth client can identify one
+agent. When agents share a client, its identifier alone cannot
+distinguish them.
 
-This document defines further inputs: SPIFFE JWT-SVIDs, Client
-Attestation, including resolution of a managed installation behind a
-shared client, and SPIFFE WIT-SVIDs and X.509-SVIDs. Each satisfies the
-input contract of {{FEDERATION}}, resolves from authentication context
-with actor-token parameters omitted, and requires trusted configuration.
-An implementation that claims none of these inputs does not need this
-document.
+Agent Principal Federation {{FEDERATION}} lets the IdP use either
+a dedicated client identity or a platform JWT for this decision.
+This document adds optional inputs for deployments that already use
+SPIFFE credentials or OAuth Client Attestation. Each input supplies
+an identity that the IdP can map to an Agent Principal.
 
-## Conventions and Terminology
+## Motivating Example {#motivation}
+
+A platform runs many agents through one OAuth client. Alice asks
+one agent to read a file. The platform already gives each workload
+a SPIFFE identity. How can the IdP use that identity to select the
+right agent? {{overview}} shows the mapping.
+
+## Scope
+
+This document covers inputs that the IdP validates during client
+authentication. An implementation that uses only the inputs in
+{{FEDERATION}} needs no additional profile here. The rules for
+grant issuance, redemption, and API access in {{FEDERATION}} still
+apply.
+
+# Agent Resolution Overview {#overview}
+
+Trusted configuration selects the input. For each input in this
+document the client omits actor-token parameters. The IdP uses the
+authenticated identity together with its credential authority or
+client registration context to find the approved Identity Binding
+("Agent Resolution Inputs" in {{FEDERATION}}).
+
+In {{identity-example}}, the IdP validates a SPIFFE JWT-SVID
+during client authentication. An approved Identity Binding maps
+the exact SPIFFE ID to `agent-42`. The IdP separately checks
+whether the shared client `platform-sso` may use that binding
+and whether the agent may act for Alice.
+
+**Which input do you need?**
+
+* **SPIFFE credential.** Use the section for the credential that
+  authenticates the client. {{jwt-svid-input}} covers JWT-SVIDs.
+  {{spiffe-input}} covers WIT-SVIDs and X.509-SVIDs. X.509-SVIDs
+  support delegated access only.
+* **Client Attestation.** {{agent-evidence}} covers an attested
+  client or a managed installation. An attestation of the shared
+  client alone cannot distinguish the agents behind it.
+
+# Conventions and Terminology
 
 {::boilerplate bcp14-tagged-bcp14}
 

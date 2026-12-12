@@ -76,85 +76,53 @@ informative:
     target: https://github.com/mcguinness/agent-principal-profiles/blob/main/IMPLEMENTERS-GUIDE.md
 --- abstract
 
-This document profiles the System for Cross-domain Identity Management
-(SCIM) for platform-to-identity-provider management of
-enterprise-governed Agent Principals, Identity Bindings, and Client
-Associations. It extends the SCIM Agent
-resource with the principal's issuer-qualified identity and defines
-resources for identity and client-use relationships. A dedicated-client
-binding administers both decisions together; shared-client permissions
-use separate Client Associations. Both reference OAuthClient resources
-from the generic SCIM client-management profile. Shared clients use
-independent workload bindings to distinguish the agents they exercise.
+A platform can use one OAuth client for several agents. The
+identity provider needs to know which workload identifies each agent
+and which clients may use that identity.
 
-The profile reuses SCIM operations, discovery, and conditional updates.
-It defines how approved management changes affect new grant issuance; it
-does not establish credential-authority trust, grant user delegation, or
-revoke previously issued downstream authorization.
+This profile uses the System for Cross-domain Identity Management
+(SCIM) to manage these relationships. It extends the Agent resource
+and defines resources for identity bindings and client permissions.
+It uses existing SCIM operations, discovery, and conditional updates.
+
+Approved changes affect new grants. They do not establish trust in
+credential issuers, authorize an agent to act for a user, or revoke
+access that another service already issued.
 
 --- middle
 
 # Introduction
 
-Agent Principal Federation {{FEDERATION}} separates the identity of an
-Agent Principal from its resolution inputs, permitted OAuth clients,
-user delegations, and resource permissions. Its token protocol assumes
-that the corresponding administrative relationships already exist. This
-document manages Agent Principals, Identity Bindings, and Client
-Associations at the IdP. OAuth client identity and configuration are
-managed separately through {{OAUTH-CLIENT}}.
+Agent Principal Federation {{FEDERATION}} assumes that the identity
+provider (IdP) knows which credentials identify each agent and
+which OAuth clients may use that identity. This profile lets a
+platform manage those relationships at the IdP through SCIM.
+{{OAUTH-CLIENT}} covers the client registration itself.
 
-~~~
- Dedicated client                     Shared client
+An Identity Binding maps a validated client or workload identity
+to an Agent Principal. A Client Association determines whether a client
+may use that binding. Changing either can change who can obtain
+a grant as the agent. The IdP authorizes each relationship
+separately ({{trust}}). A connector can manage only the identities
+and permissions the IdP delegates to it.
 
- OAuthClient                          External workload identity
-      |                                         |
- Identity Binding                     Identity Binding
-      |                                         |
-      v                                         v
-    Agent                                     Agent
-
- Dedicated binding: identity + client-use permission
- Shared client: OAuthClient -- Client Association -> Identity Binding
-~~~
-
-Because Identity Bindings and Client Associations decide which
-authenticated clients and workloads can obtain authorization as an
-Agent Principal, administering them is authorization management rather
-than descriptive provisioning. Each relationship is authorized
-separately ({{trust}}).
-
-A platform can administer only the identities and permissions delegated
-to its connector. The IdP remains the authority for the Agent Principal
-and the decision to accept each relationship. Approval can be
-established by administrative policy before provisioning; this profile
+Administrative policy can approve a change in advance. This profile
 defines no interactive approval workflow.
 
-The management resources correspond to existing federation concepts:
+Provisioning these relationships grants neither user delegation
+nor resource access. {{FEDERATION}} defines the checks at token
+issuance and use. {{LIFECYCLE}} covers the separate interface from
+the IdP to the resource domain, including revocation when an agent
+becomes inactive.
 
-| Resource | Question it answers |
-|---|---|
-| OAuthClient ({{OAUTH-CLIENT}}) | Which OAuth client is admitted at this IdP? |
-| Agent | Which stable principal does the enterprise govern? |
-| AgentIdentityBinding | Which validated client or workload identity resolves to that principal? |
-| AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
+## Motivating Example {#motivation}
 
-Successful provisioning does not authorize user delegation or resource
-access. Token processing continues to apply every applicable check in
-{{FEDERATION}}. Across the family, this document establishes the
-relationships at the IdP, {{FEDERATION}} exercises them to obtain
-authorization, and {{LIFECYCLE}} carries the principal's administrative
-state into the resource domain and revokes what depends on it. That
-IdP-to-resource-domain interface is separate from this platform-to-IdP
-interface.
+A platform wants a new agent to use the same OAuth client as its
+other agents. The IdP needs to know which workload identifies the
+new agent and whether the shared client may use that identity.
 
-OAuthClient can represent a locally registered client or local admission
-of a CIMD client. This profile references that resource; it does not
-copy registration metadata, keys, or CIMD documents into Agent
-resources. An OAuthClient can participate in multiple Client
-Associations. An Agent can have multiple Identity Bindings. Neither
-relationship makes the OAuth client and Agent Principal the same
-identity.
+{{overview}} shows how a connector sets up both relationships
+before it enables the agent.
 
 ## Scope
 
@@ -178,6 +146,65 @@ The following remain outside this profile:
   authorization.
 * A portable policy language, automatic principal merging, and a WAG
   wire composition.
+
+# Provisioning Overview {#overview}
+
+The connector uses four SCIM resources to manage an agent and
+its relationships.
+
+| Resource | Question it answers |
+|---|---|
+| OAuthClient ({{OAUTH-CLIENT}}) | Which OAuth client does this IdP admit? |
+| Agent | Which stable principal does the enterprise govern? |
+| AgentIdentityBinding | Which validated client or workload identity resolves to that principal? |
+| AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
+
+One Agent can have several bindings. One OAuthClient can participate
+in several associations. The OAuthClient represents a local
+registration or local admission of a Client ID Metadata Document
+(CIMD) client. Agent resources reference the registration through
+these relationships. They store no copies of client metadata, keys,
+or CIMD documents.
+
+## Onboarding an Agent with a Shared Client
+
+In {{example}}, the IdP already trusts the platform's credential
+issuer. It permits the connector to manage the relationships for
+the new agent. The connector uses an existing OAuthClient resource
+for the shared client.
+
+1. **Create the agent.** The connector creates an inactive Agent.
+   The IdP assigns it the subject `agent-42`. The IdP issuer and
+   that subject together identify the Agent Principal.
+2. **Bind the workload.** The connector creates an
+   AgentIdentityBinding. It maps the approved issuer and workload
+   subject `workload-7` to the agent.
+3. **Allow the shared client.** The connector creates an
+   AgentClientAssociation. It permits `platform-sso` to use this
+   binding for delegated access.
+4. **Enable the agent.** The connector sets the Agent's `active`
+   attribute to true. The IdP can now consider grant requests.
+   It still checks user delegation. The service still decides
+   whether to allow access.
+
+**What changes for a dedicated client?** The administrator
+uses one binding both to identify the agent and to permit that
+client to use it. The shared client in the example needs a separate
+permission.
+
+~~~
+ Dedicated client                     Shared client
+
+ OAuthClient                          External workload identity
+      |                                         |
+ Identity Binding                     Identity Binding
+      |                                         |
+      v                                         v
+    Agent                                     Agent
+
+ Dedicated binding: identity + client-use permission
+ Shared client: OAuthClient -- Client Association -> Identity Binding
+~~~
 
 # Conventions and Terminology
 
