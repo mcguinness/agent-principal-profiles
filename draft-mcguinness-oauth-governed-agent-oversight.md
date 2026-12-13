@@ -449,7 +449,7 @@ except the approver's decision.
 * For root issuance, the IdP authenticates the client, resolves the
   agent, and checks the Client Association. For delegated access,
   it also validates the subject token and resolves the user.
-  For both grant types, it resolves the target and tenant, checks
+  In both cases, it resolves the target and tenant, checks
   the client registration association, and checks the Delegation
   or Agent Authorization.
 * For continuation, the IdP applies the validation and reservation
