@@ -1815,7 +1815,8 @@ that does not prove that key (<span><a href="https://datatracker.ietf.org/doc/ht
 the configured maximum pending lifetime for the applicable policy.<a href="#section-5.2-5" class="pilcrow">¶</a></p>
 <p id="section-5.2-6">The IdP validates the subject token and any agent-resolution input
 when it receives the request. The client does not present them again.
-The lifetime limits of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> still apply when the grant issues.<a href="#section-5.2-6" class="pilcrow">¶</a></p>
+For root issuance, the following credential lifetime limits from
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> apply.<a href="#section-5.2-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.2-7.1">
             <p id="section-5.2-7.1.1">An ID-JAG cannot outlive its subject credential ("Grant Issuance"
@@ -1871,9 +1872,9 @@ as shown, approve narrower authority, or deny it. An approval <span class="bcp14
 widen the governed request context. A different agent, user, client,
 target, resource, or acting relationship requires a new request.
 Broader authority also requires a new request.<a href="#section-5.3-6" class="pilcrow">¶</a></p>
-<p id="section-5.3-7">If the approver narrows the authority, the grant carries that narrower
-authority and the token response's <code>scope</code> reports it (<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> and
-"Issuance Authorization" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.3-7" class="pilcrow">¶</a></p>
+<p id="section-5.3-7">If the approver narrows the authority, the grant carries the approved
+authority. The token response's <code>scope</code> reports the granted scope
+(<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> and "Issuance Authorization" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.3-7" class="pilcrow">¶</a></p>
 <p id="section-5.3-8">An approval covers only the pending governed request it was made on.
 The IdP <span class="bcp14">MUST NOT</span> apply it to another request, even one with the same
 governed request context.<a href="#section-5.3-8" class="pilcrow">¶</a></p>
@@ -1978,8 +1979,9 @@ the same client registration at the RAS.<a href="#section-5.4-6.2.1" class="pilc
 </li>
           <li class="normal" id="section-5.4-6.4">
             <p id="section-5.4-6.4.1">The IdP sets <code>iat</code> and <code>exp</code> when it issues the grant. The redemption
-window starts at resolution, within the lifetime limits of
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#deferring" class="auto internal xref">Section 5.2</a>).<a href="#section-5.4-6.4.1" class="pilcrow">¶</a></p>
+window starts at resolution. Root grants follow the lifetime limits
+of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#deferring" class="auto internal xref">Section 5.2</a>). Onward grants follow the lifetime
+limits in "Onward Grants" in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>.<a href="#section-5.4-6.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-5.4-7">The successful polling response carries the <code>issued_token_type</code> of the
@@ -1988,14 +1990,14 @@ indicates that an approval occurred. The IdP <span class="bcp14">MAY</span> incl
 claim <span>[<a href="#RFC8417" class="cite xref">RFC8417</a>]</span> with an identifier of the approval, for audit
 correlation. A RAS or API <span class="bcp14">MUST NOT</span> treat <code>txn</code> as evidence of approval
 or as authority.<a href="#section-5.4-7" class="pilcrow">¶</a></p>
-<p id="section-5.4-8">This profile covers token issuance under <span>[<a href="#AROP" class="cite xref">AROP</a>]</span> at the RAS
-(<a href="#redemption-approval" class="auto internal xref">Section 6.3</a>). It leaves the use of that mechanism at
-the IdP open (<a href="#open-items" class="auto internal xref">Appendix C</a>).<a href="#section-5.4-8" class="pilcrow">¶</a></p>
-<p id="section-5.4-9"><strong>After denial or expiry.</strong> If a pending request is denied or expires,
+<p id="section-5.4-8"><strong>After denial or expiry.</strong> If a pending request is denied or expires,
 the client <span class="bcp14">MUST NOT</span> retry it as self-acting access, under another
 client, or under a lower adoption profile. A later request for the
 same authority is a new request. It needs a new approval if policy
-requires one.<a href="#section-5.4-9" class="pilcrow">¶</a></p>
+requires one.<a href="#section-5.4-8" class="pilcrow">¶</a></p>
+<p id="section-5.4-9">This profile covers token issuance under <span>[<a href="#AROP" class="cite xref">AROP</a>]</span> at the RAS
+(<a href="#redemption-approval" class="auto internal xref">Section 6.3</a>). It leaves the use of that mechanism at
+the IdP open (<a href="#open-items" class="auto internal xref">Appendix C</a>).<a href="#section-5.4-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferred-continuation">
