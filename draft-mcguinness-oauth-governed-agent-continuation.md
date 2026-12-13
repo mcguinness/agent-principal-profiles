@@ -613,12 +613,12 @@ Agent Authorization under which the root grant is issued.
 
 ## Validation {#continuation-validation}
 
-**First presentation.** When a client first presents an assertion for
-a hop of a governed chain, the IdP MUST perform these steps in order
-and MUST reject the request at the first step that fails. The checks
-of {{Section 5.5.3 of ICA}} apply within the steps that cite them,
-changed only as stated. Each step gives the errors specific to this
-profile for both chain types. See {{continuation-errors}} for the
+**First presentation.** For a first presentation of an assertion for a
+hop of a governed chain, the IdP MUST perform the following steps in
+order and MUST reject the request at the first step that fails. The
+checks of {{Section 5.5.3 of ICA}} apply within the steps that cite
+them, changed only as stated. Each step gives the errors specific to
+this profile for both chain types. See {{continuation-errors}} for the
 other errors and how the client responds.
 
 1. **Client and proof.** Authenticate the client, map it to its
@@ -712,11 +712,12 @@ request consumes nothing.
 ({{Section 5.5.7.1 of ICA}}) MUST include `requested_token_type` in
 the request fingerprint.
 
-When a presentation matches an issued reservation, the IdP follows
-{{Section 5.5.7.1 of ICA}}. After authenticating the client and
-checking the key proof and fingerprint, it returns the grant it issued
-if that grant is unexpired, neither the hop nor an ancestor is revoked,
-and the chain has not ended, including under {{chain-ending}}.
+A presentation that matches an issued reservation is recovery, not a
+first presentation. The IdP follows {{Section 5.5.7.1 of ICA}}. After
+authenticating the client and checking the key proof and fingerprint,
+it returns the grant it issued if that grant is unexpired, neither the
+hop nor an ancestor is revoked, and the chain has not ended, including
+under {{chain-ending}}.
 
 No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
