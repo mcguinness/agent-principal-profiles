@@ -927,9 +927,9 @@ client MUST NOT treat a temporary refusal as the end of the chain.
 Because the IdP reserves an assertion only after every step succeeds,
 the continuing client MAY retry the same request with the same
 assertion after any `Retry-After` interval while the assertion is
-unexpired. Otherwise it obtains a fresh assertion. The retry uses a
-fresh client assertion and DPoP proof as "Dedicated Client Identity"
-in {{FEDERATION}} requires.
+unexpired. The retry uses a fresh client assertion and DPoP proof as
+"Dedicated Client Identity" in {{FEDERATION}} requires. If the
+assertion has expired, the client obtains a fresh one.
 
 # Onward Redemption and Access {#target-processing}
 
