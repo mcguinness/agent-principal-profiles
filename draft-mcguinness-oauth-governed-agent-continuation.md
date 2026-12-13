@@ -649,7 +649,8 @@ how the client responds.
 
 5. **Chain state (ICA rule 4).** Verify that the hop is an accepted
    hop of an active chain and that neither it nor an ancestor is
-   revoked. The following errors take precedence in the order shown.
+   revoked. If more than one of the following applies, return the
+   error of the first.
 
    * If the chain has ended ({{chain-ending}}), return
      `invalid_continuation`. This includes withdrawal of the root
