@@ -2514,7 +2514,8 @@ authenticated client.
 
 Trusted configuration for the authenticated client, target RAS, and
 resource selects registration-free issuance. Nothing in the request
-selects it. The IdP follows {{wag-issuance}} with these changes.
+selects it. When it does, the IdP follows {{wag-issuance}} with these
+changes.
 
 * **Downstream client.** No client registration association applies
   ({{flow-configuration}}). The IdP MUST omit `client_id` from the WAG.
