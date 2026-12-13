@@ -1537,9 +1537,9 @@ as the continuation profile recommends, so that the agent's client
 obtains a new root grant ([continuation, Gateway
 Requirements][cont-gateway]).
 
-The disablement reaches the RAS in one of two ways ([lifecycle, Disable
-and Re-enable][life-disable]). The provisioning connector can apply it
-directly (new):
+The provisioning connector writes the disablement to the RAS
+([lifecycle, Disable and Re-enable][life-disable]). The connector
+uses the current ETag of the local Agent (new).
 
 ```http
 PATCH /scim/v2/Agents/local-108 HTTP/1.1
@@ -1554,8 +1554,9 @@ If-Match: W/"a2"
 }
 ```
 
-Or the IdP's provisioning source sends a change notice that carries
-no state ([lifecycle, Provisioning Change Notice][life-change-notice]).
+With a subscription, the IdP's provisioning source also sends a
+change notice that carries no state ([lifecycle, Provisioning Change
+Notice][life-change-notice]).
 That source is the SCIM service the stream's configuration names for
 retrieval, not the management service that holds `a17`, so it
 identifies the same agent by its own resource, `/Agents/source-42`:
@@ -1580,13 +1581,18 @@ identifies the same agent by its own resource, `/Agents/source-42`:
 }
 ```
 
-The RAS then retrieves the source Agent, observes `active: false`, and
-applies the same change. Either way, before reporting success the RAS
-blocks new redemption and refresh for the agent, so a grant naming
-`agent-42` fails there with `invalid_grant` ([core, Agent Principal
-Correlation][core-agent-correlation]), and revokes its sessions, so
-introspection of `access-1` returns `"active": false` as
-above.
+The RAS retrieves the source Agent. If the notice arrives before the
+write, the RAS can already see `active: false` and apply the
+disablement. The IdP still needs confirmation of the connector's
+disablement write ([lifecycle, Delivering Administrative
+Status][life-delivery]). If the local ETag changed, the connector
+retrieves the new version and reconciles before retrying.
+
+Before reporting success for the write, the RAS blocks new redemption
+and refresh for the agent and revokes its sessions. A grant naming
+`agent-42` now fails there with `invalid_grant` ([core, Agent Principal
+Correlation][core-agent-correlation]). Introspection of `access-1`
+returns `"active": false`.
 
 ### Re-enable
 
@@ -1946,6 +1952,7 @@ invent one:
 [cont-impl-idp]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#implementation-idp
 [life-correlate]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#correlate-and-provision
 [life-activate]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#activate-and-exchange
+[life-delivery]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#delivery
 [life-disable]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#disable-and-re-enable
 [life-change-notice]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#provisioning-change-notice
 [life-revoke-grant]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#revoke-authorization-derived-from-an-id-jag

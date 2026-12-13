@@ -280,18 +280,24 @@ Local Suspension:
 
 # Conformance and Configuration {#conformance}
 
-A deployment conforms to this profile by claiming SCIM provisioning with
-the OAuth receiver behavior in this document, at least one token status
-capability ({{token-status}}), or both, and MUST meet the requirements
-of each capability it claims. A conformance claim MUST name each
-capability it covers, so that a claim of token status alone is not
-read as a claim of SCIM provisioning. Token status requires no SCIM
-provisioning. Events are optional; a deployment using them MUST apply
-{{signals}}. Support for events alone is not conformance to this
-lifecycle profile. A platform applying state to agents it hosts conforms
-through {{platform-hosted}} instead of the OAuth receiver behavior.
+**What can a deployment claim?** To conform, a deployment claims
+provisioning, at least one token status capability, or both.
+A conformance claim MUST name each capability it covers. The
+deployment MUST meet the requirements of each one.
 
-Before provisioning, the parties MUST establish:
+* **Provisioning.** A resource domain implements SCIM provisioning
+  ({{scim}}) and the OAuth Receiver behavior ({{enforcement}}).
+* **Token status.** Access-token status ({{access-token-status}})
+  and grant status ({{grant-status}}) share the rules in
+  {{status-common}}. Neither requires SCIM provisioning.
+
+A platform applying state to agents it hosts follows
+{{platform-hosted}} in place of the OAuth Receiver behavior.
+
+Events are optional. A deployment using them MUST apply {{signals}}.
+Support for events alone does not establish conformance.
+
+**Before provisioning.** The parties MUST establish the following.
 
 * The Provisioning Domain and authenticated connectors authorized for it.
 * The SCIM base URI and access controls that select that context.
@@ -301,29 +307,29 @@ Before provisioning, the parties MUST establish:
 * Whether the Receiver permits just-in-time correlation ({{jit}}) and,
   if it does, the resources of its Target Tenant.
 
-A connector authorized for one context MUST NOT modify another context's
-principal or correlation. Multiple writers MAY represent the same
-Governing IdP, but MUST reconcile against its current decisions rather
-than replay queued activation writes after newer disablement, and
-deliver a pending invalidation first ({{delivery}}). SCIM conditional
-updates protect receiver resource versions; they do not order
-independent source decisions.
+**Connector authority.** A connector authorized for one context
+MUST NOT modify another context's principal or correlation. Multiple
+writers MAY represent the same Governing IdP. They MUST reconcile
+against its current decisions and deliver any pending invalidation
+first ({{delivery}}). A newer disablement supersedes a queued
+activation. SCIM conditional updates protect Receiver resource
+versions but cannot order independent source decisions.
 
-The IdP continues to enforce current eligibility when issuing grants under
-{{FEDERATION}}. This profile adds resource-domain application of that
-state; it does not make SCIM availability or event delivery part of client
-authentication.
+**IdP responsibilities.** The IdP continues to enforce current
+eligibility at grant issuance under {{FEDERATION}}. Client
+authentication depends on neither SCIM availability nor event
+delivery.
 
-The Governing IdP, directly or through its connector, MUST apply each
-change to a provisioned Agent Principal's administrative status to every
-resource domain it has provisioned for that principal, by a SCIM write
-or by a subscribed event that triggers reconciliation, as {{delivery}}
-requires, and SHOULD do so promptly after the decision. Where
-grant-derived revocation under {{grant-revocation}} is enabled, the IdP
+The Governing IdP acts directly or through its connector. It MUST
+apply each change in an Agent Principal's administrative status to
+every resource domain where it has provisioned that principal,
+using a SCIM write or a subscribed event that triggers reconciliation
+as {{delivery}} requires. It SHOULD do so promptly after the decision.
+
+If grant-derived revocation ({{grant-revocation}}) is enabled, the IdP
 MUST retain the identifiers of the ID-JAGs it issued under each
-delegation, Identity Binding, and Client Association, so that
-withdrawing any of them can be propagated to the authorization derived
-from those grants.
+delegation, Identity Binding, and Client Association. This lets the
+IdP revoke derived authorization when it withdraws a relationship.
 
 ## Delivering Administrative Status {#delivery}
 
@@ -344,49 +350,48 @@ the grant and starting to provision. One way is to record the
 obligation durably before issuing the grant. If the IdP never issues
 that grant, the record only causes early provisioning.
 
-**Pending invalidation.** Applying a disablement revokes the
-principal's existing authorization sessions at the RAS
-({{application}}). The Receiver still needs to apply the disablement
-even if the IdP has since reactivated the principal.
+**Why deliver a disablement after reactivation?** Applying the
+disablement revokes the agent's existing authorization sessions at
+the RAS ({{application}}). A Receiver that retrieves only the current
+state might already see an active agent.
 
-A pending invalidation applies to one Agent Principal at one Receiver.
+**Pending invalidation.** Each pending invalidation concerns one
+Agent Principal at one Receiver.
 
-* It **begins** when the IdP decides to disable the principal, provided
-  the IdP has already provisioned the principal in that domain or
-  owes provisioning there.
-* It **ends** when the Receiver returns success for a disablement the
-  IdP delivered after that decision.
+* It begins when the IdP decides to disable the principal, provided
+  the IdP has provisioned the principal in that domain or owes
+  provisioning there.
+* It ends when the IdP receives a success response from the Receiver
+  for a disablement write the IdP made after that decision.
 
-When it delivers a principal's administrative status to a Receiver, the
-IdP:
+**Delivery order.**
 
-1. MUST first deliver any pending invalidation as an applied
-   disablement: a SCIM write that sets `active` to false or, when it
-   provisions the principal, a create with `active` false.
-2. MUST NOT deliver an activation that a later decision superseded.
-3. MUST serialize delivery for the principal and the Receiver, and MUST
-   NOT lose a pending invalidation when one writer replaces another. A
-   single writer per principal is one way to meet this.
+1. The IdP MUST first deliver any pending invalidation as an applied
+   disablement. It sets `active` to false in a SCIM update or creates
+   the Agent with `active` false if provisioning is still due.
+2. The IdP MUST NOT deliver an activation that a later decision
+   superseded.
+3. The IdP MUST serialize delivery for the principal and the Receiver.
+   It MUST NOT lose a pending invalidation when one writer replaces
+   another. A single writer per principal is one way to achieve this.
 
-An event that only triggers reconciliation does not discharge a pending
-invalidation: the Receiver retrieves current state, in which the
-principal can be active again. After the applied disablement, the IdP
-delivers the current status by either means.
+An event can prompt the Receiver to retrieve and apply a disablement
+({{recovery}}). Neither the event acknowledgment nor that retrieval
+clears the IdP's pending invalidation. After the Receiver confirms
+the disablement write, the IdP delivers current status by SCIM write
+or by a subscribed event that triggers reconciliation.
 
-A disablement and a reactivation that both occur while delivery is
-down therefore reach the Receiver as `active` false and then `active`
-true: the disablement invalidates the earlier authorization, and the
-reactivation permits new decisions only. A disablement, a reactivation,
-and a second disablement reach it as one disablement, with no
-activation.
+| Decisions while delivery is down | What the IdP delivers on recovery |
+|---|---|
+| Disable, then reactivate | Write `active: false`. After success, deliver `active: true`. Earlier sessions stay revoked. |
+| Disable, reactivate, then disable again | Deliver one disablement. No activation follows. |
+{: title="Delivery after an outage"}
 
-A retried disablement can cost availability. If the success response
-to a disablement write is lost, the IdP still holds the pending
-invalidation and retries the write. When the Receiver's own
-reconciliation has meanwhile found the principal active, the retry
-invalidates the authorization issued in between. It restores no
-revoked authority, and once it succeeds the IdP delivers the current
-status, so new decisions follow.
+**If the success response is lost.** The IdP still has a pending
+invalidation and retries the disablement write. In the meantime,
+the Receiver might have found the principal active during
+reconciliation. The retry invalidates any authorization issued in
+that interval. After success, the IdP delivers current status.
 
 # Identity and Local Correlation {#identity}
 
@@ -992,29 +997,32 @@ revoked. The explicit limit in
 
 ## Missed Transitions and Reactivation {#missed-transitions}
 
-Current state does not establish transition history. If disablement and
-reactivation both occur between successful observations, a later active
-resource does not reveal the missed revocation. A different ETag can
-also result from an ordinary descriptive edit; it does not identify that
-history. {{delivery}} therefore does not rely on observation: the
-Governing IdP delivers each disablement it decided as an applied one,
-even after it has reactivated the principal, so the Receiver
-invalidates the authorization issued before it.
+An active Agent does not reveal whether the IdP disabled it and
+reactivated it between reads. A changed ETag can also result from a
+descriptive edit. The IdP therefore delivers a pending disablement
+even after reactivation ({{delivery}}).
 
-Two limits remain. Until the disablement is delivered, authorization
-issued before it stays usable, within the delays of {{api-enforcement}}.
-And a grant issued before the disablement and first redeemed after the
-reactivation has no derived authorization for the disablement to
-invalidate. Grant status ({{grant-status}}) rejects either grant at
-redemption. Without it, grant-derived revocation ({{grant-revocation}})
-can reach such an ID-JAG, and nothing in this profile reaches such a
-WAG. Grant validation, replay prevention, and expiration still apply.
-Sessions actually revoked by the RAS remain revoked.
+**What happens to an existing session?** Until the Receiver applies
+the disablement, the RAS can still accept the earlier authorization.
+Applying the disablement revokes the session. Reactivation permits
+new decisions and leaves the session revoked. An API can still accept
+an earlier access token within the limits of {{api-enforcement}}.
 
-Deployments requiring rejection of such grants need grant status,
-grant-derived revocation, retained revocation history, an authoritative
-authorization check, or a separately specified authorization-generation
-mechanism.
+**What happens to an unused grant?** Suppose the IdP issued the grant
+before disablement and the client first presents it after reactivation.
+The RAS had no session from that grant to revoke. Ordinary grant
+validation, replay prevention, and expiration still apply.
+
+* With grant status ({{grant-status}}), the RAS rejects an ID-JAG
+  or WAG once it sees the INVALID entry. The IdP's publication
+  interval and the RAS's maximum status age bound the delay.
+* Without grant status, grant-derived revocation ({{grant-revocation}})
+  can still prevent redemption of a specific ID-JAG. This profile
+  offers no equivalent for an unredeemed WAG.
+
+Other ways to reject such grants include retained revocation
+history, an authoritative authorization check, or a separately
+specified authorization-generation mechanism.
 
 ## Offline Tokens {#security-offline}
 
@@ -1328,17 +1336,18 @@ Subsequent introspection reports those tokens inactive. An API using a
 previously cached response can continue to accept it only within its
 configured cache policy.
 
-Alternatively, a SCIM change notice can trigger an authoritative GET and
-the same local update. {{signal-examples}} shows that notice and a CAEP
-revocation targeting one ID-JAG; revocation need not disable the
-principal.
+A SCIM change notice can reach the Receiver before the write. If an
+authoritative GET returns `active: false`, the Receiver applies the
+same local restriction. The IdP still needs a successful disablement
+write to clear its pending invalidation ({{delivery}}).
+{{signal-examples}} shows that notice and a CAEP revocation targeting
+one ID-JAG. Revoking a grant can leave the principal active.
 
-At 12:03, reactivation permits new authorization decisions. It does not
-restore the sessions revoked at 12:02. Had the Receiver been
-unreachable from 12:02 to 12:03, the connector would still have
-delivered the disablement before the activation ({{delivery}}), with
-the same effect. An old unredeemed grant is subject to normal grant
-validation, not a new lifecycle cutoff.
+At 12:03, reactivation permits new decisions. The sessions revoked
+at 12:02 stay revoked. Even if the Receiver missed both changes,
+the connector delivers the disablement first ({{delivery}}).
+Reactivation sets no new cutoff for grants issued before 12:02
+({{missed-transitions}}).
 
 ## Acceptance Checklist {#acceptance-checklist}
 
@@ -1355,8 +1364,8 @@ validation, not a new lifecycle cutoff.
 | Disable and re-enable while the Receiver is unreachable | The disablement is delivered, then the activation; sessions from before stay revoked |
 | Disable, re-enable, and disable while the Receiver is unreachable | One disablement is delivered, and no activation |
 | Disablement write retried after a lost success response, once reconciliation has found the principal active | The retry invalidates authorization issued in between; new decisions follow the IdP's next delivery |
-| Grant issued before a disablement, first redeemed after reactivation | With grant status, rejected with `invalid_grant`; without it, not invalidated by the disablement, and grant-derived revocation can reach an ID-JAG |
-| Onward grant permitted by a Delegation Authorization or Agent Authorization other than its chain's root authorization; that authorization is withdrawn while the root authorization and the chain remain active | With grant status, rejected with `invalid_grant` |
+| Grant issued before a disablement, first presented after reactivation | With grant status, the RAS returns `invalid_grant` once it sees INVALID. Without it, disablement alone leaves the grant intact. Grant-derived revocation can reach an ID-JAG. |
+| Onward grant permitted by a Delegation Authorization or Agent Authorization other than its chain's root authorization; that authorization is withdrawn while the root authorization and the chain remain active | With grant status, the RAS returns `invalid_grant` once it sees INVALID. |
 | Grant revocation arrives before redemption | Retain the denial; reject later redemption |
 | Grant subject issuer differs from the stream's authorized issuer | Reject; no cross-issuer revocation |
 | Direct SCIM provisioning with CAEP revocation only | No SCIM event subscription or source GET required |
