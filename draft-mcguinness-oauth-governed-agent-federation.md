@@ -2512,9 +2512,9 @@ authenticated client.
 
 ### Issuance at the IdP {#registration-free-idp}
 
-Trusted configuration for the authenticated client, target RAS, and
-resource selects registration-free issuance. Nothing in the request
-selects it. When it does, the IdP follows {{wag-issuance}} with these
+Nothing in the request selects registration-free issuance. When
+trusted configuration for the authenticated client, target RAS, and
+resource selects it, the IdP follows {{wag-issuance}} with these
 changes.
 
 * **Downstream client.** No client registration association applies
