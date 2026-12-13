@@ -743,7 +743,8 @@ applies.
 
 ### In optional capabilities
 
-* **Continuation, at the IdP** ([Errors][cont-errors]; no cases yet):
+* **Continuation, at the IdP** ([Validation][cont-validation] and
+  [Errors][cont-errors]; no cases yet):
   * `invalid_continuation`: the chain has ended.
   * `invalid_grant`: past the hop's deadline, or a chain limit.
   * `unauthorized_client`: no Continuation Association or restriction
@@ -1898,6 +1899,7 @@ agent cannot use the token directly.
 [ICA]: https://www.ietf.org/archive/id/draft-mcguinness-oauth-id-continuation-assertion-02.html
 [cont-scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#scope-boundaries
 [cont-gateway]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#gateway-reuse
+[cont-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-validation
 [cont-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-errors
 [cont-window]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#governed-chain-authorization
 [cont-restrictions]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#restrictions

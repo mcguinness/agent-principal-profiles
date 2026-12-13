@@ -613,73 +613,114 @@ Agent Authorization under which the root grant is issued.
 
 ## Validation {#continuation-validation}
 
-For a first presentation of an assertion for a hop of a governed chain,
-the IdP MUST perform the following steps in order and MUST reject the
-request at the first step that fails, with the error of
-{{continuation-errors}}. The checks of {{Section 5.5.3 of ICA}} apply
-within the steps that cite them, changed only as stated.
+**First presentation.** When a client first presents an assertion for
+a hop of a governed chain, the IdP MUST perform these steps in order
+and MUST reject the request at the first step that fails. The checks
+of {{Section 5.5.3 of ICA}} apply within the steps that cite them,
+changed only as stated. Each step gives the errors specific to this
+profile for both chain types. See {{continuation-errors}} for the
+other errors and how the client responds.
 
-1. **Client and proof:** Authenticate the client, map it to its
+1. **Client and proof.** Authenticate the client, map it to its
    canonical actor identity ({{Section 5.5.2 of ICA}}), and validate
    the DPoP proof.
-2. **Request parameters (ICA rule 1):** The parameters of
-   {{continuation-request}} replace that rule's requested token type,
-   `resource`, and `scope` requirements.
-3. **Assertion (ICA rules 2 and 3):** The assertion is well formed and
-   validly signed by an issuer trusted as CAI for the hop's RAS.
-4. **Current actor (ICA rule 5):** The assertion's `act` names the
-   authenticated client's canonical actor identity, and the DPoP proof
-   matches its `cnf`. As {{Section 5.5.6 of ICA}} requires, these
-   checks precede every chain-state error.
-5. **Chain state (ICA rule 4):** The hop is an accepted hop of an active
-   chain, and neither it nor an ancestor is revoked. The chain has not
-   ended under {{chain-ending}}, `requested_token_type` is the chain's
-   grant type, and the chain and hop are within ICA's limits and the
-   continuation window ({{governed-chain-authorization}}). An ended
-   chain takes precedence over a wrong type, which takes precedence over
-   a limit.
-6. **Continuer:** A current Continuation Association in the chain's
-   Governance Tenant permits the client for the chain's Agent Principal
-   and acting relationship, and so do the chain authorization's
-   restrictions on who may continue ({{restrictions}}).
-7. **Target context (ICA rule 5, replacing its subject resolution):**
-   The Target Tenant for the requested resource, the continuing
-   client's registration at the target RAS ("Issuance Prerequisites" in
-   {{FEDERATION}}), and, for a delegated chain, the user's subject at
-   the target ("Subject Resolution" in {{FEDERATION}}) each resolve
-   unambiguously. A self-acting chain's subject is its Agent
-   Principal, which is not resolved per target. Where policy requires
-   path disclosure, the target RAS supports it ({{continuation-via}}).
+
+2. **Request parameters (ICA rule 1).** For the requested token type,
+   `resource`, and `scope`, the requirements of {{continuation-request}}
+   replace those of rule 1. Step 5 checks the type against the chain.
+
+   * Missing `resource` gives `invalid_request`.
+   * Multiple `resource` parameters give `invalid_target`, as in
+     "Token Exchange Request" in {{FEDERATION}}.
+   * Missing `scope` gives `invalid_scope` ({{Section 3.3 of RFC6749}}
+     and {{Section 5.5.6 of ICA}}).
+
+3. **Assertion (ICA rules 2 and 3).** Verify that the assertion is
+   well formed and validly signed by an issuer trusted as CAI for the
+   hop's RAS. The rules of {{FEDERATION}} for agent resolution and
+   subject tokens do not apply to the assertion.
+
+4. **Current actor (ICA rule 5).** Check that the assertion's `act`
+   names the authenticated client's canonical actor identity and that
+   the DPoP proof matches its `cnf`. As {{Section 5.5.6 of ICA}}
+   requires, these checks precede every chain-state error.
+
+5. **Chain state (ICA rule 4).** Verify that the hop is an accepted
+   hop of an active chain and that neither it nor an ancestor is
+   revoked. The following errors take precedence in the order shown.
+
+   * If the chain has ended ({{chain-ending}}), return
+     `invalid_continuation`. This includes withdrawal of the root
+     authorization as a whole.
+   * If `requested_token_type` differs from the chain's grant type,
+     return `invalid_request`.
+   * If the request would exceed ICA's chain or hop limits or arrives
+     after the hop's continuation deadline, return `invalid_grant`
+     ({{governed-chain-authorization}}).
+
+6. **Continuing client.** Check that a current Continuation Association
+   in the chain's Governance Tenant permits this client for the
+   chain's Agent Principal and acting relationship. Check also that
+   the chain authorization's restrictions on who may continue permit
+   the client ({{restrictions}}). If either check fails, return
+   `unauthorized_client`. Checking the client before step 7 keeps a
+   client without a Continuation Association from learning where the
+   chain's user resolves.
+
+7. **Target context (ICA rule 5, replacing its subject resolution).**
+   Resolve each of the following unambiguously or return
+   `invalid_target`.
+
+   * The Target Tenant for the requested resource.
+   * The continuing client's registration at the target RAS
+     ("Issuance Prerequisites" in {{FEDERATION}}).
+   * For a delegated chain, the user's subject at the target
+     ("Subject Resolution" in {{FEDERATION}}). A self-acting chain's
+     subject is its Agent Principal, which is not resolved per target.
+
+   If policy requires path disclosure and the IdP cannot establish
+   that the target RAS supports it, return `invalid_target`
+   ({{continuation-via}}).
+
 8. **Freshness and replay (ICA rule 6).**
-9. **Authorization (ICA rule 7):** The IdP authorizes the onward grant
-   under "Issuance Authorization" in {{FEDERATION}} for the chain's
-   Agent Principal and, for a delegated chain, its user, in the root
-   client's context, for the requested target and authority. A current
-   Delegation Authorization or Agent Authorization that permits
-   continuation covers them; it need not name the continuing client.
-   The restrictions of the chain authorization and the Continuation
-   Association also bound the target and authority ({{restrictions}}).
-   Withdrawal of the root authorization as a whole is chain state
-   (step 5), not a failure of this step.
 
-Because step 6 precedes step 7, a client without a Continuation
-Association learns nothing about where the chain's user resolves. The
-rules of {{FEDERATION}} for agent resolution and subject tokens do not
-apply to the assertion. The IdP reserves the assertion's (`iss`, `jti`)
-only after every step succeeds, as {{Section 5.5.7 of ICA}} requires,
-so a rejected request consumes nothing.
+9. **Authorization (ICA rule 7).** Apply "Issuance Authorization" in
+   {{FEDERATION}} in the root client's context for the chain's Agent
+   Principal and, for a delegated chain, its user. Check that a current
+   Delegation Authorization or Agent Authorization permits continuation
+   to the requested target with the requested authority. It need not
+   name the continuing client. The chain authorization and the
+   Continuation Association independently restrict the target and
+   authority ({{restrictions}}).
 
-An IdP that offers idempotent retry ({{Section 5.5.7.1 of ICA}}) MUST
-include `requested_token_type` in the request fingerprint.
+   Unless all three sources permit the target, return `invalid_target`.
+   For a permitted target, the error depends on the requested authority.
 
-A presentation that matches an issued reservation is recovery, not a
-first presentation. Recovery follows {{Section 5.5.7.1 of ICA}}: after
-client authentication, the key proof, and the fingerprint, the IdP
-returns the grant it issued if that grant is unexpired, neither the hop
-nor an ancestor is revoked, and the chain has not ended, including
-under {{chain-ending}}. No other step of this section applies, so
-recovery consumes no limit, and a client whose response was lost
-recovers even the last continuation that a hop-count limit permits.
+   * If any source disallows the requested scope, return
+     `invalid_scope`.
+   * If any source disallows the requested authorization details,
+     return `invalid_authorization_details`. The same error applies
+     if a matching authority entry contains details and the request
+     omits them, supplies an empty array, or supplies details the IdP
+     cannot evaluate against the entry.
+
+**Reservation.** The IdP reserves the assertion's (`iss`, `jti`) only
+after every step succeeds ({{Section 5.5.7 of ICA}}). A rejected
+request consumes nothing.
+
+**Recovering a lost response.** An IdP that offers idempotent retry
+({{Section 5.5.7.1 of ICA}}) MUST include `requested_token_type` in
+the request fingerprint.
+
+When a presentation matches an issued reservation, the IdP follows
+{{Section 5.5.7.1 of ICA}}. After authenticating the client and
+checking the key proof and fingerprint, it returns the grant it issued
+if that grant is unexpired, neither the hop nor an ancestor is revoked,
+and the chain has not ended, including under {{chain-ending}}.
+
+No other validation step applies to recovery. Recovery consumes no
+limit, so a client can recover even the last continuation a hop-count
+limit permits.
 
 ## Onward Grants {#onward-grants}
 
@@ -783,11 +824,11 @@ ignores the claim.
 Where the chain authorization, the continuing client's Continuation
 Association, or policy for the target requires path disclosure, the IdP
 MUST NOT issue an onward grant for a target RAS not established to
-support it ({{continuation-errors}}); issuing it would present a path
-that the target discards as if it were complete. A RAS or API MUST NOT
-read the absence of `continuation_via` as evidence that no continuing
-client was involved, unless trusted configuration establishes that the
-RAS that issued its token supports path disclosure.
+support it (step 7 of {{continuation-validation}}). Otherwise the
+target would discard the path as if it were complete. A RAS or API
+MUST NOT read the absence of `continuation_via` as evidence that no
+continuing client was involved, unless trusted configuration establishes
+that the RAS that issued its token supports path disclosure.
 
 ### Delegated: ID-JAG {#onward-id-jag}
 
@@ -832,66 +873,59 @@ Association check takes place.
 
 ## Errors {#continuation-errors}
 
-Failures of the {{ICA}} checks within each step use the codes of
-{{Section 5.5.6 of ICA}}, and client authentication failures use the
-authentication method's error. The governed checks use these codes, for
-both chain types:
-
-| Failure | Step | Error |
-|---|---|---|
-| Missing `resource` | 2 | `invalid_request` |
-| Missing `scope` | 2 | `invalid_scope`, as {{Section 3.3 of RFC6749}} and {{Section 5.5.6 of ICA}} provide |
-| Multiple `resource` parameters | 2 | `invalid_target`, as in "Token Exchange Request" in {{FEDERATION}} |
-| The chain has ended ({{chain-ending}}) | 5 | `invalid_continuation` |
-| `requested_token_type` is not the chain's grant type | 5 | `invalid_request` |
-| The request is received after the hop's continuation deadline | 5 | `invalid_grant` |
-| No Continuation Association, or the chain authorization's restriction on who may continue, permits the continuing client | 6 | `unauthorized_client` |
-| The Target Tenant, the user's subject, or the continuing client's registration cannot be resolved at the target | 7 | `invalid_target` |
-| Policy requires path disclosure, and the target RAS is not established to support it | 7 | `invalid_target` |
-| The chain authorization, the Continuation Association, or the agent's current authorization does not permit the target | 9 | `invalid_target` |
-| The same sources permit the target but not the requested scope | 9 | `invalid_scope` |
-| The same sources permit the target but not the requested authorization details, or a restriction's authority entry has authorization details and the request has none, has an empty array, or has details the IdP cannot evaluate against it ({{restrictions}}) | 9 | `invalid_authorization_details` |
-{: title="Errors for governed continuation"}
+For both chain types, {{continuation-validation}} gives the error for
+each governed check. Failures of the {{ICA}} checks within each step
+use the codes of {{Section 5.5.6 of ICA}}. Client authentication
+failures use the authentication method's error.
 
 The client is not the actor, and the subject token is the assertion,
 so failures that {{FEDERATION}} reports at issuance as
 `actor_unauthorized` or `invalid_grant` concern only the requested
-target here. A continuing client recovers as follows:
+target here.
 
-* `invalid_continuation` means that the chain has ended. Only a new
-  root grant, which the agent's client obtains, starts a new chain
-  ({{gateway-reuse}}).
-* A limit failure (`invalid_grant`) means that a limit of
-  {{Section 6.3 of ICA}} or the continuation window
-  ({{governed-chain-authorization}}) refused this continuation. The
-  limit can belong to the source hop (its fan-out or its continuation
-  window), to the chain or a chain authorization's shared budget (hop
-  count or rate), or to the branch as this client would extend it
-  (actor-lineage depth), and the error does not say which. A
-  rate-limited continuation can succeed after the limit's window; after
-  any other limit, the same continuation fails again while policy is
-  unchanged, and recovery requires a different request
-  ({{Section 5.5.6 of ICA}}). The error establishes neither that the
-  chain has ended nor that the incoming access token is invalid.
-  Without information identifying the limit, a continuing client treats
-  the failure as affecting only the request ({{gateway-reuse}}).
-* Any other code affects only the request.
+**Ended chain.** On `invalid_continuation`, the continuing client
+knows the chain has ended. Only a new root grant, which the agent's
+client obtains, starts a new chain ({{gateway-reuse}}).
 
-When the IdP cannot confirm shared state that a continuation depends
-on, such as an agent session ({{self-acting-root}}) or a replay
-reservation ({{Section 5.5.7 of ICA}}), it MUST respond with HTTP status
-code 503 (Service Unavailable) ({{Section 15.6.4 of RFC9110}}), SHOULD
-include a `Retry-After` header field ({{Section 10.2.3 of RFC9110}}),
-and MUST NOT treat an agent session as ended on that basis. This
-temporary refusal is not an OAuth error response: the chain has not
-ended, and the request was not judged invalid. Because the IdP reserves
-an assertion only after every step
-succeeds, the continuing client MAY retry the same request with the
-same assertion while it is unexpired, after any `Retry-After` interval,
-with a fresh client assertion and DPoP proof as the retry rule of
-"Dedicated Client Identity" in {{FEDERATION}} requires; otherwise it
-obtains a fresh assertion. It MUST NOT treat a temporary refusal as the
-end of the chain.
+**Limit failure.** When a limit blocks continuation, `invalid_grant`
+does not identify which limit applied ({{Section 6.3 of ICA}} and
+{{governed-chain-authorization}}). Limits can apply at three levels.
+
+* The source hop can reach its fan-out limit or pass its continuation
+  deadline.
+* The chain or a chain authorization's shared budget can limit hop
+  count or rate.
+* Extending the branch with this client can exceed the actor-lineage
+  depth limit.
+
+A rate-limited continuation can succeed after the rate window.
+For any other limit, the same continuation fails again while policy
+is unchanged. Recovery then requires a different request
+({{Section 5.5.6 of ICA}}).
+
+A limit failure establishes neither that the chain has ended nor that
+the incoming access token is invalid. Unless the continuing client can
+identify the limit, it treats the failure as affecting only the request
+({{gateway-reuse}}). Any other error code affects only the request.
+
+**Temporary refusal.** The IdP may be unable to confirm shared state
+that a continuation depends on, such as an agent session
+({{self-acting-root}}) or a replay reservation ({{Section 5.5.7 of ICA}}).
+In that case the IdP MUST respond with HTTP status code 503 (Service
+Unavailable) ({{Section 15.6.4 of RFC9110}}), SHOULD include a
+`Retry-After` header field ({{Section 10.2.3 of RFC9110}}), and MUST
+NOT treat an agent session as ended on that basis.
+
+This temporary refusal is not an OAuth error response. The IdP has
+neither ended the chain nor judged the request invalid. The continuing
+client MUST NOT treat a temporary refusal as the end of the chain.
+
+Because the IdP reserves an assertion only after every step succeeds,
+the continuing client MAY retry the same request with the same
+assertion after any `Retry-After` interval while the assertion is
+unexpired. Otherwise it obtains a fresh assertion. The retry uses a
+fresh client assertion and DPoP proof as "Dedicated Client Identity"
+in {{FEDERATION}} requires.
 
 # Onward Redemption and Access {#target-processing}
 
@@ -1003,7 +1037,7 @@ is later restored.
 | Withdraw or let expire, as a whole, the Delegation Authorization or Agent Authorization under which the root grant was issued, or withdraw its permission to continue | Chains rooted under it end |
 | End the user's IdP session or the agent session | Chains anchored to it end |
 | Remove a Continuation Association | Only that client stops continuing the agent's chains |
-| Remove some targets or authority from current policy or an authorization | Continuation to them fails ({{continuation-errors}}); the chain continues elsewhere |
+| Remove some targets or authority from current policy or an authorization | Continuation to them fails (step 9 of {{continuation-validation}}); the chain continues elsewhere |
 | Disable the local agent or user at a target RAS | No new access at that RAS ({{FEDERATION}}); the chain continues elsewhere |
 {: title="Effects of administrative changes on governed chains"}
 
