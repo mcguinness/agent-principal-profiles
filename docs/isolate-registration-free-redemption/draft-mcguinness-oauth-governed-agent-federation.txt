@@ -2955,10 +2955,9 @@ Table of Contents
 
 10.3.1.  Issuance at the IdP
 
-   Trusted configuration for the authenticated client, target RAS, and
-   resource selects registration-free issuance.  Nothing in the request
-   selects it.  When it does, the IdP follows Section 6.8 with these
-   changes.
+   Nothing in the request selects registration-free issuance.  When
+   trusted configuration for the authenticated client, target RAS, and
+   resource selects it, the IdP follows Section 6.8 with these changes.
 
    *  *Downstream client.* No client registration association applies
       (Section 6.2).  The IdP MUST omit client_id from the WAG.
