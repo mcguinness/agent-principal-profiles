@@ -545,10 +545,11 @@ user includes `deferred_interactive` with `deferred`
 ({{Section 5.1 of DTR}}). This channel rarely fits self-acting
 access, since the approver is seldom the client's user.
 
-The page shows the governed request context. Because the requesting
-client receives the URI, reaching the page does not authenticate the
-approver. Relying on an existing session could let an agent that
-controls the browser approve its own request ({{security-self}}).
+The page at the URI shows the governed request context. Because the
+requesting client receives the URI, reaching the page does not
+authenticate the approver. Relying on an existing session could let an
+agent that controls the browser approve its own request
+({{security-self}}).
 
 The IdP MUST NOT accept a decision through the URI unless the approver
 authenticated there after the pending request was created. An existing
