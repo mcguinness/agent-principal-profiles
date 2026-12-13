@@ -5173,7 +5173,8 @@ authenticated client.<a href="#section-10.3-1" class="pilcrow">¶</a></p>
           </h4>
 <p id="section-10.3.1-1">Trusted configuration for the authenticated client, target RAS, and
 resource selects registration-free issuance. Nothing in the request
-selects it. The IdP follows <a href="#wag-issuance" class="auto internal xref">Section 6.8</a> with these changes.<a href="#section-10.3.1-1" class="pilcrow">¶</a></p>
+selects it. When it does, the IdP follows <a href="#wag-issuance" class="auto internal xref">Section 6.8</a> with these
+changes.<a href="#section-10.3.1-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.3.1-2.1">
               <p id="section-10.3.1-2.1.1"><strong>Downstream client.</strong> No client registration association applies
@@ -5220,7 +5221,7 @@ access tokens (<a href="#access-token-protection" class="auto internal xref">Sec
 client authentication, the RAS <span class="bcp14">MAY</span> use the unverified <code>iss</code> only to
 select verification keys. It <span class="bcp14">MUST</span> reject the request with
 <code>invalid_client</code> unless it establishes a route. A route requires all
-of the following.<a href="#section-10.3.3-3" class="pilcrow">¶</a></p>
+of the following:<a href="#section-10.3.3-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.3.3-4.1">
               <p id="section-10.3.3-4.1.1">The request contains exactly one <code>assertion</code>.<a href="#section-10.3.3-4.1.1" class="pilcrow">¶</a></p>

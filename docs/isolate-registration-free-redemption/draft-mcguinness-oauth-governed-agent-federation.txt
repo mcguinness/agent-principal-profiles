@@ -2957,7 +2957,8 @@ Table of Contents
 
    Trusted configuration for the authenticated client, target RAS, and
    resource selects registration-free issuance.  Nothing in the request
-   selects it.  The IdP follows Section 6.8 with these changes.
+   selects it.  When it does, the IdP follows Section 6.8 with these
+   changes.
 
    *  *Downstream client.* No client registration association applies
       (Section 6.2).  The IdP MUST omit client_id from the WAG.
@@ -2993,7 +2994,7 @@ Table of Contents
    authentication, the RAS MAY use the unverified iss only to select
    verification keys.  It MUST reject the request with invalid_client
    unless it establishes a route.  A route requires all of the
-   following.
+   following:
 
    *  The request contains exactly one assertion.
 
