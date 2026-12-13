@@ -410,8 +410,9 @@ condition the selected composition cannot enforce
 ("Issuance Authorization" in {{FEDERATION}}), and, for a
 continuation, the code {{CONTINUATION}} uses for a target the chain's
 authorization does not permit, since a continuation uses the error
-codes of {{ICA}} ("Errors" in {{CONTINUATION}}); this document reuses
-them for an approval that the request did not let the IdP obtain. This document defines no discovery
+codes of {{ICA}} ("Validation" and "Errors" in {{CONTINUATION}}); this
+document reuses them for an approval that the request did not let the
+IdP obtain. This document defines no discovery
 of a target's oversight mode; a client learns to opt in from
 configuration. A
 client that can wait for an approver and handle a deferred response can

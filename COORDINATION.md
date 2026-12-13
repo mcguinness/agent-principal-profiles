@@ -1184,7 +1184,7 @@ rule that stays local to the profile:
   With two grant types the companion adds `requested_token_type`.
 * **Errors:** The companion uses the codes of Section 5.5.6 of ICA for
   both chain types, placing each governed check in one of ICA's
-  validation rules (`continuation-errors`). It does not use the core's
+  validation rules (`continuation-validation`). It does not use the core's
   `actor_unauthorized` or `invalid_grant` for continuation failures.
 * **Temporary refusals:** The companion answers HTTP 503 when the IdP
   cannot confirm shared state that a continuation depends on, such as
