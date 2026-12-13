@@ -1757,8 +1757,9 @@ continuation, <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]
 specifies. For example, under bound governed agent access, a request
 without a DPoP proof fails with <code>invalid_request</code> ("Grant Protection"
 in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-5.1-6" class="pilcrow">¶</a></p>
-<p id="section-5.1-7">If the other checks pass, the IdP rejects the request under
-<span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. It uses the error for the request type.<a href="#section-5.1-7" class="pilcrow">¶</a></p>
+<p id="section-5.1-7">If the request passes those checks, the IdP rejects it for the
+missing opt-in or proof under <span><a href="https://rfc-editor.org/rfc/rfc6749#section-5.2" class="relref">Section 5.2</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>, with the
+error for the request type.<a href="#section-5.1-7" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.1-8.1">
             <p id="section-5.1-8.1.1"><strong>Delegated root issuance</strong> uses <code>actor_unauthorized</code>.<a href="#section-5.1-8.1.1" class="pilcrow">¶</a></p>
@@ -1775,7 +1776,8 @@ codes when the selected composition cannot enforce an approval
 condition ("Issuance Authorization" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). For
 continuation, the IdP uses the <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> error for a target the chain
 authorization does not permit ("Validation" and "Errors" in
-<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>).<a href="#section-5.1-9" class="pilcrow">¶</a></p>
+<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). This document reuses these codes for an approval
+that the request did not let the IdP obtain.<a href="#section-5.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferring">
@@ -1791,7 +1793,7 @@ except the approver's decision.<a href="#section-5.2-1" class="pilcrow">¶</a></
             <p id="section-5.2-2.1.1">For root issuance, the IdP authenticates the client, resolves the
 agent, and checks the Client Association. For delegated access,
 it also validates the subject token and resolves the user.
-For both grant types, it resolves the target and tenant, checks
+In both cases, it resolves the target and tenant, checks
 the client registration association, and checks the Delegation
 or Agent Authorization.<a href="#section-5.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
@@ -1878,8 +1880,9 @@ governed request context.<a href="#section-5.3-8" class="pilcrow">¶</a></p>
 <p id="section-5.3-9"><strong>Time conditions.</strong> The IdP enforces an approver's time condition only
 on the grant it issues. It <span class="bcp14">MUST NOT</span> treat a condition on downstream
 access as enforced. <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines no portable deadline on
-authorization a RAS issues. It rejects issuance if approval requires a
-downstream condition the composition cannot enforce.<a href="#section-5.3-9" class="pilcrow">¶</a></p>
+authorization a RAS issues. Under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, the IdP rejects
+issuance if approval requires a downstream condition the composition
+cannot enforce.<a href="#section-5.3-9" class="pilcrow">¶</a></p>
 <p id="section-5.3-10"><strong>How does the IdP reach the approver?</strong> This document leaves the
 channel to the deployment. Options include <span>[<a href="#CIBA" class="cite xref">CIBA</a>]</span> with a
 <code>binding_message</code> describing the request, an access request service
@@ -1889,10 +1892,11 @@ response (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
 user includes <code>deferred_interactive</code> with <code>deferred</code>
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.1" class="relref">Section 5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>). This channel rarely fits self-acting
 access, since the approver is seldom the client's user.<a href="#section-5.3-11" class="pilcrow">¶</a></p>
-<p id="section-5.3-12">The page shows the governed request context. Because the requesting
-client receives the URI, reaching the page does not authenticate the
-approver. Relying on an existing session could let an agent that
-controls the browser approve its own request (<a href="#security-self" class="auto internal xref">Section 11.3</a>).<a href="#section-5.3-12" class="pilcrow">¶</a></p>
+<p id="section-5.3-12">The page at the URI shows the governed request context. Because the
+requesting client receives the URI, reaching the page does not
+authenticate the approver. Relying on an existing session could let an
+agent that controls the browser approve its own request
+(<a href="#security-self" class="auto internal xref">Section 11.3</a>).<a href="#section-5.3-12" class="pilcrow">¶</a></p>
 <p id="section-5.3-13">The IdP <span class="bcp14">MUST NOT</span> accept a decision through the URI unless the approver
 authenticated there after the pending request was created. An existing
 session does not suffice. If another server authenticates the approver,
@@ -1906,8 +1910,9 @@ authentication time is later than the request's creation.<a href="#section-5.3-1
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-resolution" class="section-name selfRef">Resolution</a>
         </h3>
 <p id="section-5.4-1"><strong>Checks after approval.</strong> Before issuing a grant in response to a
-poll, the IdP <span class="bcp14">MUST</span> re-evaluate the request under <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>.
-The IdP <span class="bcp14">MUST</span> also confirm all applicable conditions below.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+poll, the IdP <span class="bcp14">MUST</span> re-evaluate the request under
+<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>. The IdP <span class="bcp14">MUST</span> also confirm all applicable
+conditions below.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.4-2.1">
             <p id="section-5.4-2.1.1"><strong>Every request.</strong> The Agent Principal is active. The Delegation

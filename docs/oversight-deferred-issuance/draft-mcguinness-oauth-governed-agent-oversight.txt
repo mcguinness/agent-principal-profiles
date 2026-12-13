@@ -465,8 +465,9 @@ Table of Contents
    without a DPoP proof fails with invalid_request ("Grant Protection"
    in [FEDERATION]).
 
-   If the other checks pass, the IdP rejects the request under
-   Section 5.2 of [RFC6749].  It uses the error for the request type.
+   If the request passes those checks, the IdP rejects it for the
+   missing opt-in or proof under Section 5.2 of [RFC6749], with the
+   error for the request type.
 
    *  *Delegated root issuance* uses actor_unauthorized.
 
@@ -479,7 +480,8 @@ Table of Contents
    condition ("Issuance Authorization" in [FEDERATION]).  For
    continuation, the IdP uses the [ICA] error for a target the chain
    authorization does not permit ("Validation" and "Errors" in
-   [CONTINUATION]).
+   [CONTINUATION]).  This document reuses these codes for an approval
+   that the request did not let the IdP obtain.
 
 5.2.  Deferring
 
@@ -489,10 +491,10 @@ Table of Contents
 
    *  For root issuance, the IdP authenticates the client, resolves the
       agent, and checks the Client Association.  For delegated access,
-      it also validates the subject token and resolves the user.  For
-      both grant types, it resolves the target and tenant, checks the
-      client registration association, and checks the Delegation or
-      Agent Authorization.
+      it also validates the subject token and resolves the user.  In
+      both cases, it resolves the target and tenant, checks the client
+      registration association, and checks the Delegation or Agent
+      Authorization.
 
    *  For continuation, the IdP applies the validation and reservation
       rules in Section 5.5.
@@ -575,8 +577,9 @@ Table of Contents
    *Time conditions.* The IdP enforces an approver's time condition only
    on the grant it issues.  It MUST NOT treat a condition on downstream
    access as enforced.  [FEDERATION] defines no portable deadline on
-   authorization a RAS issues.  It rejects issuance if approval requires
-   a downstream condition the composition cannot enforce.
+   authorization a RAS issues.  Under [FEDERATION], the IdP rejects
+   issuance if approval requires a downstream condition the composition
+   cannot enforce.
 
    *How does the IdP reach the approver?* This document leaves the
    channel to the deployment.  Options include [CIBA] with a
@@ -589,10 +592,11 @@ Table of Contents
    [DTR]).  This channel rarely fits self-acting access, since the
    approver is seldom the client's user.
 
-   The page shows the governed request context.  Because the requesting
-   client receives the URI, reaching the page does not authenticate the
-   approver.  Relying on an existing session could let an agent that
-   controls the browser approve its own request (Section 11.3).
+   The page at the URI shows the governed request context.  Because the
+   requesting client receives the URI, reaching the page does not
+   authenticate the approver.  Relying on an existing session could let
+   an agent that controls the browser approve its own request
+   (Section 11.3).
 
    The IdP MUST NOT accept a decision through the URI unless the
    approver authenticated there after the pending request was created.
