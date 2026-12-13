@@ -1374,12 +1374,12 @@ general WIT or WIC input is defined.
 ### Dedicated Client Identity {#client-assertion-input}
 
 In this explicitly configured mode, the IdP uses the authenticated
-client identity to look up the binding ({{client-assertion-example}}).
-The client needs no separate platform credential. Its assertion
-authenticates the client and provides no independent workload evidence.
-
-A shared client MUST use a supported workload-identity input that
-distinguishes its agents, such as a platform JWT ({{imported-jwt-input}}).
+client identity to look up the binding. The client needs no separate
+platform credential. Its assertion authenticates the client and
+provides no independent workload evidence. A shared client MUST use a
+supported workload-identity input that distinguishes its agents, such
+as a platform JWT ({{imported-jwt-input}}).
+{{client-assertion-example}} illustrates the dedicated-client input.
 
 * **Presentation:** An asymmetrically signed `client_assertion` under
   {{RFC7523}}. For `private_key_jwt`, the common method, the assertion
