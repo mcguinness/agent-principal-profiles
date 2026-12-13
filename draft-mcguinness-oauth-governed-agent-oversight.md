@@ -471,7 +471,8 @@ the configured maximum pending lifetime for the applicable policy.
 
 The IdP validates the subject token and any agent-resolution input
 when it receives the request. The client does not present them again.
-The lifetime limits of {{FEDERATION}} still apply when the grant issues.
+For root issuance, the following credential lifetime limits from
+{{FEDERATION}} apply.
 
 * An ID-JAG cannot outlive its subject credential ("Grant Issuance"
   in {{FEDERATION}}).
@@ -519,9 +520,9 @@ widen the governed request context. A different agent, user, client,
 target, resource, or acting relationship requires a new request.
 Broader authority also requires a new request.
 
-If the approver narrows the authority, the grant carries that narrower
-authority and the token response's `scope` reports it ({{RFC8693}} and
-"Issuance Authorization" in {{FEDERATION}}).
+If the approver narrows the authority, the grant carries the approved
+authority. The token response's `scope` reports the granted scope
+({{RFC8693}} and "Issuance Authorization" in {{FEDERATION}}).
 
 An approval covers only the pending governed request it was made on.
 The IdP MUST NOT apply it to another request, even one with the same
@@ -603,8 +604,9 @@ and all of the following properties.
   the same client registration at the RAS.
 * Its `cnf.jkt` equals the thumbprint of the request's proof key.
 * The IdP sets `iat` and `exp` when it issues the grant. The redemption
-  window starts at resolution, within the lifetime limits of
-  {{FEDERATION}} ({{deferring}}).
+  window starts at resolution. Root grants follow the lifetime limits
+  of {{FEDERATION}} ({{deferring}}). Onward grants follow the lifetime
+  limits in "Onward Grants" in {{CONTINUATION}}.
 
 The successful polling response carries the `issued_token_type` of the
 originating request ({{Section 6.5.2 of DTR}}). No claim in the grant
@@ -613,15 +615,15 @@ claim {{RFC8417}} with an identifier of the approval, for audit
 correlation. A RAS or API MUST NOT treat `txn` as evidence of approval
 or as authority.
 
-This profile covers token issuance under {{AROP}} at the RAS
-({{redemption-approval}}). It leaves the use of that mechanism at
-the IdP open ({{open-items}}).
-
 **After denial or expiry.** If a pending request is denied or expires,
 the client MUST NOT retry it as self-acting access, under another
 client, or under a lower adoption profile. A later request for the
 same authority is a new request. It needs a new approval if policy
 requires one.
+
+This profile covers token issuance under {{AROP}} at the RAS
+({{redemption-approval}}). It leaves the use of that mechanism at
+the IdP open ({{open-items}}).
 
 ## Continuation {#deferred-continuation}
 
