@@ -2171,9 +2171,9 @@ revoked. If more than one of the following applies, return the
 error of the first.<a href="#section-7.4-2.5.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.4-2.5.2.1">
-                <p id="section-7.4-2.5.2.1.1">If the chain has ended (<a href="#chain-ending" class="auto internal xref">Section 10</a>), return
-<code>invalid_continuation</code>. This includes withdrawal of the root
-authorization as a whole.<a href="#section-7.4-2.5.2.1.1" class="pilcrow">¶</a></p>
+                <p id="section-7.4-2.5.2.1.1">If the hop or an ancestor is revoked, or the chain has expired
+or ended (<a href="#chain-ending" class="auto internal xref">Section 10</a>), return <code>invalid_continuation</code>.
+Withdrawing the root authorization as a whole ends the chain.<a href="#section-7.4-2.5.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-7.4-2.5.2.2">
                 <p id="section-7.4-2.5.2.2.1">If <code>requested_token_type</code> differs from the chain's grant type,
@@ -2255,12 +2255,12 @@ request consumes nothing.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 <p id="section-7.4-4"><strong>Recovering a lost response.</strong> An IdP that offers idempotent retry
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) <span class="bcp14">MUST</span> include <code>requested_token_type</code> in
 the request fingerprint.<a href="#section-7.4-4" class="pilcrow">¶</a></p>
-<p id="section-7.4-5">A presentation that matches an issued reservation is recovery, not a
-first presentation. The IdP follows <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. After
-authenticating the client and checking the key proof and fingerprint,
-it returns the grant it issued if that grant is unexpired, neither the
-hop nor an ancestor is revoked, and the chain has not ended, including
-under <a href="#chain-ending" class="auto internal xref">Section 10</a>.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
+<p id="section-7.4-5">A presentation that matches an issued reservation within the IdP's
+retry window is recovery, not a first presentation. The IdP follows
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. After authenticating the client and
+checking the key proof and fingerprint, it returns the grant it issued
+if that grant is unexpired, neither the hop nor an ancestor is revoked,
+and the chain has not ended, including under <a href="#chain-ending" class="auto internal xref">Section 10</a>.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
 <p id="section-7.4-6">No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
 limit permits.<a href="#section-7.4-6" class="pilcrow">¶</a></p>
@@ -2525,9 +2525,11 @@ failures use the authentication method's error.<a href="#section-7.6-1" class="p
 so failures that <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> reports at issuance as
 <code>actor_unauthorized</code> or <code>invalid_grant</code> concern only the requested
 target here.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
-<p id="section-7.6-3"><strong>Ended chain.</strong> On <code>invalid_continuation</code>, the continuing client
-knows the chain has ended. Only a new root grant, which the agent's
-client obtains, starts a new chain (<a href="#gateway-reuse" class="auto internal xref">Section 9</a>).<a href="#section-7.6-3" class="pilcrow">¶</a></p>
+<p id="section-7.6-3"><strong>Unusable hop.</strong> <code>invalid_continuation</code> means the source hop is
+permanently unusable (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.6" class="relref">Section 5.5.6</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). If the IdP revoked
+only the subtree rooted at that hop or an ancestor, other branches
+can remain active (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). To start a new chain,
+the agent's client obtains a new root grant (<a href="#gateway-reuse" class="auto internal xref">Section 9</a>).<a href="#section-7.6-3" class="pilcrow">¶</a></p>
 <p id="section-7.6-4"><strong>Limit failure.</strong> When a limit blocks continuation, <code>invalid_grant</code>
 does not identify which limit applied (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> and
 <a href="#governed-chain-authorization" class="auto internal xref">Section 4.1</a>). Limits can apply at three levels.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
@@ -2656,7 +2658,7 @@ with HTTP 401 and the <code>invalid_token</code> error code of the access token'
 scheme (<span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>, <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), so that the agent's client obtains a
 new access token from a new root grant. An access token obtained by
 refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) can keep the ended source hop, so continuation from it
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) can keep the unusable source hop, so continuation from it
 fails again until the agent's client obtains a new root grant.<a href="#section-9-6" class="pilcrow">¶</a></p>
 <p id="section-9-7">A limit failure (<code>invalid_grant</code>) does not end the chain, and a new
 access token can lead to a source hop that fails the same way, as when
