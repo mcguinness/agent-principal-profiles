@@ -1063,7 +1063,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 15 June 2027</td>
+<td class="center">Expires 16 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1076,12 +1076,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-federation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-12" class="published">12 December 2026</time>
+<time datetime="2026-12-13" class="published">13 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-15">15 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-16">16 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1145,7 +1145,7 @@ agent as subject. The profile defines no new workload credential format.<a href=
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 15 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 16 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -2050,7 +2050,7 @@ the RAS decides within the grant's ceiling (<a href="#actor-authorization" class
         <h3 id="name-authentication-resolution-a">
 <a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-authentication-resolution-a" class="section-name selfRef">Authentication, Resolution, and Proof</a>
         </h3>
-<p id="section-4.2-1">The IdP <span class="bcp14">MUST NOT</span> substitute one of these checks for another.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.2-1">The IdP <span class="bcp14">MUST NOT</span> substitute one of the following checks for another:<a href="#section-4.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.2-2.1">
             <p id="section-4.2-2.1.1"><strong>Client authentication.</strong> Which OAuth client made the request?<a href="#section-4.2-2.1.1" class="pilcrow">¶</a></p>
@@ -2069,8 +2069,9 @@ identity of the client, workload, or agent from either of the others.
 An approved Identity Binding maps an
 independently validated workload identity (<a href="#evidence" class="auto internal xref">Section 6.4.1</a>) or an
 authenticated dedicated-client identity to exactly one Agent Principal.
-With a dedicated client, one credential can serve both authentication
-and resolution. The client and agent remain separate principals.<a href="#section-4.2-3" class="pilcrow">¶</a></p>
+One credential can serve both client authentication and agent
+resolution, as it does for a dedicated client. The client and agent
+remain separate principals.<a href="#section-4.2-3" class="pilcrow">¶</a></p>
 <p id="section-4.2-4">Successful client authentication <span class="bcp14">MUST NOT</span> imply successful agent
 resolution. Successful resolution <span class="bcp14">MUST NOT</span> imply permission for the
 client to use the agent (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-4.2-4" class="pilcrow">¶</a></p>
@@ -3433,7 +3434,8 @@ There is no universal IdP audience. Each input states whether it
 provides bearer evidence or binds a key and what the proof establishes
 (<a href="#credential-requirements" class="auto internal xref">Section 6.4.4</a>). Credential acquisition is out of scope.<a href="#section-6.4.1-4" class="pilcrow">¶</a></p>
 <p id="section-6.4.1-5"><a href="#scope" class="auto internal xref">Section 11.1</a> specifies input support. <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> adds further inputs.
-For WIMSE WIT and WIC, only the SPIFFE forms are defined.<a href="#section-6.4.1-5" class="pilcrow">¶</a></p>
+For WIMSE WIT and WIC, <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> defines only the SPIFFE forms; no
+general WIT or WIC input is defined.<a href="#section-6.4.1-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-assertion-input">
@@ -3442,65 +3444,66 @@ For WIMSE WIT and WIC, only the SPIFFE forms are defined.<a href="#section-6.4.1
 <a href="#section-6.4.2" class="section-number selfRef">6.4.2. </a><a href="#name-dedicated-client-identity" class="section-name selfRef">Dedicated Client Identity</a>
           </h4>
 <p id="section-6.4.2-1">In this explicitly configured mode, the IdP uses the authenticated
-client identity to look up the binding (<a href="#client-assertion-example" class="auto internal xref">Appendix A.1.1</a>).
-The client needs no separate platform credential. Its assertion
-authenticates the client and provides no independent workload evidence.<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
-<p id="section-6.4.2-2">A shared client <span class="bcp14">MUST</span> use a supported workload-identity input that
-distinguishes its agents, such as a platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>).<a href="#section-6.4.2-2" class="pilcrow">¶</a></p>
+client identity to look up the binding. The client needs no separate
+platform credential. Its assertion authenticates the client and
+provides no independent workload evidence. A shared client <span class="bcp14">MUST</span> use a
+supported workload-identity input that distinguishes its agents, such
+as a platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>).
+<a href="#client-assertion-example" class="auto internal xref">Appendix A.1.1</a> illustrates the dedicated-client input.<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.4.2-3.1">
-              <p id="section-6.4.2-3.1.1"><strong>Presentation:</strong> An asymmetrically signed <code>client_assertion</code> under
+<li class="normal" id="section-6.4.2-2.1">
+              <p id="section-6.4.2-2.1.1"><strong>Presentation:</strong> An asymmetrically signed <code>client_assertion</code> under
 <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span>. For <code>private_key_jwt</code>, the common method, the assertion
 issuer and subject are the client's registered identifier
 (Section 9 of <span>[<a href="#OPENID" class="cite xref">OPENID</a>]</span>); other configured asymmetric RFC 7523
-methods <span class="bcp14">MAY</span> be supported.<a href="#section-6.4.2-3.1.1" class="pilcrow">¶</a></p>
+methods <span class="bcp14">MAY</span> be supported.<a href="#section-6.4.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.2">
-              <p id="section-6.4.2-3.2.1"><strong>Validation:</strong> The IdP authenticates the client under
+            <li class="normal" id="section-6.4.2-2.2">
+              <p id="section-6.4.2-2.2.1"><strong>Validation:</strong> The IdP authenticates the client under
 <span><a href="https://rfc-editor.org/rfc/rfc7523#section-3" class="relref">Section 3</a> of [<a href="#RFC7523" class="cite xref">RFC7523</a>]</span> and its configured authentication method.
 It <span class="bcp14">MUST</span> use verification keys authorized for that client and
 assertion issuer. Assertion-supplied keys or issuer claims <span class="bcp14">MUST NOT</span>
-establish trust.<a href="#section-6.4.2-3.2.1" class="pilcrow">¶</a></p>
+establish trust.<a href="#section-6.4.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.3">
-              <p id="section-6.4.2-3.3.1"><strong>Resolution:</strong> The IdP <span class="bcp14">MUST</span> resolve the exact validated (<code>iss</code>,
+            <li class="normal" id="section-6.4.2-2.3">
+              <p id="section-6.4.2-2.3.1"><strong>Resolution:</strong> The IdP <span class="bcp14">MUST</span> resolve the exact validated (<code>iss</code>,
 <code>sub</code>) in its client-registration context under <a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>.
 An additional agent claim in a self-signed client assertion <span class="bcp14">MUST NOT</span>
-select another Agent Principal under this input.<a href="#section-6.4.2-3.3.1" class="pilcrow">¶</a></p>
+select another Agent Principal under this input.<a href="#section-6.4.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.4">
-              <p id="section-6.4.2-3.4.1"><strong>Audience:</strong> RFC 7523 client authentication at the IdP and the RAS
+            <li class="normal" id="section-6.4.2-2.4">
+              <p id="section-6.4.2-2.4.1"><strong>Audience:</strong> RFC 7523 client authentication at the IdP and the RAS
 <span class="bcp14">MUST</span> follow <span><a href="https://rfc-editor.org/rfc/rfc10070#section-4" class="relref">Section 4</a> of [<a href="#RFC10070" class="cite xref">RFC10070</a>]</span>: <code>aud</code> has the authorization
 server's issuer identifier as its sole value, never its token endpoint
 URL, and the server rejects any other audience. This profile adds no
 alternative audience configuration and leaves other credential
-classes' audience rules unchanged.<a href="#section-6.4.2-3.4.1" class="pilcrow">¶</a></p>
+classes' audience rules unchanged.<a href="#section-6.4.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.5">
-              <p id="section-6.4.2-3.5.1"><strong>Proof:</strong> Assertion signing neither binds the grant to the signing
+            <li class="normal" id="section-6.4.2-2.5">
+              <p id="section-6.4.2-2.5.1"><strong>Proof:</strong> Assertion signing neither binds the grant to the signing
 key nor establishes an attested runtime identity. Grant proof
 processing follows <a href="#grant-protection" class="auto internal xref">Section 5.4</a> independently, and the DPoP
 key <span class="bcp14">MAY</span> differ from the client-authentication key. An assertion
 carrying <code>cnf</code> <span class="bcp14">MUST NOT</span> be accepted unless its configured
-authentication method defines and validates the corresponding proof.<a href="#section-6.4.2-3.5.1" class="pilcrow">¶</a></p>
+authentication method defines and validates the corresponding proof.<a href="#section-6.4.2-2.5.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.6">
-              <p id="section-6.4.2-3.6.1"><strong>Replay:</strong> These rules narrow the base specifications and prohibit
+            <li class="normal" id="section-6.4.2-2.6">
+              <p id="section-6.4.2-2.6.1"><strong>Replay:</strong> These rules narrow the base specifications and prohibit
 negotiated assertion reuse. The assertion <span class="bcp14">MUST</span> contain a <code>jti</code>. The
 IdP and the RAS <span class="bcp14">MUST</span> each reject reuse in another request while the
 assertion remains acceptable; a reused assertion fails client
 authentication. Replay identifiers <span class="bcp14">MUST</span> be qualified by the validated
-issuer and client.<a href="#section-6.4.2-3.6.1" class="pilcrow">¶</a></p>
+issuer and client.<a href="#section-6.4.2-2.6.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-3.7">
-              <p id="section-6.4.2-3.7.1"><strong>Retry:</strong> For any retry of a dedicated-client token request at either
+            <li class="normal" id="section-6.4.2-2.7">
+              <p id="section-6.4.2-2.7.1"><strong>Retry:</strong> For any retry of a dedicated-client token request at either
 server, including after a <code>use_dpop_nonce</code> challenge under
 <span><a href="https://rfc-editor.org/rfc/rfc9449#section-8" class="relref">Section 8</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>, the client <span class="bcp14">MUST</span> generate a new
 <code>client_assertion</code> with a fresh <code>jti</code>. For a nonce retry, the client
 <span class="bcp14">MUST</span> also generate a fresh DPoP proof containing the supplied nonce
 while retaining the grant proof key. A new DPoP proof alone is not
 enough, because the server may already have consumed the previous
-assertion during authentication.<a href="#section-6.4.2-3.7.1" class="pilcrow">¶</a></p>
+assertion during authentication.<a href="#section-6.4.2-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>

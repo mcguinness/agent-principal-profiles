@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        12 December 2026
-Expires: 15 June 2027
+Intended status: Standards Track                        13 December 2026
+Expires: 16 June 2027
 
 
             OAuth 2.0 Profile for Agent Principal Federation
@@ -65,7 +65,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 15 June 2027.
+   This Internet-Draft will expire on 16 June 2027.
 
 Copyright Notice
 
@@ -546,7 +546,7 @@ Table of Contents
 
 4.2.  Authentication, Resolution, and Proof
 
-   The IdP MUST NOT substitute one of these checks for another.
+   The IdP MUST NOT substitute one of the following checks for another:
 
    *  *Client authentication.* Which OAuth client made the request?
 
@@ -560,9 +560,9 @@ Table of Contents
    identity of the client, workload, or agent from either of the others.
    An approved Identity Binding maps an independently validated workload
    identity (Section 6.4.1) or an authenticated dedicated-client
-   identity to exactly one Agent Principal.  With a dedicated client,
-   one credential can serve both authentication and resolution.  The
-   client and agent remain separate principals.
+   identity to exactly one Agent Principal.  One credential can serve
+   both client authentication and agent resolution, as it does for a
+   dedicated client.  The client and agent remain separate principals.
 
    Successful client authentication MUST NOT imply successful agent
    resolution.  Successful resolution MUST NOT imply permission for the
@@ -1617,17 +1617,18 @@ Table of Contents
    establishes (Section 6.4.4).  Credential acquisition is out of scope.
 
    Section 11.1 specifies input support.  [INPUTS] adds further inputs.
-   For WIMSE WIT and WIC, only the SPIFFE forms are defined.
+   For WIMSE WIT and WIC, [INPUTS] defines only the SPIFFE forms; no
+   general WIT or WIC input is defined.
 
 6.4.2.  Dedicated Client Identity
 
    In this explicitly configured mode, the IdP uses the authenticated
-   client identity to look up the binding (Appendix A.1.1).  The client
-   needs no separate platform credential.  Its assertion authenticates
-   the client and provides no independent workload evidence.
-
-   A shared client MUST use a supported workload-identity input that
-   distinguishes its agents, such as a platform JWT (Section 6.4.3).
+   client identity to look up the binding.  The client needs no separate
+   platform credential.  Its assertion authenticates the client and
+   provides no independent workload evidence.  A shared client MUST use
+   a supported workload-identity input that distinguishes its agents,
+   such as a platform JWT (Section 6.4.3).  Appendix A.1.1 illustrates
+   the dedicated-client input.
 
    *  *Presentation:* An asymmetrically signed client_assertion under
       [RFC7523].  For private_key_jwt, the common method, the assertion
