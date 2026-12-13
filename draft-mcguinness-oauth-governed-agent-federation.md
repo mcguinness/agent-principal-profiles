@@ -1368,7 +1368,8 @@ provides bearer evidence or binds a key and what the proof establishes
 ({{credential-requirements}}). Credential acquisition is out of scope.
 
 {{scope}} specifies input support. {{INPUTS}} adds further inputs.
-For WIMSE WIT and WIC, only the SPIFFE forms are defined.
+For WIMSE WIT and WIC, {{INPUTS}} defines only the SPIFFE forms; no
+general WIT or WIC input is defined.
 
 ### Dedicated Client Identity {#client-assertion-input}
 
