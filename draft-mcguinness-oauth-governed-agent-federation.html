@@ -1063,7 +1063,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 15 June 2027</td>
+<td class="center">Expires 16 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1076,12 +1076,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-federation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-12" class="published">12 December 2026</time>
+<time datetime="2026-12-13" class="published">13 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-15">15 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-16">16 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1145,7 +1145,7 @@ agent as subject. The profile defines no new workload credential format.<a href=
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 15 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 16 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1320,6 +1320,9 @@ agent as subject. The profile defines no new workload credential format.<a href=
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4.2.6">
                     <p id="section-toc.1-1.6.2.4.2.6.1"><a href="#section-6.4.6" class="auto internal xref">6.4.6</a>.  <a href="#name-identity-binding" class="internal xref">Identity Binding</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4.2.7">
+                    <p id="section-toc.1-1.6.2.4.2.7.1"><a href="#section-6.4.7" class="auto internal xref">6.4.7</a>.  <a href="#name-client-association" class="internal xref">Client Association</a></p>
 </li>
                 </ul>
 </li>
@@ -1743,7 +1746,7 @@ of token to expect and whose permissions to check.<a href="#section-2.1-2.4.1" c
 <p id="section-2.1-3">An implementation can support either grant or both. The common
 interoperability path uses a dedicated client with <code>private_key_jwt</code>
 authentication and, for delegated access, an ID Token. Deployments
-can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 21</a> lists the
+can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 22</a> lists the
 requirements by role, and <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -1868,7 +1871,7 @@ the agent.<a href="#section-3.2-3.2.1" class="pilcrow">¶</a></p>
           <dd style="margin-left: 1.5em" id="section-3.2-3.4">
             <p id="section-3.2-3.4.1">An approved permission for an authenticated OAuth client to use an
 Agent Principal through the selected Identity Binding, acting
-relationship, and credential class (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-3.2-3.4.1" class="pilcrow">¶</a></p>
+relationship, and credential class (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-3.2-3.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-3.2-3.5">Client registration association:</dt>
@@ -1997,8 +2000,9 @@ domain then decides what access to allow (<a href="#overview-figure" class="auto
 <a href="#name-one-governed-transaction" class="selfRef">One governed transaction</a>
         </figcaption></figure>
 </div>
-<p id="section-4-3">One Agent Principal can carry several Identity Bindings and several
-Client Associations (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-4-3" class="pilcrow">¶</a></p>
+<p id="section-4-3">One Agent Principal can have several Identity Bindings
+(<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>) and several Client Associations
+(<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-4-3" class="pilcrow">¶</a></p>
 <p id="section-4-4">Establishing one relationship <span class="bcp14">MUST NOT</span> be treated as establishing
 another. Owning an agent does not establish a user's delegation to it.<a href="#section-4-4" class="pilcrow">¶</a></p>
 <div id="sp-contract">
@@ -2046,45 +2050,40 @@ the RAS decides within the grant's ceiling (<a href="#actor-authorization" class
         <h3 id="name-authentication-resolution-a">
 <a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-authentication-resolution-a" class="section-name selfRef">Authentication, Resolution, and Proof</a>
         </h3>
-<p id="section-4.2-1">The IdP <span class="bcp14">MUST</span> validate a credential according to its configured type
+<p id="section-4.2-1">The IdP <span class="bcp14">MUST NOT</span> substitute one of the following checks for another:<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4.2-2.1">
+            <p id="section-4.2-2.1.1"><strong>Client authentication.</strong> Which OAuth client made the request?<a href="#section-4.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.2-2.2">
+            <p id="section-4.2-2.2.1"><strong>Agent resolution.</strong> Which agent does the credential identify
+through an Identity Binding (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>)?<a href="#section-4.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-4.2-2.3">
+            <p id="section-4.2-2.3.1"><strong>Key possession.</strong> Which key does the presenter control, and what
+does the proof mechanism establish about it?<a href="#section-4.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-4.2-3">One request can involve three identities. The IdP cannot infer the
+identity of the client, workload, or agent from either of the others.
+An approved Identity Binding maps an
+independently validated workload identity (<a href="#evidence" class="auto internal xref">Section 6.4.1</a>) or an
+authenticated dedicated-client identity to exactly one Agent Principal.
+One credential can serve both client authentication and agent
+resolution, as it does for a dedicated client. The client and agent
+remain separate principals.<a href="#section-4.2-3" class="pilcrow">¶</a></p>
+<p id="section-4.2-4">Successful client authentication <span class="bcp14">MUST NOT</span> imply successful agent
+resolution. Successful resolution <span class="bcp14">MUST NOT</span> imply permission for the
+client to use the agent (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-4.2-4" class="pilcrow">¶</a></p>
+<p id="section-4.2-5">The IdP <span class="bcp14">MUST</span> validate a credential according to its configured type
 before using it for identity resolution. A generic JWT token-type URI,
 an unverified header, or a caller-supplied claim <span class="bcp14">MUST NOT</span> select a
-weaker validation path or establish an Identity Binding.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
-<p id="section-4.2-2">Credential metadata follows its credential specification; discovery <span class="bcp14">MUST NOT</span> establish trust. Request hints, discovered client metadata, and
+weaker validation path or establish an Identity Binding.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
+<p id="section-4.2-6">Credential metadata follows its credential specification; discovery <span class="bcp14">MUST NOT</span> establish trust. Request hints, discovered client metadata, and
 unverified JWT claims <span class="bcp14">MUST NOT</span> by themselves establish
 credential-authority trust or change an approved Identity Binding or
-Client Association.<a href="#section-4.2-2" class="pilcrow">¶</a></p>
-<p id="section-4.2-3">The IdP <span class="bcp14">MUST NOT</span> substitute one of three distinct functions for another:<a href="#section-4.2-3" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-4.2-4.1">
-            <p id="section-4.2-4.1.1"><strong>Client authentication:</strong> evidence authenticating the OAuth client.<a href="#section-4.2-4.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.2-4.2">
-            <p id="section-4.2-4.2.1"><strong>Agent resolution:</strong> resolution of the authenticated dedicated-client
-identity or independently validated workload identity through an
-Identity Binding to exactly one Agent Principal.<a href="#section-4.2-4.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.2-4.3">
-            <p id="section-4.2-4.3.1"><strong>Key possession:</strong> proof that the presenter controls a key, with the
-binding semantics of the proof mechanism.<a href="#section-4.2-4.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-4.2-5">Up to three identities meet in one request:<a href="#section-4.2-5" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-4.2-6.1">
-            <p id="section-4.2-6.1.1">the workload identity asserted by accepted evidence (<a href="#evidence" class="auto internal xref">Section 6.4.1</a>);<a href="#section-4.2-6.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.2-6.2">
-            <p id="section-4.2-6.2.1">the authenticated OAuth client; and<a href="#section-4.2-6.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.2-6.3">
-            <p id="section-4.2-6.3.1">the Agent Principal (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-4.2-6.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-4.2-7">None of them is inferred from another. With a dedicated client, the
-authenticated client identity is itself the resolution input, and no
-separate workload identity exists. For key possession, the kind of key
-determines what a proof establishes:<a href="#section-4.2-7" class="pilcrow">¶</a></p>
+Client Association.<a href="#section-4.2-6" class="pilcrow">¶</a></p>
+<p id="section-4.2-7">The kind of key determines what a proof establishes.<a href="#section-4.2-7" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-4.2-8">
           <dt id="section-4.2-8.1">Issuer-bound presenter key:</dt>
           <dd style="margin-left: 1.5em" id="section-4.2-8.2">
@@ -2102,11 +2101,6 @@ accompanying bearer evidence. It shows possession alone
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-4.2-9">The same credential can serve client authentication and agent resolution
-without making the client and agent the same principal. Successful
-client authentication <span class="bcp14">MUST NOT</span> imply successful agent resolution.
-Successful agent resolution <span class="bcp14">MUST NOT</span> imply permission for the
-authenticated client to exercise that agent.<a href="#section-4.2-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="canonical-identity">
@@ -2905,7 +2899,7 @@ its Governance Tenant (<a href="#canonical-identity" class="auto internal xref">
           <p id="section-6-2.3.1"><strong>May this client use that binding?</strong> Check that the Client
 Association permits this client to use the binding with the
 selected credential class for the requested acting relationship
-(<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
+(<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.4">
           <p id="section-6-2.4.1"><strong>May the agent make this request?</strong> For delegated access,
@@ -3358,84 +3352,90 @@ that needs self-acting access can authenticate with a JWT-SVID
         <h3 id="name-agent-resolution">
 <a href="#section-6.4" class="section-number selfRef">6.4. </a><a href="#name-agent-resolution" class="section-name selfRef">Agent Resolution</a>
         </h3>
-<p id="section-6.4-1">The IdP resolves the Agent Principal from validated inputs through an
-approved Identity Binding. For delegated access, it also resolves the
-user (<a href="#idp-subject-resolution" class="auto internal xref">Section 6.7.2</a>). The RAS then correlates both with its
-local principals (<a href="#agent-correlation" class="auto internal xref">Section 7.4</a>, <a href="#subject-resolution" class="auto internal xref">Section 7.3</a>).<a href="#section-6.4-1" class="pilcrow">¶</a></p>
+<p id="section-6.4-1">In <a href="#input-variants" class="auto internal xref">Appendix A.2</a>, a shared client requests an ID-JAG for an
+agent acting for Alice.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
+<span id="name-resolving-an-agent-behind-a"></span><table class="center" id="table-11">
+          <caption>
+<a href="#table-11" class="selfRef">Table 11</a>:
+<a href="#name-resolving-an-agent-behind-a" class="selfRef">Resolving an agent behind a shared client</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Check</th>
+              <th class="text-left" rowspan="1" colspan="1">Result in this example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Client authentication</td>
+              <td class="text-left" rowspan="1" colspan="1">The client authenticates as <code>platform-sso</code>.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Identity Binding (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">The validated platform JWT matches the issuer, subject, and selector configured for <code>agent-42</code>.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Client Association (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>platform-sso</code> may use that binding for delegated access with this credential class.</td>
+            </tr>
+          </tbody>
+        </table>
+<p id="section-6.4-3">With the binding disabled, the IdP cannot resolve the agent and
+returns <code>invalid_grant</code>. With the binding enabled but the Client
+Association removed, the IdP still resolves <code>agent-42</code> and returns
+<code>actor_unauthorized</code> for this delegated request (<a href="#issuance-errors" class="auto internal xref">Section 6.1</a>).<a href="#section-6.4-3" class="pilcrow">¶</a></p>
+<p id="section-6.4-4">If the checks succeed, the IdP still needs to resolve Alice
+(<a href="#idp-subject-resolution" class="auto internal xref">Section 6.7.2</a>) and check the delegation
+(<a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>). At redemption, the RAS matches Alice
+and the agent to local accounts (<a href="#subject-resolution" class="auto internal xref">Section 7.3</a>,
+<a href="#agent-correlation" class="auto internal xref">Section 7.4</a>).<a href="#section-6.4-4" class="pilcrow">¶</a></p>
 <div id="evidence">
 <section id="section-6.4.1">
           <h4 id="name-agent-resolution-inputs">
 <a href="#section-6.4.1" class="section-number selfRef">6.4.1. </a><a href="#name-agent-resolution-inputs" class="section-name selfRef">Agent Resolution Inputs</a>
           </h4>
-<p id="section-6.4.1-1">Every agent-resolution input satisfies this contract, which summarizes
-requirements stated in the cited sections and in each input's
-definition:<a href="#section-6.4.1-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-6.4.1-2.1">
-              <p id="section-6.4.1-2.1.1"><strong>Independent validation:</strong> The credential is validated under its
-configured credential profile before it is used for resolution
-(<a href="#inputs" class="auto internal xref">Section 4.2</a>).<a href="#section-6.4.1-2.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.1-2.2">
-              <p id="section-6.4.1-2.2.1"><strong>Qualified identity:</strong> The input yields an authenticated identity and
-identifies the credential authority or client-registration context
-that qualifies it. That qualified identity keys the Identity Binding
-(<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6.4.1-2.2.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.1-2.3">
-              <p id="section-6.4.1-2.3.1"><strong>Credential authority:</strong> For workload evidence, the IdP relies on the
-credential mechanism having authorized issuance for the asserted
-workload identity. A caller-supplied subject or agent identifier alone
-<span class="bcp14">MUST NOT</span> establish that identity. For dedicated clients, the IdP
-relies on the configured client-authentication method and approved
-binding.<a href="#section-6.4.1-2.3.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.1-2.4">
-              <p id="section-6.4.1-2.4.1"><strong>Proof semantics:</strong> The input states whether it is bearer evidence or
-binds a key, and what that proof establishes
-(<a href="#credential-requirements" class="auto internal xref">Section 6.4.4</a>).<a href="#section-6.4.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-<p id="section-6.4.1-3">Credential acquisition is outside this profile. Audience validation
-follows each input's credential specification and section; there is no
-universal IdP audience.<a href="#section-6.4.1-3" class="pilcrow">¶</a></p>
-<p id="section-6.4.1-4">This document defines the two inputs below; <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> defines further
-inputs. General WIMSE WIT/WIC inputs are not defined; only their SPIFFE
-forms in <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> are. Input support follows <a href="#scope" class="auto internal xref">Section 11.1</a>; resolution
-mode selection and rejection follow <a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a>.<a href="#section-6.4.1-4" class="pilcrow">¶</a></p>
-<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-11">
+<p id="section-6.4.1-1">The IdP selects the mode from trusted configuration (<a href="#actor-inputs" class="auto internal xref">Section 6.4.5</a>)
+and validates the credential (<a href="#inputs" class="auto internal xref">Section 4.2</a>). It looks up the binding by
+the authenticated identity and its credential authority or registration
+context (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6.4.1-1" class="pilcrow">¶</a></p>
+<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-12">
             <caption>
-<a href="#table-11" class="selfRef">Table 11</a>:
+<a href="#table-12" class="selfRef">Table 12</a>:
 <a href="#name-agent-resolution-inputs-and" class="selfRef">Agent-resolution inputs and qualified identities</a>
             </caption>
 <thead>
               <tr>
                 <th class="text-left" rowspan="1" colspan="1">Input</th>
+                <th class="text-left" rowspan="1" colspan="1">Resolution mode</th>
                 <th class="text-left" rowspan="1" colspan="1">Qualified identity</th>
-                <th class="text-left" rowspan="1" colspan="1">Reference</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">Dedicated client</td>
-                <td class="text-left" rowspan="1" colspan="1">Trusted assertion issuer and exact client <code>sub</code>
-</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <a href="#client-assertion-input" class="auto internal xref">Section 6.4.2</a>
-</td>
+                <td class="text-left" rowspan="1" colspan="1">Dedicated client (<a href="#client-assertion-input" class="auto internal xref">Section 6.4.2</a>)</td>
+                <td class="text-left" rowspan="1" colspan="1">Authentication context</td>
+                <td class="text-left" rowspan="1" colspan="1">Trusted assertion issuer and exact client <code>sub</code> in the IdP's client-registration context</td>
               </tr>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">Existing platform JWT</td>
-                <td class="text-left" rowspan="1" colspan="1">Approved issuer, exact <code>sub</code>, and configured additional selectors</td>
-                <td class="text-left" rowspan="1" colspan="1">
-                  <a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>
-</td>
+                <td class="text-left" rowspan="1" colspan="1">Existing platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>)</td>
+                <td class="text-left" rowspan="1" colspan="1">Presented evidence</td>
+                <td class="text-left" rowspan="1" colspan="1">Approved issuer, exact <code>sub</code>, and any configured additional selectors</td>
               </tr>
             </tbody>
           </table>
-<p id="section-6.4.1-6">The IdP client-registration context qualifies a dedicated client's
-identity. The existing platform JWT uses presented-evidence mode; the
-dedicated client uses authentication-context mode.<a href="#section-6.4.1-6" class="pilcrow">¶</a></p>
+<p id="section-6.4.1-3">For workload evidence, the IdP relies on the credential authority to
+authorize issuance for the asserted workload identity. A caller-supplied
+subject or agent identifier alone <span class="bcp14">MUST NOT</span> establish that identity.
+For a dedicated client, the IdP relies on the configured authentication
+method and the approved binding.<a href="#section-6.4.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.4.1-4">Each input and its credential specification define audience validation.
+There is no universal IdP audience. Each input states whether it
+provides bearer evidence or binds a key and what the proof establishes
+(<a href="#credential-requirements" class="auto internal xref">Section 6.4.4</a>). Credential acquisition is out of scope.<a href="#section-6.4.1-4" class="pilcrow">¶</a></p>
+<p id="section-6.4.1-5"><a href="#scope" class="auto internal xref">Section 11.1</a> specifies input support. <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> adds further inputs.
+For WIMSE WIT and WIC, <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> defines only the SPIFFE forms; no
+general WIT or WIC input is defined.<a href="#section-6.4.1-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-assertion-input">
@@ -3443,15 +3443,13 @@ dedicated client uses authentication-context mode.<a href="#section-6.4.1-6" cla
           <h4 id="name-dedicated-client-identity">
 <a href="#section-6.4.2" class="section-number selfRef">6.4.2. </a><a href="#name-dedicated-client-identity" class="section-name selfRef">Dedicated Client Identity</a>
           </h4>
-<p id="section-6.4.2-1">In this explicitly configured mode, the IdP resolves the client identity
-validated during client authentication to its explicitly bound Agent
-Principal. No separate platform-issued credential is needed. The
-assertion authenticates the client and is not independent workload
-evidence. This mode does not
-distinguish agents behind one shared client identity. Such a client <span class="bcp14">MUST</span>
-use a supported workload-identity input that distinguishes its agents
-(<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>). <a href="#client-assertion-example" class="auto internal xref">Appendix A.1.1</a> illustrates this
-input.<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
+<p id="section-6.4.2-1">In this explicitly configured mode, the IdP uses the authenticated
+client identity to look up the binding. The client needs no separate
+platform credential. Its assertion authenticates the client and
+provides no independent workload evidence. A shared client <span class="bcp14">MUST</span> use a
+supported workload-identity input that distinguishes its agents, such
+as a platform JWT (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>).
+<a href="#client-assertion-example" class="auto internal xref">Appendix A.1.1</a> illustrates the dedicated-client input.<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.4.2-2.1">
               <p id="section-6.4.2-2.1.1"><strong>Presentation:</strong> An asymmetrically signed <code>client_assertion</code> under
@@ -3683,7 +3681,7 @@ authorization contains an actor chain.<a href="#section-6.4.5-4" class="pilcrow"
           <h4 id="name-identity-binding">
 <a href="#section-6.4.6" class="section-number selfRef">6.4.6. </a><a href="#name-identity-binding" class="section-name selfRef">Identity Binding</a>
           </h4>
-<p id="section-6.4.6-1"><strong>Resolution:</strong> After validating the configured resolution input, the
+<p id="section-6.4.6-1"><strong>Resolution.</strong> After validating the configured resolution input, the
 IdP <span class="bcp14">MUST</span>:<a href="#section-6.4.6-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.4.6-2.1">
@@ -3701,54 +3699,59 @@ identifies the client, not the agent.<a href="#section-6.4.6-2.2.1" class="pilcr
 establish identity equivalence. An identifier of one execution, such as
 a process, replica, or container, <span class="bcp14">MUST NOT</span> select or change the Agent
 Principal (<a href="#governance-boundary" class="auto internal xref">Section 4.4</a>).<a href="#section-6.4.6-3" class="pilcrow">¶</a></p>
-<p id="section-6.4.6-4">A client instance identifier (<span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>) <span class="bcp14">MUST NOT</span> satisfy a Client
-Association. It <span class="bcp14">MUST NOT</span> select or change the Agent Principal except
-through installation-level resolution that an input profile defines with
-all of the following:<a href="#section-6.4.6-4" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-6.4.6-5.1">
-              <p id="section-6.4.6-5.1.1">an exact Identity Binding naming the identifier and its attester,
-client, and receiver scope;<a href="#section-6.4.6-5.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.6-5.2">
-              <p id="section-6.4.6-5.2.1">an attester configured to assign the identifier at Installation
-granularity (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-1.1" class="relref">Section 1.1</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>), under the continuity rules
-of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6" class="relref">Section 6</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>;<a href="#section-6.4.6-5.2.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.6-5.3">
-              <p id="section-6.4.6-5.3.1">a resolution level selected only by trusted configuration, with no
-fallback between levels; and<a href="#section-6.4.6-5.3.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.4.6-5.4">
-              <p id="section-6.4.6-5.4.1">no continuity inferred across identifiers or attesters.<a href="#section-6.4.6-5.4.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-<p id="section-6.4.6-6"><span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> defines such resolution for Client Attestation.<a href="#section-6.4.6-6" class="pilcrow">¶</a></p>
-<p id="section-6.4.6-7"><strong>Disabling:</strong> An Identity Binding can be disabled independently of the
+<p id="section-6.4.6-4"><strong>Disabling.</strong> An Identity Binding can be disabled independently of the
 Agent Principal and its other bindings. A disabled binding <span class="bcp14">MUST NOT</span>
 authorize new grant issuance. Disabling a binding does not itself revoke
-outstanding tokens; their treatment follows <a href="#status-changes" class="auto internal xref">Section 13.9</a>.<a href="#section-6.4.6-7" class="pilcrow">¶</a></p>
-<p id="section-6.4.6-8"><strong>Client Association:</strong> Before issuing a governed grant, the IdP <span class="bcp14">MUST</span>
-verify that a Client Association permits the authenticated client to use
-the selected Identity Binding, with the selected credential class, for
-the requested acting relationship (<a href="#terms" class="auto internal xref">Section 3.2</a>). The IdP <span class="bcp14">MUST NOT</span>
-substitute the client's identity for the resolved actor.<a href="#section-6.4.6-8" class="pilcrow">¶</a></p>
-<p id="section-6.4.6-9">Association permissions have these limits:<a href="#section-6.4.6-9" class="pilcrow">¶</a></p>
+outstanding tokens. Their treatment follows <a href="#status-changes" class="auto internal xref">Section 13.9</a>.<a href="#section-6.4.6-4" class="pilcrow">¶</a></p>
+<p id="section-6.4.6-5"><strong>Client instances.</strong> A client instance identifier (<span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>) <span class="bcp14">MUST NOT</span> satisfy a Client Association. It <span class="bcp14">MUST NOT</span> select or change the
+Agent Principal except through installation-level resolution that an
+input profile defines with all of the following:<a href="#section-6.4.6-5" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.4.6-10.1">
-              <p id="section-6.4.6-10.1.1">Permission for delegated issuance does not imply self-acting
-issuance, nor the reverse.<a href="#section-6.4.6-10.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-6.4.6-6.1">
+              <p id="section-6.4.6-6.1.1">an exact Identity Binding naming the identifier and its attester,
+client, and receiver scope;<a href="#section-6.4.6-6.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.6-10.2">
-              <p id="section-6.4.6-10.2.1">A Client Association can authorize several Identity Bindings.
-Authorization of one binding, a credential authority, a credential
-class, or the Agent Principal itself <span class="bcp14">MUST NOT</span> imply authorization of
-another binding unless the association's policy explicitly includes
-it.<a href="#section-6.4.6-10.2.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-6.4.6-6.2">
+              <p id="section-6.4.6-6.2.1">an attester configured to assign the identifier at Installation
+granularity (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-1.1" class="relref">Section 1.1</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>), under the continuity rules
+of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6" class="relref">Section 6</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>;<a href="#section-6.4.6-6.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-6.4.6-6.3">
+              <p id="section-6.4.6-6.3.1">a resolution level selected only by trusted configuration, with no
+fallback between levels; and<a href="#section-6.4.6-6.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-6.4.6-6.4">
+              <p id="section-6.4.6-6.4.1">no continuity inferred across identifiers or attesters.<a href="#section-6.4.6-6.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-6.4.6-11">Policy representation and evaluation mechanisms are outside this
-profile (<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-6.4.6-11" class="pilcrow">¶</a></p>
+<p id="section-6.4.6-7"><span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> defines such resolution for Client Attestation.<a href="#section-6.4.6-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="client-association">
+<section id="section-6.4.7">
+          <h4 id="name-client-association">
+<a href="#section-6.4.7" class="section-number selfRef">6.4.7. </a><a href="#name-client-association" class="section-name selfRef">Client Association</a>
+          </h4>
+<p id="section-6.4.7-1">Before issuing a governed grant, the IdP <span class="bcp14">MUST</span> verify that a Client
+Association permits the authenticated client to use the selected
+Identity Binding with the selected credential class for the requested
+acting relationship (<a href="#terms" class="auto internal xref">Section 3.2</a>). The IdP <span class="bcp14">MUST NOT</span> substitute the
+client's identity for the resolved actor.<a href="#section-6.4.7-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.4.7-2.1">
+              <p id="section-6.4.7-2.1.1"><strong>Acting relationship.</strong> Permission for delegated issuance does
+not imply permission for self-acting issuance, or the reverse.<a href="#section-6.4.7-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-6.4.7-2.2">
+              <p id="section-6.4.7-2.2.1"><strong>Binding.</strong> A Client Association can authorize several Identity
+Bindings. Authorization of one binding, a credential authority, a
+credential class, or the Agent Principal itself <span class="bcp14">MUST NOT</span> imply
+authorization of another binding unless the association's policy
+explicitly includes it.<a href="#section-6.4.7-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-6.4.7-3">Policy representation and evaluation mechanisms are outside this
+profile (<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-6.4.7-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3813,9 +3816,9 @@ a shorter grant lifetime as enforcing it. Revocation follows
         </h3>
 <p id="section-6.6-1">Each grant carries these claims in addition to those of its own section
 (<a href="#grant-issuance" class="auto internal xref">Section 6.7.4</a>, <a href="#wag-claims" class="auto internal xref">Section 6.8.1</a>):<a href="#section-6.6-1" class="pilcrow">¶</a></p>
-<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-12">
+<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-13">
           <caption>
-<a href="#table-12" class="selfRef">Table 12</a>:
+<a href="#table-13" class="selfRef">Table 13</a>:
 <a href="#name-claims-common-to-both-grant" class="selfRef">Claims common to both grants</a>
           </caption>
 <thead>
@@ -3892,9 +3895,9 @@ a recorded expiry does not authorize an unlimited grant lifetime.<a href="#secti
             </ul>
 </li>
         </ul>
-<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-13">
+<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-14">
           <caption>
-<a href="#table-13" class="selfRef">Table 13</a>:
+<a href="#table-14" class="selfRef">Table 14</a>:
 <a href="#name-grant-lifetime-bound-by-age" class="selfRef">Grant lifetime bound by agent-resolution input</a>
           </caption>
 <thead>
@@ -4040,9 +4043,9 @@ classification of <span>[<a href="#ENTITY-PROFILES" class="cite xref">ENTITY-PRO
 <p id="section-6.7.4-1"><strong>Claims:</strong> The ID-JAG <span class="bcp14">MUST</span> use the format and claims of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> and the common claims of <a href="#grant-common" class="auto internal xref">Section 6.6</a>, and
 additionally satisfy:<a href="#section-6.7.4-1" class="pilcrow">¶</a></p>
-<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-14">
+<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-15">
             <caption>
-<a href="#table-14" class="selfRef">Table 14</a>:
+<a href="#table-15" class="selfRef">Table 15</a>:
 <a href="#name-id-jag-subject-actor-and-te" class="selfRef">ID-JAG subject, actor, and tenant claims</a>
             </caption>
 <thead>
@@ -4093,7 +4096,7 @@ steps in <a href="#issuance" class="auto internal xref">Section 6</a>. The clien
 of <a href="#algorithms" class="auto internal xref">Section 5.5</a> and the prerequisites of <a href="#flow-configuration" class="auto internal xref">Section 6.2</a>
 apply. No user is involved. The IdP <span class="bcp14">MUST</span> verify that the Client
 Association permits self-acting issuance through the selected Identity
-Binding (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6.8-1" class="pilcrow">¶</a></p>
+Binding (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#section-6.8-1" class="pilcrow">¶</a></p>
 <p id="section-6.8-2">The IdP <span class="bcp14">MUST</span> apply Agent Authorization (<a href="#agent-authorization" class="auto internal xref">Section 4.6.1</a>) for
 the requested RAS, resource, and authority under
 <a href="#issuance-authorization" class="auto internal xref">Section 6.5</a>. On success, it <span class="bcp14">MUST</span> issue the WAG under
@@ -4114,9 +4117,9 @@ credential subject from which it was resolved. The grant is a JWT with
 <code>typ</code> <code>oauth-wag+jwt</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5.1" class="relref">Section 5.1</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>) whose claims are aligned
 with the claim set of that section: the common claims of
 <a href="#grant-common" class="auto internal xref">Section 6.6</a> and the following:<a href="#section-6.8.1-1" class="pilcrow">¶</a></p>
-<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-15">
+<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-16">
             <caption>
-<a href="#table-15" class="selfRef">Table 15</a>:
+<a href="#table-16" class="selfRef">Table 16</a>:
 <a href="#name-wag-issuer-subject-audience" class="selfRef">WAG issuer, subject, audience, and tenant claims</a>
             </caption>
 <thead>
@@ -4212,9 +4215,9 @@ request's <code>assertion</code>, and the client authenticates as step 1 of
 required by <a href="#grant-protection" class="auto internal xref">Section 5.4</a> and the applicable access-token
 protection. These additional parameters are <span class="bcp14">REQUIRED</span> unless marked
 <span class="bcp14">OPTIONAL</span>:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
-<span id="name-redemption-request-paramete"></span><table class="center" id="table-16">
+<span id="name-redemption-request-paramete"></span><table class="center" id="table-17">
           <caption>
-<a href="#table-16" class="selfRef">Table 16</a>:
+<a href="#table-17" class="selfRef">Table 17</a>:
 <a href="#name-redemption-request-paramete" class="selfRef">Redemption request parameters</a>
           </caption>
 <thead>
@@ -4649,9 +4652,9 @@ client and resource configuration. A request flag cannot change it.
 The RAS <span class="bcp14">MUST</span> issue a sender-constrained token unless the resource
 explicitly permits bearer tokens. A validation failure <span class="bcp14">MUST NOT</span>
 trigger a weaker mode.<a href="#section-7.5.2-2" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-at-"></span><table class="center" id="table-17">
+<span id="name-access-token-protection-at-"></span><table class="center" id="table-18">
             <caption>
-<a href="#table-17" class="selfRef">Table 17</a>:
+<a href="#table-18" class="selfRef">Table 18</a>:
 <a href="#name-access-token-protection-at-" class="selfRef">Access-token protection at redemption</a>
             </caption>
 <thead>
@@ -4873,9 +4876,9 @@ from this table: it responds with HTTP status code 503 (Service
 Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
 <code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
 order therefore does not change the response.<a href="#section-8.5-3" class="pilcrow">¶</a></p>
-<span id="name-resource-server-error-respo"></span><table class="center" id="table-18">
+<span id="name-resource-server-error-respo"></span><table class="center" id="table-19">
           <caption>
-<a href="#table-18" class="selfRef">Table 18</a>:
+<a href="#table-19" class="selfRef">Table 19</a>:
 <a href="#name-resource-server-error-respo" class="selfRef">Resource server error responses</a>
           </caption>
 <thead>
@@ -4963,9 +4966,9 @@ application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_
       </h2>
 <p id="section-9-1">Reuse of a cached grant or token follows <a href="#client-token-reuse" class="auto internal xref">Section 9.1</a>.
 Deployments select a renewal model before scheduling unattended work:<a href="#section-9-1" class="pilcrow">¶</a></p>
-<span id="name-renewal-mechanisms"></span><table class="center" id="table-19">
+<span id="name-renewal-mechanisms"></span><table class="center" id="table-20">
         <caption>
-<a href="#table-19" class="selfRef">Table 19</a>:
+<a href="#table-20" class="selfRef">Table 20</a>:
 <a href="#name-renewal-mechanisms" class="selfRef">Renewal mechanisms</a>
         </caption>
 <thead>
@@ -5060,7 +5063,7 @@ authorization; reactivation permits new decisions only.<a href="#section-9.2-2.3
 <a href="#section-10" class="section-number selfRef">10. </a><a href="#name-optional-capabilities" class="section-name selfRef">Optional Capabilities</a>
       </h2>
 <p id="section-10-1">Each capability in this part is optional and outside the mandatory
-interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 21</a>). Its section states its
+interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 22</a>). Its section states its
 rules for every role it involves. Where a capability changes a check in
 <a href="#issuance" class="auto internal xref">Section 6</a>, <a href="#redemption" class="auto internal xref">Section 7</a>, <a href="#api-processing" class="auto internal xref">Section 8</a>, or
 <a href="#continuing-access" class="auto internal xref">Section 9</a>, that chapter points to the capability's section.<a href="#section-10-1" class="pilcrow">¶</a></p>
@@ -5346,9 +5349,9 @@ client and apply the first applicable additional sender-binding rule
 below. Bindings required by the client-authentication method, such as
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-10.3" class="relref">Section 10.3</a> of [<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>, apply in every row. Refresh-token rotation
 does not replace them.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
-<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-20">
+<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-21">
           <caption>
-<a href="#table-20" class="selfRef">Table 20</a>:
+<a href="#table-21" class="selfRef">Table 21</a>:
 <a href="#name-refresh-token-sender-bindin" class="selfRef">Refresh-token sender binding</a>
           </caption>
 <thead>
@@ -5467,11 +5470,11 @@ token in place (step 4). For a refresh after a deferred redemption,
 <a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-conformance-claims" class="section-name selfRef">Conformance Claims</a>
         </h3>
 <p id="section-11.1-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement the
-mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 21</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 22</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
-<table class="center" id="table-21">
+<table class="center" id="table-22">
           <caption>
-<a href="#table-21" class="selfRef">Table 21</a>:
+<a href="#table-22" class="selfRef">Table 22</a>:
 <a href="#name-mandatory-interoperability-" class="selfRef">Mandatory interoperability path by role</a>
           </caption>
 <thead>
@@ -6064,9 +6067,9 @@ including propagation and cache freshness.<a href="#section-13.9-3" class="pilcr
 that another has occurred. The following table summarizes each effect
 after the change is applied at the enforcing server; it defines no new
 propagation mechanism:<a href="#section-13.9-4" class="pilcrow">¶</a></p>
-<span id="name-effects-of-administrative-c"></span><table class="center" id="table-22">
+<span id="name-effects-of-administrative-c"></span><table class="center" id="table-23">
           <caption>
-<a href="#table-22" class="selfRef">Table 22</a>:
+<a href="#table-23" class="selfRef">Table 23</a>:
 <a href="#name-effects-of-administrative-c" class="selfRef">Effects of administrative changes</a>
           </caption>
 <thead>
@@ -6719,9 +6722,9 @@ token expires, the client obtains a new ID-JAG (<a href="#continuing-access" cla
 stated; all other credentials, proofs, and policy checks succeed. The
 last column is the required result. Token endpoint errors follow
 <a href="#errors" class="auto internal xref">Section 5.7</a>; API errors follow <a href="#resource-errors" class="auto internal xref">Section 8.5</a>.<a href="#appendix-A.1.5-2" class="pilcrow">¶</a></p>
-<span id="name-negative-test-cases"></span><table class="center" id="table-23">
+<span id="name-negative-test-cases"></span><table class="center" id="table-24">
             <caption>
-<a href="#table-23" class="selfRef">Table 23</a>:
+<a href="#table-24" class="selfRef">Table 24</a>:
 <a href="#name-negative-test-cases" class="selfRef">Negative test cases</a>
             </caption>
 <thead>
@@ -7026,9 +7029,9 @@ the delegated population, where it is rejected.<a href="#appendix-A.1.6-5" class
 actor is the IdP issuer and <code>agent-42</code>. Unlike the dedicated client, it
 sends actor-token parameters. <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span> gives variants for its
 inputs.<a href="#appendix-A.2-1" class="pilcrow">¶</a></p>
-<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-24">
+<span id="name-platform-jwt-variant-of-the"></span><table class="center" id="table-25">
           <caption>
-<a href="#table-24" class="selfRef">Table 24</a>:
+<a href="#table-25" class="selfRef">Table 25</a>:
 <a href="#name-platform-jwt-variant-of-the" class="selfRef">Platform JWT variant of the dedicated-client walkthrough</a>
           </caption>
 <thead>
@@ -7057,7 +7060,7 @@ inputs.<a href="#appendix-A.2-1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.3">
             <p id="appendix-A.2-4.3.1"><strong>Client Association:</strong> It needs a separate Client Association for
-<code>platform-sso</code> (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#appendix-A.2-4.3.1" class="pilcrow">¶</a></p>
+<code>platform-sso</code> (<a href="#client-association" class="auto internal xref">Section 6.4.7</a>).<a href="#appendix-A.2-4.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.4">
             <p id="appendix-A.2-4.4.1"><strong>Negative tests:</strong> The dedicated-client negative tests apply, except
@@ -7086,9 +7089,9 @@ record the upstream dependencies, the revisions assessed, and narrowings
 of other base specifications.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
 <p id="appendix-B-2">This profile fills the gaps of <a href="#profile-additions" class="auto internal xref">Section 5.1.1</a> as follows. The
 referenced sections define each requirement.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
-<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-25">
+<span id="name-additions-and-narrowings-to"></span><table class="center" id="table-26">
         <caption>
-<a href="#table-25" class="selfRef">Table 25</a>:
+<a href="#table-26" class="selfRef">Table 26</a>:
 <a href="#name-additions-and-narrowings-to" class="selfRef">Additions and narrowings to the base specifications</a>
         </caption>
 <thead>
@@ -7103,7 +7106,7 @@ referenced sections define each requirement.<a href="#appendix-B-2" class="pilcr
             <td class="text-left" rowspan="1" colspan="1">Actor extension</td>
             <td class="text-left" rowspan="1" colspan="1">Identity Binding resolves the agent; a separate Client Association authorizes client use</td>
             <td class="text-left" rowspan="1" colspan="1">
-              <a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>
+              <a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>, <a href="#client-association" class="auto internal xref">Section 6.4.7</a>
 </td>
           </tr>
           <tr>
@@ -7242,9 +7245,9 @@ referenced sections define each requirement.<a href="#appendix-B-2" class="pilcr
       </table>
 <p id="appendix-B-4">For self-acting access, this profile composes <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>, a normative
 reference for the identifiers it defines, as follows (<a href="#wag-flow" class="auto internal xref">Section 5.2</a>):<a href="#appendix-B-4" class="pilcrow">¶</a></p>
-<span id="name-governed-composition-of-wag"></span><table class="center" id="table-26">
+<span id="name-governed-composition-of-wag"></span><table class="center" id="table-27">
         <caption>
-<a href="#table-26" class="selfRef">Table 26</a>:
+<a href="#table-27" class="selfRef">Table 27</a>:
 <a href="#name-governed-composition-of-wag" class="selfRef">Governed composition of WAG</a>
         </caption>
 <thead>

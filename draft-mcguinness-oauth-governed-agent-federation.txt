@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        12 December 2026
-Expires: 15 June 2027
+Intended status: Standards Track                        13 December 2026
+Expires: 16 June 2027
 
 
             OAuth 2.0 Profile for Agent Principal Federation
@@ -65,7 +65,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 15 June 2027.
+   This Internet-Draft will expire on 16 June 2027.
 
 Copyright Notice
 
@@ -126,6 +126,7 @@ Table of Contents
        6.4.4.  Bearer Evidence Limits
        6.4.5.  Agent Resolution Input Validation
        6.4.6.  Identity Binding
+       6.4.7.  Client Association
      6.5.  Issuance Authorization
      6.6.  Common Grant Claims, Lifetime, and Response
      6.7.  Delegated Issuance: ID-JAG
@@ -335,7 +336,7 @@ Table of Contents
    An implementation can support either grant or both.  The common
    interoperability path uses a dedicated client with private_key_jwt
    authentication and, for delegated access, an ID Token.  Deployments
-   can also use a shared client.  Table 21 lists the requirements by
+   can also use a shared client.  Table 22 lists the requirements by
    role, and [GUIDE] describes the configuration.
 
 3.  Conventions and Terminology
@@ -420,7 +421,7 @@ Table of Contents
    Client Association:  An approved permission for an authenticated
       OAuth client to use an Agent Principal through the selected
       Identity Binding, acting relationship, and credential class
-      (Section 6.4.6).
+      (Section 6.4.7).
 
    Client registration association:  The IdP's authoritative mapping
       from an authenticated client to that client's registration at a
@@ -507,8 +508,8 @@ Table of Contents
 
                      Figure 2: One governed transaction
 
-   One Agent Principal can carry several Identity Bindings and several
-   Client Associations (Section 6.4.6).
+   One Agent Principal can have several Identity Bindings
+   (Section 6.4.6) and several Client Associations (Section 6.4.7).
 
    Establishing one relationship MUST NOT be treated as establishing
    another.  Owning an agent does not establish a user's delegation to
@@ -545,6 +546,28 @@ Table of Contents
 
 4.2.  Authentication, Resolution, and Proof
 
+   The IdP MUST NOT substitute one of the following checks for another:
+
+   *  *Client authentication.* Which OAuth client made the request?
+
+   *  *Agent resolution.* Which agent does the credential identify
+      through an Identity Binding (Section 6.4.6)?
+
+   *  *Key possession.* Which key does the presenter control, and what
+      does the proof mechanism establish about it?
+
+   One request can involve three identities.  The IdP cannot infer the
+   identity of the client, workload, or agent from either of the others.
+   An approved Identity Binding maps an independently validated workload
+   identity (Section 6.4.1) or an authenticated dedicated-client
+   identity to exactly one Agent Principal.  One credential can serve
+   both client authentication and agent resolution, as it does for a
+   dedicated client.  The client and agent remain separate principals.
+
+   Successful client authentication MUST NOT imply successful agent
+   resolution.  Successful resolution MUST NOT imply permission for the
+   client to use the agent (Section 6.4.7).
+
    The IdP MUST validate a credential according to its configured type
    before using it for identity resolution.  A generic JWT token-type
    URI, an unverified header, or a caller-supplied claim MUST NOT select
@@ -556,31 +579,7 @@ Table of Contents
    credential-authority trust or change an approved Identity Binding or
    Client Association.
 
-   The IdP MUST NOT substitute one of three distinct functions for
-   another:
-
-   *  *Client authentication:* evidence authenticating the OAuth client.
-
-   *  *Agent resolution:* resolution of the authenticated dedicated-
-      client identity or independently validated workload identity
-      through an Identity Binding to exactly one Agent Principal.
-
-   *  *Key possession:* proof that the presenter controls a key, with
-      the binding semantics of the proof mechanism.
-
-   Up to three identities meet in one request:
-
-   *  the workload identity asserted by accepted evidence
-      (Section 6.4.1);
-
-   *  the authenticated OAuth client; and
-
-   *  the Agent Principal (Section 6.4.6).
-
-   None of them is inferred from another.  With a dedicated client, the
-   authenticated client identity is itself the resolution input, and no
-   separate workload identity exists.  For key possession, the kind of
-   key determines what a proof establishes:
+   The kind of key determines what a proof establishes.
 
    Issuer-bound presenter key:  A key the credential issuer has attested
       belongs to the workload, such as a Client Attestation's
@@ -591,12 +590,6 @@ Table of Contents
       issuer attestation, as with Demonstrating Proof of Possession
       (DPoP) [RFC9449] accompanying bearer evidence.  It shows
       possession alone (Section 6.4.4).
-
-   The same credential can serve client authentication and agent
-   resolution without making the client and agent the same principal.
-   Successful client authentication MUST NOT imply successful agent
-   resolution.  Successful agent resolution MUST NOT imply permission
-   for the authenticated client to exercise that agent.
 
 4.3.  Canonical Identity and Tenant Boundaries
 
@@ -1240,7 +1233,7 @@ Table of Contents
    3.  *May this client use that binding?* Check that the Client
        Association permits this client to use the binding with the
        selected credential class for the requested acting relationship
-       (Section 6.4.6).
+       (Section 6.4.7).
 
    4.  *May the agent make this request?* For delegated access, resolve
        one user (Section 6.7.2).  Determine the Target Tenant from the
@@ -1560,71 +1553,82 @@ Table of Contents
 
 6.4.  Agent Resolution
 
-   The IdP resolves the Agent Principal from validated inputs through an
-   approved Identity Binding.  For delegated access, it also resolves
-   the user (Section 6.7.2).  The RAS then correlates both with its
-   local principals (Section 7.4, Section 7.3).
+   In Appendix A.2, a shared client requests an ID-JAG for an agent
+   acting for Alice.
+
+   +==================+================================================+
+   | Check            | Result in this example                         |
+   +==================+================================================+
+   | Client           | The client authenticates as                    |
+   | authentication   | platform-sso.                                  |
+   +------------------+------------------------------------------------+
+   | Identity Binding | The validated platform JWT                     |
+   | (Section 6.4.6)  | matches the issuer, subject, and               |
+   |                  | selector configured for agent-42.              |
+   +------------------+------------------------------------------------+
+   | Client           | platform-sso may use that binding              |
+   | Association      | for delegated access with this                 |
+   | (Section 6.4.7)  | credential class.                              |
+   +------------------+------------------------------------------------+
+
+            Table 11: Resolving an agent behind a shared client
+
+   With the binding disabled, the IdP cannot resolve the agent and
+   returns invalid_grant.  With the binding enabled but the Client
+   Association removed, the IdP still resolves agent-42 and returns
+   actor_unauthorized for this delegated request (Section 6.1).
+
+   If the checks succeed, the IdP still needs to resolve Alice
+   (Section 6.7.2) and check the delegation (Section 6.5).  At
+   redemption, the RAS matches Alice and the agent to local accounts
+   (Section 7.3, Section 7.4).
 
 6.4.1.  Agent Resolution Inputs
 
-   Every agent-resolution input satisfies this contract, which
-   summarizes requirements stated in the cited sections and in each
-   input's definition:
+   The IdP selects the mode from trusted configuration (Section 6.4.5)
+   and validates the credential (Section 4.2).  It looks up the binding
+   by the authenticated identity and its credential authority or
+   registration context (Section 6.4.6).
 
-   *  *Independent validation:* The credential is validated under its
-      configured credential profile before it is used for resolution
-      (Section 4.2).
+   +==================+================+===============================+
+   | Input            | Resolution     | Qualified identity            |
+   |                  | mode           |                               |
+   +==================+================+===============================+
+   | Dedicated        | Authentication | Trusted assertion issuer and  |
+   | client           | context        | exact client sub in the IdP's |
+   | (Section 6.4.2)  |                | client-registration context   |
+   +------------------+----------------+-------------------------------+
+   | Existing         | Presented      | Approved issuer, exact sub,   |
+   | platform JWT     | evidence       | and any configured additional |
+   | (Section 6.4.3)  |                | selectors                     |
+   +------------------+----------------+-------------------------------+
 
-   *  *Qualified identity:* The input yields an authenticated identity
-      and identifies the credential authority or client-registration
-      context that qualifies it.  That qualified identity keys the
-      Identity Binding (Section 6.4.6).
+         Table 12: Agent-resolution inputs and qualified identities
 
-   *  *Credential authority:* For workload evidence, the IdP relies on
-      the credential mechanism having authorized issuance for the
-      asserted workload identity.  A caller-supplied subject or agent
-      identifier alone MUST NOT establish that identity.  For dedicated
-      clients, the IdP relies on the configured client-authentication
-      method and approved binding.
+   For workload evidence, the IdP relies on the credential authority to
+   authorize issuance for the asserted workload identity.  A caller-
+   supplied subject or agent identifier alone MUST NOT establish that
+   identity.  For a dedicated client, the IdP relies on the configured
+   authentication method and the approved binding.
 
-   *  *Proof semantics:* The input states whether it is bearer evidence
-      or binds a key, and what that proof establishes (Section 6.4.4).
+   Each input and its credential specification define audience
+   validation.  There is no universal IdP audience.  Each input states
+   whether it provides bearer evidence or binds a key and what the proof
+   establishes (Section 6.4.4).  Credential acquisition is out of scope.
 
-   Credential acquisition is outside this profile.  Audience validation
-   follows each input's credential specification and section; there is
-   no universal IdP audience.
-
-   This document defines the two inputs below; [INPUTS] defines further
-   inputs.  General WIMSE WIT/WIC inputs are not defined; only their
-   SPIFFE forms in [INPUTS] are.  Input support follows Section 11.1;
-   resolution mode selection and rejection follow Section 6.4.5.
-
-    +==================+=================================+===========+
-    | Input            | Qualified identity              | Reference |
-    +==================+=================================+===========+
-    | Dedicated client | Trusted assertion issuer and    | Section   |
-    |                  | exact client sub                | 6.4.2     |
-    +------------------+---------------------------------+-----------+
-    | Existing         | Approved issuer, exact sub, and | Section   |
-    | platform JWT     | configured additional selectors | 6.4.3     |
-    +------------------+---------------------------------+-----------+
-
-        Table 11: Agent-resolution inputs and qualified identities
-
-   The IdP client-registration context qualifies a dedicated client's
-   identity.  The existing platform JWT uses presented-evidence mode;
-   the dedicated client uses authentication-context mode.
+   Section 11.1 specifies input support.  [INPUTS] adds further inputs.
+   For WIMSE WIT and WIC, [INPUTS] defines only the SPIFFE forms; no
+   general WIT or WIC input is defined.
 
 6.4.2.  Dedicated Client Identity
 
-   In this explicitly configured mode, the IdP resolves the client
-   identity validated during client authentication to its explicitly
-   bound Agent Principal.  No separate platform-issued credential is
-   needed.  The assertion authenticates the client and is not
-   independent workload evidence.  This mode does not distinguish agents
-   behind one shared client identity.  Such a client MUST use a
-   supported workload-identity input that distinguishes its agents
-   (Section 6.4.3).  Appendix A.1.1 illustrates this input.
+   In this explicitly configured mode, the IdP uses the authenticated
+   client identity to look up the binding.  The client needs no separate
+   platform credential.  Its assertion authenticates the client and
+   provides no independent workload evidence.  A shared client MUST use
+   a supported workload-identity input that distinguishes its agents,
+   such as a platform JWT (Section 6.4.3).  Appendix A.1.1 illustrates
+   the dedicated-client input.
 
    *  *Presentation:* An asymmetrically signed client_assertion under
       [RFC7523].  For private_key_jwt, the common method, the assertion
@@ -1810,7 +1814,7 @@ Table of Contents
 
 6.4.6.  Identity Binding
 
-   *Resolution:* After validating the configured resolution input, the
+   *Resolution.* After validating the configured resolution input, the
    IdP MUST:
 
    *  Resolve the exact qualified client or workload identity
@@ -1826,10 +1830,15 @@ Table of Contents
    such as a process, replica, or container, MUST NOT select or change
    the Agent Principal (Section 4.4).
 
-   A client instance identifier ([INSTANCE]) MUST NOT satisfy a Client
-   Association.  It MUST NOT select or change the Agent Principal except
-   through installation-level resolution that an input profile defines
-   with all of the following:
+   *Disabling.* An Identity Binding can be disabled independently of the
+   Agent Principal and its other bindings.  A disabled binding MUST NOT
+   authorize new grant issuance.  Disabling a binding does not itself
+   revoke outstanding tokens.  Their treatment follows Section 13.9.
+
+   *Client instances.* A client instance identifier ([INSTANCE]) MUST
+   NOT satisfy a Client Association.  It MUST NOT select or change the
+   Agent Principal except through installation-level resolution that an
+   input profile defines with all of the following:
 
    *  an exact Identity Binding naming the identifier and its attester,
       client, and receiver scope;
@@ -1845,27 +1854,22 @@ Table of Contents
 
    [INPUTS] defines such resolution for Client Attestation.
 
-   *Disabling:* An Identity Binding can be disabled independently of the
-   Agent Principal and its other bindings.  A disabled binding MUST NOT
-   authorize new grant issuance.  Disabling a binding does not itself
-   revoke outstanding tokens; their treatment follows Section 13.9.
+6.4.7.  Client Association
 
-   *Client Association:* Before issuing a governed grant, the IdP MUST
-   verify that a Client Association permits the authenticated client to
-   use the selected Identity Binding, with the selected credential
-   class, for the requested acting relationship (Section 3.2).  The IdP
-   MUST NOT substitute the client's identity for the resolved actor.
+   Before issuing a governed grant, the IdP MUST verify that a Client
+   Association permits the authenticated client to use the selected
+   Identity Binding with the selected credential class for the requested
+   acting relationship (Section 3.2).  The IdP MUST NOT substitute the
+   client's identity for the resolved actor.
 
-   Association permissions have these limits:
+   *  *Acting relationship.* Permission for delegated issuance does not
+      imply permission for self-acting issuance, or the reverse.
 
-   *  Permission for delegated issuance does not imply self-acting
-      issuance, nor the reverse.
-
-   *  A Client Association can authorize several Identity Bindings.
-      Authorization of one binding, a credential authority, a credential
-      class, or the Agent Principal itself MUST NOT imply authorization
-      of another binding unless the association's policy explicitly
-      includes it.
+   *  *Binding.* A Client Association can authorize several Identity
+      Bindings.  Authorization of one binding, a credential authority, a
+      credential class, or the Agent Principal itself MUST NOT imply
+      authorization of another binding unless the association's policy
+      explicitly includes it.
 
    Policy representation and evaluation mechanisms are outside this
    profile ([GUIDE]).
@@ -1939,7 +1943,7 @@ Table of Contents
         | jti       | lifetime limits below                       |
         +-----------+---------------------------------------------+
 
-                   Table 12: Claims common to both grants
+                   Table 13: Claims common to both grants
 
    *Lifetime:* A grant has these limits:
 
@@ -1977,7 +1981,7 @@ Table of Contents
        |                            | deadline in Section 6.4.3   |
        +----------------------------+-----------------------------+
 
-         Table 13: Grant lifetime bound by agent-resolution input
+         Table 14: Grant lifetime bound by agent-resolution input
 
    *Response:* The response follows Section 4.3.4 of [ID-JAG]; for a
    WAG, issued_token_type is the WAG token type.  For a bound grant, the
@@ -2094,7 +2098,7 @@ Table of Contents
      |        | Governance Tenant (Section 4.3)                      |
      +--------+------------------------------------------------------+
 
-             Table 14: ID-JAG subject, actor, and tenant claims
+             Table 15: ID-JAG subject, actor, and tenant claims
 
    *Unambiguous context:* The IdP MUST NOT issue a grant if it cannot
    determine an unambiguous user, actor, downstream client, or tenant
@@ -2111,7 +2115,7 @@ Table of Contents
    Section 5.5 and the prerequisites of Section 6.2 apply.  No user is
    involved.  The IdP MUST verify that the Client Association permits
    self-acting issuance through the selected Identity Binding
-   (Section 6.4.6).
+   (Section 6.4.7).
 
    The IdP MUST apply Agent Authorization (Section 4.6.1) for the
    requested RAS, resource, and authority under Section 6.5.  On
@@ -2145,7 +2149,7 @@ Table of Contents
    |        | Governance Tenant (Section 4.3)                          |
    +--------+----------------------------------------------------------+
 
-         Table 15: WAG issuer, subject, audience, and tenant claims
+         Table 16: WAG issuer, subject, audience, and tenant claims
 
    The WAG MUST NOT contain act.  A nickname claim, if present, is for
    display only; it is not an input to agent correlation or
@@ -2209,7 +2213,7 @@ Table of Contents
        |           | omitted, the grant's scope is the upper bound |
        +-----------+-----------------------------------------------+
 
-                  Table 16: Redemption request parameters
+                  Table 17: Redemption request parameters
 
 7.2.  Redemption Checks
 
@@ -2557,7 +2561,7 @@ Table of Contents
        |               |             | proof                       |
        +---------------+-------------+-----------------------------+
 
-              Table 17: Access-token protection at redemption
+              Table 18: Access-token protection at redemption
 
    When the grant and access token both use DPoP, one proof satisfies
    both checks, so the access token is bound to the grant key.  For a
@@ -2755,7 +2759,7 @@ Table of Contents
    |       | policy for the client or tenant      |                    |
    +-------+--------------------------------------+--------------------+
 
-                 Table 18: Resource server error responses
+                 Table 19: Resource server error responses
 
    A token presented in a form the resource's access-token protection
    does not accept, such as an unbound bearer token at a resource that
@@ -2822,7 +2826,7 @@ Table of Contents
    |                | without a user credential ([CONTINUATION])       |
    +----------------+--------------------------------------------------+
 
-                        Table 19: Renewal mechanisms
+                        Table 20: Renewal mechanisms
 
    Continuation with [ICA] is defined for governed grants, including
    through gateways, in [CONTINUATION]; renewal without continuation
@@ -2870,7 +2874,7 @@ Table of Contents
 10.  Optional Capabilities
 
    Each capability in this part is optional and outside the mandatory
-   interoperability path (Table 21).  Its section states its rules for
+   interoperability path (Table 22).  Its section states its rules for
    every role it involves.  Where a capability changes a check in
    Section 6, Section 7, Section 8, or Section 9, that chapter points to
    the capability's section.
@@ -3120,7 +3124,7 @@ Table of Contents
    |                          | fallback below                        |
    +--------------------------+---------------------------------------+
 
-                  Table 20: Refresh-token sender binding
+                  Table 21: Refresh-token sender binding
 
    Without DPoP, certificate, or authentication-method binding, the RAS
    requires explicit policy permitting client-bound refresh without
@@ -3201,7 +3205,7 @@ Table of Contents
 11.1.  Conformance Claims
 
    For each realization it supports, each role MUST implement the
-   mandatory interoperability path in Table 21.
+   mandatory interoperability path in Table 22.
 
      +========+=====================================================+
      | Role   | Mandatory interoperability path                     |
@@ -3218,7 +3222,7 @@ Table of Contents
      | API    | Section 8, with Section 8.4 for self-acting access  |
      +--------+-----------------------------------------------------+
 
-            Table 21: Mandatory interoperability path by role
+            Table 22: Mandatory interoperability path by role
 
    At redemption, DPoP support and use are REQUIRED for bound governed
    agent access; governed agent access follows Section 5.4.
@@ -3741,7 +3745,7 @@ Table of Contents
     |                |                       | token expires         |
     +----------------+-----------------------+-----------------------+
 
-               Table 22: Effects of administrative changes
+               Table 23: Effects of administrative changes
 
    The RAS requirements for applied changes are in Section 9.2.
 
@@ -4596,7 +4600,7 @@ A.1.5.  Renewal and Negative Tests
    | agent-42                      |         | (Section 4.6.4)         |
    +-------------------------------+---------+-------------------------+
 
-                       Table 23: Negative test cases
+                       Table 24: Negative test cases
 
    The grant binding is enforced regardless of access-token protection,
    even when the resource accepts bearer access tokens or policy permits
@@ -4682,7 +4686,7 @@ A.2.  Input Variants
     | STS)     | client authentication           | (Section 6.4.3)   |
     +----------+---------------------------------+-------------------+
 
-    Table 24: Platform JWT variant of the dedicated-client walkthrough
+    Table 25: Platform JWT variant of the dedicated-client walkthrough
 
    The variant uses IdP client_id platform-sso, and:
 
@@ -4692,7 +4696,7 @@ A.2.  Input Variants
    *  *Lifetime:* The input bounds the grant lifetime under Section 6.6.
 
    *  *Client Association:* It needs a separate Client Association for
-      platform-sso (Section 6.4.6).
+      platform-sso (Section 6.4.7).
 
    *  *Negative tests:* The dedicated-client negative tests apply,
       except that replay rules follow the input specification.
@@ -4720,9 +4724,9 @@ Appendix B.  Differences from Base Specifications
     | Area                   | Profile requirement       | Defined in |
     +========================+===========================+============+
     | Actor extension        | Identity Binding resolves | Section    |
-    |                        | the agent; a separate     | 6.4.6      |
-    |                        | Client Association        |            |
-    |                        | authorizes client use     |            |
+    |                        | the agent; a separate     | 6.4.6,     |
+    |                        | Client Association        | Section    |
+    |                        | authorizes client use     | 6.4.7      |
     +------------------------+---------------------------+------------+
     | Dedicated-client input | Resolved from             | Section    |
     |                        | authenticated client      | 6.4.2,     |
@@ -4899,7 +4903,7 @@ Appendix B.  Differences from Base Specifications
     |                        | response_types is empty   |            |
     +------------------------+---------------------------+------------+
 
-       Table 25: Additions and narrowings to the base specifications
+       Table 26: Additions and narrowings to the base specifications
 
    For self-acting access, this profile composes [WAG], a normative
    reference for the identifiers it defines, as follows (Section 5.2):
@@ -4979,7 +4983,7 @@ Appendix B.  Differences from Base Specifications
    | Refresh tokens | Prohibited         | Prohibited                  |
    +----------------+--------------------+-----------------------------+
 
-                   Table 26: Governed composition of WAG
+                   Table 27: Governed composition of WAG
 
 Appendix C.  Document History
 
