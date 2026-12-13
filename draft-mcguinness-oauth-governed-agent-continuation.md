@@ -911,13 +911,14 @@ the incoming access token is invalid. Unless the continuing client can
 identify the limit, it treats the failure as affecting only the request
 ({{gateway-reuse}}). Any other error code affects only the request.
 
-**Temporary refusal.** The IdP may be unable to confirm shared state
+**Temporary refusal.** The IdP might be unable to confirm shared state
 that a continuation depends on, such as an agent session
-({{self-acting-root}}) or a replay reservation ({{Section 5.5.7 of ICA}}).
-In that case the IdP MUST respond with HTTP status code 503 (Service
-Unavailable) ({{Section 15.6.4 of RFC9110}}), SHOULD include a
-`Retry-After` header field ({{Section 10.2.3 of RFC9110}}), and MUST
-NOT treat an agent session as ended on that basis.
+({{self-acting-root}}) or a replay reservation
+({{Section 5.5.7 of ICA}}). In that case the IdP MUST respond with HTTP
+status code 503 (Service Unavailable) ({{Section 15.6.4 of RFC9110}}),
+SHOULD include a `Retry-After` header field
+({{Section 10.2.3 of RFC9110}}), and MUST NOT treat an agent session as
+ended on that basis.
 
 This temporary refusal is not an OAuth error response. The IdP has
 neither ended the chain nor judged the request invalid. The continuing
