@@ -437,7 +437,8 @@ codes when the selected composition cannot enforce an approval
 condition ("Issuance Authorization" in {{FEDERATION}}). For
 continuation, the IdP uses the {{ICA}} error for a target the chain
 authorization does not permit ("Validation" and "Errors" in
-{{CONTINUATION}}).
+{{CONTINUATION}}). This document reuses these codes for an approval
+that the request did not let the IdP obtain.
 
 ## Deferring {#deferring}
 
