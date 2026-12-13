@@ -560,8 +560,9 @@ authentication time is later than the request's creation.
 ## Resolution {#resolution}
 
 **Checks after approval.** Before issuing a grant in response to a
-poll, the IdP MUST re-evaluate the request under {{Section 11.7 of DTR}}.
-The IdP MUST also confirm all applicable conditions below.
+poll, the IdP MUST re-evaluate the request under
+{{Section 11.7 of DTR}}. The IdP MUST also confirm all applicable
+conditions below.
 
 * **Every request.** The Agent Principal is active. The Delegation
   or Agent Authorization still permits the target and the approved
