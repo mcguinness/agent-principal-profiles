@@ -424,8 +424,9 @@ specifies. For example, under bound governed agent access, a request
 without a DPoP proof fails with `invalid_request` ("Grant Protection"
 in {{FEDERATION}}).
 
-If the other checks pass, the IdP rejects the request under
-{{Section 5.2 of RFC6749}}. It uses the error for the request type.
+If the request passes those checks, the IdP rejects it for the
+missing opt-in or proof under {{Section 5.2 of RFC6749}}, with the
+error for the request type.
 
 * **Delegated root issuance** uses `actor_unauthorized`.
 * **Self-acting root issuance** uses `invalid_target`.
