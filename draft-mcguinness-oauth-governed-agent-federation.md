@@ -523,7 +523,7 @@ the RAS decides within the grant's ceiling ({{actor-authorization}},
 
 ## Authentication, Resolution, and Proof {#inputs}
 
-The IdP MUST NOT substitute one of these checks for another.
+The IdP MUST NOT substitute one of the following checks for another:
 
 * **Client authentication.** Which OAuth client made the request?
 * **Agent resolution.** Which agent does the credential identify
