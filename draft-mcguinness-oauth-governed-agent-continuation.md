@@ -652,9 +652,9 @@ how the client responds.
    revoked. If more than one of the following applies, return the
    error of the first.
 
-   * If the chain has ended ({{chain-ending}}), return
-     `invalid_continuation`. This includes withdrawal of the root
-     authorization as a whole.
+   * If the hop or an ancestor is revoked, or the chain has expired
+     or ended ({{chain-ending}}), return `invalid_continuation`.
+     Withdrawing the root authorization as a whole ends the chain.
    * If `requested_token_type` differs from the chain's grant type,
      return `invalid_request`.
    * If the request would exceed ICA's chain or hop limits or arrives
@@ -715,12 +715,12 @@ request consumes nothing.
 ({{Section 5.5.7.1 of ICA}}) MUST include `requested_token_type` in
 the request fingerprint.
 
-A presentation that matches an issued reservation is recovery, not a
-first presentation. The IdP follows {{Section 5.5.7.1 of ICA}}. After
-authenticating the client and checking the key proof and fingerprint,
-it returns the grant it issued if that grant is unexpired, neither the
-hop nor an ancestor is revoked, and the chain has not ended, including
-under {{chain-ending}}.
+A presentation that matches an issued reservation within the IdP's
+retry window is recovery, not a first presentation. The IdP follows
+{{Section 5.5.7.1 of ICA}}. After authenticating the client and
+checking the key proof and fingerprint, it returns the grant it issued
+if that grant is unexpired, neither the hop nor an ancestor is revoked,
+and the chain has not ended, including under {{chain-ending}}.
 
 No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
@@ -887,9 +887,11 @@ so failures that {{FEDERATION}} reports at issuance as
 `actor_unauthorized` or `invalid_grant` concern only the requested
 target here.
 
-**Ended chain.** On `invalid_continuation`, the continuing client
-knows the chain has ended. Only a new root grant, which the agent's
-client obtains, starts a new chain ({{gateway-reuse}}).
+**Unusable hop.** `invalid_continuation` means the source hop is
+permanently unusable ({{Section 5.5.6 of ICA}}). If the IdP revoked
+only the subtree rooted at that hop or an ancestor, other branches
+can remain active ({{Section 6.2 of ICA}}). To start a new chain,
+the agent's client obtains a new root grant ({{gateway-reuse}}).
 
 **Limit failure.** When a limit blocks continuation, `invalid_grant`
 does not identify which limit applied ({{Section 6.3 of ICA}} and
@@ -999,7 +1001,7 @@ with HTTP 401 and the `invalid_token` error code of the access token's
 scheme ({{RFC6750}}, {{RFC9449}}), so that the agent's client obtains a
 new access token from a new root grant. An access token obtained by
 refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
-{{FEDERATION}}) can keep the ended source hop, so continuation from it
+{{FEDERATION}}) can keep the unusable source hop, so continuation from it
 fails again until the agent's client obtains a new root grant.
 
 A limit failure (`invalid_grant`) does not end the chain, and a new

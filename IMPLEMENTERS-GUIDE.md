@@ -745,7 +745,8 @@ applies.
 
 * **Continuation, at the IdP** ([Validation][cont-validation] and
   [Errors][cont-errors]; no cases yet):
-  * `invalid_continuation`: the chain has ended.
+  * `invalid_continuation`: the source hop is permanently unusable.
+    Other branches of the chain can remain active.
   * `invalid_grant`: past the hop's deadline, or a chain limit.
   * `unauthorized_client`: no Continuation Association or restriction
     permits the continuing client.
