@@ -359,187 +359,228 @@ define how such acts are recorded.
 
 This section profiles {{DTR}} for ID-JAG and WAG requests under
 {{FEDERATION}} and continuation requests under {{CONTINUATION}}.
-The table follows a request from the client's opt-in to the
-IdP's final response.
 
-| Event | IdP action | Result |
-|---|---|---|
-| Request with the opt-in | Completes every check except the approver's decision; for a continuation, reserves the assertion ({{deferring}}, {{deferred-continuation}}) | Pending; a deferred response of {{Section 6.4 of DTR}}: `authorization_pending`, or `interaction_required` with an `interaction_uri` |
-| Poll before a decision | Verifies the client and its key | A pending code of {{Section 6.6 of DTR}}: `authorization_pending`, `interaction_pending`, or `interaction_required` with an `interaction_uri`; or `slow_down` |
-| Approver decides | Records the decision for this request only ({{approval}}) | Pending until the next poll |
-| Poll after approval | Re-checks the request; for a continuation, counts the grant against the limits as it issues ({{resolution}}) | Grant; reservation ISSUED |
-| Poll after denial, or a re-check fails | Issues nothing | `access_denied`; reservation FAILED |
-| Client revokes the deferral code ({{Section 8 of DTR}}) | Ends the request | `access_denied`; reservation FAILED |
-| `expires_in` elapses | Issues nothing | `expired_token`; reservation FAILED |
+**When does the client receive a grant?** Approval alone does not
+deliver a grant. At the next poll, the IdP checks the request again.
+If the checks pass, it issues the grant with the approved authority.
+
+| Event | What the IdP does |
+|---|---|
+| Client opts in and the IdP defers | Complete every check except the decision. Record the pending request and return a deferral code ({{deferring}}). |
+| Client polls before a decision | Verify the client and its key. Return a pending response or `slow_down`. |
+| Approver decides | Record the decision for this request only ({{approval}}). Wait for the next poll. |
+| Client polls after approval | Check the request again ({{resolution}}). On success, issue the grant. |
 {: title="Steps of a pending governed request"}
 
-Reservation states apply to a deferred continuation at an IdP that
-offers idempotent retry ({{deferred-continuation}}). A pending request
-holds no limit capacity and no grant, so its end releases nothing else.
+**While the client waits.** The initial deferred response carries
+`authorization_pending` or `interaction_required` with an
+`interaction_uri` ({{Section 6.4 of DTR}}). A pending poll can also
+return `interaction_pending`. {{Section 6.6 of DTR}} specifies the
+poll responses, including `slow_down`.
+
+**When the IdP issues no grant.** After a denial, cancellation, or
+failed check at resolution, the poll returns `access_denied`. If the
+request expires, the poll returns `expired_token`. If the IdP cannot
+finish a check, that alone leaves the request pending ({{resolution}}).
+
+**For a continuation,** the IdP reserves the assertion when it defers.
+It counts the continuation against the limits only when it issues the
+grant ({{deferred-continuation}}).
 
 ## Client Opt-In {#opt-in}
 
 A client that can wait for an approver includes `deferred` in the
 `completion_mode` parameter of its token exchange request
 ({{Section 5.1 of DTR}}). It MUST present a DPoP proof {{RFC9449}} on
-that request, whatever its client authentication method. This narrows
-{{Section 11.1 of DTR}}, which lets a confidential client using
-`private_key_jwt` omit DPoP: under this document the deferral code and
-the grant it yields are bound to one key, so the client redeems that
-grant with `jwt-dpop` ("Grant Protection" in {{FEDERATION}}).
+that request, whatever its client authentication method.
 
-For deferred issuance, the IdP records the client's registration
-at the target RAS. A registration-free WAG names no client at that
-RAS. If policy requires approval for such a WAG, the IdP rejects
-the request without deferring it ("Optional Registration-Free
-Redemption" in {{FEDERATION}}).
+This narrows {{Section 11.1 of DTR}}, which lets a confidential client
+using `private_key_jwt` omit DPoP. Here the same key binds the deferral
+code and the grant. The client redeems the grant with `jwt-dpop`
+("Grant Protection" in {{FEDERATION}}).
 
-When policy requires human in the loop and the request does not include
-`deferred` or does not present a DPoP proof, the IdP MUST NOT return a
-deferred response ({{Section 5.3 of DTR}}) and MUST NOT issue the
-grant. A request that fails a check that {{FEDERATION}} requires, or
-that {{CONTINUATION}} requires for a continuation, is rejected as that
-document specifies: under bound governed agent access, for example, a
-request without a DPoP proof fails with `invalid_request` ("Grant
-Protection" in {{FEDERATION}}). Otherwise, the IdP rejects the request
-({{Section 5.2 of RFC6749}}) with `actor_unauthorized` for
-delegated root issuance, and with `invalid_target` for self-acting root
-issuance and for any continuation. These are the errors that
-"Issuance Errors" in {{FEDERATION}} assigns when approval requires a
-condition the selected composition cannot enforce
-("Issuance Authorization" in {{FEDERATION}}), and, for a
-continuation, the code {{CONTINUATION}} uses for a target the chain's
-authorization does not permit, since a continuation uses the error
-codes of {{ICA}} ("Validation" and "Errors" in {{CONTINUATION}}); this
-document reuses them for an approval that the request did not let the
-IdP obtain. This document defines no discovery
-of a target's oversight mode; a client learns to opt in from
-configuration. A
-client that can wait for an approver and handle a deferred response can
-include `deferred` on every request that policy might hold, since the
-IdP answers synchronously when it does not defer. A refusal of such a
-request is not a missing opt-in, and the client does not retry it
+**When to opt in.** This document defines no discovery of a target's
+oversight mode. The client learns when to opt in from configuration.
+A client that can wait and handle a deferred response can include
+`deferred` on every request that policy might hold. The IdP answers
+synchronously when it does not defer. If the IdP refuses a request
+that already includes `deferred`, the client does not retry it
 unchanged.
+
+**Registration-free WAGs.** For deferred issuance, the IdP records the
+client's registration at the target RAS. A registration-free WAG names
+no client at that RAS. If policy requires approval for such a WAG, the
+IdP rejects the request without deferring it ("Optional
+Registration-Free Redemption" in {{FEDERATION}}).
+
+**Missing opt-in or proof.** When policy requires human approval and
+the request omits `deferred` or lacks a DPoP proof, the IdP MUST NOT
+return a deferred response ({{Section 5.3 of DTR}}) and MUST NOT
+issue the grant.
+
+If the request fails a check required by {{FEDERATION}} or, for a
+continuation, {{CONTINUATION}}, the IdP returns the error that document
+specifies. For example, under bound governed agent access, a request
+without a DPoP proof fails with `invalid_request` ("Grant Protection"
+in {{FEDERATION}}).
+
+If the request passes those checks, the IdP rejects it for the
+missing opt-in or proof under {{Section 5.2 of RFC6749}}, with the
+error for the request type.
+
+* **Delegated root issuance** uses `actor_unauthorized`.
+* **Self-acting root issuance** uses `invalid_target`.
+* **Any continuation** uses `invalid_target`, even on a delegated chain.
+
+For root issuance, "Issuance Errors" in {{FEDERATION}} assigns these
+codes when the selected composition cannot enforce an approval
+condition ("Issuance Authorization" in {{FEDERATION}}). For
+continuation, the IdP uses the {{ICA}} error for a target the chain
+authorization does not permit ("Validation" and "Errors" in
+{{CONTINUATION}}). This document reuses these codes for an approval
+that the request did not let the IdP obtain.
 
 ## Deferring {#deferring}
 
-Before returning a deferred response, the IdP MUST complete every check
-that {{FEDERATION}} requires for the request except the approver's
-decision: client authentication, agent resolution, the Client
-Association, subject validation and resolution, the Delegation or Agent
-Authorization, target and tenant resolution, and the client
-registration association. A request that fails a check is rejected as
-{{FEDERATION}} specifies and is not deferred. An approver therefore
-never decides on a request the IdP would refuse.
+**Check the request.** Before returning a deferred response, the IdP
+MUST complete every check that {{FEDERATION}} requires for the request
+except the approver's decision.
 
-The IdP then records a pending governed request holding the request's
-governed request context, and returns the deferred response of
-{{Section 6.4 of DTR}}. The deferral code represents that pending
-governed request and nothing else. The IdP MUST bind it to the
-authenticated client and to the key of the request's DPoP proof, and
-MUST reject a poll or cancellation that does not prove that key
-({{Section 11.1 of DTR}}). The IdP MUST set `expires_in` no greater than
-a configured maximum pending lifetime for the applicable policy.
+* For root issuance, the IdP authenticates the client, resolves the
+  agent, and checks the Client Association. For delegated access,
+  it also validates the subject token and resolves the user.
+  In both cases, it resolves the target and tenant, checks
+  the client registration association, and checks the Delegation
+  or Agent Authorization.
+* For continuation, the IdP applies the validation and reservation
+  rules in {{deferred-continuation}}.
 
-The client does not present the subject token or the agent-resolution
-input again; the IdP validates them when it receives the request. The
-lifetime limits of {{FEDERATION}} still bound the grant issued at
-resolution: an ID-JAG does not outlive its subject credential ("Grant
-Issuance" in {{FEDERATION}}), and no grant outlives an agent-resolution
-input that bounds it, such as a platform JWT ("Common Grant Claims,
-Lifetime, and Response" in {{FEDERATION}}). For root issuance, the IdP
-MUST set `expires_in` so that the pending governed request ends no
-later than the earliest of those expirations. An approval late in the
-window therefore yields a shorter grant. A deployment that needs a
-longer window uses a subject credential that expires later, such as a
-refresh token.
+If a check fails, the IdP rejects the request as {{FEDERATION}} or,
+for a continuation, {{CONTINUATION}} specifies. The approver sees
+only requests that pass.
+
+**Bind the deferral code.** The IdP records the governed request
+context in a pending governed request and returns the deferred
+response of {{Section 6.4 of DTR}}. The code represents that request
+alone. The IdP MUST bind it to the authenticated client and to the key
+of the request's DPoP proof. It MUST reject a poll or cancellation
+that does not prove that key ({{Section 11.1 of DTR}}).
+
+**Set the deadline.** The IdP MUST set `expires_in` no greater than
+the configured maximum pending lifetime for the applicable policy.
+
+The IdP validates the subject token and any agent-resolution input
+when it receives the request. The client does not present them again.
+For root issuance, the following credential lifetime limits from
+{{FEDERATION}} apply.
+
+* An ID-JAG cannot outlive its subject credential ("Grant Issuance"
+  in {{FEDERATION}}).
+* No grant can outlive an agent-resolution input that bounds it,
+  such as a platform JWT ("Common Grant Claims, Lifetime, and
+  Response" in {{FEDERATION}}).
+
+For root issuance, the IdP MUST set `expires_in` so the pending request
+ends no later than the earliest of those expirations. Approval late
+in that window yields a shorter grant. A deployment that needs a
+longer window can use a subject credential that expires later, such
+as a refresh token.
 
 ## Approval {#approval}
 
-The IdP MUST present a pending governed request only to approvers that
-policy designates for it, and MUST authenticate an approver at the
-strength that policy requires. For delegated access, an approver is the
-user or a person whom policy authorizes to decide for that user and
-target. For self-acting access, an approver is a person policy
-designates, such as the agent's accountable owner. The IdP MUST NOT
+**Who can decide?** The IdP MUST present a pending governed request
+only to approvers that policy designates for it. It MUST authenticate
+the approver at the strength that policy requires. The IdP MUST NOT
 accept a decision from the requesting client, the agent, or another
 agent.
 
-The IdP MUST show the approver the governed request context: the agent,
-the user for delegated access, the client, the target RAS and resource,
-the requested authority, and, for a continuation, the continuing client.
-For a continuation, it MUST also show any restrictions of the chain
-authorization and the Continuation Association that apply to the
-requested target ("Restrictions" in {{CONTINUATION}}); an approval
-does not change them.
+* For delegated access, the approver is the user or a person whom
+  policy authorizes to decide for that user and target.
+* For self-acting access, policy designates a person, such as the
+  agent's accountable owner.
+
+**What does the approver see?** The IdP MUST show the approver the
+governed request context. This includes the agent, the user for
+delegated access, the client, the target RAS and resource, and the
+requested authority.
+
+For a continuation, the context also includes the continuing client.
+The IdP MUST also show any restrictions of the chain authorization
+and the Continuation Association that apply to the requested target
+("Restrictions" in {{CONTINUATION}}). Approval leaves those
+restrictions in force.
+
 Text that the client or agent supplies, such as a stated reason, MUST
 be shown as supplied by the requester and MUST NOT replace or restate
 the governed request context.
 
-An approver can approve the request as shown, approve a narrower
-authority, or deny it. An approval MUST NOT widen the governed request
-context: a different agent, user, client, target, resource, or acting
-relationship, or broader authority, needs a new request. An approval of
-narrower authority yields a grant with that authority, as {{RFC8693}}
-and "Issuance Authorization" in {{FEDERATION}} permit, and the token
-response's `scope` reports it.
+**What can the approver change?** The approver can approve the request
+as shown, approve narrower authority, or deny it. An approval MUST NOT
+widen the governed request context. A different agent, user, client,
+target, resource, or acting relationship requires a new request.
+Broader authority also requires a new request.
+
+If the approver narrows the authority, the grant carries the approved
+authority. The token response's `scope` reports the granted scope
+({{RFC8693}} and "Issuance Authorization" in {{FEDERATION}}).
 
 An approval covers only the pending governed request it was made on.
-The IdP MUST NOT apply it to another request, including a later request
-with the same governed request context.
+The IdP MUST NOT apply it to another request, even one with the same
+governed request context.
 
-An approver can condition an approval on time. The IdP enforces such a
-condition only on the grant it issues. It MUST NOT treat a condition on
-downstream access as enforced, since {{FEDERATION}} defines no portable
-deadline on authorization a RAS issues and rejects issuance whose
-approval requires a downstream condition the composition cannot
-enforce.
+**Time conditions.** The IdP enforces an approver's time condition only
+on the grant it issues. It MUST NOT treat a condition on downstream
+access as enforced. {{FEDERATION}} defines no portable deadline on
+authorization a RAS issues. Under {{FEDERATION}}, the IdP rejects
+issuance if approval requires a downstream condition the composition
+cannot enforce.
 
-This document does not define the approval channel. {{CIBA}}, with a
-`binding_message` that describes the request, is one way to reach the
-user; an access request service under {{ARAP}} is another. A third is
-the `interaction_uri` that a deferred or polling response can carry
-({{Section 6.4 of DTR}}), as in the agent example of
-{{Appendix A.6 of DTR}}. The page it identifies shows the governed
-request context, and the approver authenticates there, after the
-request was created, at the strength policy requires. Reaching the URI is not that authentication, and
-neither is a session in a browser the agent operates, through which
-the agent could approve its own request ({{security-self}}). Because
-the requesting client receives the URI, the IdP MUST NOT accept a
-decision made through it unless the approver authenticated there after
-the pending request was created; an existing session does not satisfy
-this. Where another server authenticates the approver, the IdP requests
-fresh authentication and checks that the reported authentication time
-is later than the request's creation. The
-channel rarely fits self-acting access, whose approver is seldom the
-client's user. A client that can present the URI to the user includes
-`deferred_interactive` with `deferred` ({{Section 5.1 of DTR}}).
+**How does the IdP reach the approver?** This document leaves the
+channel to the deployment. Options include {{CIBA}} with a
+`binding_message` describing the request, an access request service
+under {{ARAP}}, and an `interaction_uri` in a deferred or polling
+response ({{Section 6.4 of DTR}}, {{Appendix A.6 of DTR}}).
+
+**Using an interaction URI.** A client that can present the URI to the
+user includes `deferred_interactive` with `deferred`
+({{Section 5.1 of DTR}}). This channel rarely fits self-acting
+access, since the approver is seldom the client's user.
+
+The page at the URI shows the governed request context. Because the
+requesting client receives the URI, reaching the page does not
+authenticate the approver. Relying on an existing session could let an
+agent that controls the browser approve its own request
+({{security-self}}).
+
+The IdP MUST NOT accept a decision through the URI unless the approver
+authenticated there after the pending request was created. An existing
+session does not suffice. If another server authenticates the approver,
+the IdP requests fresh authentication. It checks that the reported
+authentication time is later than the request's creation.
 
 ## Resolution {#resolution}
 
-This profile covers token issuance under {{AROP}} at the RAS
-({{redemption-approval}}). It leaves the use of that mechanism at
-the IdP open ({{open-items}}).
+**Checks after approval.** Before issuing a grant in response to a
+poll, the IdP MUST re-evaluate the request under
+{{Section 11.7 of DTR}}. The IdP MUST also confirm all applicable
+conditions below.
 
-Before issuing a grant in response to a poll, the IdP MUST re-evaluate
-the request under {{Section 11.7 of DTR}} and, in addition, MUST confirm
-that:
-
-* the Agent Principal is active;
-* for root issuance, the Identity Binding and Client Association used
-  still permit the request;
-* the Delegation or Agent Authorization still permits the target and
-  the approved authority;
-* for delegated access, the user is active and resolves as before;
-* for a continuation, neither the presented hop nor an ancestor is
-  revoked, the chain has not ended, a Continuation Association still
+* **Every request.** The Agent Principal is active. The Delegation
+  or Agent Authorization still permits the target and the approved
+  authority.
+* **Delegated access.** The user is active and resolves as before.
+* **Root issuance.** The Identity Binding and Client Association used
+  for the request still permit it.
+* **Continuation.** The chain has not ended. Neither the presented
+  hop nor an ancestor is revoked. A Continuation Association still
   permits the continuing client, the target, and the approved
-  authority, and the continuation is within the limits of
-  {{Section 6.3 of ICA}} ({{deferred-continuation}}); and
-* no change applied within the IdP's freshness limit ("Issuance
-  Authorization" in {{FEDERATION}}) withdraws any of these.
+  authority. The continuation is within the limits of
+  {{Section 6.3 of ICA}} ({{deferred-continuation}}).
+* **Freshness.** No change applied within the IdP's freshness limit
+  withdraws any of these conditions ("Issuance Authorization" in
+  {{FEDERATION}}).
 
-The IdP answers the poll according to the outcome.
+**When the IdP cannot issue the grant.**
 
 * **Failed check.** If any check fails, the IdP returns
   `access_denied` and issues no grant ({{Section 11.7 of DTR}}).
@@ -547,80 +588,92 @@ The IdP answers the poll according to the outcome.
   required state is unavailable, it MUST NOT resolve the request on
   that basis. It returns a pending response until it can complete
   the check or the request expires ({{Section 6.6 of DTR}}).
-* **Denial or expiry.** A denial resolves to `access_denied`. A
-  pending request that outlives `expires_in` resolves to
+* **Denial or cancellation.** The poll returns `access_denied`.
+  A client cancels a pending request by revoking its deferral code
+  ({{Section 8 of DTR}}, {{RFC7009}}).
+* **Expiry.** A pending request that outlives `expires_in` resolves to
   `expired_token` ({{Section 6.6 of DTR}}).
 
-A client cancels a pending request by revoking its deferral code
-({{Section 8 of DTR}}, {{RFC7009}}).
+**On success.** The IdP MUST issue the governed grant that the request
+would have produced without deferral, with the approved authority
+and all of the following properties.
 
-On success, the IdP MUST issue the governed grant that the request
-would have produced without deferral, with the approved authority:
-
-* the same Agent Principal, acting relationship, and, for delegated
-  access, user;
-* the same client registration at the RAS as `client_id`, target, and
-  resource;
-* `cnf.jkt` equal to the thumbprint of the request's proof key; and
-* `iat` and `exp` set when the grant issues, so that the grant's
-  redemption window begins at resolution, within the lifetime limits of
-  {{FEDERATION}} ({{deferring}}).
+* The grant keeps the same Agent Principal, acting relationship,
+  and, for delegated access, user.
+* It keeps the same target and resource. Its `client_id` identifies
+  the same client registration at the RAS.
+* Its `cnf.jkt` equals the thumbprint of the request's proof key.
+* The IdP sets `iat` and `exp` when it issues the grant. The redemption
+  window starts at resolution. Root grants follow the lifetime limits
+  of {{FEDERATION}} ({{deferring}}). Onward grants follow the lifetime
+  limits in "Onward Grants" in {{CONTINUATION}}.
 
 The successful polling response carries the `issued_token_type` of the
 originating request ({{Section 6.5.2 of DTR}}). No claim in the grant
 indicates that an approval occurred. The IdP MAY include the `txn`
 claim {{RFC8417}} with an identifier of the approval, for audit
-correlation; a RAS or API MUST NOT treat `txn` as evidence of approval
+correlation. A RAS or API MUST NOT treat `txn` as evidence of approval
 or as authority.
 
-A client whose pending request is denied or expires MUST NOT retry it
-as self-acting access, under another client, or under a lower adoption
-profile. A later request for the same authority is a new request, and
-a new approval if policy requires one.
+**After denial or expiry.** If a pending request is denied or expires,
+the client MUST NOT retry it as self-acting access, under another
+client, or under a lower adoption profile. A later request for the
+same authority is a new request. It needs a new approval if policy
+requires one.
+
+This profile covers token issuance under {{AROP}} at the RAS
+({{redemption-approval}}). It leaves the use of that mechanism at
+the IdP open ({{open-items}}).
 
 ## Continuation {#deferred-continuation}
 
-A continuation exchange ({{CONTINUATION}}) can be deferred under this
-section, with the continuing client as the client. Before deferring, the
-IdP performs every validation step of the continuation exchange,
-including the Continuation Association and the limits of {{ICA}}, and
-reserves the assertion as {{Section 5.5.7 of ICA}} requires. The
-pending governed request holds that reservation:
+For a deferred continuation ({{CONTINUATION}}), the continuing client
+opts in and polls. A pending request holds no grant and reserves no
+capacity under the continuation limits.
+
+**When the request arrives.** Before deferring, the IdP performs every
+validation step of the continuation exchange, including the
+Continuation Association check and the limits of {{ICA}}. It reserves
+the assertion as {{Section 5.5.7 of ICA}} requires.
+
+The IdP checks the continuation window when it receives the request.
+The maximum pending lifetime limits how long after receipt the
+onward grant can issue. A timely request can therefore succeed even
+if approval comes after the hop's continuation deadline.
+
+**While the request is pending.** The continuing client reports the
+wait to its caller through its own interface, such as an MCP task
+({{mcp}}). The pending governed request holds the assertion's
+reservation.
 
 * **Retention.** The IdP MUST retain the reservation until the later of
   the request's end and the time {{Section 5.5.7 of ICA}} requires.
-* **States.** Where the IdP offers idempotent retry, this document
-  replaces one transition of {{Section 5.5.7.1 of ICA}} for a deferred
-  continuation: the reservation stays RESERVED while the request is
-  pending, rather than becoming FAILED at the assertion's `exp` plus
-  the permitted clock skew. It becomes ISSUED when the onward grant
-  issues and FAILED when the request ends otherwise, on denial,
-  cancellation, expiry, or a failed re-check.
+* **States.** If the IdP offers idempotent retry, the reservation
+  stays RESERVED while the request is pending, even past the
+  assertion's `exp` plus the permitted clock skew. This replaces the
+  transition to FAILED at that time in {{Section 5.5.7.1 of ICA}}.
+  The reservation becomes ISSUED when the onward grant issues.
+  It becomes FAILED if the request ends without a grant through
+  denial, cancellation, expiry, or a failed re-check.
 * **Retries.** The IdP MUST reject a second presentation of the
   assertion, both while the request is pending and after it ends.
   Recovery ({{Section 5.5.7.1 of ICA}}) does not apply to an onward
-  grant issued at resolution, which only the polling response delivers
+  grant issued at resolution. Only the polling response delivers it
   ({{Section 6.5.2 of DTR}}).
 
-A continuation exchange performs no agent resolution, so at resolution
-the IdP re-checks the chain and the continuing client's Continuation
-Association rather than an Identity Binding ({{resolution}}). The
-continuation window is evaluated when the request is received: it
-bounds when a continuation can be requested, and the maximum pending
-lifetime bounds how long after that the onward grant can issue. A chain
-that ended while the request was pending resolves to `access_denied`;
-the continuing client learns of the ending from its next continuation,
-which fails with `invalid_continuation`. While the request is pending,
-the continuing client reports the wait to its own caller through its
-own interface, such as an MCP task ({{mcp}}).
+**At resolution.** The IdP re-checks the chain and the continuing
+client's Continuation Association ({{resolution}}). The agent comes
+from the chain record, so the IdP does not resolve the agent again
+through an Identity Binding. If the chain ended while the request was
+pending, the poll returns `access_denied`. The next continuation on
+that chain fails with `invalid_continuation`.
 
-The limits of {{Section 6.3 of ICA}} count continuations that have
-issued, not requests, so passing them at deferral reserves no capacity.
-At resolution, the IdP MUST evaluate them again against the
-continuations issued by then, and MUST count the onward grant against
-them atomically with issuing it, so that continuations pending together
-cannot exceed a limit. A request that would exceed a limit resolves to
-`access_denied`.
+The limits of {{Section 6.3 of ICA}} count issued continuations.
+The IdP MUST evaluate those limits again against the continuations
+issued by the time of resolution. A request that would exceed a limit
+resolves to `access_denied`. The IdP MUST count the onward grant
+against the limits atomically with issuing it. This prevents requests
+pending together from exceeding a limit.
 
 # Deferred Redemption {#deferred-redemption}
 
