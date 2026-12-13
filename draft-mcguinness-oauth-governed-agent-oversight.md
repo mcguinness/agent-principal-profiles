@@ -530,8 +530,9 @@ governed request context.
 **Time conditions.** The IdP enforces an approver's time condition only
 on the grant it issues. It MUST NOT treat a condition on downstream
 access as enforced. {{FEDERATION}} defines no portable deadline on
-authorization a RAS issues. It rejects issuance if approval requires a
-downstream condition the composition cannot enforce.
+authorization a RAS issues. Under {{FEDERATION}}, the IdP rejects
+issuance if approval requires a downstream condition the composition
+cannot enforce.
 
 **How does the IdP reach the approver?** This document leaves the
 channel to the deployment. Options include {{CIBA}} with a
