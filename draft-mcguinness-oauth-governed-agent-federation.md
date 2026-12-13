@@ -2549,7 +2549,7 @@ access tokens ({{access-token-protection}}).
 client authentication, the RAS MAY use the unverified `iss` only to
 select verification keys. It MUST reject the request with
 `invalid_client` unless it establishes a route. A route requires all
-of the following.
+of the following:
 
 * The request contains exactly one `assertion`.
 * The RAS verifies the WAG's signature, `typ`, and `aud`, verifies
