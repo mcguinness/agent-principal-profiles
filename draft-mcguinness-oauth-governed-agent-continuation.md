@@ -615,11 +615,13 @@ Agent Authorization under which the root grant is issued.
 
 **First presentation.** For a first presentation of an assertion for a
 hop of a governed chain, the IdP MUST perform the following steps in
-order and MUST reject the request at the first step that fails. The
-checks of {{Section 5.5.3 of ICA}} apply within the steps that cite
-them, changed only as stated. Each step gives the errors specific to
-this profile for both chain types. See {{continuation-errors}} for the
-other errors and how the client responds.
+order and MUST reject the request at the first step that fails, with
+the error that the step assigns to that failure or, where the step
+assigns none, the error of {{continuation-errors}}. The checks of
+{{Section 5.5.3 of ICA}} apply within the steps that cite them,
+changed only as stated. Each step gives the errors specific to this
+profile for both chain types. {{continuation-errors}} also describes
+how the client responds.
 
 1. **Client and proof.** Authenticate the client, map it to its
    canonical actor identity ({{Section 5.5.2 of ICA}}), and validate
