@@ -536,8 +536,9 @@ identity of the client, workload, or agent from either of the others.
 An approved Identity Binding maps an
 independently validated workload identity ({{evidence}}) or an
 authenticated dedicated-client identity to exactly one Agent Principal.
-With a dedicated client, one credential can serve both authentication
-and resolution. The client and agent remain separate principals.
+One credential can serve both client authentication and agent
+resolution, as it does for a dedicated client. The client and agent
+remain separate principals.
 
 Successful client authentication MUST NOT imply successful agent
 resolution. Successful resolution MUST NOT imply permission for the
