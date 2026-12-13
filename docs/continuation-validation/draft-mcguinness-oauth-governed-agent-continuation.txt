@@ -718,13 +718,14 @@ Table of Contents
 
 7.4.  Validation
 
-   *First presentation.* When a client first presents an assertion for a
-   hop of a governed chain, the IdP MUST perform these steps in order
-   and MUST reject the request at the first step that fails.  The checks
-   of Section 5.5.3 of [ICA] apply within the steps that cite them,
-   changed only as stated.  Each step gives the errors specific to this
-   profile for both chain types.  See Section 7.6 for the other errors
-   and how the client responds.
+   *First presentation.* For a first presentation of an assertion for a
+   hop of a governed chain, the IdP MUST perform the following steps in
+   order and MUST reject the request at the first step that fails, with
+   the error that the step assigns to that failure or, where the step
+   assigns none, the error of Section 7.6.  The checks of Section 5.5.3
+   of [ICA] apply within the steps that cite them, changed only as
+   stated.  Each step gives the errors specific to this profile for both
+   chain types.  Section 7.6 also describes how the client responds.
 
    1.  *Client and proof.* Authenticate the client, map it to its
        canonical actor identity (Section 5.5.2 of [ICA]), and validate
@@ -754,8 +755,8 @@ Table of Contents
 
    5.  *Chain state (ICA rule 4).* Verify that the hop is an accepted
        hop of an active chain and that neither it nor an ancestor is
-       revoked.  The following errors take precedence in the order
-       shown.
+       revoked.  If more than one of the following applies, return the
+       error of the first.
 
        *  If the chain has ended (Section 10), return
           invalid_continuation.  This includes withdrawal of the root
@@ -827,11 +828,12 @@ Table of Contents
    (Section 5.5.7.1 of [ICA]) MUST include requested_token_type in the
    request fingerprint.
 
-   When a presentation matches an issued reservation, the IdP follows
-   Section 5.5.7.1 of [ICA].  After authenticating the client and
-   checking the key proof and fingerprint, it returns the grant it
-   issued if that grant is unexpired, neither the hop nor an ancestor is
-   revoked, and the chain has not ended, including under Section 10.
+   A presentation that matches an issued reservation is recovery, not a
+   first presentation.  The IdP follows Section 5.5.7.1 of [ICA].  After
+   authenticating the client and checking the key proof and fingerprint,
+   it returns the grant it issued if that grant is unexpired, neither
+   the hop nor an ancestor is revoked, and the chain has not ended,
+   including under Section 10.
 
    No other validation step applies to recovery.  Recovery consumes no
    limit, so a client can recover even the last continuation a hop-count
@@ -1053,7 +1055,7 @@ Table of Contents
    can identify the limit, it treats the failure as affecting only the
    request (Section 9).  Any other error code affects only the request.
 
-   *Temporary refusal.* The IdP may be unable to confirm shared state
+   *Temporary refusal.* The IdP might be unable to confirm shared state
    that a continuation depends on, such as an agent session
    (Section 4.3) or a replay reservation (Section 5.5.7 of [ICA]).  In
    that case the IdP MUST respond with HTTP status code 503 (Service
@@ -1069,9 +1071,9 @@ Table of Contents
    Because the IdP reserves an assertion only after every step succeeds,
    the continuing client MAY retry the same request with the same
    assertion after any Retry-After interval while the assertion is
-   unexpired.  Otherwise it obtains a fresh assertion.  The retry uses a
-   fresh client assertion and DPoP proof as "Dedicated Client Identity"
-   in [FEDERATION] requires.
+   unexpired.  The retry uses a fresh client assertion and DPoP proof as
+   "Dedicated Client Identity" in [FEDERATION] requires.  If the
+   assertion has expired, the client obtains a fresh one.
 
 8.  Onward Redemption and Access
 
@@ -2482,8 +2484,8 @@ B.2.  Changes to FEDERATION
    |               | Prerequisites")      | two (Section 7.5.1)       |
    +---------------+----------------------+---------------------------+
    | Errors        | actor_unauthorized   | The codes of [ICA]        |
-   |               | for a denied         | (Section 7.6)             |
-   |               | delegation and       |                           |
+   |               | for a denied         | (Section 7.4,             |
+   |               | delegation and       | Section 7.6)              |
    |               | invalid_grant for an |                           |
    |               | unresolvable user    |                           |
    |               | ("Issuance Errors")  |                           |

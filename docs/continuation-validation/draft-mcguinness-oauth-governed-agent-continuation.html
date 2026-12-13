@@ -2119,13 +2119,15 @@ Agent Authorization under which the root grant is issued.<a href="#section-7.3-5
         <h3 id="name-validation">
 <a href="#section-7.4" class="section-number selfRef">7.4. </a><a href="#name-validation" class="section-name selfRef">Validation</a>
         </h3>
-<p id="section-7.4-1"><strong>First presentation.</strong> When a client first presents an assertion for
-a hop of a governed chain, the IdP <span class="bcp14">MUST</span> perform these steps in order
-and <span class="bcp14">MUST</span> reject the request at the first step that fails. The checks
-of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.3" class="relref">Section 5.5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> apply within the steps that cite them,
+<p id="section-7.4-1"><strong>First presentation.</strong> For a first presentation of an assertion for a
+hop of a governed chain, the IdP <span class="bcp14">MUST</span> perform the following steps in
+order and <span class="bcp14">MUST</span> reject the request at the first step that fails, with
+the error that the step assigns to that failure or, where the step
+assigns none, the error of <a href="#continuation-errors" class="auto internal xref">Section 7.6</a>. The checks of
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.3" class="relref">Section 5.5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> apply within the steps that cite them,
 changed only as stated. Each step gives the errors specific to this
-profile for both chain types. See <a href="#continuation-errors" class="auto internal xref">Section 7.6</a> for the
-other errors and how the client responds.<a href="#section-7.4-1" class="pilcrow">¶</a></p>
+profile for both chain types. <a href="#continuation-errors" class="auto internal xref">Section 7.6</a> also describes
+how the client responds.<a href="#section-7.4-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-7.4-2">
 <li id="section-7.4-2.1">
             <p id="section-7.4-2.1.1"><strong>Client and proof.</strong> Authenticate the client, map it to its
@@ -2165,7 +2167,8 @@ requires, these checks precede every chain-state error.<a href="#section-7.4-2.4
           <li id="section-7.4-2.5">
             <p id="section-7.4-2.5.1"><strong>Chain state (ICA rule 4).</strong> Verify that the hop is an accepted
 hop of an active chain and that neither it nor an ancestor is
-revoked. The following errors take precedence in the order shown.<a href="#section-7.4-2.5.1" class="pilcrow">¶</a></p>
+revoked. If more than one of the following applies, return the
+error of the first.<a href="#section-7.4-2.5.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-7.4-2.5.2.1">
                 <p id="section-7.4-2.5.2.1.1">If the chain has ended (<a href="#chain-ending" class="auto internal xref">Section 10</a>), return
@@ -2252,11 +2255,12 @@ request consumes nothing.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 <p id="section-7.4-4"><strong>Recovering a lost response.</strong> An IdP that offers idempotent retry
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) <span class="bcp14">MUST</span> include <code>requested_token_type</code> in
 the request fingerprint.<a href="#section-7.4-4" class="pilcrow">¶</a></p>
-<p id="section-7.4-5">When a presentation matches an issued reservation, the IdP follows
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. After authenticating the client and
-checking the key proof and fingerprint, it returns the grant it issued
-if that grant is unexpired, neither the hop nor an ancestor is revoked,
-and the chain has not ended, including under <a href="#chain-ending" class="auto internal xref">Section 10</a>.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
+<p id="section-7.4-5">A presentation that matches an issued reservation is recovery, not a
+first presentation. The IdP follows <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. After
+authenticating the client and checking the key proof and fingerprint,
+it returns the grant it issued if that grant is unexpired, neither the
+hop nor an ancestor is revoked, and the chain has not ended, including
+under <a href="#chain-ending" class="auto internal xref">Section 10</a>.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
 <p id="section-7.4-6">No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
 limit permits.<a href="#section-7.4-6" class="pilcrow">¶</a></p>
@@ -2549,21 +2553,23 @@ is unchanged. Recovery then requires a different request
 the incoming access token is invalid. Unless the continuing client can
 identify the limit, it treats the failure as affecting only the request
 (<a href="#gateway-reuse" class="auto internal xref">Section 9</a>). Any other error code affects only the request.<a href="#section-7.6-7" class="pilcrow">¶</a></p>
-<p id="section-7.6-8"><strong>Temporary refusal.</strong> The IdP may be unable to confirm shared state
+<p id="section-7.6-8"><strong>Temporary refusal.</strong> The IdP might be unable to confirm shared state
 that a continuation depends on, such as an agent session
-(<a href="#self-acting-root" class="auto internal xref">Section 4.3</a>) or a replay reservation (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7" class="relref">Section 5.5.7</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).
-In that case the IdP <span class="bcp14">MUST</span> respond with HTTP status code 503 (Service
-Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>), <span class="bcp14">SHOULD</span> include a
-<code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>), and <span class="bcp14">MUST NOT</span> treat an agent session as ended on that basis.<a href="#section-7.6-8" class="pilcrow">¶</a></p>
+(<a href="#self-acting-root" class="auto internal xref">Section 4.3</a>) or a replay reservation
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7" class="relref">Section 5.5.7</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). In that case the IdP <span class="bcp14">MUST</span> respond with HTTP
+status code 503 (Service Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>),
+<span class="bcp14">SHOULD</span> include a <code>Retry-After</code> header field
+(<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>), and <span class="bcp14">MUST NOT</span> treat an agent session as
+ended on that basis.<a href="#section-7.6-8" class="pilcrow">¶</a></p>
 <p id="section-7.6-9">This temporary refusal is not an OAuth error response. The IdP has
 neither ended the chain nor judged the request invalid. The continuing
 client <span class="bcp14">MUST NOT</span> treat a temporary refusal as the end of the chain.<a href="#section-7.6-9" class="pilcrow">¶</a></p>
 <p id="section-7.6-10">Because the IdP reserves an assertion only after every step succeeds,
 the continuing client <span class="bcp14">MAY</span> retry the same request with the same
 assertion after any <code>Retry-After</code> interval while the assertion is
-unexpired. Otherwise it obtains a fresh assertion. The retry uses a
-fresh client assertion and DPoP proof as "Dedicated Client Identity"
-in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires.<a href="#section-7.6-10" class="pilcrow">¶</a></p>
+unexpired. The retry uses a fresh client assertion and DPoP proof as
+"Dedicated Client Identity" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires. If the
+assertion has expired, the client obtains a fresh one.<a href="#section-7.6-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4131,7 +4137,7 @@ ICA-02, ID-JAG-06, WAG-02, and the 2026-10-09 revision of
               <td class="text-left" rowspan="1" colspan="1">Errors</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>actor_unauthorized</code> for a denied delegation and <code>invalid_grant</code> for an unresolvable user ("Issuance Errors")</td>
-              <td class="text-left" rowspan="1" colspan="1">The codes of <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> (<a href="#continuation-errors" class="auto internal xref">Section 7.6</a>)</td>
+              <td class="text-left" rowspan="1" colspan="1">The codes of <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> (<a href="#continuation-validation" class="auto internal xref">Section 7.4</a>, <a href="#continuation-errors" class="auto internal xref">Section 7.6</a>)</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Bearer access tokens</td>
