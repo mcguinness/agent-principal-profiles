@@ -161,11 +161,11 @@ applies to delegated access only ("WAG Request" in
 For Client Attestation, `sub` identifies the OAuth client, and the
 client-to-agent mapping is explicit.
 
-The IdP checks the trust domain for all SPIFFE inputs. The RAS checks
-it for JWT-SVID client authentication ({{jwt-svid-input}}).
-For each approved trust domain, the server's configuration identifies
-both the domain it trusts and the source of its bundle. The source is
-a configured bundle or bundle endpoint ({{Section 6 of SPIFFE-OAUTH}})
+An approved trust domain is a SPIFFE trust domain that a server's
+configuration trusts, together with the source of its bundle. The IdP
+uses approved trust domains for the SPIFFE inputs, and a RAS for
+JWT-SVID client authentication ({{jwt-svid-input}}). The source is a
+configured bundle or bundle endpoint ({{Section 6 of SPIFFE-OAUTH}})
 or, for one client only, that client's Client ID Metadata Document
 ({{client-metadata-bundles}}).
 
