@@ -312,16 +312,17 @@ Table of Contents
 
 2.1.  Following a Request
 
-   Appendix A.1 shows the messages for Alice's request.  The client uses
-   OAuth Token Exchange [RFC8693] to obtain an ID-JAG [ID-JAG].  The
-   actor claim follows Section 4.1 of [RFC8693].
+   The messages for Alice's request are in Appendix A.1.  The client
+   uses OAuth Token Exchange [RFC8693] to obtain an ID-JAG [ID-JAG].
+   The actor claim follows Section 4.1 of [RFC8693].
 
    In this example, the client authenticates at both token endpoints
    with private_key_jwt.  It uses a separate key for Demonstrating Proof
-   of Possession (DPoP) [RFC9449].  The bound profile requires the IdP
-   to bind the grant to that key.  The file service separately requires
-   a DPoP-bound JWT access token (Section 7.5.2).  The client signs a
-   fresh proof with the same DPoP key for each request.
+   of Possession (DPoP) [RFC9449].  Bound governed agent access
+   (Section 5.3) requires the IdP to bind the grant to that key.  The
+   file service separately requires a DPoP-bound JWT access token
+   (Section 7.5.2).  The client signs a fresh proof with the same DPoP
+   key for each request.
 
 2.2.  Interoperability by Role
 
@@ -351,9 +352,10 @@ Table of Contents
 
              Table 1: Mandatory interoperability path by role
 
-   The client and IdP can deploy other inputs they both support.
-   Section 5.4 gives the proof requirements for each profile.  [GUIDE]
-   describes the configuration the parties agree on.
+   The IdP's checks are in Section 6.  The client and IdP can deploy
+   other inputs they both support.  Section 5.4 gives the proof
+   requirements for each profile.  [GUIDE] describes the configuration
+   the parties agree on.
 
    *What if several agents share a client?* The client and IdP can use a
    platform JWT to distinguish the agents (Section 6.4.3).  For Alice's
@@ -3456,7 +3458,7 @@ Table of Contents
       keys are generated at start; it exists to run the suite.
 
    *  *Coverage:* delegated access on the mandatory interoperability
-      path (Section 11.1), and the further capabilities that the suite's
+      path (Table 1), and the further capabilities that the suite's
       README lists with what the suite does not cover:
       https://github.com/mcguinness/agent-principal-
       profiles/blob/main/conformance/README.md

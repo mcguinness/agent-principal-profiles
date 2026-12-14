@@ -1718,16 +1718,16 @@ Both tokens use its registration at the RAS (<a href="#flow-configuration" class
         <h3 id="name-following-a-request">
 <a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-following-a-request" class="section-name selfRef">Following a Request</a>
         </h3>
-<p id="section-2.1-1"><a href="#walkthrough" class="auto internal xref">Appendix A.1</a> shows the messages for Alice's request. The client
+<p id="section-2.1-1">The messages for Alice's request are in <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>. The client
 uses OAuth Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>.
 The actor claim follows <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
 <p id="section-2.1-2">In this example, the client authenticates at both token endpoints
 with <code>private_key_jwt</code>. It uses a separate key for Demonstrating
-Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>. The bound profile requires
-the IdP to bind the grant to that key. The file service separately
-requires a DPoP-bound JWT access token (<a href="#access-token-protection" class="auto internal xref">Section 7.5.2</a>).
-The client signs a fresh proof with the same DPoP key for each
-request.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>. Bound governed agent access
+(<a href="#adoption-profiles" class="auto internal xref">Section 5.3</a>) requires the IdP to bind the grant to that
+key. The file service separately requires a DPoP-bound JWT access
+token (<a href="#access-token-protection" class="auto internal xref">Section 7.5.2</a>). The client signs a fresh proof
+with the same DPoP key for each request.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="interoperability">
@@ -1770,9 +1770,10 @@ implements for the kind of access it supports (<a href="#scope" class="auto inte
           </tbody>
         </table>
 </div>
-<p id="section-2.2-3">The client and IdP can deploy other inputs they both support.
-<a href="#grant-protection" class="auto internal xref">Section 5.4</a> gives the proof requirements for each profile.
-<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration the parties agree on.<a href="#section-2.2-3" class="pilcrow">¶</a></p>
+<p id="section-2.2-3">The IdP's checks are in <a href="#issuance" class="auto internal xref">Section 6</a>. The client and IdP can deploy
+other inputs they both support. <a href="#grant-protection" class="auto internal xref">Section 5.4</a> gives the proof
+requirements for each profile. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration
+the parties agree on.<a href="#section-2.2-3" class="pilcrow">¶</a></p>
 <p id="section-2.2-4"><strong>What if several agents share a client?</strong> The client and IdP can
 use a platform JWT to distinguish the agents (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>).
 For Alice's request, the RAS and API still receive the agent's
@@ -5786,8 +5787,8 @@ are generated at start; it exists to run the suite.<a href="#section-12.1-1.3.1"
 </li>
           <li class="normal" id="section-12.1-1.4">
             <p id="section-12.1-1.4.1"><strong>Coverage:</strong> delegated access on the mandatory interoperability path
-(<a href="#scope" class="auto internal xref">Section 11.1</a>), and the further capabilities that the suite's README
-lists with what the suite does not cover:
+(<a href="#mandatory-role-path" class="auto internal xref">Table 1</a>), and the further capabilities that the
+suite's README lists with what the suite does not cover:
 <a href="https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md">https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md</a>.<a href="#section-12.1-1.4.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-1.5">
