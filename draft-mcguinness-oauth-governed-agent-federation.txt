@@ -88,6 +88,7 @@ Table of Contents
      1.2.  Scope of the Profile
    2.  Protocol Overview
      2.1.  Following a Request
+     2.2.  Interoperability by Role
    3.  Conventions and Terminology
      3.1.  Roles
      3.2.  Terms
@@ -268,17 +269,19 @@ Table of Contents
    agent has its own OAuth client.  The client makes three requests.
 
    1.  *Ask the IdP for a grant.* The client authenticates as analysis-
-       client and presents Alice's ID Token.  The IdP identifies the
-       agent as agent-42.  It checks whether this client may use the
-       agent and whether the agent may act for Alice at the file
-       service.  The IdP returns a signed Identity Assertion JWT
-       Authorization Grant (ID-JAG) naming Alice and the agent.
+       client, presents Alice's ID Token and proves possession of a key.
+       The IdP identifies the agent as agent-42.  It checks whether this
+       client may use the agent and whether the agent may act for Alice
+       at the file service.  The IdP returns a signed Identity Assertion
+       JWT Authorization Grant (ID-JAG) naming Alice and the agent.  It
+       binds the grant to the key the client proved.
 
-   2.  *Exchange the grant for an access token.* The client sends the
-       grant to the file service's resource authorization server (RAS).
-       The RAS validates the grant and finds local accounts for Alice
-       and the agent.  Its policy permits the request, so it issues an
-       access token for the files API.
+   2.  *Redeem the grant.* The client authenticates at the file
+       service's resource authorization server (RAS) as analysis-api.
+       It presents the grant and a fresh proof with the same key.  The
+       RAS validates the grant and proof, finds local accounts for Alice
+       and the agent, and applies its own policy.  It issues an access
+       token for the files API within the grant's limits.
 
    3.  *Read the report.* The client sends the access token and a proof
        to the API.  The API validates both.  It checks the scope,
@@ -307,37 +310,63 @@ Table of Contents
    each server.  It authenticates at the IdP as analysis-client.  Both
    tokens use its registration at the RAS (Section 6.2).
 
-   *What if the agent acts on its own behalf?* The client makes the same
-   three requests under a separate authorization.  The IdP issues a
-   Workload Authorization Grant (WAG) with the agent as subject.  The
-   access token names the agent's local account as subject and carries
-   no act.  The API checks the agent's own permissions (Appendix A.1.6).
-
 2.1.  Following a Request
 
-   The client uses OAuth Token Exchange [RFC8693] to obtain an ID-JAG
-   [ID-JAG] or a WAG [WAG].  Appendix A.1 shows the complete messages
-   for Alice's request.  The actor claim follows Section 4.1 of
-   [RFC8693].  In this example, both the grant and the access token bind
-   to the client's Demonstrating Proof of Possession (DPoP) key
-   [RFC9449].
+   The messages for Alice's request are in Appendix A.1.  The client
+   uses OAuth Token Exchange [RFC8693] to obtain an ID-JAG [ID-JAG].
+   The actor claim follows Section 4.1 of [RFC8693].
 
-   *  *Client.* Compare the two requests to the token endpoints in
-      Section 6.3 and Section 7.1.
+   In this example, the client authenticates at both token endpoints
+   with private_key_jwt.  It uses a separate key for Demonstrating Proof
+   of Possession (DPoP) [RFC9449].  Bound governed agent access
+   (Section 5.3) requires the IdP to bind the grant to that key.  The
+   file service separately requires a DPoP-bound JWT access token
+   (Section 7.5.2).  The client signs a fresh proof with the same DPoP
+   key for each request.
 
-   *  *IdP.* Follow the checks in Section 6.  For a shared client,
-      Section 6.4.3 shows how a platform JWT identifies the agent.
+2.2.  Interoperability by Role
 
-   *  *RAS.* Follow the grant checks in Section 7.
+   An implementation can support delegated access, self-acting access,
+   or both.  Table 1 shows the common path each role implements for the
+   kind of access it supports (Section 11.1).
 
-   *  *API.* Start with Section 8 to determine which form of token to
-      expect and whose permissions to check.
+      +========+===================================================+
+      | Role   | Mandatory interoperability path                   |
+      +========+===================================================+
+      | Client | At issuance, use a dedicated client and, for      |
+      |        | delegated access, an ID Token (Section 6.3).      |
+      |        | Authenticate with private_key_jwt at issuance and |
+      |        | redemption (Section 7.1).                         |
+      +--------+---------------------------------------------------+
+      | IdP    | Resolve the agent from the dedicated client's RFC |
+      |        | 7523 private_key_jwt authentication               |
+      |        | (Section 6.4.2).  For delegated access, accept an |
+      |        | ID Token as the subject token (Section 6.7.1).    |
+      +--------+---------------------------------------------------+
+      | RAS    | Authenticate the client with private_key_jwt at   |
+      |        | redemption (Section 7).                           |
+      +--------+---------------------------------------------------+
+      | API    | Apply Section 8, including Section 8.4 for self-  |
+      |        | acting access.                                    |
+      +--------+---------------------------------------------------+
 
-   An implementation can support either grant or both.  The common
-   interoperability path uses a dedicated client with private_key_jwt
-   authentication and, for delegated access, an ID Token.  Deployments
-   can also use a shared client.  Table 22 lists the requirements by
-   role, and [GUIDE] describes the configuration.
+             Table 1: Mandatory interoperability path by role
+
+   The IdP's checks are in Section 6.  The client and IdP can deploy
+   other inputs they both support.  Section 5.4 gives the proof
+   requirements for each profile.  [GUIDE] describes the configuration
+   the parties agree on.
+
+   *What if several agents share a client?* The client and IdP can use a
+   platform JWT to distinguish the agents (Section 6.4.3).  For Alice's
+   request, the RAS and API still receive the agent's identity in act
+   and apply the same checks.
+
+   *What if the agent acts on its own behalf?* The client uses Token
+   Exchange to obtain a Workload Authorization Grant (WAG) [WAG] under a
+   separate authorization.  The agent is the grant's subject.  The
+   access token names the agent's local account as subject and carries
+   no act.  The API checks the agent's own permissions (Appendix A.1.6).
 
 3.  Conventions and Terminology
 
@@ -738,7 +767,7 @@ Table of Contents
    |               | explicit policy             | refresh tokens      |
    +---------------+-----------------------------+---------------------+
 
-             Table 1: Delegated and self-acting access compared
+             Table 2: Delegated and self-acting access compared
 
 4.6.  Authorization Relationships
 
@@ -915,7 +944,7 @@ Table of Contents
      | access     |                               | required        |
      +------------+-------------------------------+-----------------+
 
-                        Table 2: Adoption profiles
+                        Table 3: Adoption profiles
 
    Enterprise access is not conformance to this document's governed
    profiles.  Adding act alone does not establish governed agent
@@ -1005,7 +1034,7 @@ Table of Contents
     |                       | does not prescribe                     |
     +-----------------------+----------------------------------------+
 
-                Table 3: Mandatory-to-implement algorithms
+                Table 4: Mandatory-to-implement algorithms
 
    Other algorithms permitted by the selected specification MAY be used
    through trusted configuration and metadata.
@@ -1099,7 +1128,7 @@ Table of Contents
     |                                             | linking fallback |
     +---------------------------------------------+------------------+
 
-          Table 4: Target, authority, and user-resolution errors
+          Table 5: Target, authority, and user-resolution errors
 
    Client authentication failures use the authentication method's error,
    including when the same credential supplies an agent-resolution
@@ -1296,7 +1325,7 @@ Table of Contents
      | even one byte (Section 6.3.2) |                               |
      +-------------------------------+-------------------------------+
 
-                          Table 5: Request errors
+                          Table 6: Request errors
 
     +===============================================+=================+
     | Failure                                       | Error           |
@@ -1313,7 +1342,7 @@ Table of Contents
     | configuration context                         |                 |
     +-----------------------------------------------+-----------------+
 
-                 Table 6: Credential and resolution errors
+                 Table 7: Credential and resolution errors
 
    Subject and agent-resolution credential failures use invalid_request,
    as Section 2.2.2 of [RFC8693] requires and Section 4.3.4.3 of
@@ -1354,7 +1383,7 @@ Table of Contents
    | (Section 6.5)         |                    |                     |
    +-----------------------+--------------------+---------------------+
 
-               Table 7: Client, tenant, and approval errors
+               Table 8: Client, tenant, and approval errors
 
    *  *Delegated scope.* When no scope can be granted, the IdP MUST
       return actor_unauthorized if no applicable Delegation
@@ -1435,7 +1464,7 @@ Table of Contents
    | subject_token_type   | Token type URI for that credential        |
    +----------------------+-------------------------------------------+
 
-         Table 8: Token exchange parameters common to both grants
+         Table 9: Token exchange parameters common to both grants
 
    *Resource:* A client requiring access to multiple resources MUST
    obtain a separate grant for each resource.  The IdP MUST reject
@@ -1487,7 +1516,7 @@ Table of Contents
    |                        | JWT                    |                 |
    +------------------------+------------------------+-----------------+
 
-             Table 9: Credentials by grant and resolution mode
+             Table 10: Credentials by grant and resolution mode
 
    Actor-token parameters never select the mode.  Section 6.4.5 and
    Section 6.1 specify how the IdP rejects an invalid combination.
@@ -1512,7 +1541,7 @@ Table of Contents
    | token           |                                                |
    +-----------------+------------------------------------------------+
 
-                   Table 10: ID-JAG subject token types
+                   Table 11: ID-JAG subject token types
 
 6.3.2.  WAG Request
 
@@ -1567,7 +1596,7 @@ Table of Contents
    | (Section 6.4.7)  | credential class.                              |
    +------------------+------------------------------------------------+
 
-            Table 11: Resolving an agent behind a shared client
+            Table 12: Resolving an agent behind a shared client
 
    With the binding disabled, the IdP cannot resolve the agent and
    returns invalid_grant.  With the binding enabled but the Client
@@ -1599,7 +1628,7 @@ Table of Contents
    | (Section 6.4.3)  |                | selectors                     |
    +------------------+----------------+-------------------------------+
 
-         Table 12: Agent-resolution inputs and qualified identities
+         Table 13: Agent-resolution inputs and qualified identities
 
    For workload evidence, the IdP relies on the credential authority to
    authorize issuance for the asserted workload identity.  A caller-
@@ -1939,7 +1968,7 @@ Table of Contents
         | jti       | lifetime limits below                       |
         +-----------+---------------------------------------------+
 
-                   Table 13: Claims common to both grants
+                   Table 14: Claims common to both grants
 
    *Lifetime:* A grant has these limits:
 
@@ -1977,7 +2006,7 @@ Table of Contents
        |                            | deadline in Section 6.4.3   |
        +----------------------------+-----------------------------+
 
-         Table 14: Grant lifetime bound by agent-resolution input
+         Table 15: Grant lifetime bound by agent-resolution input
 
    *Response:* The response follows Section 4.3.4 of [ID-JAG]; for a
    WAG, issued_token_type is the WAG token type.  For a bound grant, the
@@ -2094,7 +2123,7 @@ Table of Contents
      |        | Governance Tenant (Section 4.3)                      |
      +--------+------------------------------------------------------+
 
-             Table 15: ID-JAG subject, actor, and tenant claims
+             Table 16: ID-JAG subject, actor, and tenant claims
 
    *Unambiguous context:* The IdP MUST NOT issue a grant if it cannot
    determine an unambiguous user, actor, downstream client, or tenant
@@ -2145,7 +2174,7 @@ Table of Contents
    |        | Governance Tenant (Section 4.3)                          |
    +--------+----------------------------------------------------------+
 
-         Table 16: WAG issuer, subject, audience, and tenant claims
+         Table 17: WAG issuer, subject, audience, and tenant claims
 
    The WAG MUST NOT contain act.  A nickname claim, if present, is for
    display only; it is not an input to agent correlation or
@@ -2206,7 +2235,7 @@ Table of Contents
        |           | omitted, the grant's scope is the upper bound |
        +-----------+-----------------------------------------------+
 
-                  Table 17: Redemption request parameters
+                  Table 18: Redemption request parameters
 
 7.2.  Redemption Checks
 
@@ -2551,7 +2580,7 @@ Table of Contents
        |               |             | proof                       |
        +---------------+-------------+-----------------------------+
 
-              Table 18: Access-token protection at redemption
+              Table 19: Access-token protection at redemption
 
    When the grant and access token both use DPoP, one proof satisfies
    both checks, so the access token is bound to the grant key.  For a
@@ -2748,7 +2777,7 @@ Table of Contents
    |       | policy for the client or tenant      |                    |
    +-------+--------------------------------------+--------------------+
 
-                 Table 19: Resource server error responses
+                 Table 20: Resource server error responses
 
    A token presented in a form the resource's access-token protection
    does not accept, such as an unbound bearer token at a resource that
@@ -2815,7 +2844,7 @@ Table of Contents
    |                | without a user credential ([CONTINUATION])       |
    +----------------+--------------------------------------------------+
 
-                        Table 20: Renewal mechanisms
+                        Table 21: Renewal mechanisms
 
    Continuation with [ICA] is defined for governed grants, including
    through gateways, in [CONTINUATION]; renewal without continuation
@@ -2863,7 +2892,7 @@ Table of Contents
 10.  Optional Capabilities
 
    Each capability in this part is optional and outside the mandatory
-   interoperability path (Table 22).  Its section states its rules for
+   interoperability path (Table 1).  Its section states its rules for
    every role it involves.  Where a capability changes a check in
    Section 6, Section 7, Section 8, or Section 9, that chapter points to
    the capability's section.
@@ -3134,7 +3163,7 @@ Table of Contents
    |                          | fallback below                        |
    +--------------------------+---------------------------------------+
 
-                  Table 21: Refresh-token sender binding
+                  Table 22: Refresh-token sender binding
 
    Without DPoP, certificate, or authentication-method binding, the RAS
    requires explicit policy permitting client-bound refresh without
@@ -3215,24 +3244,7 @@ Table of Contents
 11.1.  Conformance Claims
 
    For each realization it supports, each role MUST implement the
-   mandatory interoperability path in Table 22.
-
-     +========+=====================================================+
-     | Role   | Mandatory interoperability path                     |
-     +========+=====================================================+
-     | IdP    | Issuance: dedicated-client resolution using RFC     |
-     |        | 7523 private_key_jwt authentication (Section 6.4.2) |
-     |        | and, for delegated access, ID Token subjects        |
-     +--------+-----------------------------------------------------+
-     | Client | Issuance: the same as the IdP.  Redemption:         |
-     |        | private_key_jwt                                     |
-     +--------+-----------------------------------------------------+
-     | RAS    | Redemption: private_key_jwt                         |
-     +--------+-----------------------------------------------------+
-     | API    | Section 8, with Section 8.4 for self-acting access  |
-     +--------+-----------------------------------------------------+
-
-            Table 22: Mandatory interoperability path by role
+   mandatory interoperability path in Table 1.
 
    At redemption, DPoP support and use are REQUIRED for bound governed
    agent access; governed agent access follows Section 5.4.
@@ -3446,7 +3458,7 @@ Table of Contents
       keys are generated at start; it exists to run the suite.
 
    *  *Coverage:* delegated access on the mandatory interoperability
-      path (Section 11.1), and the further capabilities that the suite's
+      path (Table 1), and the further capabilities that the suite's
       README lists with what the suite does not cover:
       https://github.com/mcguinness/agent-principal-
       profiles/blob/main/conformance/README.md

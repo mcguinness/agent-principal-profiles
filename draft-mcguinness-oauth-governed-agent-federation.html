@@ -1191,6 +1191,9 @@ agent as subject. The profile defines no new workload credential format.<a href=
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.1">
                 <p id="section-toc.1-1.2.2.1.1"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-following-a-request" class="internal xref">Following a Request</a></p>
 </li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.2">
+                <p id="section-toc.1-1.2.2.2.1"><a href="#section-2.2" class="auto internal xref">2.2</a>.  <a href="#name-interoperability-by-role" class="internal xref">Interoperability by Role</a></p>
+</li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
@@ -1663,18 +1666,20 @@ the agent has its own OAuth client. The client makes three requests.<a href="#se
 <ol start="1" type="1" class="normal type-1" id="section-2-2">
 <li id="section-2-2.1">
           <p id="section-2-2.1.1"><strong>Ask the IdP for a grant.</strong> The client authenticates as
-<code>analysis-client</code> and presents Alice's ID Token. The IdP identifies
-the agent as <code>agent-42</code>. It checks whether this client may use
-the agent and whether the agent may act for Alice at the file
-service. The IdP returns a signed Identity Assertion JWT
-Authorization Grant (ID-JAG) naming Alice and the agent.<a href="#section-2-2.1.1" class="pilcrow">¶</a></p>
+<code>analysis-client</code>, presents Alice's ID Token and proves possession
+of a key. The IdP identifies the agent as <code>agent-42</code>. It checks
+whether this client may use the agent and whether the agent may
+act for Alice at the file service. The IdP returns a signed
+Identity Assertion JWT Authorization Grant (ID-JAG) naming Alice
+and the agent. It binds the grant to the key the client proved.<a href="#section-2-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-2-2.2">
-          <p id="section-2-2.2.1"><strong>Exchange the grant for an access token.</strong> The client sends
-the grant to the file service's resource authorization server
-(RAS). The RAS validates the grant and finds local accounts for
-Alice and the agent. Its policy permits the request, so it issues
-an access token for the files API.<a href="#section-2-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-2-2.2.1"><strong>Redeem the grant.</strong> The client authenticates at the file
+service's resource authorization server (RAS) as <code>analysis-api</code>.
+It presents the grant and a fresh proof with the same key.
+The RAS validates the grant and proof, finds local accounts
+for Alice and the agent, and applies its own policy. It issues
+an access token for the files API within the grant's limits.<a href="#section-2-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-2-2.3">
           <p id="section-2-2.3.1"><strong>Read the report.</strong> The client sends the access token and a
@@ -1708,46 +1713,77 @@ client_id    analysis-api            analysis-api
 <p id="section-2-6">Why does <code>analysis-api</code> appear twice? The client has a registration
 at each server. It authenticates at the IdP as <code>analysis-client</code>.
 Both tokens use its registration at the RAS (<a href="#flow-configuration" class="auto internal xref">Section 6.2</a>).<a href="#section-2-6" class="pilcrow">¶</a></p>
-<p id="section-2-7"><strong>What if the agent acts on its own behalf?</strong> The client makes the
-same three requests under a separate authorization. The IdP issues
-a Workload Authorization Grant (WAG) with the agent as subject.
-The access token names the agent's local account as subject and
-carries no <code>act</code>. The API checks the agent's own permissions
-(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).<a href="#section-2-7" class="pilcrow">¶</a></p>
 <div id="following-a-request">
 <section id="section-2.1">
         <h3 id="name-following-a-request">
 <a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-following-a-request" class="section-name selfRef">Following a Request</a>
         </h3>
-<p id="section-2.1-1">The client uses OAuth Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an
-ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> or a WAG <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>. <a href="#walkthrough" class="auto internal xref">Appendix A.1</a> shows the
-complete messages for Alice's request. The actor claim follows
-<span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>. In this example, both the grant and the
-access token bind to the client's Demonstrating Proof of Possession
-(DPoP) key <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-2.1-2.1">
-            <p id="section-2.1-2.1.1"><strong>Client.</strong> Compare the two requests to the token endpoints in
-<a href="#issuance-request" class="auto internal xref">Section 6.3</a> and <a href="#redemption-request" class="auto internal xref">Section 7.1</a>.<a href="#section-2.1-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.1-2.2">
-            <p id="section-2.1-2.2.1"><strong>IdP.</strong> Follow the checks in <a href="#issuance" class="auto internal xref">Section 6</a>. For a shared client,
-<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a> shows how a platform JWT identifies the
-agent.<a href="#section-2.1-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.1-2.3">
-            <p id="section-2.1-2.3.1"><strong>RAS.</strong> Follow the grant checks in <a href="#redemption" class="auto internal xref">Section 7</a>.<a href="#section-2.1-2.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-2.1-2.4">
-            <p id="section-2.1-2.4.1"><strong>API.</strong> Start with <a href="#api-processing" class="auto internal xref">Section 8</a> to determine which form
-of token to expect and whose permissions to check.<a href="#section-2.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-2.1-3">An implementation can support either grant or both. The common
-interoperability path uses a dedicated client with <code>private_key_jwt</code>
-authentication and, for delegated access, an ID Token. Deployments
-can also use a shared client. <a href="#mandatory-role-path" class="auto internal xref">Table 22</a> lists the
-requirements by role, and <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
+<p id="section-2.1-1">The messages for Alice's request are in <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>. The client
+uses OAuth Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>.
+The actor claim follows <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<p id="section-2.1-2">In this example, the client authenticates at both token endpoints
+with <code>private_key_jwt</code>. It uses a separate key for Demonstrating
+Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>. Bound governed agent access
+(<a href="#adoption-profiles" class="auto internal xref">Section 5.3</a>) requires the IdP to bind the grant to that
+key. The file service separately requires a DPoP-bound JWT access
+token (<a href="#access-token-protection" class="auto internal xref">Section 7.5.2</a>). The client signs a fresh proof
+with the same DPoP key for each request.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="interoperability">
+<section id="section-2.2">
+        <h3 id="name-interoperability-by-role">
+<a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-interoperability-by-role" class="section-name selfRef">Interoperability by Role</a>
+        </h3>
+<p id="section-2.2-1">An implementation can support delegated access, self-acting access,
+or both. <a href="#mandatory-role-path" class="auto internal xref">Table 1</a> shows the common path each role
+implements for the kind of access it supports (<a href="#scope" class="auto internal xref">Section 11.1</a>).<a href="#section-2.2-1" class="pilcrow">¶</a></p>
+<span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
+<table class="center" id="table-1">
+          <caption>
+<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#name-mandatory-interoperability-" class="selfRef">Mandatory interoperability path by role</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Role</th>
+              <th class="text-left" rowspan="1" colspan="1">Mandatory interoperability path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Client</td>
+              <td class="text-left" rowspan="1" colspan="1">At issuance, use a dedicated client and, for delegated access, an ID Token (<a href="#issuance-request" class="auto internal xref">Section 6.3</a>). Authenticate with <code>private_key_jwt</code> at issuance and redemption (<a href="#redemption-request" class="auto internal xref">Section 7.1</a>).</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">IdP</td>
+              <td class="text-left" rowspan="1" colspan="1">Resolve the agent from the dedicated client's RFC 7523 <code>private_key_jwt</code> authentication (<a href="#client-assertion-input" class="auto internal xref">Section 6.4.2</a>). For delegated access, accept an ID Token as the subject token (<a href="#subject-token-validation" class="auto internal xref">Section 6.7.1</a>).</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">RAS</td>
+              <td class="text-left" rowspan="1" colspan="1">Authenticate the client with <code>private_key_jwt</code> at redemption (<a href="#redemption" class="auto internal xref">Section 7</a>).</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">API</td>
+              <td class="text-left" rowspan="1" colspan="1">Apply <a href="#api-processing" class="auto internal xref">Section 8</a>, including <a href="#wag-api" class="auto internal xref">Section 8.4</a> for self-acting access.</td>
+            </tr>
+          </tbody>
+        </table>
+</div>
+<p id="section-2.2-3">The IdP's checks are in <a href="#issuance" class="auto internal xref">Section 6</a>. The client and IdP can deploy
+other inputs they both support. <a href="#grant-protection" class="auto internal xref">Section 5.4</a> gives the proof
+requirements for each profile. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration
+the parties agree on.<a href="#section-2.2-3" class="pilcrow">¶</a></p>
+<p id="section-2.2-4"><strong>What if several agents share a client?</strong> The client and IdP can
+use a platform JWT to distinguish the agents (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>).
+For Alice's request, the RAS and API still receive the agent's
+identity in <code>act</code> and apply the same checks.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-5"><strong>What if the agent acts on its own behalf?</strong> The client uses Token
+Exchange to obtain a Workload Authorization Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>
+under a separate authorization. The agent is the grant's subject.
+The access token names the agent's local account as subject and
+carries no <code>act</code>. The API checks the agent's own permissions
+(<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).<a href="#section-2.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2231,9 +2267,9 @@ imply authorization for the other.<a href="#section-4.5-1" class="pilcrow">¶</a
           <h4 id="name-delegated-and-self-acting-a">
 <a href="#section-4.5.1" class="section-number selfRef">4.5.1. </a><a href="#name-delegated-and-self-acting-a" class="section-name selfRef">Delegated and Self-Acting Access Compared</a>
           </h4>
-<span id="name-delegated-and-self-acting-ac"></span><table class="center" id="table-1">
+<span id="name-delegated-and-self-acting-ac"></span><table class="center" id="table-2">
             <caption>
-<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#table-2" class="selfRef">Table 2</a>:
 <a href="#name-delegated-and-self-acting-ac" class="selfRef">Delegated and self-acting access compared</a>
             </caption>
 <thead>
@@ -2477,9 +2513,9 @@ with base ID-JAG, is the migration baseline: existing deployments need
 no changes to continue. The adoption path adds agent governance before
 requiring grant binding. The names identify deployment profiles, not
 assurance ratings.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
-<span id="name-adoption-profiles-2"></span><table class="center" id="table-2">
+<span id="name-adoption-profiles-2"></span><table class="center" id="table-3">
           <caption>
-<a href="#table-2" class="selfRef">Table 2</a>:
+<a href="#table-3" class="selfRef">Table 3</a>:
 <a href="#name-adoption-profiles-2" class="selfRef">Adoption profiles</a>
           </caption>
 <thead>
@@ -2594,9 +2630,9 @@ follows its rules. Other configured methods <span class="bcp14">MAY</span> be us
 identifiers and keys <span class="bcp14">MAY</span> differ between servers.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 <p id="section-5.5-2"><strong>Algorithms:</strong> Each implementing role <span class="bcp14">MUST</span> support the capabilities
 below for the artifacts it produces or validates:<a href="#section-5.5-2" class="pilcrow">¶</a></p>
-<span id="name-mandatory-to-implement-algo"></span><table class="center" id="table-3">
+<span id="name-mandatory-to-implement-algo"></span><table class="center" id="table-4">
           <caption>
-<a href="#table-3" class="selfRef">Table 3</a>:
+<a href="#table-4" class="selfRef">Table 4</a>:
 <a href="#name-mandatory-to-implement-algo" class="selfRef">Mandatory-to-implement algorithms</a>
           </caption>
 <thead>
@@ -2694,9 +2730,9 @@ authorization-detail failures use the errors specified in
 <a href="#grant-protection" class="auto internal xref">Section 5.4</a>, <a href="#redemption-common" class="auto internal xref">Section 7.2</a>, <a href="#issuance-request" class="auto internal xref">Section 6.3</a>, and
 the applicable input profile. <a href="#issuance-errors" class="auto internal xref">Section 6.1</a> and
 <a href="#redemption-common" class="auto internal xref">Section 7.2</a> list the failures specific to each server.<a href="#section-5.7-1" class="pilcrow">¶</a></p>
-<span id="name-target-authority-and-user-r"></span><table class="center" id="table-4">
+<span id="name-target-authority-and-user-r"></span><table class="center" id="table-5">
           <caption>
-<a href="#table-4" class="selfRef">Table 4</a>:
+<a href="#table-5" class="selfRef">Table 5</a>:
 <a href="#name-target-authority-and-user-r" class="selfRef">Target, authority, and user-resolution errors</a>
           </caption>
 <thead>
@@ -2927,9 +2963,9 @@ issuance rules specific to each grant.<a href="#section-6-4" class="pilcrow">¶<
 <a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-issuance-errors" class="section-name selfRef">Issuance Errors</a>
         </h3>
 <p id="section-6.1-1">In addition to <a href="#errors" class="auto internal xref">Section 5.7</a>, the IdP uses these errors:<a href="#section-6.1-1" class="pilcrow">¶</a></p>
-<span id="name-request-errors"></span><table class="center" id="table-5">
+<span id="name-request-errors"></span><table class="center" id="table-6">
           <caption>
-<a href="#table-5" class="selfRef">Table 5</a>:
+<a href="#table-6" class="selfRef">Table 6</a>:
 <a href="#name-request-errors" class="selfRef">Request errors</a>
           </caption>
 <thead>
@@ -2980,9 +3016,9 @@ issuance rules specific to each grant.<a href="#section-6-4" class="pilcrow">¶<
             </tr>
           </tbody>
         </table>
-<span id="name-credential-and-resolution-e"></span><table class="center" id="table-6">
+<span id="name-credential-and-resolution-e"></span><table class="center" id="table-7">
           <caption>
-<a href="#table-6" class="selfRef">Table 6</a>:
+<a href="#table-7" class="selfRef">Table 7</a>:
 <a href="#name-credential-and-resolution-e" class="selfRef">Credential and resolution errors</a>
           </caption>
 <thead>
@@ -3020,9 +3056,9 @@ user, uses <code>invalid_grant</code> (<a href="#errors" class="auto internal xr
 <p id="section-6.1-5">After resolving the agent, the IdP uses the column for the requested
 grant. If no Client Association permits a delegated request, the IdP
 returns HTTP 400 under Actor Profile.<a href="#section-6.1-5" class="pilcrow">¶</a></p>
-<span id="name-client-tenant-and-approval-"></span><table class="center" id="table-7">
+<span id="name-client-tenant-and-approval-"></span><table class="center" id="table-8">
           <caption>
-<a href="#table-7" class="selfRef">Table 7</a>:
+<a href="#table-8" class="selfRef">Table 8</a>:
 <a href="#name-client-tenant-and-approval-" class="selfRef">Client, tenant, and approval errors</a>
           </caption>
 <thead>
@@ -3133,9 +3169,9 @@ token endpoint. It authenticates as the configured client and supplies
 any proof required by <a href="#grant-protection" class="auto internal xref">Section 5.4</a>.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
 <p id="section-6.3-2"><strong>What does every request contain?</strong> The following seven parameters
 are <span class="bcp14">REQUIRED</span> for both grants.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
-<span id="name-token-exchange-parameters-c"></span><table class="center" id="table-8">
+<span id="name-token-exchange-parameters-c"></span><table class="center" id="table-9">
           <caption>
-<a href="#table-8" class="selfRef">Table 8</a>:
+<a href="#table-9" class="selfRef">Table 9</a>:
 <a href="#name-token-exchange-parameters-c" class="selfRef">Token exchange parameters common to both grants</a>
           </caption>
 <thead>
@@ -3219,9 +3255,9 @@ credential.<a href="#section-6.3-7" class="pilcrow">¶</a></p>
 Where the table shows a platform JWT in <code>actor_token</code>, the client <span class="bcp14">MUST</span>
 also send <code>actor_token_type</code> set to <code>urn:ietf:params:oauth:token-type:jwt</code>.
 Where it says "Omit", the client <span class="bcp14">MUST</span> omit both actor parameters.<a href="#section-6.3-8" class="pilcrow">¶</a></p>
-<span id="name-credentials-by-grant-and-re"></span><table class="center" id="table-9">
+<span id="name-credentials-by-grant-and-re"></span><table class="center" id="table-10">
           <caption>
-<a href="#table-9" class="selfRef">Table 9</a>:
+<a href="#table-10" class="selfRef">Table 10</a>:
 <a href="#name-credentials-by-grant-and-re" class="selfRef">Credentials by grant and resolution mode</a>
           </caption>
 <thead>
@@ -3266,9 +3302,9 @@ Where it says "Omit", the client <span class="bcp14">MUST</span> omit both actor
 The subject token <span class="bcp14">MUST</span> be a user credential issued for the
 authenticated client (<a href="#subject-token-validation" class="auto internal xref">Section 6.7.1</a>). The client <span class="bcp14">MUST</span> set
 <code>subject_token_type</code> to the value for that credential.<a href="#section-6.3.1-1" class="pilcrow">¶</a></p>
-<span id="name-id-jag-subject-token-types"></span><table class="center" id="table-10">
+<span id="name-id-jag-subject-token-types"></span><table class="center" id="table-11">
             <caption>
-<a href="#table-10" class="selfRef">Table 10</a>:
+<a href="#table-11" class="selfRef">Table 11</a>:
 <a href="#name-id-jag-subject-token-types" class="selfRef">ID-JAG subject token types</a>
             </caption>
 <thead>
@@ -3351,9 +3387,9 @@ that needs self-acting access can authenticate with a JWT-SVID
         </h3>
 <p id="section-6.4-1">In <a href="#input-variants" class="auto internal xref">Appendix A.2</a>, a shared client requests an ID-JAG for an
 agent acting for Alice.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
-<span id="name-resolving-an-agent-behind-a"></span><table class="center" id="table-11">
+<span id="name-resolving-an-agent-behind-a"></span><table class="center" id="table-12">
           <caption>
-<a href="#table-11" class="selfRef">Table 11</a>:
+<a href="#table-12" class="selfRef">Table 12</a>:
 <a href="#name-resolving-an-agent-behind-a" class="selfRef">Resolving an agent behind a shared client</a>
           </caption>
 <thead>
@@ -3396,9 +3432,9 @@ and the agent to local accounts (<a href="#subject-resolution" class="auto inter
 and validates the credential (<a href="#inputs" class="auto internal xref">Section 4.2</a>). It looks up the binding by
 the authenticated identity and its credential authority or registration
 context (<a href="#identity-binding" class="auto internal xref">Section 6.4.6</a>).<a href="#section-6.4.1-1" class="pilcrow">¶</a></p>
-<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-12">
+<span id="name-agent-resolution-inputs-and"></span><table class="center" id="table-13">
             <caption>
-<a href="#table-12" class="selfRef">Table 12</a>:
+<a href="#table-13" class="selfRef">Table 13</a>:
 <a href="#name-agent-resolution-inputs-and" class="selfRef">Agent-resolution inputs and qualified identities</a>
             </caption>
 <thead>
@@ -3813,9 +3849,9 @@ a shorter grant lifetime as enforcing it. Revocation follows
         </h3>
 <p id="section-6.6-1">Each grant carries these claims in addition to those of its own section
 (<a href="#grant-issuance" class="auto internal xref">Section 6.7.4</a>, <a href="#wag-claims" class="auto internal xref">Section 6.8.1</a>):<a href="#section-6.6-1" class="pilcrow">¶</a></p>
-<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-13">
+<span id="name-claims-common-to-both-grant"></span><table class="center" id="table-14">
           <caption>
-<a href="#table-13" class="selfRef">Table 13</a>:
+<a href="#table-14" class="selfRef">Table 14</a>:
 <a href="#name-claims-common-to-both-grant" class="selfRef">Claims common to both grants</a>
           </caption>
 <thead>
@@ -3892,9 +3928,9 @@ a recorded expiry does not authorize an unlimited grant lifetime.<a href="#secti
             </ul>
 </li>
         </ul>
-<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-14">
+<span id="name-grant-lifetime-bound-by-age"></span><table class="center" id="table-15">
           <caption>
-<a href="#table-14" class="selfRef">Table 14</a>:
+<a href="#table-15" class="selfRef">Table 15</a>:
 <a href="#name-grant-lifetime-bound-by-age" class="selfRef">Grant lifetime bound by agent-resolution input</a>
           </caption>
 <thead>
@@ -4040,9 +4076,9 @@ classification of <span>[<a href="#ENTITY-PROFILES" class="cite xref">ENTITY-PRO
 <p id="section-6.7.4-1"><strong>Claims:</strong> The ID-JAG <span class="bcp14">MUST</span> use the format and claims of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-3.1" class="relref">Section 3.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> and the common claims of <a href="#grant-common" class="auto internal xref">Section 6.6</a>, and
 additionally satisfy:<a href="#section-6.7.4-1" class="pilcrow">¶</a></p>
-<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-15">
+<span id="name-id-jag-subject-actor-and-te"></span><table class="center" id="table-16">
             <caption>
-<a href="#table-15" class="selfRef">Table 15</a>:
+<a href="#table-16" class="selfRef">Table 16</a>:
 <a href="#name-id-jag-subject-actor-and-te" class="selfRef">ID-JAG subject, actor, and tenant claims</a>
             </caption>
 <thead>
@@ -4114,9 +4150,9 @@ credential subject from which it was resolved. The grant is a JWT with
 <code>typ</code> <code>oauth-wag+jwt</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5.1" class="relref">Section 5.1</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>) whose claims are aligned
 with the claim set of that section: the common claims of
 <a href="#grant-common" class="auto internal xref">Section 6.6</a> and the following:<a href="#section-6.8.1-1" class="pilcrow">¶</a></p>
-<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-16">
+<span id="name-wag-issuer-subject-audience"></span><table class="center" id="table-17">
             <caption>
-<a href="#table-16" class="selfRef">Table 16</a>:
+<a href="#table-17" class="selfRef">Table 17</a>:
 <a href="#name-wag-issuer-subject-audience" class="selfRef">WAG issuer, subject, audience, and tenant claims</a>
             </caption>
 <thead>
@@ -4210,9 +4246,9 @@ request's <code>assertion</code>, and the client authenticates as step 1 of
 required by <a href="#grant-protection" class="auto internal xref">Section 5.4</a> and the applicable access-token
 protection. These additional parameters are <span class="bcp14">REQUIRED</span> unless marked
 <span class="bcp14">OPTIONAL</span>:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
-<span id="name-redemption-request-paramete"></span><table class="center" id="table-17">
+<span id="name-redemption-request-paramete"></span><table class="center" id="table-18">
           <caption>
-<a href="#table-17" class="selfRef">Table 17</a>:
+<a href="#table-18" class="selfRef">Table 18</a>:
 <a href="#name-redemption-request-paramete" class="selfRef">Redemption request parameters</a>
           </caption>
 <thead>
@@ -4644,9 +4680,9 @@ client and resource configuration. A request flag cannot change it.
 The RAS <span class="bcp14">MUST</span> issue a sender-constrained token unless the resource
 explicitly permits bearer tokens. A validation failure <span class="bcp14">MUST NOT</span>
 trigger a weaker mode.<a href="#section-7.5.2-2" class="pilcrow">¶</a></p>
-<span id="name-access-token-protection-at-"></span><table class="center" id="table-18">
+<span id="name-access-token-protection-at-"></span><table class="center" id="table-19">
             <caption>
-<a href="#table-18" class="selfRef">Table 18</a>:
+<a href="#table-19" class="selfRef">Table 19</a>:
 <a href="#name-access-token-protection-at-" class="selfRef">Access-token protection at redemption</a>
             </caption>
 <thead>
@@ -4868,9 +4904,9 @@ from this table: it responds with HTTP status code 503 (Service
 Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
 <code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
 order therefore does not change the response.<a href="#section-8.5-3" class="pilcrow">¶</a></p>
-<span id="name-resource-server-error-respo"></span><table class="center" id="table-19">
+<span id="name-resource-server-error-respo"></span><table class="center" id="table-20">
           <caption>
-<a href="#table-19" class="selfRef">Table 19</a>:
+<a href="#table-20" class="selfRef">Table 20</a>:
 <a href="#name-resource-server-error-respo" class="selfRef">Resource server error responses</a>
           </caption>
 <thead>
@@ -4958,9 +4994,9 @@ application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_
       </h2>
 <p id="section-9-1">Reuse of a cached grant or token follows <a href="#client-token-reuse" class="auto internal xref">Section 9.1</a>.
 Deployments select a renewal model before scheduling unattended work:<a href="#section-9-1" class="pilcrow">¶</a></p>
-<span id="name-renewal-mechanisms"></span><table class="center" id="table-20">
+<span id="name-renewal-mechanisms"></span><table class="center" id="table-21">
         <caption>
-<a href="#table-20" class="selfRef">Table 20</a>:
+<a href="#table-21" class="selfRef">Table 21</a>:
 <a href="#name-renewal-mechanisms" class="selfRef">Renewal mechanisms</a>
         </caption>
 <thead>
@@ -5055,7 +5091,7 @@ authorization; reactivation permits new decisions only.<a href="#section-9.2-2.3
 <a href="#section-10" class="section-number selfRef">10. </a><a href="#name-optional-capabilities" class="section-name selfRef">Optional Capabilities</a>
       </h2>
 <p id="section-10-1">Each capability in this part is optional and outside the mandatory
-interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 22</a>). Its section states its
+interoperability path (<a href="#mandatory-role-path" class="auto internal xref">Table 1</a>). Its section states its
 rules for every role it involves. Where a capability changes a check in
 <a href="#issuance" class="auto internal xref">Section 6</a>, <a href="#redemption" class="auto internal xref">Section 7</a>, <a href="#api-processing" class="auto internal xref">Section 8</a>, or
 <a href="#continuing-access" class="auto internal xref">Section 9</a>, that chapter points to the capability's section.<a href="#section-10-1" class="pilcrow">¶</a></p>
@@ -5374,9 +5410,9 @@ client and apply the first applicable additional sender-binding rule
 below. Bindings required by the client-authentication method, such as
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-10.3" class="relref">Section 10.3</a> of [<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>, apply in every row. Refresh-token rotation
 does not replace them.<a href="#section-10.5-2" class="pilcrow">¶</a></p>
-<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-21">
+<span id="name-refresh-token-sender-bindin"></span><table class="center" id="table-22">
           <caption>
-<a href="#table-21" class="selfRef">Table 21</a>:
+<a href="#table-22" class="selfRef">Table 22</a>:
 <a href="#name-refresh-token-sender-bindin" class="selfRef">Refresh-token sender binding</a>
           </caption>
 <thead>
@@ -5495,51 +5531,16 @@ token in place (step 4). For a refresh after a deferred redemption,
 <a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-conformance-claims" class="section-name selfRef">Conformance Claims</a>
         </h3>
 <p id="section-11.1-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement the
-mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 22</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
-<span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
-<table class="center" id="table-22">
-          <caption>
-<a href="#table-22" class="selfRef">Table 22</a>:
-<a href="#name-mandatory-interoperability-" class="selfRef">Mandatory interoperability path by role</a>
-          </caption>
-<thead>
-            <tr>
-              <th class="text-left" rowspan="1" colspan="1">Role</th>
-              <th class="text-left" rowspan="1" colspan="1">Mandatory interoperability path</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">IdP</td>
-              <td class="text-left" rowspan="1" colspan="1">Issuance: dedicated-client resolution using RFC 7523 <code>private_key_jwt</code> authentication (<a href="#client-assertion-input" class="auto internal xref">Section 6.4.2</a>) and, for delegated access, ID Token subjects</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Client</td>
-              <td class="text-left" rowspan="1" colspan="1">Issuance: the same as the IdP. Redemption: <code>private_key_jwt</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">RAS</td>
-              <td class="text-left" rowspan="1" colspan="1">Redemption: <code>private_key_jwt</code>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">API</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <a href="#api-processing" class="auto internal xref">Section 8</a>, with <a href="#wag-api" class="auto internal xref">Section 8.4</a> for self-acting access</td>
-            </tr>
-          </tbody>
-        </table>
-</div>
-<p id="section-11.1-3">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
-agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 5.4</a>.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
-<p id="section-11.1-4">ID-JAG requires support for Identity Assertions
+mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 1</a>.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+<p id="section-11.1-2">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
+agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 5.4</a>.<a href="#section-11.1-2" class="pilcrow">¶</a></p>
+<p id="section-11.1-3">ID-JAG requires support for Identity Assertions
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3" class="relref">Section 4.3</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>). Requiring ID Token subjects specifically
 gives independent implementations a common subject-token format. This is
 an implementation baseline, not a requirement to deploy one client per
 agent: deployments <span class="bcp14">MAY</span> use mutually supported optional inputs
-(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-11.1-4" class="pilcrow">¶</a></p>
-<p id="section-11.1-5">Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
+(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-11.1-3" class="pilcrow">¶</a></p>
+<p id="section-11.1-4">Existing platform JWTs, SAML subjects, IdP refresh-token subjects, and
 the inputs of other input profiles, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, are <span class="bcp14">OPTIONAL</span>
 capabilities. Registration-free redemption is an <span class="bcp14">OPTIONAL</span> capability of
 the IdP, client, RAS, and API; it does not change the mandatory
@@ -5550,32 +5551,32 @@ interoperability <span class="bcp14">MUST</span> support the existing platform J
 (<a href="#imported-jwt-input" class="auto internal xref">Section 6.4.3</a>): an IdP by accepting it, and a client by
 presenting it. Implementations that support only different native
 inputs do not interoperate on a shared client, and their conformance
-claims show this.<a href="#section-11.1-5" class="pilcrow">¶</a></p>
-<p id="section-11.1-6">Unless explicitly limited to bound grants or a named profile, the
+claims show this.<a href="#section-11.1-4" class="pilcrow">¶</a></p>
+<p id="section-11.1-5">Unless explicitly limited to bound grants or a named profile, the
 requirements of this document apply to both governed adoption profiles.
 Conformance claims <span class="bcp14">MUST</span> identify the supported profile by its URI
 (<a href="#metadata" class="auto internal xref">Section 11.2</a>), the realization, the implemented role, supported inputs,
 any claim of generic shared-client interoperability, and any claim of
 registration-free redemption (<a href="#registration-free" class="auto internal xref">Section 10.3</a>). An implementation
-supports delegated access, self-acting access, or both.<a href="#section-11.1-6" class="pilcrow">¶</a></p>
-<p id="section-11.1-7">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
-sections that apply to its claimed role:<a href="#section-11.1-7" class="pilcrow">¶</a></p>
+supports delegated access, self-acting access, or both.<a href="#section-11.1-5" class="pilcrow">¶</a></p>
+<p id="section-11.1-6">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
+sections that apply to its claimed role:<a href="#section-11.1-6" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-11.1-8.1">
-            <p id="section-11.1-8.1.1"><a href="#model" class="auto internal xref">Section 4</a>, <a href="#common-rules" class="auto internal xref">Section 5</a>, <a href="#identity" class="auto internal xref">Section 6.4</a>, <a href="#conformance-metadata" class="auto internal xref">Section 11</a>,
-and <a href="#security" class="auto internal xref">Section 13</a>; and<a href="#section-11.1-8.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-11.1-7.1">
+            <p id="section-11.1-7.1.1"><a href="#model" class="auto internal xref">Section 4</a>, <a href="#common-rules" class="auto internal xref">Section 5</a>, <a href="#identity" class="auto internal xref">Section 6.4</a>, <a href="#conformance-metadata" class="auto internal xref">Section 11</a>,
+and <a href="#security" class="auto internal xref">Section 13</a>; and<a href="#section-11.1-7.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-11.1-8.2">
-            <p id="section-11.1-8.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 6</a>, <a href="#redemption" class="auto internal xref">Section 7</a>, <a href="#api-processing" class="auto internal xref">Section 8</a>,
+          <li class="normal" id="section-11.1-7.2">
+            <p id="section-11.1-7.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 6</a>, <a href="#redemption" class="auto internal xref">Section 7</a>, <a href="#api-processing" class="auto internal xref">Section 8</a>,
 <a href="#continuing-access" class="auto internal xref">Section 9</a>, and <a href="#optional-capabilities" class="auto internal xref">Section 10</a> that apply to
-each supported realization.<a href="#section-11.1-8.2.1" class="pilcrow">¶</a></p>
+each supported realization.<a href="#section-11.1-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-11.1-9">An input defined in another input profile, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, adds that
-profile's requirements for implementations that claim it.<a href="#section-11.1-9" class="pilcrow">¶</a></p>
-<p id="section-11.1-10">This profile does not establish trust in previously unknown agent
+<p id="section-11.1-8">An input defined in another input profile, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, adds that
+profile's requirements for implementations that claim it.<a href="#section-11.1-8" class="pilcrow">¶</a></p>
+<p id="section-11.1-9">This profile does not establish trust in previously unknown agent
 issuers or automatically create Identity Bindings from presented
-credentials.<a href="#section-11.1-10" class="pilcrow">¶</a></p>
+credentials.<a href="#section-11.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="metadata">
@@ -5786,8 +5787,8 @@ are generated at start; it exists to run the suite.<a href="#section-12.1-1.3.1"
 </li>
           <li class="normal" id="section-12.1-1.4">
             <p id="section-12.1-1.4.1"><strong>Coverage:</strong> delegated access on the mandatory interoperability path
-(<a href="#scope" class="auto internal xref">Section 11.1</a>), and the further capabilities that the suite's README
-lists with what the suite does not cover:
+(<a href="#mandatory-role-path" class="auto internal xref">Table 1</a>), and the further capabilities that the
+suite's README lists with what the suite does not cover:
 <a href="https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md">https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md</a>.<a href="#section-12.1-1.4.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-12.1-1.5">
