@@ -1596,9 +1596,12 @@ returns `"active": false`.
 
 ### Re-enable
 
-At 12:03, security operations re-enables the Agent with the same PATCH
-and `"value": true` at the IdP, using ETag `W/"a3"`, and the connector
-does the same at the RAS. New exchanges and redemptions succeed again.
+At 12:03, security operations re-enables the Agent at the IdP with
+the same PATCH, using `"value": true` and the IdP's ETag `W/"a3"`.
+The connector reactivates the local Agent at the RAS using the RAS's
+current ETag for `local-108` in `If-Match`. New exchanges and
+redemptions succeed again.
+
 Nothing revoked at 12:02 returns: `access-1` stays inactive, the ended
 chains stay ended, and the client needs a new grant. A pending root
 request, such as the one in [Approval at
