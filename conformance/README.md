@@ -1,19 +1,43 @@
 # Conformance suite
 
-This directory holds executable positive and negative tests for one
-interoperable path through the core profile, and a reference
-implementation to run them against. The path is the mandatory
-interoperability path for delegated access in the core's [Conformance
-Claims][core-scope], under the bound profile, as
-[EXAMPLES.md](../EXAMPLES.md)'s [first delegated
-transaction](../EXAMPLES.md#first-delegated-transaction) traces it:
+Start with [Alice's first delegated
+transaction](../EXAMPLES.md#first-delegated-transaction). The suite
+plays the client and tests the reference IdP, RAS and API on localhost.
+It exercises the [mandatory interoperability path][core-scope] for
+delegated access under the bound profile. The dedicated client
+authenticates with `private_key_jwt` at both servers and presents
+Alice's ID Token at the IdP. The grant and the JWT access token
+are both bound to the client's DPoP key.
 
-* a dedicated client authenticating with `private_key_jwt`;
-* an ID Token as the subject token;
-* bound governed agent access, with DPoP at the IdP and the RAS;
-* a DPoP-bound JWT access token, validated at the API.
+## First exchange
 
-Beyond that path, it tests self-acting issuance and redemption (P14,
+From the repository root, use Python 3 to install `cryptography` and
+run ten cases.
+
+```sh
+python3 -m venv .venv-conformance
+.venv-conformance/bin/pip install -r conformance/requirements.txt
+.venv-conformance/bin/python conformance/run.py --first-exchange
+```
+
+The first three cases follow the successful read. The remaining cases
+check denials. Each case starts with fresh server state.
+
+| Server | Success | What the server rejects |
+|---|---|---|
+| IdP | P1 issues a grant naming Alice and the agent | A disabled binding (N06), missing client permission (N08) or withdrawn delegation (N09) |
+| RAS | P2 issues an access token with the same actor | A different proof key (N12) or a second redemption (N85) |
+| API | P3 serves the report | A missing actor (N18) or an agent barred from acting for Alice (N20) |
+
+Use `--first-exchange --list` to find the rule behind each case.
+This selection tests one configuration. It does not test an independent
+client's discovery, downgrade prevention or retry behavior.
+
+To see two agents share a client, run the [demo](../README.md#try-it-locally).
+
+## Full suite
+
+The full suite also tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
@@ -45,11 +69,10 @@ suite results offered as evidence.
 
 ## Run
 
-The suite needs Python 3 and one package, `cryptography`:
+After the [installation above](#first-exchange), run all cases and
+check that each cited reference check affects the result.
 
 ```sh
-python3 -m venv .venv-conformance
-.venv-conformance/bin/pip install -r conformance/requirements.txt
 .venv-conformance/bin/python conformance/run.py --vacuity
 ```
 
