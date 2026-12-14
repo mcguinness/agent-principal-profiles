@@ -1543,7 +1543,8 @@ Use grant redemption as a test of the boundary.
   together, such as the resource's access-token protection.
 * **Protocol.** At the RAS, state when acceptance consumes the grant,
   which failure to report, and how long replay protection lasts.
-  A rejected request leaves the grant available for correction.
+  A rejection before acceptance does not consume the grant. The client
+  can correct the request and present the grant again if it remains valid.
   Deferred redemption can consume it before a token issues.
 * **Security.** Explain why proof of possession still permits two
   concurrent presentations by the key holder. Keep the requirement
