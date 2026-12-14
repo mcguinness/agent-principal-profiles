@@ -162,54 +162,65 @@ For Client Attestation, `sub` identifies the OAuth client, and the
 client-to-agent mapping is explicit.
 
 An approved trust domain is a SPIFFE trust domain that a server's
-configuration trusts, with the source of its bundle: at the IdP, for an
-input; at a RAS, for JWT-SVID client authentication
-({{jwt-svid-input}}). The source is a bundle or bundle endpoint
-configured as {{Section 6 of SPIFFE-OAUTH}} describes, or, for one
-client only, that client's Client ID Metadata Document
+configuration trusts, together with the source of its bundle. The IdP
+uses approved trust domains for the SPIFFE inputs, and a RAS for
+JWT-SVID client authentication ({{jwt-svid-input}}). The source is a
+configured bundle or bundle endpoint ({{Section 6 of SPIFFE-OAUTH}})
+or, for one client only, that client's Client ID Metadata Document
 ({{client-metadata-bundles}}).
 
-SPIFFE comparisons follow Section 2.4 of {{SPIFFE-ID}}: the scheme and
-the trust domain name are case-insensitive, and the path is
-case-sensitive. A server finds a validated SPIFFE ID's approved trust
-domain by comparing the SPIFFE ID's trust domain name with each
-configured trust domain name; it MUST compare them without regard to
-case. The IdP matches an exact SPIFFE ID to an Identity Binding by
-comparing complete SPIFFE IDs; it MUST compare the scheme and the trust
-domain name without regard to case and the path exactly. A server MUST
-NOT apply any other normalization in either comparison. A valid SPIFFE
-ID has no percent-encoded characters or dot segments to normalize
+Two comparisons follow Section 2.4 of {{SPIFFE-ID}}.
+
+* **Find the approved trust domain.** The server MUST compare the
+  trust domain name in the validated SPIFFE ID with configured trust
+  domain names without regard to case.
+* **Find the Identity Binding.** The IdP compares complete SPIFFE IDs.
+  It MUST compare the scheme and trust domain name without regard to
+  case and the path exactly.
+
+The server MUST NOT apply any other normalization in either comparison.
+A valid SPIFFE ID contains no percent-encoded characters or dot segments
 (Sections 2.1 and 2.2 of {{SPIFFE-ID}}).
+
+For example, changing `workload-7` to `Workload-7` in
+{{identity-example}} leaves the trust domain unchanged but gives a
+different SPIFFE ID.
 
 ## Trust Bundles from Client Metadata {#client-metadata-bundles}
 
-A server selects the bundle that validates SVIDs from a client whose
-metadata is a Client ID Metadata Document as follows: the IdP for the
-SPIFFE inputs, and a RAS for JWT-SVID client authentication.
+When a client uses a Client ID Metadata Document, the IdP or RAS
+selects the validation bundle for the trust domain in the document's
+`spiffe_id`.
 
-1. A server configured with a bundle or bundle endpoint for the trust
-   domain of the document's `spiffe_id`, as
-   {{Section 6 of SPIFFE-OAUTH}} describes, MUST validate with that
-   bundle and MUST ignore the document's `spiffe_bundle_endpoint`, so a
-   document cannot supply keys for a trust domain the server already
-   trusts through its own configuration. A bundle obtained from any
-   Client ID Metadata Document, this client's or another's, is not so
-   configured. This narrows {{Section 6.1 of SPIFFE-OAUTH}}, which
-   recommends that preference.
-2. Otherwise, a server configured to do so for the client MAY validate
-   SVIDs with a bundle it obtains from the document's
-   `spiffe_bundle_endpoint` only when the trust domain of the
-   document's `spiffe_id` equals, or is a subdomain of, the host of the
-   client's `client_id` URL ({{Section 8.2 of SPIFFE-OAUTH}}). It then
-   uses the bundle only for SVIDs presented to authenticate as that
-   client ({{Section 6.1 of SPIFFE-OAUTH}}). At the IdP, a SPIFFE ID
-   validated with it resolves an agent only through an Identity Binding
-   configured for that client.
-3. Otherwise, the server ignores the document's
-   `spiffe_bundle_endpoint`, and the document establishes no approved
-   trust domain. A server that accepts no bundles from documents is a
-   deployment that does not accept that trust model, which
-   {{Section 8.2 of SPIFFE-OAUTH}} requires to ignore them.
+1. **Use the server's configured bundle.** If the server has a bundle
+   or bundle endpoint configured for that domain under
+   {{Section 6 of SPIFFE-OAUTH}}, it MUST validate with that bundle and
+   MUST ignore the document's `spiffe_bundle_endpoint`. This makes the
+   preference in {{Section 6.1 of SPIFFE-OAUTH}} mandatory. A client
+   document cannot override a bundle or bundle endpoint the server has
+   configured for that trust domain. A bundle from any Client ID
+   Metadata Document never counts as configured.
+2. **Consider a client-specific bundle.** The server MAY validate
+   SVIDs with a bundle from the document's `spiffe_bundle_endpoint`
+   only if all three conditions hold.
+
+   * The server has neither a bundle nor a bundle endpoint configured
+     for this trust domain.
+   * The server is configured to accept a bundle from this client's
+     document.
+   * The trust domain equals or is a subdomain of the host of the
+     client's `client_id` URL ({{Section 8.2 of SPIFFE-OAUTH}}).
+
+   The server uses this bundle only for SVIDs presented to authenticate
+   as that client ({{Section 6.1 of SPIFFE-OAUTH}}). At the IdP, a
+   SPIFFE ID validated with this bundle resolves an agent only through
+   an Identity Binding configured for that client.
+3. **Otherwise, ignore the document's endpoint.** The server ignores
+   the document's `spiffe_bundle_endpoint`, and the document
+   establishes no approved trust domain. {{Section 8.2 of SPIFFE-OAUTH}}
+   requires a deployment that does not accept its trust model to ignore
+   these endpoints. A server that accepts no bundles from documents is
+   such a deployment.
 
 ## Grant Lifetime {#lifetime}
 
