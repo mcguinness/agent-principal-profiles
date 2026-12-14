@@ -1341,8 +1341,9 @@ configured cache policy.
 
 A SCIM change notice can reach the Receiver before the write. If an
 authoritative GET returns `active: false`, the Receiver applies the
-same local restriction. The IdP still needs a successful disablement
-write to clear its pending invalidation ({{delivery}}).
+disablement as it would for the write. The IdP still needs a
+successful disablement write to clear its pending invalidation
+({{delivery}}).
 {{signal-examples}} shows that notice and a CAEP revocation targeting
 one ID-JAG. Revoking a grant can leave the principal active.
 
