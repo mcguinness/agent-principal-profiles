@@ -393,8 +393,9 @@ or by a subscribed event that triggers reconciliation.
 **If the success response is lost.** The IdP still has a pending
 invalidation and retries the disablement write. In the meantime,
 the Receiver might have found the principal active during
-reconciliation. The retry invalidates any authorization issued in
-that interval. After success, the IdP delivers current status.
+reconciliation. When the Receiver applies the retried disablement,
+it invalidates any authorization issued in that interval. After
+success, the IdP delivers current status.
 
 # Identity and Local Correlation {#identity}
 
@@ -1368,7 +1369,7 @@ before 12:02 and first presented after reactivation
 | Delayed activation notice | Retrieve current source state; do not apply the notice as an activation command |
 | Disable and re-enable while the Receiver is unreachable | The disablement is delivered, then the activation; sessions from before stay revoked |
 | Disable, re-enable, and disable while the Receiver is unreachable | One disablement is delivered, and no activation |
-| Disablement write retried after a lost success response, once reconciliation has found the principal active | The retry invalidates authorization issued in between; new decisions follow the IdP's next delivery |
+| Disablement write retried after a lost success response, once reconciliation has found the principal active | When the Receiver applies the retried disablement, it invalidates authorization issued in between. New decisions follow the IdP's next delivery. |
 | Grant issued before a disablement, first presented after reactivation | With grant status, the RAS returns `invalid_grant` once it sees INVALID. Without it, disablement alone leaves the grant intact. Grant-derived revocation can reach an ID-JAG. |
 | Onward grant permitted by a Delegation Authorization or Agent Authorization other than its chain's root authorization; that authorization is withdrawn while the root authorization and the chain remain active | With grant status, the RAS returns `invalid_grant` once it sees INVALID. |
 | Grant revocation arrives before redemption | Retain the denial; reject later redemption |
