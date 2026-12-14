@@ -307,9 +307,10 @@ implements for the kind of access it supports ({{scope}}).
 | API | Apply {{api-processing}}, including {{wag-api}} for self-acting access. |
 {: #mandatory-role-path title="Mandatory interoperability path by role"}
 
-The client and IdP can deploy other inputs they both support.
-{{grant-protection}} gives the proof requirements for each profile.
-{{GUIDE}} describes the configuration the parties agree on.
+The IdP's checks are in {{issuance}}. The client and IdP can deploy
+other inputs they both support. {{grant-protection}} gives the proof
+requirements for each profile. {{GUIDE}} describes the configuration
+the parties agree on.
 
 **What if several agents share a client?** The client and IdP can
 use a platform JWT to distinguish the agents ({{imported-jwt-input}}).
