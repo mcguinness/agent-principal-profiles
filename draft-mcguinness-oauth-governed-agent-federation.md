@@ -287,11 +287,11 @@ The actor claim follows {{Section 4.1 of RFC8693}}.
 
 In this example, the client authenticates at both token endpoints
 with `private_key_jwt`. It uses a separate key for Demonstrating
-Proof of Possession (DPoP) {{RFC9449}}. The bound profile requires
-the IdP to bind the grant to that key. The file service separately
-requires a DPoP-bound JWT access token ({{access-token-protection}}).
-The client signs a fresh proof with the same DPoP key for each
-request.
+Proof of Possession (DPoP) {{RFC9449}}. Bound governed agent access
+({{adoption-profiles}}) requires the IdP to bind the grant to that
+key. The file service separately requires a DPoP-bound JWT access
+token ({{access-token-protection}}). The client signs a fresh proof
+with the same DPoP key for each request.
 
 ## Interoperability by Role {#interoperability}
 
