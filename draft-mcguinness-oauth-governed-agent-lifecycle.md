@@ -995,8 +995,8 @@ Event loss and reordering can delay enforcement. Receivers SHOULD retry
 reconciliation and monitor failures. Revocation state is retained,
 including across restarts, as {{application}} requires. Recovery from
 lost revocation state MUST NOT silently restore sessions represented as
-revoked. The explicit limit in
-{{missed-transitions}} is particularly relevant to unattended refresh.
+revoked. The limits described in {{missed-transitions}} are
+particularly relevant to unattended refresh.
 
 ## Missed Transitions and Reactivation {#missed-transitions}
 
