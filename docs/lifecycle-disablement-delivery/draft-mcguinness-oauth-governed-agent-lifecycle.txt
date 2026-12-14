@@ -4,8 +4,8 @@
 
 System for Cross-domain Identity Management                K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        13 December 2026
-Expires: 16 June 2027
+Intended status: Standards Track                        14 December 2026
+Expires: 17 June 2027
 
 
                    Agent Principal Lifecycle Profile
@@ -62,7 +62,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 16 June 2027.
+   This Internet-Draft will expire on 17 June 2027.
 
 Copyright Notice
 
@@ -321,7 +321,8 @@ Table of Contents
    deployment MUST meet the requirements of each one.
 
    *  *Provisioning.* A resource domain implements SCIM provisioning
-      (Section 6) and the OAuth Receiver behavior (Section 8).
+      (Section 6 and Section 7) and the OAuth Receiver behavior in this
+      document, including Section 5 and Section 8.
 
    *  *Token status.* Access-token status (Section 9.2) and grant status
       (Section 9.3) share the rules in Section 9.1.  Neither requires
@@ -371,7 +372,8 @@ Table of Contents
    If grant-derived revocation (Appendix A.4) is enabled, the IdP MUST
    retain the identifiers of the ID-JAGs it issued under each
    delegation, Identity Binding, and Client Association.  This lets the
-   IdP revoke derived authorization when it withdraws a relationship.
+   IdP propagate the withdrawal of a relationship to the authorization
+   derived from those ID-JAGs.
 
 4.1.  Delivering Administrative Status
 
@@ -408,7 +410,8 @@ Table of Contents
    *  It ends when the IdP receives a success response from the Receiver
       for a disablement write the IdP made after that decision.
 
-   *Delivery order.*
+   *Delivery order.* These rules apply when the IdP delivers a
+   principal's administrative status to a Receiver.
 
    1.  The IdP MUST first deliver any pending invalidation as an applied
        disablement.  It sets active to false in a SCIM update or creates
@@ -1152,14 +1155,14 @@ Table of Contents
    retry reconciliation and monitor failures.  Revocation state is
    retained, including across restarts, as Section 6.2 requires.
    Recovery from lost revocation state MUST NOT silently restore
-   sessions represented as revoked.  The explicit limit in Section 13.3
-   is particularly relevant to unattended refresh.
+   sessions represented as revoked.  The limits described in
+   Section 13.3 are particularly relevant to unattended refresh.
 
 13.3.  Missed Transitions and Reactivation
 
    An active Agent does not reveal whether the IdP disabled it and
    reactivated it between reads.  A changed ETag can also result from a
-   descriptive edit.  The IdP therefore delivers a pending disablement
+   descriptive edit.  The IdP therefore delivers a pending invalidation
    even after reactivation (Section 4.1).
 
    *What happens to an existing session?* Until the Receiver applies the
@@ -1682,15 +1685,17 @@ B.3.  Disable and Re-enable
 
    A SCIM change notice can reach the Receiver before the write.  If an
    authoritative GET returns active: false, the Receiver applies the
-   same local restriction.  The IdP still needs a successful disablement
-   write to clear its pending invalidation (Section 4.1).  Appendix C
-   shows that notice and a CAEP revocation targeting one ID-JAG.
-   Revoking a grant can leave the principal active.
+   disablement as it would for the write.  The IdP still needs a
+   successful disablement write to clear its pending invalidation
+   (Section 4.1).  Appendix C shows that notice and a CAEP revocation
+   targeting one ID-JAG.  Revoking a grant can leave the principal
+   active.
 
    At 12:03, reactivation permits new decisions.  The sessions revoked
    at 12:02 stay revoked.  Even if the Receiver missed both changes, the
-   connector delivers the disablement first (Section 4.1).  Reactivation
-   sets no new cutoff for grants issued before 12:02 (Section 13.3).
+   connector delivers the disablement first (Section 4.1).  The
+   disablement alone does not guarantee rejection of a grant issued
+   before 12:02 and first presented after reactivation (Section 13.3).
 
 B.4.  Acceptance Checklist
 

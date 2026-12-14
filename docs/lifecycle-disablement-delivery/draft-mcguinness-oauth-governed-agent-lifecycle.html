@@ -1061,7 +1061,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 16 June 2027</td>
+<td class="center">Expires 17 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1074,12 +1074,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-lifecycle-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-13" class="published">13 December 2026</time>
+<time datetime="2026-12-14" class="published">14 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-16">16 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-17">17 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1140,7 +1140,7 @@ or authorization timestamp.<a href="#section-abstract-3" class="pilcrow">¶</a><
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 16 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 17 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1619,7 +1619,8 @@ deployment <span class="bcp14">MUST</span> meet the requirements of each one.<a 
 <ul class="normal">
 <li class="normal" id="section-4-2.1">
           <p id="section-4-2.1.1"><strong>Provisioning.</strong> A resource domain implements SCIM provisioning
-(<a href="#scim" class="auto internal xref">Section 6</a>) and the OAuth Receiver behavior (<a href="#enforcement" class="auto internal xref">Section 8</a>).<a href="#section-4-2.1.1" class="pilcrow">¶</a></p>
+(<a href="#scim" class="auto internal xref">Section 6</a> and <a href="#recovery" class="auto internal xref">Section 7</a>) and the OAuth Receiver behavior in this
+document, including <a href="#identity" class="auto internal xref">Section 5</a> and <a href="#enforcement" class="auto internal xref">Section 8</a>.<a href="#section-4-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-4-2.2">
           <p id="section-4-2.2.1"><strong>Token status.</strong> Access-token status (<a href="#access-token-status" class="auto internal xref">Section 9.2</a>)
@@ -1670,7 +1671,8 @@ as <a href="#delivery" class="auto internal xref">Section 4.1</a> requires. It <
 <p id="section-4-10">If grant-derived revocation (<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>) is enabled, the IdP
 <span class="bcp14">MUST</span> retain the identifiers of the ID-JAGs it issued under each
 delegation, Identity Binding, and Client Association. This lets the
-IdP revoke derived authorization when it withdraws a relationship.<a href="#section-4-10" class="pilcrow">¶</a></p>
+IdP propagate the withdrawal of a relationship to the authorization
+derived from those ID-JAGs.<a href="#section-4-10" class="pilcrow">¶</a></p>
 <div id="delivery">
 <section id="section-4.1">
         <h3 id="name-delivering-administrative-s">
@@ -1712,7 +1714,8 @@ provisioning there.<a href="#section-4.1-7.1.1" class="pilcrow">¶</a></p>
 for a disablement write the IdP made after that decision.<a href="#section-4.1-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-4.1-8"><strong>Delivery order.</strong><a href="#section-4.1-8" class="pilcrow">¶</a></p>
+<p id="section-4.1-8"><strong>Delivery order.</strong> These rules apply when the IdP delivers a
+principal's administrative status to a Receiver.<a href="#section-4.1-8" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-4.1-9">
 <li id="section-4.1-9.1">
             <p id="section-4.1-9.1.1">The IdP <span class="bcp14">MUST</span> first deliver any pending invalidation as an applied
@@ -2603,8 +2606,8 @@ authorize arbitrary URL retrieval or cross-tenant revocation.<a href="#section-1
 reconciliation and monitor failures. Revocation state is retained,
 including across restarts, as <a href="#application" class="auto internal xref">Section 6.2</a> requires. Recovery from
 lost revocation state <span class="bcp14">MUST NOT</span> silently restore sessions represented as
-revoked. The explicit limit in
-<a href="#missed-transitions" class="auto internal xref">Section 13.3</a> is particularly relevant to unattended refresh.<a href="#section-13.2-2" class="pilcrow">¶</a></p>
+revoked. The limits described in <a href="#missed-transitions" class="auto internal xref">Section 13.3</a> are
+particularly relevant to unattended refresh.<a href="#section-13.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="missed-transitions">
@@ -2614,7 +2617,7 @@ revoked. The explicit limit in
         </h3>
 <p id="section-13.3-1">An active Agent does not reveal whether the IdP disabled it and
 reactivated it between reads. A changed ETag can also result from a
-descriptive edit. The IdP therefore delivers a pending disablement
+descriptive edit. The IdP therefore delivers a pending invalidation
 even after reactivation (<a href="#delivery" class="auto internal xref">Section 4.1</a>).<a href="#section-13.3-1" class="pilcrow">¶</a></p>
 <p id="section-13.3-2"><strong>What happens to an existing session?</strong> Until the Receiver applies
 the disablement, the RAS can still accept the earlier authorization.
@@ -3204,14 +3207,16 @@ previously cached response can continue to accept it only within its
 configured cache policy.<a href="#appendix-B.3-1" class="pilcrow">¶</a></p>
 <p id="appendix-B.3-2">A SCIM change notice can reach the Receiver before the write. If an
 authoritative GET returns <code>active: false</code>, the Receiver applies the
-same local restriction. The IdP still needs a successful disablement
-write to clear its pending invalidation (<a href="#delivery" class="auto internal xref">Section 4.1</a>).
+disablement as it would for the write. The IdP still needs a
+successful disablement write to clear its pending invalidation
+(<a href="#delivery" class="auto internal xref">Section 4.1</a>).
 <a href="#signal-examples" class="auto internal xref">Appendix C</a> shows that notice and a CAEP revocation targeting
 one ID-JAG. Revoking a grant can leave the principal active.<a href="#appendix-B.3-2" class="pilcrow">¶</a></p>
 <p id="appendix-B.3-3">At 12:03, reactivation permits new decisions. The sessions revoked
 at 12:02 stay revoked. Even if the Receiver missed both changes,
 the connector delivers the disablement first (<a href="#delivery" class="auto internal xref">Section 4.1</a>).
-Reactivation sets no new cutoff for grants issued before 12:02
+The disablement alone does not guarantee rejection of a grant issued
+before 12:02 and first presented after reactivation
 (<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>).<a href="#appendix-B.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
