@@ -2959,8 +2959,8 @@ fit".
 * **Maturity:** prototype. State is in memory, there is no TLS, and keys
   are generated at start; it exists to run the suite.
 * **Coverage:** delegated access on the mandatory interoperability path
-  ({{scope}}), and the further capabilities that the suite's README
-  lists with what the suite does not cover:
+  ({{mandatory-role-path}}), and the further capabilities that the
+  suite's README lists with what the suite does not cover:
   <https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md>.
 * **Version compatibility:** the editor's copy of this document and its
   companions; no revision has been submitted.

@@ -3,7 +3,7 @@
 Start with [Alice's first delegated
 transaction](../EXAMPLES.md#first-delegated-transaction). The suite
 plays the client and tests the reference IdP, RAS and API on localhost.
-It exercises the [mandatory interoperability path][core-scope] for
+It exercises the [mandatory interoperability path][core-interop] for
 delegated access under the bound profile. The dedicated client
 authenticates with `private_key_jwt` at both servers and presents
 Alice's ID Token at the IdP. The grant and the JWT access token
@@ -1181,4 +1181,4 @@ that settled it.
    relationship; P13 maps `platform-client` to `analysis-api` through
    test control.
 
-[core-scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope
+[core-interop]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#interoperability
