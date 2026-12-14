@@ -330,7 +330,8 @@ as {{delivery}} requires. It SHOULD do so promptly after the decision.
 If grant-derived revocation ({{grant-revocation}}) is enabled, the IdP
 MUST retain the identifiers of the ID-JAGs it issued under each
 delegation, Identity Binding, and Client Association. This lets the
-IdP revoke derived authorization when it withdraws a relationship.
+IdP propagate the withdrawal of a relationship to the authorization
+derived from those ID-JAGs.
 
 ## Delivering Administrative Status {#delivery}
 
