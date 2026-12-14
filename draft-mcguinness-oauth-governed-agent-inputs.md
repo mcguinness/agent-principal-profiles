@@ -182,8 +182,9 @@ The server MUST NOT apply any other normalization in either comparison.
 A valid SPIFFE ID contains no percent-encoded characters or dot segments
 (Sections 2.1 and 2.2 of {{SPIFFE-ID}}).
 
-For example, changing `workload-7` to `Workload-7` in {{identity-example}}
-leaves the trust domain unchanged but gives a different SPIFFE ID.
+For example, changing `workload-7` to `Workload-7` in
+{{identity-example}} leaves the trust domain unchanged but gives a
+different SPIFFE ID.
 
 ## Trust Bundles from Client Metadata {#client-metadata-bundles}
 
