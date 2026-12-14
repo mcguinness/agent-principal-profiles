@@ -30,7 +30,9 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         passed = [line.split()[1] for line in result.stdout.splitlines()
                   if line.startswith("PASS ")]
-        self.assertEqual(passed, list(run.FIRST_EXCHANGE))
+        # Keep the ten cases documented in the README independent of the runner's selection.
+        expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
+        self.assertEqual(passed, expected)
 
 
 class AccessRequestAuthority(unittest.TestCase):
