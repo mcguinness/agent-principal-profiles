@@ -214,10 +214,12 @@ selects the validation bundle for the trust domain in the document's
    as that client ({{Section 6.1 of SPIFFE-OAUTH}}). At the IdP, a
    SPIFFE ID validated with this bundle resolves an agent only through
    an Identity Binding configured for that client.
-3. **Otherwise, ignore the document's endpoint.** The document
+3. **Otherwise, ignore the document's endpoint.** The server ignores
+   the document's `spiffe_bundle_endpoint`, and the document
    establishes no approved trust domain. {{Section 8.2 of SPIFFE-OAUTH}}
-   requires deployments that do not accept this trust model to ignore
-   these endpoints.
+   requires a deployment that does not accept its trust model to ignore
+   these endpoints. A server that accepts no bundles from documents is
+   such a deployment.
 
 ## Grant Lifetime {#lifetime}
 
