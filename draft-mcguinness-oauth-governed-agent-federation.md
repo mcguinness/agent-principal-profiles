@@ -240,16 +240,18 @@ Alice asks an agent to read `report-7` for her. In this example
 the agent has its own OAuth client. The client makes three requests.
 
 1. **Ask the IdP for a grant.** The client authenticates as
-   `analysis-client` and presents Alice's ID Token. The IdP identifies
-   the agent as `agent-42`. It checks whether this client may use
-   the agent and whether the agent may act for Alice at the file
-   service. The IdP returns a signed Identity Assertion JWT
-   Authorization Grant (ID-JAG) naming Alice and the agent.
-2. **Exchange the grant for an access token.** The client sends
-   the grant to the file service's resource authorization server
-   (RAS). The RAS validates the grant and finds local accounts for
-   Alice and the agent. Its policy permits the request, so it issues
-   an access token for the files API.
+   `analysis-client`, presents Alice's ID Token and proves possession
+   of a key. The IdP identifies the agent as `agent-42`. It checks
+   whether this client may use the agent and whether the agent may
+   act for Alice at the file service. The IdP returns a signed
+   Identity Assertion JWT Authorization Grant (ID-JAG) naming Alice
+   and the agent. It binds the grant to the key the client proved.
+2. **Redeem the grant.** The client authenticates at the file
+   service's resource authorization server (RAS) as `analysis-api`.
+   It presents the grant and a fresh proof with the same key.
+   The RAS validates the grant and proof, finds local accounts
+   for Alice and the agent, and applies its own policy. It issues
+   an access token for the files API within the grant's limits.
 3. **Read the report.** The client sends the access token and a
    proof to the API. The API validates both. It checks the scope, tenant,
    Alice's permissions, and the agent's permission to act for her.
@@ -277,36 +279,49 @@ Why does `analysis-api` appear twice? The client has a registration
 at each server. It authenticates at the IdP as `analysis-client`.
 Both tokens use its registration at the RAS ({{flow-configuration}}).
 
-**What if the agent acts on its own behalf?** The client makes the
-same three requests under a separate authorization. The IdP issues
-a Workload Authorization Grant (WAG) with the agent as subject.
+## Following a Request
+
+{{walkthrough}} shows the messages for Alice's request. The client
+uses OAuth Token Exchange {{RFC8693}} to obtain an ID-JAG {{ID-JAG}}.
+The actor claim follows {{Section 4.1 of RFC8693}}.
+
+In this example, the client authenticates at both token endpoints
+with `private_key_jwt`. It uses a separate key for Demonstrating
+Proof of Possession (DPoP) {{RFC9449}}. The bound profile requires
+the IdP to bind the grant to that key. The file service separately
+requires a DPoP-bound JWT access token ({{access-token-protection}}).
+The client signs a fresh proof with the same DPoP key for each
+request.
+
+## Interoperability by Role {#interoperability}
+
+An implementation can support delegated access, self-acting access,
+or both. {{mandatory-role-path}} shows the common path each role
+implements for the kind of access it supports ({{scope}}).
+
+| Role | Mandatory interoperability path |
+|---|---|
+| Client | At issuance, use a dedicated client and, for delegated access, an ID Token ({{issuance-request}}). Authenticate with `private_key_jwt` at issuance and redemption ({{redemption-request}}). |
+| IdP | Resolve the agent from the dedicated client's RFC 7523 `private_key_jwt` authentication ({{client-assertion-input}}). For delegated access, accept an ID Token as the subject token ({{subject-token-validation}}). |
+| RAS | Authenticate the client with `private_key_jwt` at redemption ({{redemption}}). |
+| API | Apply {{api-processing}}, including {{wag-api}} for self-acting access. |
+{: #mandatory-role-path title="Mandatory interoperability path by role"}
+
+The client and IdP can deploy other inputs they both support.
+{{grant-protection}} gives the proof requirements for each profile.
+{{GUIDE}} describes the configuration the parties agree on.
+
+**What if several agents share a client?** The client and IdP can
+use a platform JWT to distinguish the agents ({{imported-jwt-input}}).
+For Alice's request, the RAS and API still receive the agent's
+identity in `act` and apply the same checks.
+
+**What if the agent acts on its own behalf?** The client uses Token
+Exchange to obtain a Workload Authorization Grant (WAG) {{WAG}}
+under a separate authorization. The agent is the grant's subject.
 The access token names the agent's local account as subject and
 carries no `act`. The API checks the agent's own permissions
 ({{wag-example}}).
-
-## Following a Request
-
-The client uses OAuth Token Exchange {{RFC8693}} to obtain an
-ID-JAG {{ID-JAG}} or a WAG {{WAG}}. {{walkthrough}} shows the
-complete messages for Alice's request. The actor claim follows
-{{Section 4.1 of RFC8693}}. In this example, both the grant and the
-access token bind to the client's Demonstrating Proof of Possession
-(DPoP) key {{RFC9449}}.
-
-* **Client.** Compare the two requests to the token endpoints in
-  {{issuance-request}} and {{redemption-request}}.
-* **IdP.** Follow the checks in {{issuance}}. For a shared client,
-  {{imported-jwt-input}} shows how a platform JWT identifies the
-  agent.
-* **RAS.** Follow the grant checks in {{redemption}}.
-* **API.** Start with {{api-processing}} to determine which form
-  of token to expect and whose permissions to check.
-
-An implementation can support either grant or both. The common
-interoperability path uses a dedicated client with `private_key_jwt`
-authentication and, for delegated access, an ID Token. Deployments
-can also use a shared client. {{mandatory-role-path}} lists the
-requirements by role, and {{GUIDE}} describes the configuration.
 
 # Conventions and Terminology
 
@@ -2746,14 +2761,6 @@ token in place (step 4). For a refresh after a deferred redemption,
 
 For each realization it supports, each role MUST implement the
 mandatory interoperability path in {{mandatory-role-path}}.
-
-| Role | Mandatory interoperability path |
-|---|---|
-| IdP | Issuance: dedicated-client resolution using RFC 7523 `private_key_jwt` authentication ({{client-assertion-input}}) and, for delegated access, ID Token subjects |
-| Client | Issuance: the same as the IdP. Redemption: `private_key_jwt` |
-| RAS | Redemption: `private_key_jwt` |
-| API | {{api-processing}}, with {{wag-api}} for self-acting access |
-{: #mandatory-role-path title="Mandatory interoperability path by role"}
 
 At redemption, DPoP support and use are REQUIRED for bound governed
 agent access; governed agent access follows {{grant-protection}}.

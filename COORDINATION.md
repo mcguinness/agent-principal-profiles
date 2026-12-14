@@ -1503,6 +1503,72 @@ directly.
 
 ## Family Structure
 
+### Proposal for a smaller Federation core
+
+Start with one question. Alice can read a report. Can this agent
+read it for her? A reader should be able to implement that transaction
+without first learning how agents act on their own, how a platform
+issues credentials or how a deployment propagates revocations.
+
+The [first exchange](conformance/README.md#first-exchange) gives two
+teams a concrete starting point. Use a dedicated client with
+`private_key_jwt` at both servers, Alice's ID Token, one resource and
+one scope. Configure the user link and agent record in advance. Use
+a DPoP-bound ID-JAG and a DPoP-bound JWT access token. The API can
+deny the agent even when Alice has permission.
+
+These choices describe one deployment. The bound profile URI
+identifies grant protection. It leaves access-token protection to
+resource policy. The proposal preserves all four profile URIs and
+the ability to implement either acting relationship independently.
+Changing what an existing claim requires needs separate review.
+
+#### Proposed division of work
+
+| Where | What belongs there |
+|---|---|
+| Federation, shared rules | Issuer-qualified agent identity, tenant boundaries, client authority, trust, proof, replay, eligibility and downgrade prevention. Each grant uses these rules. |
+| Federation, delegated access | The three requests, ID-JAG, user delegation, preservation of the actor, and the resource domain's checks on user and agent. Keep the complete dedicated-client exchange here. |
+| Self-acting access | A peer WAG specification that cites the shared rules. Give it the agent's own authorization, token shape, metadata, failures and optional registration-free redemption. A WAG-only implementation can skip delegated processing. |
+| Agent Resolution Inputs | Put the platform JWT alongside SPIFFE and Client Attestation. Preserve the platform JWT requirement for the generic shared-client claim. The RAS and API still receive the resolved identity. |
+| Optional capabilities | Keep independent sections for other credentials, protection choices, just-in-time correlation, introspection, policy services and refresh. Each names the roles, checks and failure responses it changes. |
+| Existing companions | Keep approval, continuation, management and lifecycle with the roles that implement them. |
+
+#### Which requirements stay in the protocol?
+
+Use grant redemption as a test of the boundary.
+
+* **Interoperability.** Put the methods each role implements near the
+  first exchange. Separate those from what the parties configure
+  together, such as the resource's access-token protection.
+* **Protocol.** At the RAS, state when acceptance consumes the grant,
+  which failure to report, and how long replay protection lasts.
+  A rejected request leaves the grant available for correction.
+  Deferred redemption can consume it before a token issues.
+* **Security.** Explain why proof of possession still permits two
+  concurrent presentations by the key holder. Keep the requirement
+  for atomic acceptance at the point where the RAS acts.
+* **Implementation.** The [guide](IMPLEMENTERS-GUIDE.md) can show
+  one way to coordinate writes across RAS replicas.
+* **Operations.** The [playbook](PLAYBOOK.md) can cover monitoring
+  and failover exercises. A local storage choice cannot shorten the
+  protocol's replay window.
+
+#### Checks before splitting the drafts
+
+1. Ask a new API implementer to explain the denial in N20 and what
+   changes at the API when the [client is shared](README.md#try-it-locally).
+   Test client discovery, refusal to downgrade and nonce retries
+   separately. The first exchange exercises the servers.
+2. Trace each moved rule to its role, condition, requirement level,
+   error precedence, state change and test. Check the WAG-only path
+   and mixed populations. A missing delegated actor still fails.
+3. Update Continuation's request references and Oversight's redemption
+   references with any move. Check the claim template, examples and
+   registrations. Moving the platform JWT does not resolve the
+   [Inputs dependency](#publication-cluster-with-the-input-profiles-companion).
+   Preserve the RAS's JWT-SVID validation rules during an editorial split.
+
 ### Normative Reference to WAG
 
 The core cites WAG normatively for the token type, media type and grant
@@ -1545,5 +1611,5 @@ and `api-validation`.
 
 Decide this at working-group adoption, if the core should be adopted or
 published separately from the SPIFFE and Client Attestation inputs.
-Do not revisit the family structure before the human comprehension
-check of the core's opening.
+The [structure proposal](#proposal-for-a-smaller-federation-core)
+leaves that decision open.
