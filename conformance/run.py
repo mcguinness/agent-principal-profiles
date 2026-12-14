@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run the conformance suite against the reference servers.
 
-    python3 conformance/run.py             run every case
-    python3 conformance/run.py --vacuity   also show each negative case fails
-                                           with each check it cites switched off,
-                                           and why
-    python3 conformance/run.py --list      list the cases, their sources and needs
+    python3 conformance/run.py                   run every case
+    python3 conformance/run.py --first-exchange  follow the first delegated exchange
+    python3 conformance/run.py --vacuity         also show each case fails with each
+                                                 check it cites switched off, and why
+    python3 conformance/run.py --list            list cases, sources and needs
 
 Exits 1 if a case fails, or, with --vacuity, if a case still passes with one
 of its checks switched off. The reference follows every recommendation the
@@ -22,6 +22,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jws  # noqa: E402
 import reference  # noqa: E402
 import suite  # noqa: E402
+
+
+# Start with Alice's three requests, then change one condition at a time.
+# Each case runs against a reset deployment, as in the full suite.
+FIRST_EXCHANGE = (
+    "P1", "P2", "P3",        # issue, redeem, read
+    "N06", "N08", "N09",     # binding, client permission, delegation
+    "N12", "N85",            # proof key, single use
+    "N18", "N20",            # missing actor, denied actor
+)
 
 
 def reference_config(ras_only=False):
@@ -88,12 +98,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vacuity", action="store_true")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--first-exchange", action="store_true",
+                        help="run only the dedicated client's first delegated exchange and denials")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
     args = parser.parse_args()
 
+    selected = suite.CASES
+    if args.first_exchange:
+        by_id = {c.id: c for c in suite.CASES}
+        selected = [by_id[name] for name in FIRST_EXCHANGE]
+
     if args.list:
-        for c in suite.CASES:
+        for c in selected:
             needs = ", ".join(c.needs) or "ID Token only"
             print(f"{c.id:4} {c.role:4} {c.title}\n           source: {c.source}\n"
                   f"           adapter: {needs}")
@@ -103,7 +120,7 @@ def main():
     suite.wait_ready(cfg)
     failures = not_run = 0
     skipped = set()
-    for c in suite.CASES:
+    for c in selected:
         passed, detail, notes = suite.run_case(c, cfg, adapter)
         if passed is None:
             not_run += 1
@@ -118,14 +135,14 @@ def main():
             print(f"            note: {note}")
         if not passed:
             print(f"            {detail}")
-    run_count = len(suite.CASES) - not_run
+    run_count = len(selected) - not_run
     print(f"\n{run_count - failures} of {run_count} cases passed"
           + (f"; {not_run} not run" if not_run else ""))
 
     vacuous = checked = 0
     if args.vacuity:
         print("\nVacuity: each case must fail with each check it cites switched off")
-        for c in suite.CASES:
+        for c in selected:
             if c.id in skipped:
                 continue
             for name in c.defeats:
@@ -137,7 +154,7 @@ def main():
                 print(f"{'VACUOUS' if passed else 'ok':7} {c.id:4} without {name}")
                 if not passed:
                     print(f"            {detail[:120]}{'...' if len(detail) > 120 else ''}")
-        cases = sum(1 for c in suite.CASES if c.defeats and c.id not in skipped)
+        cases = sum(1 for c in selected if c.defeats and c.id not in skipped)
         print(f"\n{checked - vacuous} of {checked} runs fail: {cases} cases, each without "
               "each check it cites")
 

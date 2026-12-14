@@ -66,7 +66,8 @@ sequenceDiagram
 With [one client per agent](EXAMPLES.md#first-delegated-transaction),
 the IdP can identify the agent from the client's own authentication.
 The client can omit the platform token. The file service handles the
-grant the same way.
+grant the same way. [Run the first exchange](conformance/README.md#first-exchange)
+to see which checks can stop the read at each server.
 
 ## What the API sees
 

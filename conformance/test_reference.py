@@ -11,6 +11,7 @@ conforming reference, so its tests feed it responses directly.
 """
 import json
 import os
+import subprocess
 import sys
 import unittest
 
@@ -18,6 +19,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import run  # noqa: E402
 import suite  # noqa: E402
+
+
+class FirstExchange(unittest.TestCase):
+    """The README command runs just the selected cases, in the order listed."""
+
+    def test_first_exchange(self):
+        result = subprocess.run([sys.executable, run.__file__, "--first-exchange"],
+                                stdout=subprocess.PIPE, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        passed = [line.split()[1] for line in result.stdout.splitlines()
+                  if line.startswith("PASS ")]
+        # Keep the ten cases documented in the README independent of the runner's selection.
+        expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
+        self.assertEqual(passed, expected)
 
 
 class AccessRequestAuthority(unittest.TestCase):
