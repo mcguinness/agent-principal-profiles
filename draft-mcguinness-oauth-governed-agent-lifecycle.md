@@ -286,7 +286,8 @@ A conformance claim MUST name each capability it covers. The
 deployment MUST meet the requirements of each one.
 
 * **Provisioning.** A resource domain implements SCIM provisioning
-  ({{scim}}) and the OAuth Receiver behavior ({{enforcement}}).
+  ({{scim}} and {{recovery}}) and the OAuth Receiver behavior in this
+  document, including {{identity}} and {{enforcement}}.
 * **Token status.** Access-token status ({{access-token-status}})
   and grant status ({{grant-status}}) share the rules in
   {{status-common}}. Neither requires SCIM provisioning.
