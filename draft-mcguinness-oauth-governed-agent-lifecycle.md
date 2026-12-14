@@ -1002,7 +1002,7 @@ revoked. The explicit limit in
 
 An active Agent does not reveal whether the IdP disabled it and
 reactivated it between reads. A changed ETag can also result from a
-descriptive edit. The IdP therefore delivers a pending disablement
+descriptive edit. The IdP therefore delivers a pending invalidation
 even after reactivation ({{delivery}}).
 
 **What happens to an existing session?** Until the Receiver applies
