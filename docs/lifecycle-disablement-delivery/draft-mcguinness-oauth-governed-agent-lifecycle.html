@@ -1762,8 +1762,9 @@ or by a subscribed event that triggers reconciliation.<a href="#section-4.1-10" 
 <p id="section-4.1-12"><strong>If the success response is lost.</strong> The IdP still has a pending
 invalidation and retries the disablement write. In the meantime,
 the Receiver might have found the principal active during
-reconciliation. The retry invalidates any authorization issued in
-that interval. After success, the IdP delivers current status.<a href="#section-4.1-12" class="pilcrow">¶</a></p>
+reconciliation. When the Receiver applies the retried disablement,
+it invalidates any authorization issued in that interval. After
+success, the IdP delivers current status.<a href="#section-4.1-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3278,7 +3279,7 @@ before 12:02 and first presented after reactivation
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Disablement write retried after a lost success response, once reconciliation has found the principal active</td>
-              <td class="text-left" rowspan="1" colspan="1">The retry invalidates authorization issued in between; new decisions follow the IdP's next delivery</td>
+              <td class="text-left" rowspan="1" colspan="1">When the Receiver applies the retried disablement, it invalidates authorization issued in between. New decisions follow the IdP's next delivery.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Grant issued before a disablement, first presented after reactivation</td>

@@ -448,8 +448,9 @@ Table of Contents
    *If the success response is lost.* The IdP still has a pending
    invalidation and retries the disablement write.  In the meantime, the
    Receiver might have found the principal active during reconciliation.
-   The retry invalidates any authorization issued in that interval.
-   After success, the IdP delivers current status.
+   When the Receiver applies the retried disablement, it invalidates any
+   authorization issued in that interval.  After success, the IdP
+   delivers current status.
 
 5.  Identity and Local Correlation
 
@@ -1708,8 +1709,8 @@ B.4.  Acceptance Checklist
    +---------------------------------+---------------------------------+
    | Create for a pair the RAS       | Adopted: one principal,         |
    | correlated just in time         | keeping its local               |
-   |                                 | restrictions and                |
-   |                                 | revocation state                |
+   |                                 | restrictions and revocation     |
+   |                                 | state                           |
    +---------------------------------+---------------------------------+
    | Two Agents sharing an           | Both provisioned; the           |
    | agentUserName from different    | connector assigns one a         |
@@ -1746,11 +1747,12 @@ B.4.  Acceptance Checklist
    | while the Receiver is           | delivered, and no               |
    | unreachable                     | activation                      |
    +---------------------------------+---------------------------------+
-   | Disablement write retried after | The retry invalidates           |
-   | a lost success response, once   | authorization issued in         |
-   | reconciliation has found the    | between; new decisions          |
-   | principal active                | follow the IdP's next           |
-   |                                 | delivery                        |
+   | Disablement write retried after | When the Receiver applies       |
+   | a lost success response, once   | the retried disablement, it     |
+   | reconciliation has found the    | invalidates authorization       |
+   | principal active                | issued in between.  New         |
+   |                                 | decisions follow the IdP's      |
+   |                                 | next delivery.                  |
    +---------------------------------+---------------------------------+
    | Grant issued before a           | With grant status, the RAS      |
    | disablement, first presented    | returns invalid_grant once      |
@@ -1792,12 +1794,12 @@ B.4.  Acceptance Checklist
    | acknowledgment                  | immediate API denial            |
    +---------------------------------+---------------------------------+
    | Offline JWT                     | With access-token status,       |
-   |                                 | rejected once the API           |
-   |                                 | holds a valid Status List       |
-   |                                 | Token that marks it;            |
-   |                                 | otherwise usable until          |
-   |                                 | expiration unless               |
-   |                                 | separately restricted           |
+   |                                 | rejected once the API holds     |
+   |                                 | a valid Status List Token       |
+   |                                 | that marks it; otherwise        |
+   |                                 | usable until expiration         |
+   |                                 | unless separately               |
+   |                                 | restricted                      |
    +---------------------------------+---------------------------------+
    | Token status that cannot be     | Grant not accepted, or          |
    | obtained, or only from an       | operation not performed;        |
