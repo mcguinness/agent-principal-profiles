@@ -281,7 +281,7 @@ Both tokens use its registration at the RAS ({{flow-configuration}}).
 
 ## Following a Request
 
-{{walkthrough}} shows the messages for Alice's request. The client
+The messages for Alice's request are in {{walkthrough}}. The client
 uses OAuth Token Exchange {{RFC8693}} to obtain an ID-JAG {{ID-JAG}}.
 The actor claim follows {{Section 4.1 of RFC8693}}.
 
