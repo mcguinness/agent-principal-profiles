@@ -196,10 +196,10 @@ selects the validation bundle for the trust domain in the document's
    or bundle endpoint configured for that domain under
    {{Section 6 of SPIFFE-OAUTH}}, it MUST validate with that bundle and
    MUST ignore the document's `spiffe_bundle_endpoint`. This makes the
-   preference in {{Section 6.1 of SPIFFE-OAUTH}} mandatory, so a
-   document cannot supply keys for a trust domain the server already
-   trusts. A bundle from any Client ID Metadata Document never counts
-   as configured.
+   preference in {{Section 6.1 of SPIFFE-OAUTH}} mandatory. A client
+   document cannot override a bundle or bundle endpoint the server has
+   configured for that trust domain. A bundle from any Client ID
+   Metadata Document never counts as configured.
 2. **Consider a client-specific bundle.** The server MAY validate
    SVIDs with a bundle from the document's `spiffe_bundle_endpoint`
    only if all three conditions hold.
