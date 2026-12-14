@@ -364,7 +364,8 @@ Agent Principal at one Receiver.
 * It ends when the IdP receives a success response from the Receiver
   for a disablement write the IdP made after that decision.
 
-**Delivery order.**
+**Delivery order.** These rules apply when the IdP delivers a
+principal's administrative status to a Receiver.
 
 1. The IdP MUST first deliver any pending invalidation as an applied
    disablement. It sets `active` to false in a SCIM update or creates
