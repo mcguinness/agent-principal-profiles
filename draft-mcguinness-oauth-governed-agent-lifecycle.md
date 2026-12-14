@@ -1349,7 +1349,8 @@ one ID-JAG. Revoking a grant can leave the principal active.
 At 12:03, reactivation permits new decisions. The sessions revoked
 at 12:02 stay revoked. Even if the Receiver missed both changes,
 the connector delivers the disablement first ({{delivery}}).
-Reactivation sets no new cutoff for grants issued before 12:02
+The disablement alone does not guarantee rejection of a grant issued
+before 12:02 and first presented after reactivation
 ({{missed-transitions}}).
 
 ## Acceptance Checklist {#acceptance-checklist}
