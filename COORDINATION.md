@@ -1509,8 +1509,10 @@ directly.
 ### Proposal for a smaller Federation core
 
 **Decision, December 14, 2026.** Use peer ID-JAG and WAG chapters in
-one Federation draft. This supersedes the proposal for a separate WAG
-draft. See the [rule moves and publication tradeoffs](docs/standards/boundaries.md)
+one Federation draft. This replaces the December 9 decision to organize
+all grant rules by protocol stage and supersedes the separate WAG draft
+proposal. Each grant chapter owns its specific rules. Shared checks and
+error ordering stay organized by stage at the IdP, RAS and API. See the [rule moves and publication tradeoffs](docs/standards/boundaries.md)
 and [authority administration decision](docs/standards/authority.md).
 
 Start with one question. Alice can read a report. Can this agent

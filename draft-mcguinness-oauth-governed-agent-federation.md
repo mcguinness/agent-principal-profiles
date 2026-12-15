@@ -316,9 +316,10 @@ It signs each fresh proof with the same DPoP key.
 
 ## Interoperability by Role {#interoperability}
 
-An implementation can support delegated access, self-acting access,
-or both. {{mandatory-role-path}} shows the common path each role
-implements for the kind of access it supports ({{scope}}).
+This profile calls each grant path a *realization*. An implementation
+can support delegated access with ID-JAG, self-acting access with WAG,
+or both. The table shows the common path each role implements for
+the kind of access it supports ({{scope}}).
 
 | Role | Mandatory interoperability path |
 |---|---|
@@ -334,10 +335,11 @@ use the same trust model ({{model}}) and protection rules
 ({{common-rules}}). A deployment using one grant can skip the other
 grant's chapter. {{optional-capabilities}} lists extensions by role.
 
-The IdP's checks are in {{issuance}}. The client and IdP can deploy
-other inputs they both support. {{grant-protection}} gives the proof
-requirements for each profile. {{GUIDE}} describes the configuration
-the parties agree on.
+The IdP combines the shared issuance checks ({{issuance}}) with the
+rules for the requested ID-JAG ({{exchange-request}}) or WAG
+({{wag-issuance}}). The client and IdP can deploy other inputs they
+both support. See the proof requirements for each profile
+({{grant-protection}}) and the configuration guide ({{GUIDE}}).
 
 **What if agents share a client?** The mandatory path uses a dedicated
 client. A shared client needs an input that distinguishes its agents
@@ -787,14 +789,18 @@ ID-JAG applies unchanged.
 For Alice's report ({{walkthrough}}), the client presents her ID Token.
 Follow these steps with the shared checks for each role:
 
-1. Client and IdP: use {{issuance-request}} with {{root-request}}.
-   During {{issuance}}, validate Alice's credential, resolve her
-   account and check the delegation before constructing `act`.
-2. Client and RAS: redeem under {{redemption}}. Link Alice to a
-   local user, correlate the agent and check both permissions. Keep
-   the agent's issuer and identifier in the access token.
-3. API: apply {{api-processing}} to a delegated token. Enforce
-   {{actor-authorization}} even if the token has the requested scope.
+1. **Request an ID-JAG.** The client sends the common exchange
+   parameters ({{issuance-request}}) and Alice's credential
+   ({{root-request}}). At issuance ({{issuance}}), the IdP validates
+   the credential, resolves Alice and checks the delegation before
+   constructing `act`.
+2. **Redeem the grant.** At redemption ({{redemption}}), the RAS links
+   Alice to a local user, correlates the agent and checks both
+   permissions. It preserves the agent's issuer and identifier in the
+   access token.
+3. **Read the report.** The API validates the token and request
+   ({{api-processing}}). It enforces the actor gate
+   ({{actor-authorization}}) even if the token has the requested scope.
 
 ## Relationship to Base Specifications {#profile-additions}
 
@@ -1040,14 +1046,17 @@ For delegated tokens, the API MUST also:
 
 In {{wag-example}}, the agent reads the same report on its own authority.
 
-1. Client and IdP: use {{issuance-request}} with {{wag-request}}.
-   During {{issuance}}, check the agent's own authorization. The
-   agent is the grant subject.
-2. Client and RAS: redeem under {{redemption}}. Correlate the agent
-   ({{agent-correlation}}) and use its local account as the token
-   subject ({{access-token-response}}). There is no refresh token.
-3. API: apply {{api-processing}} to a self-acting token. Determine
-   the expected form from {{api-applicability}} before interpreting
+1. **Request a WAG.** The client sends the common exchange parameters
+   ({{issuance-request}}) and the agent-resolution input
+   ({{wag-request}}). At issuance ({{issuance}}), the IdP checks the
+   agent's own authorization. The agent is the grant subject.
+2. **Redeem the grant.** At redemption ({{redemption}}), the RAS
+   correlates the agent ({{agent-correlation}}) and uses its local
+   account as the token subject ({{access-token-response}}).
+   There is no refresh token.
+3. **Read the report.** The API validates the request
+   ({{api-processing}}). It determines the expected token form
+   from trusted context ({{api-applicability}}) before interpreting
    the absence of `act`.
 
 The Agent Principal is the subject of a Workload Authorization Grant (WAG)
@@ -2139,8 +2148,8 @@ existing delegation to a different agent.
 
 ## Access Token Issuance and Response {#access-token-response}
 
-Before issuing tokens for a client and resource, the RAS checks
-whether the API can distinguish the token forms ({{api-applicability}}).
+The token forms the API can distinguish for a client and resource
+limit what the RAS can issue ({{api-applicability}}).
 
 After validation and authorization, the RAS MUST issue an access token
 with these claims under {{RFC9068}}, or equivalent context through
