@@ -3,6 +3,7 @@
 
     python3 conformance/run.py                   run every case
     python3 conformance/run.py --first-exchange  follow the first delegated exchange
+    python3 conformance/run.py --approval        follow a write that requires approval
     python3 conformance/run.py --self-acting     follow an agent acting on its own
     python3 conformance/run.py --vacuity         also show each case fails with each
                                                  check it cites switched off, and why
@@ -36,6 +37,8 @@ FIRST_EXCHANGE = (
     "N12", "N85",            # proof key, single use
     "N18", "N20",            # missing actor, denied actor
 )
+
+APPROVAL = ("I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "I09")
 
 SELF_ACTING = (
     "P14", "P15",     # issue, redeem and read
@@ -197,6 +200,65 @@ def self_acting_walkthrough(cfg, adapter):
     print(f"   {rejected.status} {error}. This registration and audience require an actor.")
 
 
+def approval_walkthrough(cfg, adapter):
+    """One user, client, agent and proof key throughout. Only the delegation changes."""
+    ctx = example_context(cfg, adapter)
+    client = ctx.client
+    grant, read_grant = suite.issue_id_jag(ctx)
+    read_token, read_access = suite.redeem_id_jag(ctx, grant)
+    before = client.get(cfg.read_path, read_token)
+    suite.check(before.status == 200 and before.body, "could not read the original report")
+    updated = before.body + b"west,800\n"
+    refused = client.put(cfg.read_path, read_token, updated)
+    suite.expect_denial_code(ctx, refused, "insufficient_scope")
+    challenge = suite.challenge_params(suite.challenge_of(refused), "DPoP")
+    suite.check(challenge.get("scope") == cfg.extra_scope, "wrong scope in the challenge")
+    unchanged = client.get(cfg.read_path, read_token)
+    suite.check(unchanged.status == 200 and unchanged.body == before.body,
+                "the refused write changed the report")
+    subject = ctx.id_token()
+    rejected = client.exchange(subject, scope=cfg.extra_scope, deferred=True)
+    suite.expect_error(rejected, 400, "invalid_scope")
+    suite.check("deferral_code" not in rejected.json(), "out-of-scope write reached approval")
+
+    suite.allow_with_approval(ctx)
+    pending = suite.request_issuance(ctx, subject)
+    suite.expect_pending(suite.poll_issuance(ctx, pending))
+    suite.decide_issuance(ctx, pending, "approved")
+    grant, write_grant = suite.approved_grant(ctx, pending, subject)
+    write_token, access = suite.redeem_id_jag(ctx, grant)
+    suite.check(read_access["scope"] == cfg.scope and access["scope"] == cfg.extra_scope,
+                "unexpected token scopes")
+    for old, new in ((read_grant, write_grant), (read_access, access)):
+        for field in ("iss", "sub", "aud", "client_id", "act", "cnf"):
+            suite.check(old[field] == new[field], f"{field} changed between read and write")
+    written = client.put(cfg.read_path, write_token, updated)
+    suite.check(written.status == 200, "the API refused the approved write")
+    after = client.get(cfg.read_path, read_token)
+    suite.check(after.status == 200 and after.body == updated, "update did not persist")
+    again = suite.request_issuance(ctx, subject)
+    suite.check(again["deferral_code"] != pending["deferral_code"], "approval code reused")
+    suite.check(not ctx.notes, ", ".join(ctx.notes))
+
+    report = cfg.read_path.rsplit("/", 1)[-1]
+    print(f"Alice asks {read_grant['act']['sub']} to update {report}. All servers run locally.")
+    print(f"1. Read the report                      {before.status} {cfg.scope}")
+    error = suite.challenge_error(refused, "DPoP")
+    print(f"2. Try to write with the read token     {refused.status} {error}")
+    print(f"3. Ask the IdP for {cfg.extra_scope:<20} {rejected.json()['error']}")
+    print("   Alice's delegation permits only reads. Asking to wait cannot expand it.\n")
+    print("   The runner changes the delegation to allow writes with Alice's approval.")
+    print(f"4. Ask for a write grant again          {pending['error']}")
+    print("   The runner simulates Alice approving this request. The client polls")
+    print("   with the same proof key. The IdP rechecks the delegation and issues")
+    print(f"   a new grant for the same agent, {write_grant['act']['sub']}, acting for Alice.")
+    print(f"5. Redeem the new ID-JAG at the RAS     {access['scope']} access token")
+    print(f"6. Write and read back the update       {written.status} report updated")
+    print(f"7. Ask for another write grant          {again['error']}")
+    print("   Approval covered one grant request. The read token still permits only")
+    print("   reads. The write token can authorize more than one update.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vacuity", action="store_true")
@@ -206,6 +268,9 @@ def main():
                        const=(FIRST_EXCHANGE, walkthrough, "first-exchange"),
                        help="run the walkthrough and ten checks "
                             "(with --ras-only, run six checks and skip the walkthrough)")
+    paths.add_argument("--approval", dest="path", action="store_const",
+                       const=(APPROVAL, approval_walkthrough, "approval-at-issuance"),
+                       help="follow a write requiring approval and run nine IdP checks")
     paths.add_argument("--self-acting", dest="path", action="store_const",
                        const=(SELF_ACTING, self_acting_walkthrough, "self-acting-access"),
                        help="run the WAG walkthrough and seven checks "
@@ -214,6 +279,8 @@ def main():
                         help="sign grants in the suite; run no IdP case")
     claims.configure(parser)
     args = parser.parse_args()
+    if args.ras_only and args.path and args.path[0] == APPROVAL:
+        parser.error("--approval needs the IdP and cannot run with --ras-only")
     try:
         selected = claims.selection(args)
     except (OSError, ValueError) as err:

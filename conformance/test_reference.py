@@ -11,6 +11,7 @@ tests start the reference servers as run.py does and inspect a server's
 state directly. A suite assertion that accepts too much passes against a
 conforming reference, so its tests feed it responses directly.
 """
+from dataclasses import replace
 import contextlib
 import io
 import json
@@ -45,6 +46,17 @@ class FirstExchange(unittest.TestCase):
         # Keep the ten cases documented in the README independent of the runner's selection.
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
+
+    def test_approval_command(self):
+        result = subprocess.run([sys.executable, run.__file__, "--approval"],
+                                stdout=subprocess.PIPE, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("403 insufficient_scope", result.stdout)
+        self.assertLess(result.stdout.index("invalid_scope"),
+                        result.stdout.index("200 report updated"))
+        passed = [line.split()[1] for line in result.stdout.splitlines()
+                  if line.startswith("PASS ")]
+        self.assertEqual(passed, [f"I{i:02}" for i in range(1, 10)])
 
     def test_self_acting(self):
         result = subprocess.run([sys.executable, run.__file__, "--self-acting"],
@@ -154,6 +166,110 @@ class FirstExchange(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "before closing the actor gate"):
             suite.n20(ctx)
         ctx.adapter.set.assert_not_called()
+
+
+class IssuanceApproval(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg, cls.adapter, cls.servers = run.reference_config()
+        suite.wait_ready(cls.cfg)
+
+    @classmethod
+    def tearDownClass(cls):
+        for server in cls.servers:
+            server.shutdown()
+            server.server_close()
+
+    def setUp(self):
+        self.adapter.reset()
+        self.ctx = suite.Context(self.cfg, self.adapter)
+
+    def test_walkthrough(self):
+        exchanges = []
+        send = suite.http
+
+        def record(method, url, form=None, headers=None, **kwargs):
+            response = send(method, url, form, headers, **kwargs)
+            exchanges.append((method, form or {}, headers, response))
+            return response
+
+        output = io.StringIO()
+        with mock.patch.object(suite, "http", record), contextlib.redirect_stdout(output):
+            run.approval_walkthrough(self.cfg, self.adapter)
+        self.assertIn("200 report updated", output.getvalue())
+        self.assertEqual(output.getvalue().count("authorization_pending"), 2)
+        methods, forms, headers, responses = zip(*exchanges)
+        self.assertEqual(methods, ("POST", "POST", "GET", "PUT", "GET", "POST", "POST",
+                                   "POST", "POST", "POST", "PUT", "GET", "POST"))
+        self.assertEqual([r.status for r in responses],
+                         [200, 200, 200, 403, 200, 400, 400, 400, 200, 200, 200, 200, 400])
+        self.assertEqual(responses[2].body, responses[4].body)
+        self.assertNotEqual(responses[2].body, responses[11].body)
+        self.assertEqual(responses[10].body, responses[11].body)
+        read, write = (responses[i].json()["access_token"] for i in (1, 9))
+        for i in (2, 3, 4, 11):
+            self.assertEqual(headers[i]["Authorization"], "DPoP " + read)
+        self.assertEqual(headers[10]["Authorization"], "DPoP " + write)
+        code = responses[6].json()["deferral_code"]
+        for i in (7, 8):
+            self.assertEqual(forms[i]["grant_type"], suite.DEFERRED_GRANT)
+            self.assertEqual(forms[i]["deferral_code"], code)
+            self.assertNotIn("subject_token", forms[i])
+        self.assertEqual(forms[9]["assertion"], responses[8].json()["access_token"])
+        proofs = [h["DPoP"] for h in headers]
+        self.assertEqual(len(set(proofs)), len(proofs))
+        self.assertEqual(len({jws.thumbprint(jws.decode(p)[0]["jwk"]) for p in proofs}), 1)
+        for secret in proofs + [read, write, code, forms[6]["subject_token"], forms[9]["assertion"]]:
+            self.assertNotIn(secret, output.getvalue())
+
+    def test_recheck_agent_binding_and_client_permission(self):
+        for what in ("agent_active", "binding_enabled", "client_association"):
+            with self.subTest(what=what):
+                self.adapter.reset()
+                suite.allow_with_approval(self.ctx)
+                pending = suite.request_issuance(self.ctx, self.ctx.id_token())
+                suite.decide_issuance(self.ctx, pending, "approved")
+                self.adapter.set("idp", what, False)
+                suite.expect_error(suite.poll_issuance(self.ctx, pending), 400, "access_denied")
+
+    def test_late_approval_shortens_grant(self):
+        ctx = self.ctx
+        suite.allow_with_approval(ctx)
+        subject = ctx.id_token(claims={"exp": ctx.now() + 120})
+        pending = suite.request_issuance(ctx, subject)
+        ctx.advance(60)
+        suite.decide_issuance(ctx, pending, "approved")
+        _, issued = suite.approved_grant(ctx, pending, subject)
+        self.assertEqual(issued["exp"], jws.decode(subject)[1]["exp"])
+        self.assertLessEqual(issued["exp"] - issued["iat"], 60)
+
+    def test_other_client_cannot_collect_with_same_proof_key(self):
+        ctx = self.ctx
+        suite.allow_with_approval(ctx)
+        subject = ctx.id_token()
+        pending = suite.request_issuance(ctx, subject)
+        suite.decide_issuance(ctx, pending, "approved")
+        other = self.cfg.shared_client
+        with mock.patch.object(ctx.client, "cfg", replace(
+                self.cfg, idp_client_id=other.idp_client_id, idp_client_key=other.idp_client_key)):
+            suite.expect_error(suite.poll_issuance(ctx, pending), 400, "invalid_grant")
+        suite.approved_grant(ctx, pending, subject)
+
+    def test_write_respects_api_policy(self):
+        ctx = self.ctx
+        suite.allow_with_approval(ctx)
+        subject = ctx.id_token()
+        pending = suite.request_issuance(ctx, subject)
+        suite.decide_issuance(ctx, pending, "approved")
+        grant, _ = suite.approved_grant(ctx, pending, subject)
+        token, _ = suite.redeem_id_jag(ctx, grant)
+        ctx.adapter.set("api", "actor_gate", False)
+        refused = ctx.client.put(self.cfg.read_path, token, b"blocked")
+        suite.expect_denial_code(ctx, refused, "actor_unauthorized")
+        ctx.adapter.set("api", "policy_service", True)
+        refused = ctx.client.put(self.cfg.read_path, token, b"blocked")
+        self.assertEqual(refused.status, 403)
+        self.assertEqual(ctx.adapter.evaluations()[-1]["action"]["name"], "write")
 
 
 class AccessRequestAuthority(unittest.TestCase):
