@@ -64,7 +64,9 @@ The [conformance workflow](.github/workflows/conformance.yml) runs the
 [conformance suite](conformance/README.md#run) in full and RAS-only
 modes. Both runs use `--vacuity` to check that each case fails when a
 reference check it cites is switched off. The workflow also runs the
-[reference tests](conformance/test_reference.py), the
+[reference tests](conformance/test_reference.py), [claim selection](conformance/test_claims.py),
+[client tests](conformance/clients.md), [withdrawal exercise](docs/architects/adoption.md#test-a-change-of-access),
+the
 [shared-issuer experiment](experiments/shared-issuer/README.md), the
 documentation checks below and the [README demo](conformance/demo.py).
 
@@ -80,7 +82,9 @@ python3 tools/check_family_refs.py
 
 These checks compare copied examples with draft text, look up cited
 sections in the records for pinned revisions of external specifications,
-and check section titles and anchors across the draft family.
+and check section titles and anchors across the draft family and the reader guides.
+Run `python3 tools/check_docs.py` alone for local links. Run it after
+changes confined to `docs/` because those paths alone do not trigger CI.
 
 After changing a pin or citing a new section, run
 `python3 tools/check_citations.py --fetch --update` and review what it

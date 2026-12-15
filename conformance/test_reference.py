@@ -4,6 +4,8 @@ and of suite assertions whose leniency the suite's own runs cannot show.
 
 Usage: .venv-conformance/bin/python conformance/test_reference.py
 
+As a script this also runs the selection and client tests used by CI.
+
 The suite plays the client and reads only what test control returns. These
 tests start the reference servers as run.py does and inspect a server's
 state directly. A suite assertion that accepts too much passes against a
@@ -252,5 +254,17 @@ class GrantedDetailsAssertion(unittest.TestCase):
         self.assertFalse(suite.details_shown([first, first], [first, second]))
 
 
+class Withdrawal(unittest.TestCase):
+    def test_with_and_without_grant_status(self):
+        import withdrawal
+        with contextlib.redirect_stdout(io.StringIO()):
+            withdrawal.main()
+
+
 if __name__ == "__main__":
+    # Include the standalone contract tests in this reference test run.
+    # Discovery already finds these modules when run from the directory.
+    from test_claims import Selection
+    from test_client import ClientTests
+
     unittest.main()

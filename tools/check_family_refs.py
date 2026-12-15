@@ -16,8 +16,7 @@ is renamed or moved:
    cites, if it reads as a title (capitalized words, with short joining
    words such as "and" or "of").
 2. Conformance sources. The source of each case in conformance/suite.py,
-   and each source cell in conformance/README.md and
-   conformance/CLAIM-TEMPLATE.md, names sections after a document prefix:
+   and each source cell in conformance/*.md, names sections after a document prefix:
    `core: Common Grant Validation (Grant replay); oversight: ...`. Each
    named section must be a complete heading of that document, the part
    of one before a comma (`Common Grant Claims` for `Common Grant Claims,
@@ -280,7 +279,8 @@ def main():
                 and len(node.args) >= 4:
             case_id, source = ast.literal_eval(node.args[0]), ast.literal_eval(node.args[3])
             segments += check_source(f"conformance/suite.py: {case_id}", source, failures)
-    for doc in ("conformance/README.md", "conformance/CLAIM-TEMPLATE.md"):
+    for path in sorted(glob.glob(os.path.join(ROOT, "conformance", "*.md"))):
+        doc = os.path.relpath(path, ROOT)
         for n, line in enumerate(open(os.path.join(ROOT, doc), encoding="utf-8"), 1):
             if not line.startswith("|"):
                 continue
@@ -294,6 +294,7 @@ def main():
             comments += check_source(f"{rel} (comment)", citation, failures)
 
     for doc in sorted(glob.glob(os.path.join(ROOT, "*.md")) +
+                      glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True) +
                       glob.glob(os.path.join(ROOT, "conformance", "*.md"))):
         rel = os.path.relpath(doc, ROOT)
         if os.path.basename(doc).startswith("draft-"):
@@ -317,4 +318,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import check_docs
+
+    family_errors = main()
+    guide_errors = check_docs.check()
+    sys.exit(family_errors or guide_errors)
