@@ -9,30 +9,86 @@ tests start the reference servers as run.py does and inspect a server's
 state directly. A suite assertion that accepts too much passes against a
 conforming reference, so its tests feed it responses directly.
 """
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import jws  # noqa: E402
 import run  # noqa: E402
 import suite  # noqa: E402
 
 
 class FirstExchange(unittest.TestCase):
-    """The README command runs just the selected cases, in the order listed."""
+    """One continuous walkthrough, then the ten independent checks."""
 
     def test_first_exchange(self):
         result = subprocess.run([sys.executable, run.__file__, "--first-exchange"],
                                 stdout=subprocess.PIPE, text=True)
         self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"sub +alice-ras +user-108")
+        self.assertRegex(result.stdout, r"act\.sub +agent-42 +agent-42")
+        self.assertLess(result.stdout.index("200 report returned"),
+                        result.stdout.index("403 actor_unauthorized"))
         passed = [line.split()[1] for line in result.stdout.splitlines()
                   if line.startswith("PASS ")]
         # Keep the ten cases documented in the README independent of the runner's selection.
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
+
+    @mock.patch.object(sys, "argv", ["run.py", "--first-exchange"])
+    @mock.patch.object(run, "walkthrough", side_effect=AssertionError("forced failure"))
+    def test_walkthrough_failure_survives_passing_checks(self, _walkthrough):
+        output, errors = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            result = run.main()
+        self.assertIn("Walkthrough failed. forced failure", errors.getvalue())
+        self.assertIn("10 of 10 cases passed", output.getvalue())
+        self.assertEqual(result, 1)
+
+    def test_same_token_with_fresh_proofs(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        requests = []
+        send = suite.http
+
+        def record(method, url, form=None, headers=None):
+            requests.append((method, url, form, headers))
+            return send(method, url, form, headers)
+
+        output = io.StringIO()
+        with mock.patch.object(suite, "http", record), contextlib.redirect_stdout(output):
+            run.walkthrough(cfg, adapter)
+
+        # Observe the actual requests independently of the printed explanation.
+        methods, urls, forms, headers = zip(*requests)
+        self.assertEqual(methods, ("POST", "POST", "GET", "GET"))
+        self.assertEqual(urls[2:], (cfg.api_transport + cfg.read_path,) * 2)
+        self.assertEqual(headers[2]["Authorization"], headers[3]["Authorization"])
+        proofs = [jws.decode(h["DPoP"])[1] for h in headers]
+        self.assertEqual(len({proof["jti"] for proof in proofs}), 4)
+        for h in headers:
+            self.assertNotIn(h["DPoP"], output.getvalue())
+        for secret in (forms[0]["subject_token"], forms[0]["client_assertion"],
+                       forms[1]["assertion"], forms[1]["client_assertion"],
+                       headers[2]["Authorization"].split()[1]):
+            self.assertNotIn(secret, output.getvalue())
+
+    def test_n20_requires_a_successful_read_before_denial(self):
+        ctx = mock.Mock()
+        ctx.client.get.return_value = suite.Response(403, b"", {})
+        with self.assertRaisesRegex(AssertionError, "before closing the actor gate"):
+            suite.n20(ctx)
+        ctx.adapter.set.assert_not_called()
 
 
 class AccessRequestAuthority(unittest.TestCase):

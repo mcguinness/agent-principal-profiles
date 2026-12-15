@@ -67,7 +67,8 @@ With [one client per agent](EXAMPLES.md#first-delegated-transaction),
 the IdP can identify the agent from the client's own authentication.
 The client can omit the platform token. The file service handles the
 grant the same way. [Run the first exchange](conformance/README.md#first-exchange)
-to see which checks can stop the read at each server.
+to see the file service replace Alice's identifier with its own
+account ID and keep the agent's identity intact.
 
 ## What the API sees
 
@@ -111,6 +112,18 @@ python3 -m venv .venv-conformance
 The demo starts local test servers, makes both requests, checks the
 results above and shuts down. It uses test identities and keys. You
 don't need a cloud account or a running agent.
+
+To follow one agent with its own client, use the same environment.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --first-exchange
+```
+
+Compare the [grant and access token](conformance/README.md#first-exchange)
+side by side. After the first successful read, the walkthrough changes
+the API's policy to bar the agent from acting for Alice. This API checks
+that permission on every read, so the same token with a fresh proof
+now gets `403 actor_unauthorized`.
 
 ## What if the agent acts on its own?
 
