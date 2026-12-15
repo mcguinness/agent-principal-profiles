@@ -693,6 +693,34 @@ If a check cannot complete and no established failure precedes it, the
 RAS answers HTTP 503 without an `error`, with `Retry-After` recommended,
 and issues nothing.
 
+#### One grant at two RAS replicas
+
+One way to implement [Redemption Checks][redemption-common], step 3,
+is to share a transaction store across replicas. Use the validated
+grant issuer and `jti` together as a unique key.
+
+1. Check for an earlier acceptance when evaluating replay. A lookup
+   that finds no record still leaves a race with another replica.
+2. After the applicable checks pass, commit the unique key and the
+   issuance decision or pending redemption together. Release the token
+   or pending response only after the commit succeeds.
+3. If another replica committed first, handle the duplicate as a
+   replay. A rejected request leaves the acceptance record untouched.
+   Recovery of a pending redemption follows the oversight profile.
+
+Keep the record while the grant could still be accepted, including
+permitted clock skew ([Time, Replay, and Key Validation][time-validation]).
+If the replay lookup cannot complete, follow the incomplete-check
+rules in [Redemption Checks][redemption-common].
+
+If a replica loses confirmation of its own commit, the RAS may
+already have accepted the grant. As with a lost token response,
+presenting the grant again can yield `invalid_grant`. If the client
+finds no error it can correct, it can make [one recovery attempt][errors]
+with a new grant for the same identity and client.
+
+The playbook gives a [failover exercise](PLAYBOOK.md#test-grant-redemption-after-failover).
+
 ### At the API
 
 [Error Responses][resource-errors] and [Optional Policy
