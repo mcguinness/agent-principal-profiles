@@ -3035,12 +3035,6 @@ fit".
 The security requirements of the selected credential and grant
 specifications, {{RFC9700}}, and {{RFC8725}} apply.
 
-**Concurrent redemption.** A client can sign two fresh proofs with
-the same key and present the same grant to two RAS replicas. Both
-proofs can be valid. The single-use rule in step 3 of
-{{redemption-common}} prevents both requests from succeeding.
-{{time-validation}} sets the replay protection window.
-
 ## Unbound Grant Theft {#unbound-grants}
 
 Governed agent access without grant binding adds agent authorization
@@ -3309,6 +3303,14 @@ redemption in {{OVERSIGHT}}, without continuation from the resulting
 authorization; at the IdP, external approval follows this section,
 {{authorization-lifetime}}, and {{issuance-authorization}}. Other
 asynchronous approval composition is deferred.
+
+## Concurrent Redemption {#security-concurrent-redemption}
+
+A client can sign two fresh proofs with the same key and present the
+same grant to two RAS replicas. Both proofs can be valid. The
+single-use rule in step 3 of {{redemption-common}} prevents both
+requests from succeeding. {{time-validation}} sets the replay
+protection window.
 
 # Privacy Considerations {#privacy}
 
