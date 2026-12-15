@@ -176,38 +176,35 @@ agent as subject. The profile defines no new workload credential format.
 
 # Introduction
 
-An enterprise may run one agent on several platforms. Several agents
-may also share one OAuth client. How can an API recognize the agent
-across these changes and decide what it may do?
-
-A rule keyed to `client_id` applies to every agent sharing the client
-and misses the same agent after a move to another client. OAuth can
-authenticate the client and carry an actor in the `act` claim. That
-leaves two questions open ({{profile-additions}}). Which agent does
-a credential identify? May this client use that agent's identity?
+How can an API recognize an agent after it moves to a new platform
+and OAuth client? A rule keyed to `client_id` misses the agent after
+the move and treats all agents sharing a client alike.
 
 The enterprise identity provider (IdP) gives the agent a stable
-identity in its own namespace, the *Agent Principal*. An Identity
-Binding maps an authenticated client or workload identity to that
-principal. A Client Association tells the IdP whether the client
-may use that binding. The IdP separately checks the agent's
-authority for the request.
+identity in its own namespace, the *Agent Principal*. OAuth can
+authenticate the client and carry an actor in `act`. That leaves
+two questions for the IdP ({{profile-additions}}).
 
-The IdP names the agent in a signed grant. The resource domain
-uses the IdP issuer and agent identifier together to find its local
-account for the agent. It then applies its own policy. The IdP can
-change which credentials identify the agent without changing that
-pair. Only the IdP needs to understand the platform's credential.
+* **Which agent is this?** An Identity Binding maps an authenticated
+  client or workload identity to the Agent Principal.
+* **May this client use that identity?** A Client Association tells
+  the IdP whether the client may use that binding.
+
+The IdP separately checks what the agent may do on a user's behalf
+or on its own ({{authorization}}).
+
+The IdP names the agent in a signed grant. The resource domain uses
+the IdP issuer and agent identifier to find the agent's local account
+and apply policy. If the governing authority preserves the principal,
+the IdP can bind the new credential without changing that pair
+({{canonical-identity}}). Only the IdP needs to understand the
+platform's credential.
 
 ## Motivating Example {#motivation}
 
-Alice can read both ordinary and confidential reports. She asks
-an agent to read a report for her. The file service allows this
-agent to read ordinary reports for Alice and bars it from reading
-confidential ones. To enforce that rule, the service needs to know
-both who requested the work and which agent acts for her.
-
-{{overview}} follows the request from the IdP to the files API.
+Alice can read ordinary and confidential reports. Her agent can
+read only ordinary reports for her. {{overview}} shows how the file
+service checks both Alice's permission and the agent's.
 
 ## Scope of the Profile
 
@@ -230,37 +227,41 @@ Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
 through a gateway ({{CONTINUATION}}), and management of agents and
 their bindings at the IdP ({{AGENT-MANAGEMENT}}).
 
-Disabling an agent at the IdP stops new grants. To affect existing
-access, the resource domain needs a provisioning or signaling
-contract such as {{AGENT-LIFECYCLE}} ({{status-changes}}).
+Disabling an agent or withdrawing a delegation at the IdP stops new
+grants for that agent or delegation. Existing tokens can remain usable
+until revocation or expiry ({{status-changes}}). {{AGENT-LIFECYCLE}}
+describes how to propagate changes.
 
 # Protocol Overview {#overview}
 
-Alice asks an agent to read `report-7` for her. In this example
-the agent has its own OAuth client. The client makes three requests.
+Alice asks her agent to read `report-7`. The agent's dedicated OAuth
+client makes three requests.
 
 1. **Ask the IdP for a grant.** The client authenticates as
    `analysis-client`, presents Alice's ID Token and proves possession
-   of a key. The IdP identifies the agent as `agent-42`. It checks
-   whether this client may use the agent and whether the agent may
-   act for Alice at the file service. The IdP returns a signed
-   Identity Assertion JWT Authorization Grant (ID-JAG) naming Alice
-   and the agent. It binds the grant to the key the client proved.
+   of a key. The IdP identifies the agent as `agent-42`, checks the
+   client's authority to use the agent and verifies Alice's delegation.
+   It issues a signed Identity Assertion JWT Authorization Grant
+   (ID-JAG) naming Alice and the agent, bound to that key.
 2. **Redeem the grant.** The client authenticates at the file
    service's resource authorization server (RAS) as `analysis-api`.
    It presents the grant and a fresh proof with the same key.
-   The RAS validates the grant and proof, finds local accounts
-   for Alice and the agent, and applies its own policy. It issues
-   an access token for the files API within the grant's limits.
-3. **Read the report.** The client sends the access token and a
-   proof to the API. The API validates both. It checks the scope, tenant,
-   Alice's permissions, and the agent's permission to act for her.
+   The RAS validates both, finds local accounts for Alice and the
+   agent, applies local policy and issues an access token for the
+   files API within the grant's limits.
+3. **Read the report.** The client sends the access token and a fresh
+   proof to the API. The API validates both and checks the tenant,
+   scope, Alice's permissions and the agent's permission to act for her.
 
-If `report-7` is an ordinary report, the API returns it. If the
-report is confidential, the file service's policy bars this agent
-from reading it for Alice. With all other checks passing, the API
+**Can the agent read the report?** Here the API checks the agent's
+permission locally on every read. It returns `report-7` if it is
+ordinary. If it is confidential and all other checks pass, the API
 returns HTTP 403 with `actor_unauthorized` ({{resource-errors}}).
-Alice can still read the file herself.
+Alice can still read it herself.
+
+The API can also rely on a validated RAS authorization for this
+check if its scope and freshness satisfy resource policy
+({{actor-authorization}}).
 
 **What changes in the token?** The grant names Alice as the subject
 (`sub`) and the agent as the actor (`act`). The RAS uses Alice's local
@@ -285,13 +286,15 @@ The messages for Alice's request are in {{walkthrough}}. The client
 uses OAuth Token Exchange {{RFC8693}} to obtain an ID-JAG {{ID-JAG}}.
 The actor claim follows {{Section 4.1 of RFC8693}}.
 
-In this example, the client authenticates at both token endpoints
-with `private_key_jwt`. It uses a separate key for Demonstrating
-Proof of Possession (DPoP) {{RFC9449}}. Bound governed agent access
-({{adoption-profiles}}) requires the IdP to bind the grant to that
-key. The file service separately requires a DPoP-bound JWT access
-token ({{access-token-protection}}). The client signs a fresh proof
-with the same DPoP key for each request.
+Here the client uses `private_key_jwt` at both token endpoints and a
+separate key for Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
+It signs each fresh proof with the same DPoP key.
+
+* **Grant.** Bound governed agent access requires the IdP to bind the
+  grant to the DPoP key at issuance and the RAS to verify possession
+  of that key at redemption ({{adoption-profiles}}).
+* **Access token.** The file service independently chooses DPoP-bound
+  JWT access tokens ({{access-token-protection}}).
 
 ## Interoperability by Role {#interoperability}
 
@@ -312,10 +315,12 @@ other inputs they both support. {{grant-protection}} gives the proof
 requirements for each profile. {{GUIDE}} describes the configuration
 the parties agree on.
 
-**What if several agents share a client?** The client and IdP can
-use a platform JWT to distinguish the agents ({{imported-jwt-input}}).
-For Alice's request, the RAS and API still receive the agent's
-identity in `act` and apply the same checks.
+**What if agents share a client?** The mandatory path uses a dedicated
+client. A shared client needs an input that distinguishes its agents
+({{client-assertion-input}}). A platform JWT is one option
+({{imported-jwt-input}}). The generic shared-client claim requires
+client and IdP support for that option ({{scope}}). The RAS and API
+still use `act` for Alice's request and apply the same checks.
 
 **What if the agent acts on its own behalf?** The client uses Token
 Exchange to obtain a Workload Authorization Grant (WAG) {{WAG}}
@@ -323,6 +328,11 @@ under a separate authorization. The agent is the grant's subject.
 The access token names the agent's local account as subject and
 carries no `act`. The API checks the agent's own permissions
 ({{wag-example}}).
+
+**What if `act` is missing?** Trusted configuration or authoritative
+issuance context tells the API which token form to expect
+({{api-applicability}}). For delegated access, a missing actor means
+HTTP 401 with `invalid_token` ({{resource-errors}}).
 
 # Conventions and Terminology
 
