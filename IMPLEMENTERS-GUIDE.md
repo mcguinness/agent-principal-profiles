@@ -710,9 +710,16 @@ grant issuer and `jti` together as a unique key.
 
 Keep the record while the grant could still be accepted, including
 permitted clock skew ([Time, Replay, and Key Validation][time-validation]).
-If the store cannot establish the outcome, follow the incomplete-check
-rules in [Redemption Checks][redemption-common]. The playbook gives a
-[failover exercise](PLAYBOOK.md#test-grant-redemption-after-failover).
+If the replay lookup cannot complete, follow the incomplete-check
+rules in [Redemption Checks][redemption-common].
+
+If a replica loses confirmation of its own commit, the RAS may
+already have accepted the grant. As with a lost token response,
+presenting the grant again can yield `invalid_grant`. If the client
+finds no error it can correct, it can make [one recovery attempt][errors]
+with a new grant for the same identity and client.
+
+The playbook gives a [failover exercise](PLAYBOOK.md#test-grant-redemption-after-failover).
 
 ### At the API
 
