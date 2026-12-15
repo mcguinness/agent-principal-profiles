@@ -185,11 +185,14 @@ Scope                     tools.invoke       files.read
 ~~~
 {: title="Selected claims from the two delegated grants"}
 
-Both grants name Alice, even though the two services use different
-identifiers for her. The same IdP identifies the same agent in both.
-The gateway now acts as the OAuth client. Its registration at the
-file service is `gateway-files`. The second grant lists the gateway
-in `continuation_via` and keeps the agent in `act`
+Alice has a different identifier at each service. Both grants
+identify the same agent. The gateway becomes the OAuth client
+`gateway-files` at the file service.
+
+**Who does `act` identify?** In both ID-JAGs it identifies
+`agent-42`. In the assertion between those grants, it identifies
+the gateway, `tool-gateway` ({{walkthrough-assertion}}). The onward
+grant discloses the gateway in `continuation_via` in this example
 ({{identity-preservation}}, {{continuation-via}}).
 
 The IdP checks two permissions. May this gateway continue requests
@@ -197,21 +200,16 @@ for this agent? May this agent read files for Alice here? The IdP
 records the first permission in a Continuation Association.
 Permission to invoke a tool alone cannot answer either question.
 
-The gateway redeems the new grant at the file service
-({{target-processing}}).
+For the gateway's duties as API and client, see {{gateway-reuse}}.
 
 ## Continuing the Request
 
-The gateway receives a request as an API and sends the next request
-as a client. In this example, the gateway's RAS also acts as its
-Continuation Assertion Issuer (CAI).
-
-The CAI gives the gateway evidence that the RAS accepted the original
-grant. It also attests that the authorization remains active and
-eligible for continuation and that the continuing client is
-associated with that authorization ({{Section 5.4 of ICA}}). The
-gateway presents this assertion to the IdP in an OAuth Token
-Exchange {{RFC8693}}.
+Here the gateway's RAS is also its Continuation Assertion Issuer
+(CAI). The CAI attests that the RAS accepted the original grant,
+that the authorization remains active and eligible for continuation,
+and that the continuing client is associated with it
+({{Section 5.4 of ICA}}). The gateway presents the assertion to the
+IdP in an OAuth Token Exchange {{RFC8693}}.
 
 ~~~
 Agent        IdP       GatewayRAS/CAI     Gateway        ToolRAS
@@ -256,15 +254,13 @@ continuations. Each grant keeps its own redemption window. Access
 tokens and any refresh tokens keep their own lifetimes
 ({{chain-ending}}, {{Section 6 of ICA}}).
 
-A tool gateway can be a Model Context Protocol (MCP) gateway
-reached through {{EMA}}. An agent's own client can also continue
-a chain for scheduled work after the user signs out
-({{walkthrough-scheduled}}).
-
-For self-acting access, the chain starts with a Workload
-Authorization Grant (WAG). An agent session anchors the chain.
-{{relationship-to-ica}} explains what this profile adds to {{ICA}}
-and {{FEDERATION}}.
+A Model Context Protocol (MCP) gateway can use {{EMA}}. In
+{{walkthrough-self-acting}}, a Workload Authorization Grant (WAG)
+starts a chain anchored to an agent session. Other variants cover
+two gateways ({{walkthrough-two-gateways}}) and scheduled work
+after sign-out ({{walkthrough-scheduled}}).
+{{relationship-to-ica}} compares this profile with {{ICA}} and
+{{FEDERATION}}.
 
 # Conventions and Terminology {#terms}
 
@@ -335,6 +331,82 @@ Agent session:
 
 Onward grant:
 : A governed ID-JAG or WAG issued on a continuation exchange.
+
+# Gateway Requirements {#gateway-reuse}
+
+The gateway acts first as an API, then as a client. The actor gate
+applies to delegated access. For self-acting access the API checks
+the agent's own permissions ({{FEDERATION}}). {{GUIDE}} describes
+gateway configuration and topologies.
+
+To continue a request, a gateway:
+
+1. processes the incoming access token as the API ("Access at the
+   Resource Server" in {{FEDERATION}}), including the actor gate;
+2. obtains an assertion from the CAI with that request's own token, as
+   below ({{walkthrough-assertion}} shows the request);
+3. verifies the target's capabilities and requests the chain's grant
+   type from the IdP ({{continuation-request}},
+   {{walkthrough-continuation}});
+4. redeems the onward grant with `jwt-dpop` and a proof of its key
+   ({{target-processing}});
+5. reuses downstream tokens only within the same context and source
+   hop; and
+6. handles errors without falling back, as below.
+
+## Selecting the Incoming Token {#gateway-source-token}
+
+The CAI binds the assertion to the handle of the token the gateway
+presents ({{Section 5.4.3 of ICA}}), but a gateway that holds several
+agents' tokens chooses which to present. The gateway MUST therefore
+request an assertion only with the access token, or a carrier derived
+from it, of the request it is continuing.
+
+## Reusing a Downstream Token {#gateway-token-reuse}
+
+"Client Token Reuse" in {{FEDERATION}} applies to every onward grant and
+downstream access token the gateway holds: it reuses one only for a
+request in the same agent, user, tenant, target, authority, and proof
+context. The gateway MUST also reuse one only for a request that
+arrived on the same source hop. Two chains can share all of that
+context yet differ in root binding, credential, anchor, and
+revocation, so serving one chain's request with a token obtained on
+another would let it continue after its own chain had ended
+({{Section 8 of ICA}}). Each source hop therefore needs its own
+continuation, once for each target.
+
+## Handling a Failed Continuation {#gateway-failures}
+
+When continuation from a request's source hop fails with
+`invalid_continuation`, the gateway SHOULD reject the agent's request
+with HTTP 401 and the `invalid_token` error code of the access token's
+scheme ({{RFC6750}}, {{RFC9449}}), so that the agent's client obtains a
+new access token from a new root grant. An access token obtained by
+refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
+{{FEDERATION}}) can keep the unusable source hop, so continuation from it
+fails again until the agent's client obtains a new root grant.
+
+A limit failure (`invalid_grant`) does not end the chain, and a new
+access token can lead to a source hop that fails the same way, as when
+an upstream gateway continues again into the same chain and reaches the
+same hop count or depth. The gateway MUST NOT reject the agent's
+request with `invalid_token` solely because continuation failed with
+`invalid_grant`; it fails the request with an error of its own API. An
+independent failure to validate the access token still leads to
+`invalid_token`. Where deployment-specific information identifies a
+rate limit, the gateway can retry under that limit's policy. A
+temporary refusal is not an error response: the gateway retries as
+{{continuation-errors}} describes.
+
+When a governed continuation for a request fails, because the CAI
+refuses the assertion, the target lacks a capability the continuation
+needs, or the IdP rejects the exchange, the continuing client MUST NOT
+serve that request with its own authority or through a chain
+established without this document. This extends the
+no-fallback rule of "Profile Applicability and Downgrade Prevention" in
+{{FEDERATION}}, which covers retrying as ordinary access or without
+proof. Gateway-side tool filtering narrows what the gateway attempts
+but does not authorize.
 
 # Establishing a Governed Chain {#chain-establishment}
 
@@ -960,75 +1032,6 @@ A RAS that does not implement
 {{root-redemption}}, so that a gateway in its domain can continue the
 chain as a further hop that again names the same agent.
 
-# Gateway Requirements {#gateway-reuse}
-
-This section collects what a gateway does as a continuing client; the
-rules of the IdP and the RASes it relies on are in the sections cited.
-{{GUIDE}} describes gateway configuration and topologies.
-
-To continue a request, a gateway:
-
-1. processes the incoming access token as the API ("Access at the
-   Resource Server" in {{FEDERATION}}), including the actor gate;
-2. obtains an assertion from the CAI with that request's own token, as
-   below ({{walkthrough-assertion}} shows the request);
-3. verifies the target's capabilities and requests the chain's grant
-   type from the IdP ({{continuation-request}},
-   {{walkthrough-continuation}});
-4. redeems the onward grant with `jwt-dpop` and a proof of its key
-   ({{target-processing}});
-5. reuses downstream tokens only within the same context and source
-   hop; and
-6. handles errors without falling back, as below.
-
-The CAI binds the assertion to the handle of the token the gateway
-presents ({{Section 5.4.3 of ICA}}), but a gateway that holds several
-agents' tokens chooses which to present. The gateway MUST therefore
-request an assertion only with the access token, or a carrier derived
-from it, of the request it is continuing.
-
-"Client Token Reuse" in {{FEDERATION}} applies to every onward grant and
-downstream access token the gateway holds: it reuses one only for a
-request in the same agent, user, tenant, target, authority, and proof
-context. The gateway MUST also reuse one only for a request that
-arrived on the same source hop. Two chains can share all of that
-context yet differ in root binding, credential, anchor, and
-revocation, so serving one chain's request with a token obtained on
-another would let it continue after its own chain had ended
-({{Section 8 of ICA}}). Each source hop therefore needs its own
-continuation, once for each target.
-
-When continuation from a request's source hop fails with
-`invalid_continuation`, the gateway SHOULD reject the agent's request
-with HTTP 401 and the `invalid_token` error code of the access token's
-scheme ({{RFC6750}}, {{RFC9449}}), so that the agent's client obtains a
-new access token from a new root grant. An access token obtained by
-refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
-{{FEDERATION}}) can keep the unusable source hop, so continuation from it
-fails again until the agent's client obtains a new root grant.
-
-A limit failure (`invalid_grant`) does not end the chain, and a new
-access token can lead to a source hop that fails the same way, as when
-an upstream gateway continues again into the same chain and reaches the
-same hop count or depth. The gateway MUST NOT reject the agent's
-request with `invalid_token` solely because continuation failed with
-`invalid_grant`; it fails the request with an error of its own API. An
-independent failure to validate the access token still leads to
-`invalid_token`. Where deployment-specific information identifies a
-rate limit, the gateway can retry under that limit's policy. A
-temporary refusal is not an error response: the gateway retries as
-{{continuation-errors}} describes.
-
-When a governed continuation for a request fails, because the CAI
-refuses the assertion, the target lacks a capability the continuation
-needs, or the IdP rejects the exchange, the continuing client MUST NOT
-serve that request with its own authority or through a chain
-established without this document. This extends the
-no-fallback rule of "Profile Applicability and Downgrade Prevention" in
-{{FEDERATION}}, which covers retrying as ordinary access or without
-proof. Gateway-side tool filtering narrows what the gateway attempts
-but does not authorize.
-
 # Chain Ending and Governance Events {#chain-ending}
 
 In addition to the conditions of {{Section 6.2 of ICA}}, a governed
@@ -1363,34 +1366,31 @@ WAGs. Errors are those of {{RFC6749}}, {{ICA}}, and {{FEDERATION}}.
 
 # Gateway Walkthrough {#walkthrough}
 
-This non-normative walkthrough adds a gateway to the dedicated-client
-walkthrough of {{FEDERATION}} and reuses its identities: the client
-`analysis-client`, the Agent Principal `agent-42`, the user Alice, and
-the resource `https://api.example/tenants/acme-data/` at
-`https://ras.example/`, where Alice is `alice-ras` to the IdP and
-`user-108` locally. Keys, thumbprints, and compact JWTs are labeled
-placeholders; JWTs are decoded payloads; HTTP bodies are line-wrapped.
+This non-normative walkthrough adds a gateway to the dedicated
+client example in {{FEDERATION}}. Using `analysis-client`,
+`agent-42` reads for Alice at
+`https://api.example/tenants/acme-data/`. At `https://ras.example/`,
+Alice is `alice-ras` to the IdP and `user-108` locally. Keys,
+thumbprints and compact JWTs are placeholders. JWT payloads are
+decoded and HTTP bodies line-wrapped.
 
 The gateway is an MCP gateway at `https://gateway.example/mcp`, whose
 operator runs `https://ras.gateway.example/` as its RAS and CAI.
 
-* **IdP:** Alice's Delegation Authorization, `agent-42`'s Agent
-  Authorization, and tenant policy permit continuation. The gateway is
-  the client `tool-gateway` (`private_key_jwt`), with canonical actor
-  identity (`https://gateway.example/`, `tool-gateway`). Two
-  Continuation Associations permit it to continue `agent-42`'s
-  delegated chains and its self-acting chains, each to resources in
-  `acme-data`. The IdP trusts GatewayRAS as CAI for its own hops, paired
-  with `https://gateway.example/` as the gateway's identity authority
-  ({{Section 7.3 of ICA}}), and maps `tool-gateway` to
-  `gateway-files` (delegated) and `gateway-files-svc` (self-acting) at
+* **IdP:** Alice's Delegation Authorization and tenant policy permit
+  continuation. A Continuation Association lets `tool-gateway`
+  continue `agent-42`'s delegated chains to resources in `acme-data`.
+  Its canonical actor identity is
+  (`https://gateway.example/`, `tool-gateway`). The IdP trusts
+  GatewayRAS as CAI for its own hops, paired with
+  `https://gateway.example/` as the gateway's identity authority
+  ({{Section 7.3 of ICA}}). It authenticates `tool-gateway` with
+  `private_key_jwt` and maps it to `gateway-files` at
   `https://ras.example/`.
-* **GatewayRAS:** The agent's client is `analysis-gw` for delegated
-  access and `analysis-gw-svc` for self-acting access, which is how the
-  gateway tells them apart. The gateway is `tool-gateway`, the client
-  that operates `https://gateway.example/mcp`, with the same canonical
-  actor identity. Alice is `alice-gw` to the IdP and `gw-user-7`
-  locally.
+* **GatewayRAS:** The agent's client is `analysis-gw`. The gateway
+  is `tool-gateway`, the client operating `https://gateway.example/mcp`,
+  with the same canonical actor identity. Alice is `alice-gw` to
+  the IdP and `gw-user-7` locally.
 * **Keys:** K is the agent client's grant proof key; G is the gateway's
   DPoP key.
 
@@ -1587,7 +1587,14 @@ the token for Alice, `agent-42`, Target Tenant `acme-data`,
 
 ## Self-Acting Variant {#walkthrough-self-acting}
 
-The agent's client instead obtains a WAG for GatewayRAS as
+For this variant, tenant policy and the Agent Authorization for
+`agent-42` permit continuation. A separate Continuation Association
+allows `tool-gateway` to continue self-acting chains to resources in
+`acme-data`. The IdP maps it to `gateway-files-svc` at the file service.
+The gateway distinguishes the two forms of access by the agent
+client's registration.
+
+The agent's client obtains a WAG for GatewayRAS as
 `analysis-gw-svc`. The IdP creates an agent session for `agent-42`
 through the binding of `analysis-client`, with a 30-minute idle timeout
 and an absolute expiration eight hours later, and anchors a self-acting
