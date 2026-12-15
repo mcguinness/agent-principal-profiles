@@ -118,7 +118,7 @@ what you support. A WAG-only implementation can skip user delegation.
 |---|---|
 | IdP | Issue a WAG (P14). Reject a client without permission (N44) or a disallowed tenant pair (N45). |
 | RAS | Redeem the WAG and read the report (P15). Reject a WAG from this multi-tenant issuer if the tenant is missing or untrusted for the target (N46). |
-| API | Reject a self-acting token carrying `act` (N86). This API also supports delegated access, so N18 checks the delegated token missing `act`. |
+| API | Serve a self-acting read without `act`, then reject tokens with an actor or a null `act` (N86). This API also supports delegated access, so N18 checks the delegated token missing `act`. |
 
 P14 uses the same JWT for `client_assertion` and `subject_token` in
 one request. It does not test whether the IdP rejects a mismatch.
@@ -142,7 +142,12 @@ same selection against the reference.
 [deployment.json](deployment.json) holds the test selection, with no
 keys or endpoints. Choose `idp`, `ras` or `api`, `delegated` or
 `self-acting`, and `bound` or `governed`. Here `governed` selects
-unbound-grant evidence. An API sees only access tokens, so its cases
+unbound-grant evidence. For example, the delegated IdP selection checks
+issuance without a binding (P25). Both profiles require the governance
+checks. Passing P25 alone says nothing about rejection of a withdrawn
+delegation. [Review coverage](coverage.md) before recording a result.
+
+An API sees only access tokens, so its cases
 are shared between grant profiles. A bound grant and a DPoP access
 token are separate choices. Cases may change configuration to isolate
 one rule. A role names the server under test, even when its peers also

@@ -4329,9 +4329,8 @@ def self_acting_token(ctx):
         "scope": cfg.scope, "cnf": {"jkt": jws.thumbprint(jws.public_jwk(ctx.client.k))}})
 
 
-@case("N86", "API", "Rejects a token that carries act for the self-acting population: one naming "
-      "the self-acting registration, as a delegated grant from another IdP could, and one whose "
-      "act is null",
+@case("N86", "API", "Serves a self-acting read without act, then rejects tokens with "
+      "an actor or a null act",
       "core: Profile Applicability; Self-Acting Access",
       needs=("mint_access_token",), defeats=("api.self_acting_no_act",))
 def n86(ctx):

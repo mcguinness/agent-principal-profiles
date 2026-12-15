@@ -27,8 +27,11 @@ Copy it, fill in each line, and delete the guidance in italics.
 
 ### Cases that test each claim
 
-[Select a subset](README.md#test-a-claim) for a single server claim or
-[test a client](clients.md). The rows below include additional cases
+[Select evidence](README.md#test-a-claim) for a server or
+[test a client](clients.md). Each selection covers only part of a
+claim. In particular, `governed` selects unbound-grant cases at the
+IdP and RAS. Record the governance checks separately. The rows below
+include additional cases
 that depend on optional features or a second configuration.
 
 Passing these cases is evidence for the claim, not the claim itself.

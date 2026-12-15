@@ -1,5 +1,7 @@
 """Claim selection must never silently fall back to the full suite."""
 import argparse
+import contextlib
+import io
 import itertools
 import unittest
 from pathlib import Path
@@ -39,13 +41,33 @@ class Selection(unittest.TestCase):
             with self.assertRaises(ValueError):
                 claims.select("ras", "self-acting", "bound", [capability])
 
+    def test_partial_coverage_labels(self):
+        parser = argparse.ArgumentParser()
+        parser.set_defaults(path=None, ras_only=False)
+        claims.configure(parser)
+        for role, profile, wording in [
+                ("idp", "governed", "unbound-grant cases only"),
+                ("ras", "governed", "unbound-grant cases only"),
+                ("ras", "bound", "selected bound-grant cases"),
+                ("api", "bound", "access-token cases only"),
+                ("api", "governed", "access-token cases only")]:
+            with self.subTest(role=role, profile=profile):
+                args = parser.parse_args(["--role", role, "--profile", profile,
+                                          "--realization", "delegated"])
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    claims.selection(args)
+                self.assertIn(wording, output.getvalue())
+                self.assertIn("conformance/coverage.md", output.getvalue())
+                self.assertNotIn("urn:", output.getvalue())
+
     def test_config(self):
         path = Path(run.__file__).with_name("deployment.json")
         parser = argparse.ArgumentParser()
         parser.set_defaults(path=None, ras_only=False)
         claims.configure(parser)
         args = parser.parse_args(["--config", str(path)])
-        self.assertEqual(claims.selection(args), claims.select("ras", "delegated", "bound"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(claims.selection(args), claims.select("ras", "delegated", "bound"))
         args.role = "idp"
         with self.assertRaises(ValueError):
             claims.selection(args)

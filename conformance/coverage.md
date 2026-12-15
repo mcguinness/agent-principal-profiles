@@ -2,6 +2,14 @@
 
 # What the suite does not cover
 
+A passing selection shows which examples worked. The `governed` IdP
+and RAS selections focus on unbound grants. They omit governance
+cases that require a DPoP-capable setup, even though both profiles
+require the governance rules. For instance, P25 checks issuance and
+N09 checks refusal after withdrawal. API cases test access tokens
+independently of the grant profile. Record untested requirements in
+the [claim template](CLAIM-TEMPLATE.md).
+
 The [server cases](cases.md) and [client checks](clients.md) cover a
 subset of the profiles. Record these limits when reporting results.
 The server suite leaves the following areas untested or partly tested.

@@ -1,4 +1,4 @@
-[Implementation](../../IMPLEMENTERS-GUIDE.md) / API
+[Implementation](../../IMPLEMENTERS-GUIDE.md) / API · Non-normative guidance
 
 # Decide whether to return the report
 
@@ -24,7 +24,9 @@ actor gate each time. If you rely on validated RAS authorization,
 document its scope and freshness and [measure withdrawal](../architects/adoption.md#verify-your-deployment).
 
 After [setup](../../conformance/README.md#setup), run from the root.
-N18 and N86 test opposite token shapes. N20 and N53 check denials.
+N18 rejects a delegated token missing its actor. N86 first requires a
+successful self-acting read, then rejects two invalid actor forms.
+N20 and N53 check denials.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --role api --realization delegated --profile bound

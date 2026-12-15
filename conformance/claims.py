@@ -100,6 +100,14 @@ def selection(args):
     if args.ras_only and data["role"] == "idp":
         raise ValueError("RAS-only mode cannot test the IdP")
     cases = select(**data)
-    print(data["role"], profile_uri(data["realization"], data["profile"]),
-          ", ".join(caps) or "base selection")
+    if data["role"] == "api":
+        evidence = "access-token cases only (grant protection is outside the API)"
+    elif data["profile"] == "governed":
+        evidence = "unbound-grant cases only"
+    else:
+        evidence = "selected bound-grant cases"
+    print(f"{data['role']} {data['realization']} — {evidence}")
+    if caps:
+        print("Additional capability cases: " + ", ".join(caps))
+    print("Partial coverage. See conformance/coverage.md before making a claim.")
     return cases
