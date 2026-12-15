@@ -40,6 +40,14 @@ operating steps and tests.
 
 ### The cast
 
+Use this configuration for both local walkthroughs. Follow [Alice's
+read](conformance/README.md#first-exchange) or [the agent's own
+read](conformance/README.md#self-acting-access). Both use `files.read`,
+a DPoP-bound grant valid for up to five minutes and a DPoP-bound JWT
+access token valid for ten. There is no refresh token. The API checks
+the actor gate on every delegated read. The [withdrawal exercise](docs/architects/adoption.md#test-a-change-of-access)
+changes one decision at a time.
+
 | Party | Identifiers | Notes |
 |---|---|---|
 | Governing IdP | `https://idp.example/`, Governance Tenant `acme` | Issues the grants. Its issuer is single-tenant, so the grants carry no `tenant`; at a multi-tenant issuer, both grants would also carry `tenant` with the value `acme` (core: Canonical Identity and Tenant Boundaries) |
@@ -398,7 +406,7 @@ gate. A token naming `analysis-api` without `act` stays in the
 delegated population and is rejected. A deployment whose two
 populations share one registration and audience needs an additional
 bilateral contract instead; the playbook's [one-registration
-variation](PLAYBOOK.md#one-registration-for-both-acting-relationships)
+variation](docs/operations/recipes.md#one-registration-for-both-acting-relationships)
 shows one.
 
 That completes the two basic access flows, one for each peer grant; an
@@ -1937,7 +1945,7 @@ invent one:
 [core-registration-free-ras]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-ras
 [core-registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
 [core-inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
-[guide-aws]: IMPLEMENTERS-GUIDE.md#platform-jwt-example-aws-sts
+[guide-aws]: docs/implementers/configuration.md#platform-jwt-example-aws-sts
 [inputs-examples]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#input-variants
 [cont-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough
 [cont-root]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#walkthrough-root
@@ -1964,6 +1972,6 @@ invent one:
 [scim-onboarding]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-scim-agent-federation.html#example
 [scim-dedicated]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-scim-agent-federation.html#dedicated-example
 [oc-cimd]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-scim-oauth-client-management.html#example-admit-a-cimd-client
-[guide-authzen]: IMPLEMENTERS-GUIDE.md#illustrative-requests
-[guide-oversight]: IMPLEMENTERS-GUIDE.md#human-oversight
+[guide-authzen]: docs/implementers/authzen.md#illustrative-requests
+[guide-oversight]: docs/implementers/oversight.md#human-oversight
 [mcp-tasks]: https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks

@@ -1,0 +1,79 @@
+"""Claim selection must never silently fall back to the full suite."""
+import argparse
+import contextlib
+import io
+import itertools
+import unittest
+from pathlib import Path
+
+import claims
+import run
+import suite
+
+
+class Selection(unittest.TestCase):
+    def test_matrix(self):
+        for role, grant, profile in itertools.product(claims.ROLES, claims.GRANTS, claims.PROFILES):
+            with self.subTest(role=role, grant=grant, profile=profile):
+                cases = claims.select(role, grant, profile)
+                self.assertTrue(cases)
+                self.assertEqual({c.role.lower() for c in cases}, {role})
+                self.assertEqual(len({c.id for c in cases}), len(cases))
+                self.assertFalse({c.id for c in cases} & {"P11", "N46", "N41", "N63", "N68"})
+                if profile == "bound":
+                    self.assertFalse({c.id for c in cases} & {"N50", "N51", "P25", "P26"})
+
+    def test_selections(self):
+        signed = claims.select("idp", "self-acting", "bound")
+        self.assertEqual({c.id for c in signed}, {"P14", "N44", "N45"})
+        own = claims.select("ras", "self-acting", "bound", ["multi-tenant", "jit"])
+        self.assertEqual({c.id for c in own},
+                         {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63", "N90"})
+        unbound = claims.select("ras", "delegated", "governed")
+        self.assertEqual({c.id for c in unbound}, {"N30", "N50", "N59", "N60"})
+        for name, (grant, profile, ids) in claims.EXTRAS.items():
+            for role in {c.role.lower() for c in suite.CASES if c.id in ids.split()}:
+                added = claims.select(role, grant, profile, [name])
+                self.assertGreater(len(added), len(claims.select(role, grant, profile)))
+
+    def test_bad_selection(self):
+        for capability in ("typo", "nonces", "shared-client"):
+            with self.assertRaises(ValueError):
+                claims.select("ras", "self-acting", "bound", [capability])
+
+    def test_partial_coverage_labels(self):
+        parser = argparse.ArgumentParser()
+        parser.set_defaults(path=None, ras_only=False)
+        claims.configure(parser)
+        for role, profile, wording in [
+                ("idp", "governed", "unbound-grant cases only"),
+                ("ras", "governed", "unbound-grant cases only"),
+                ("ras", "bound", "selected bound-grant cases"),
+                ("api", "bound", "access-token cases only"),
+                ("api", "governed", "access-token cases only")]:
+            with self.subTest(role=role, profile=profile):
+                args = parser.parse_args(["--role", role, "--profile", profile,
+                                          "--realization", "delegated"])
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    claims.selection(args)
+                self.assertIn(wording, output.getvalue())
+                self.assertIn("conformance/coverage.md", output.getvalue())
+                self.assertNotIn("urn:", output.getvalue())
+
+    def test_config(self):
+        path = Path(run.__file__).with_name("deployment.json")
+        parser = argparse.ArgumentParser()
+        parser.set_defaults(path=None, ras_only=False)
+        claims.configure(parser)
+        args = parser.parse_args(["--config", str(path)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(claims.selection(args), claims.select("ras", "delegated", "bound"))
+        args.role = "idp"
+        with self.assertRaises(ValueError):
+            claims.selection(args)
+        with self.assertRaises(ValueError):
+            claims.selection(parser.parse_args(["--role", "idp"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

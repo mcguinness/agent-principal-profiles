@@ -951,6 +951,7 @@ class IdP(Server):
         # under it is recorded with its exp and the relationships it was
         # issued under.
         self.grant_status = False
+        self.multi_tenant_issuer = True
         self.status_list = StatusList(IDP_STATUS_URI)
         self.grant_records = []
 
@@ -1008,6 +1009,8 @@ class IdP(Server):
                     for record in self.grant_records:
                         if record["agent"] == "agent-42":
                             self.status_list.statuses[record["idx"]] = VALID
+            elif what == "multi_tenant_issuer":
+                self.multi_tenant_issuer = bool(value)
             elif what == "grant_status":
                 self.grant_status = bool(value)
             elif what == "agent_governance_tenant":
@@ -1140,7 +1143,9 @@ class IdP(Server):
         claims = {"iss": self.issuer, "sub": ras_sub, "aud": audience, "iat": now,
                   "exp": exp, "jti": uuid.uuid4().hex, "client_id": downstream_client,
                   "resource": resource, "scope": " ".join(granted),
-                  "act": {"iss": self.issuer, "sub": agent}, "tenant": tenant}
+                  "act": {"iss": self.issuer, "sub": agent}}
+        if self.multi_tenant_issuer:
+            claims["tenant"] = tenant
         if jkt is not None:
             claims["cnf"] = {"jkt": jkt}
         if self.grant_status and audience == RAS_ISSUER:
@@ -1217,7 +1222,9 @@ class IdP(Server):
         claims = {"iss": self.issuer, "sub": agent, "aud": audience, "iat": now,
                   "exp": now + GRANT_LIFETIME, "jti": uuid.uuid4().hex,
                   "client_id": downstream_client, "resource": resource,
-                  "scope": " ".join(granted), "tenant": tenant}
+                  "scope": " ".join(granted)}
+        if self.multi_tenant_issuer:
+            claims["tenant"] = tenant
         if downstream_client is None:
             del claims["client_id"]   # a registration-free WAG names no client
         if jkt is not None:
@@ -1654,7 +1661,8 @@ class RAS(Server):
             elif what == "introspection_omit_act":
                 self.introspection_omit_act = bool(value)
             elif what == "grant_status":
-                issuer = (IDP_ISSUER, "acme", "acme-data")
+                tenant = "acme" if IDP_ISSUER in self.multi_tenant_issuers else None
+                issuer = (IDP_ISSUER, tenant, "acme-data")
                 (self.grant_status.add if value else self.grant_status.discard)(issuer)
             elif what == "access_token_status":
                 self.access_token_status = bool(value)
