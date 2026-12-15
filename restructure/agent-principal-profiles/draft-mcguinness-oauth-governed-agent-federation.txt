@@ -347,9 +347,10 @@ Table of Contents
 
 2.2.  Interoperability by Role
 
-   An implementation can support delegated access, self-acting access,
-   or both.  Table 1 shows the common path each role implements for the
-   kind of access it supports (Section 13.1).
+   This profile calls each grant path a _realization_. An implementation
+   can support delegated access with ID-JAG, self-acting access with
+   WAG, or both.  The table shows the common path each role implements
+   for the kind of access it supports (Section 13.1).
 
       +========+===================================================+
       | Role   | Mandatory interoperability path                   |
@@ -379,10 +380,11 @@ Table of Contents
    deployment using one grant can skip the other grant's chapter.
    Section 12 lists extensions by role.
 
-   The IdP's checks are in Section 8.  The client and IdP can deploy
-   other inputs they both support.  Section 7.2 gives the proof
-   requirements for each profile.  [GUIDE] describes the configuration
-   the parties agree on.
+   The IdP combines the shared issuance checks (Section 8) with the
+   rules for the requested ID-JAG (Section 5.4) or WAG (Section 6.3).
+   The client and IdP can deploy other inputs they both support.  See
+   the proof requirements for each profile (Section 7.2) and the
+   configuration guide ([GUIDE]).
 
    *What if agents share a client?* The mandatory path uses a dedicated
    client.  A shared client needs an input that distinguishes its agents
@@ -861,16 +863,19 @@ Table of Contents
    For Alice's report (Appendix A.1), the client presents her ID Token.
    Follow these steps with the shared checks for each role:
 
-   1.  Client and IdP: use Section 8.2 with Section 5.2.  During
-       Section 8, validate Alice's credential, resolve her account and
-       check the delegation before constructing act.
+   1.  *Request an ID-JAG.* The client sends the common exchange
+       parameters (Section 8.2) and Alice's credential (Section 5.2).
+       At issuance (Section 8), the IdP validates the credential,
+       resolves Alice and checks the delegation before constructing act.
 
-   2.  Client and RAS: redeem under Section 9.  Link Alice to a local
-       user, correlate the agent and check both permissions.  Keep the
-       agent's issuer and identifier in the access token.
+   2.  *Redeem the grant.* At redemption (Section 9), the RAS links
+       Alice to a local user, correlates the agent and checks both
+       permissions.  It preserves the agent's issuer and identifier in
+       the access token.
 
-   3.  API: apply Section 10 to a delegated token.  Enforce Section 5.6
-       even if the token has the requested scope.
+   3.  *Read the report.* The API validates the token and request
+       (Section 10).  It enforces the actor gate (Section 5.6) even if
+       the token has the requested scope.
 
 5.1.  Relationship to Base Specifications
 
@@ -1154,17 +1159,18 @@ Table of Contents
    In Appendix A.1.6, the agent reads the same report on its own
    authority.
 
-   1.  Client and IdP: use Section 8.2 with Section 6.1.  During
-       Section 8, check the agent's own authorization.  The agent is the
-       grant subject.
+   1.  *Request a WAG.* The client sends the common exchange parameters
+       (Section 8.2) and the agent-resolution input (Section 6.1).  At
+       issuance (Section 8), the IdP checks the agent's own
+       authorization.  The agent is the grant subject.
 
-   2.  Client and RAS: redeem under Section 9.  Correlate the agent
-       (Section 9.3) and use its local account as the token subject
-       (Section 9.4).  There is no refresh token.
+   2.  *Redeem the grant.* At redemption (Section 9), the RAS correlates
+       the agent (Section 9.3) and uses its local account as the token
+       subject (Section 9.4).  There is no refresh token.
 
-   3.  API: apply Section 10 to a self-acting token.  Determine the
-       expected form from Section 10.1 before interpreting the absence
-       of act.
+   3.  *Read the report.* The API validates the request (Section 10).
+       It determines the expected token form from trusted context
+       (Section 10.1) before interpreting the absence of act.
 
    The Agent Principal is the subject of a Workload Authorization Grant
    (WAG) [WAG] issued by the IdP (Section 6.3) and redeemed at the RAS
@@ -2499,8 +2505,8 @@ Table of Contents
 
 9.4.  Access Token Issuance and Response
 
-   Before issuing tokens for a client and resource, the RAS checks
-   whether the API can distinguish the token forms (Section 10.1).
+   The token forms the API can distinguish for a client and resource
+   limit what the RAS can issue (Section 10.1).
 
    After validation and authorization, the RAS MUST issue an access
    token with these claims under [RFC9068], or equivalent context

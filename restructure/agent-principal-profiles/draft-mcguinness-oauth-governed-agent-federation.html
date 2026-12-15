@@ -1769,9 +1769,10 @@ JWT access tokens (<a href="#access-token-protection" class="auto internal xref"
         <h3 id="name-interoperability-by-role">
 <a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-interoperability-by-role" class="section-name selfRef">Interoperability by Role</a>
         </h3>
-<p id="section-2.2-1">An implementation can support delegated access, self-acting access,
-or both. <a href="#mandatory-role-path" class="auto internal xref">Table 1</a> shows the common path each role
-implements for the kind of access it supports (<a href="#scope" class="auto internal xref">Section 13.1</a>).<a href="#section-2.2-1" class="pilcrow">¶</a></p>
+<p id="section-2.2-1">This profile calls each grant path a <em>realization</em>. An implementation
+can support delegated access with ID-JAG, self-acting access with WAG,
+or both. The table shows the common path each role implements for
+the kind of access it supports (<a href="#scope" class="auto internal xref">Section 13.1</a>).<a href="#section-2.2-1" class="pilcrow">¶</a></p>
 <span id="name-mandatory-interoperability-"></span><div id="mandatory-role-path">
 <table class="center" id="table-1">
           <caption>
@@ -1809,10 +1810,11 @@ implements for the kind of access it supports (<a href="#scope" class="auto inte
 use the same trust model (<a href="#model" class="auto internal xref">Section 4</a>) and protection rules
 (<a href="#common-rules" class="auto internal xref">Section 7</a>). A deployment using one grant can skip the other
 grant's chapter. <a href="#optional-capabilities" class="auto internal xref">Section 12</a> lists extensions by role.<a href="#section-2.2-3" class="pilcrow">¶</a></p>
-<p id="section-2.2-4">The IdP's checks are in <a href="#issuance" class="auto internal xref">Section 8</a>. The client and IdP can deploy
-other inputs they both support. <a href="#grant-protection" class="auto internal xref">Section 7.2</a> gives the proof
-requirements for each profile. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> describes the configuration
-the parties agree on.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
+<p id="section-2.2-4">The IdP combines the shared issuance checks (<a href="#issuance" class="auto internal xref">Section 8</a>) with the
+rules for the requested ID-JAG (<a href="#exchange-request" class="auto internal xref">Section 5.4</a>) or WAG
+(<a href="#wag-issuance" class="auto internal xref">Section 6.3</a>). The client and IdP can deploy other inputs they
+both support. See the proof requirements for each profile
+(<a href="#grant-protection" class="auto internal xref">Section 7.2</a>) and the configuration guide (<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-2.2-4" class="pilcrow">¶</a></p>
 <p id="section-2.2-5"><strong>What if agents share a client?</strong> The mandatory path uses a dedicated
 client. A shared client needs an input that distinguishes its agents
 (<a href="#client-assertion-input" class="auto internal xref">Section 8.3.3</a>). A platform JWT is one option
@@ -2437,18 +2439,22 @@ ID-JAG applies unchanged.<a href="#section-5-1" class="pilcrow">¶</a></p>
 Follow these steps with the shared checks for each role:<a href="#section-5-2" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-5-3">
 <li id="section-5-3.1">
-          <p id="section-5-3.1.1">Client and IdP: use <a href="#issuance-request" class="auto internal xref">Section 8.2</a> with <a href="#root-request" class="auto internal xref">Section 5.2</a>.
-During <a href="#issuance" class="auto internal xref">Section 8</a>, validate Alice's credential, resolve her
-account and check the delegation before constructing <code>act</code>.<a href="#section-5-3.1.1" class="pilcrow">¶</a></p>
+          <p id="section-5-3.1.1"><strong>Request an ID-JAG.</strong> The client sends the common exchange
+parameters (<a href="#issuance-request" class="auto internal xref">Section 8.2</a>) and Alice's credential
+(<a href="#root-request" class="auto internal xref">Section 5.2</a>). At issuance (<a href="#issuance" class="auto internal xref">Section 8</a>), the IdP validates
+the credential, resolves Alice and checks the delegation before
+constructing <code>act</code>.<a href="#section-5-3.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-5-3.2">
-          <p id="section-5-3.2.1">Client and RAS: redeem under <a href="#redemption" class="auto internal xref">Section 9</a>. Link Alice to a
-local user, correlate the agent and check both permissions. Keep
-the agent's issuer and identifier in the access token.<a href="#section-5-3.2.1" class="pilcrow">¶</a></p>
+          <p id="section-5-3.2.1"><strong>Redeem the grant.</strong> At redemption (<a href="#redemption" class="auto internal xref">Section 9</a>), the RAS links
+Alice to a local user, correlates the agent and checks both
+permissions. It preserves the agent's issuer and identifier in the
+access token.<a href="#section-5-3.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-5-3.3">
-          <p id="section-5-3.3.1">API: apply <a href="#api-processing" class="auto internal xref">Section 10</a> to a delegated token. Enforce
-<a href="#actor-authorization" class="auto internal xref">Section 5.6</a> even if the token has the requested scope.<a href="#section-5-3.3.1" class="pilcrow">¶</a></p>
+          <p id="section-5-3.3.1"><strong>Read the report.</strong> The API validates the token and request
+(<a href="#api-processing" class="auto internal xref">Section 10</a>). It enforces the actor gate
+(<a href="#actor-authorization" class="auto internal xref">Section 5.6</a>) even if the token has the requested scope.<a href="#section-5-3.3.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 <div id="profile-additions">
@@ -2844,18 +2850,21 @@ access-token issuer.<a href="#section-5.8-3.1.1" class="pilcrow">¶</a></p>
 <p id="section-6-1">In <a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>, the agent reads the same report on its own authority.<a href="#section-6-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-6-2">
 <li id="section-6-2.1">
-          <p id="section-6-2.1.1">Client and IdP: use <a href="#issuance-request" class="auto internal xref">Section 8.2</a> with <a href="#wag-request" class="auto internal xref">Section 6.1</a>.
-During <a href="#issuance" class="auto internal xref">Section 8</a>, check the agent's own authorization. The
-agent is the grant subject.<a href="#section-6-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-6-2.1.1"><strong>Request a WAG.</strong> The client sends the common exchange parameters
+(<a href="#issuance-request" class="auto internal xref">Section 8.2</a>) and the agent-resolution input
+(<a href="#wag-request" class="auto internal xref">Section 6.1</a>). At issuance (<a href="#issuance" class="auto internal xref">Section 8</a>), the IdP checks the
+agent's own authorization. The agent is the grant subject.<a href="#section-6-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.2">
-          <p id="section-6-2.2.1">Client and RAS: redeem under <a href="#redemption" class="auto internal xref">Section 9</a>. Correlate the agent
-(<a href="#agent-correlation" class="auto internal xref">Section 9.3</a>) and use its local account as the token
-subject (<a href="#access-token-response" class="auto internal xref">Section 9.4</a>). There is no refresh token.<a href="#section-6-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-6-2.2.1"><strong>Redeem the grant.</strong> At redemption (<a href="#redemption" class="auto internal xref">Section 9</a>), the RAS
+correlates the agent (<a href="#agent-correlation" class="auto internal xref">Section 9.3</a>) and uses its local
+account as the token subject (<a href="#access-token-response" class="auto internal xref">Section 9.4</a>).
+There is no refresh token.<a href="#section-6-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-6-2.3">
-          <p id="section-6-2.3.1">API: apply <a href="#api-processing" class="auto internal xref">Section 10</a> to a self-acting token. Determine
-the expected form from <a href="#api-applicability" class="auto internal xref">Section 10.1</a> before interpreting
+          <p id="section-6-2.3.1"><strong>Read the report.</strong> The API validates the request
+(<a href="#api-processing" class="auto internal xref">Section 10</a>). It determines the expected token form
+from trusted context (<a href="#api-applicability" class="auto internal xref">Section 10.1</a>) before interpreting
 the absence of <code>act</code>.<a href="#section-6-2.3.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
@@ -4620,8 +4629,8 @@ existing delegation to a different agent.<a href="#section-9.3-4" class="pilcrow
         <h3 id="name-access-token-issuance-and-r">
 <a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-access-token-issuance-and-r" class="section-name selfRef">Access Token Issuance and Response</a>
         </h3>
-<p id="section-9.4-1">Before issuing tokens for a client and resource, the RAS checks
-whether the API can distinguish the token forms (<a href="#api-applicability" class="auto internal xref">Section 10.1</a>).<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+<p id="section-9.4-1">The token forms the API can distinguish for a client and resource
+limit what the RAS can issue (<a href="#api-applicability" class="auto internal xref">Section 10.1</a>).<a href="#section-9.4-1" class="pilcrow">¶</a></p>
 <p id="section-9.4-2">After validation and authorization, the RAS <span class="bcp14">MUST</span> issue an access token
 with these claims under <span>[<a href="#RFC9068" class="cite xref">RFC9068</a>]</span>, or equivalent context through
 <a href="#introspection" class="auto internal xref">Section 12.2</a>:<a href="#section-9.4-2" class="pilcrow">¶</a></p>
