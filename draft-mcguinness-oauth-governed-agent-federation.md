@@ -230,7 +230,7 @@ their bindings at the IdP ({{AGENT-MANAGEMENT}}).
 Disabling an agent or withdrawing a delegation at the IdP stops new
 grants for that agent or delegation. Existing tokens can remain usable
 until revocation or expiry ({{status-changes}}). {{AGENT-LIFECYCLE}}
-describes how to propagate changes.
+profiles one way to propagate those changes.
 
 # Protocol Overview {#overview}
 
