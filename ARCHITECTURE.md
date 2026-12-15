@@ -48,10 +48,11 @@ Alice and `agent-42` keep the same identities throughout.
 | The client asks for `files.write` under the read-only delegation | IdP | `invalid_scope`. A new token request cannot expand the delegation. |
 | In a [variation](EXAMPLES.md#approval-at-issuance), the delegation permits writes with Alice's approval | IdP, then the file service | After approval the IdP can issue a new grant. The RAS and API still apply local policy. |
 
-The same separation applies to a [production incident](README.md).
-The log service and code repository each decide what access to
-accept. Each needs [a trust agreement](#trust-between-parties) with
-the issuer. Discovering a new endpoint creates no such agreement.
+The same separation applies when Alice asks a coding agent to
+investigate a production incident and propose a fix. The log service
+and code repository each decide what access to accept. Each needs
+[a trust agreement](#trust-between-parties) with the issuer.
+Discovering a new endpoint creates no such agreement.
 
 ### Four identities
 
@@ -1030,10 +1031,11 @@ AuthZEN profiles.
 
 ### Beyond these drafts
 
-Suppose the incident closes while the coding agent still holds a
-valid token. Who connects that incident to a specific pull request?
-Which systems learn that the work has ended? Closing the incident
-has no automatic effect on a grant or token in these profiles.
+Suppose Alice asks a coding agent to fix a production incident, and
+the incident closes while the agent still holds a valid token. Who
+connects that incident to a specific pull request? Which systems
+learn that the work has ended? Closing the incident has no automatic
+effect on a grant or token in these profiles.
 
 [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
 proposes a way to bind authority to approved work. How to combine it
