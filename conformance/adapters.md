@@ -129,7 +129,14 @@ another IdP, RAS or API:
    raises it from every capability method, so an adapter defines only
    what the deployment provides, and `reset`. Any other exception ends
    the run. N25 and N28 use `set` on the IdP
-   (`delegation_scope`, `prohibited_scope`). The D cases use `set` on
+   (`delegation_scope`, `prohibited_scope`). I01 to I09 use
+   `set("idp", "approval_required", [extra_scope])` and
+   `delegation_scope` for the dedicated client. I03 to I09 also need
+   `advance_clock` and `set("idp", "issuance_decision", [code, decision])`
+   with `approved` or `denied`. The code identifies the pending request
+   to test control. The approval channel is outside the token endpoint.
+   I05 needs an ID Token with a chosen expiry, I06 changes `delegation`
+   and I08 changes `client_registration`. The D cases use `set` on
    the RAS (`approval_required`, `refresh_permitted`,
    `max_pending_lifetime`, `authorization_lifetime`, `client_profile`,
    `resolution_unavailable`),
@@ -152,7 +159,7 @@ another IdP, RAS or API:
    on it. S32 and S33 ask `Adapter.route_rejection` whether an unknown
    path or an unsupported method was rejected; by default any response
    that does not serve the request counts, and only the reference
-   adapter requires 404 and 405 with `Allow: GET`. The L cases use
+   adapter requires 404 and 405 with `Allow: GET, PUT`. The L cases use
    `set` on the IdP (`grant_status`, `agent_active`,
    `status_unavailable`, `status_fractional_times`), on the RAS
    (`grant_status`, `access_token_status`, `agent_active`,
