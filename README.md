@@ -120,9 +120,10 @@ To follow one agent with its own client, use the same environment.
 ```
 
 Compare the [grant and access token](conformance/README.md#first-exchange)
-side by side. The API returns the report, then bars the agent from
-acting for Alice. It checks that permission on every read, so the
-same token with a fresh proof now gets `403 actor_unauthorized`.
+side by side. After the first successful read, the walkthrough changes
+the API's policy to bar the agent from acting for Alice. This API checks
+that permission on every read, so the same token with a fresh proof
+now gets `403 actor_unauthorized`.
 
 ## What if the agent acts on its own?
 

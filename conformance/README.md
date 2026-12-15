@@ -32,7 +32,7 @@ requires a [DPoP-bound access token][access-protection].
 | 1. Exchange Alice's ID Token at the IdP | An [Identity Binding][binding] identifies `agent-42`. A [Client Association][association] lets `analysis-client` use that agent identity. [Alice's delegation][issuance-auth] permits `files.read`. |
 | 2. Redeem the grant at the RAS | The client authenticates as `analysis-api`. The RAS [checks the grant, proof and policy][redemption], [links Alice][user-link] to `user-108` and [preserves the actor][preserve]. |
 | 3. Read `report-7` at the API | The API [validates the token and proof][validation]. [Alice can read the report and the agent may act for her][delegated]. The API returns `200`. |
-| Repeat the read after changing API policy | The client keeps the access token and signs a fresh proof. The API [checks the agent's permission][gate] on every read. Only that check now fails, so it returns [`403 actor_unauthorized`][api-errors]. |
+| Repeat the read after the runner changes API policy | The client keeps the access token and signs a fresh proof. This API [checks the agent's permission][gate] on every read. Only that check now fails, so it returns [`403 actor_unauthorized`][api-errors]. |
 
 The output compares selected decoded claims. Read across `sub` to see
 Alice's identifier change from `alice-ras` to `user-108`. Both

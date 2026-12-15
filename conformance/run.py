@@ -126,10 +126,10 @@ def walkthrough(cfg, adapter):
         print(f"   {'act.' + name:<12} {issued['act'][name]:<24} {access['act'][name]}")
     print(f"\n3. Read the report    GET {cfg.api_base + cfg.read_path}")
     print(f"   {before.status} report returned. Alice can read it and this agent may act for her.")
-    print("\n   Now the API bars this agent from acting for Alice in this tenant.")
-    print("   Repeat the GET with the same access token and a fresh proof.")
+    print("\n   The runner changes API policy. This agent can no longer act for Alice")
+    print("   in this tenant. Repeat the GET with the same access token and a fresh proof.")
     error = suite.challenge_error(after, "DPoP")
-    print(f"   {after.status} {error}. The API checks that permission on every read.")
+    print(f"   {after.status} {error}. This API checks that permission on every read.")
     print("\nRules for each step\nhttps://github.com/mcguinness/agent-principal-profiles/"
           "blob/main/conformance/README.md#first-exchange")
 
