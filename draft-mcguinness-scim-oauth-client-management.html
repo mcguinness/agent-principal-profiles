@@ -1301,7 +1301,8 @@ an authorization principal from a client registration.<a href="#section-abstract
 <p id="section-1-1">An enterprise provisioning service can use SCIM to create, find,
 update, and decommission OAuth client registrations. Each
 OAuthClient resource represents one registration at one
-authorization server.<a href="#section-1-1" class="pilcrow">¶</a></p>
+authorization server. This profile works independently of agent
+management.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">OAuth Dynamic Client Registration <span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span> and Client Registration
 Management <span>[<a href="#RFC7592" class="cite xref">RFC7592</a>]</span> define the registration model and their own
 HTTP interfaces. SCIM <span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span> <span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span> adds resource discovery,
@@ -1333,9 +1334,9 @@ to existing access when the service disables the client.<a href="#section-1.1-2"
         <h3 id="name-scope">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
-<p id="section-1.2-1">This profile supports authenticated administrative provisioning. A
-client may manage its own registration when explicitly authorized, or a
-connector may manage a bounded collection of registrations.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">An authenticated connector can manage a bounded collection of
+registrations. An authenticated client can manage its own
+registration with explicit authorization (<a href="#trust" class="auto internal xref">Section 3</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <p id="section-1.2-2">The representation covers locally managed registration metadata and
 public key configuration by <code>jwks_uri</code>, or a reference to CIMD metadata
 under <a href="#cimd" class="auto internal xref">Section 5.3</a>. It does not define:<a href="#section-1.2-2" class="pilcrow">¶</a></p>

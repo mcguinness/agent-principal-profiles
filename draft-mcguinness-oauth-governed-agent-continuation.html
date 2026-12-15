@@ -1429,33 +1429,35 @@ makes the call? <a href="#overview" class="auto internal xref">Section 2</a> com
         <h3 id="name-scope">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
-<p id="section-1.2-1">This document applies under these conditions:<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">At the end of a chain, the target resource authorization server
+(RAS) needs only <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> with DPoP at its token endpoint
+unless it supports path disclosure (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-2">Continuation has three prerequisites.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-1.2-2.1">
-            <p id="section-1.2-2.1.1"><strong>One IdP:</strong> Every resource authorization server (RAS) in a chain
-trusts the IdP that issued the root grant. Continuity across a
-chain of IdPs is out of scope.<a href="#section-1.2-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-1.2-3.1">
+            <p id="section-1.2-3.1.1"><strong>One IdP:</strong> Each RAS trusts the IdP that issued the root grant.
+Chains across IdPs are out of scope.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.2-2.2">
-            <p id="section-1.2-2.2.1"><strong>One agent:</strong> Continuation never changes the Agent Principal. A
+          <li class="normal" id="section-1.2-3.2">
+            <p id="section-1.2-3.2.1"><strong>One agent:</strong> Continuation never changes the Agent Principal. A
 continuing client is governed as a client, through its Continuation
 Associations, its attribution as <code>client_id</code>, and its registrations.
 One that exercises its own authority and needs authorization,
 attribution, or disablement as a principal is an Agent Principal of
 its own ("Governance Boundary and Execution Independence" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and its acting for another agent is multi-agent
-delegation, which <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> excludes.<a href="#section-1.2-2.2.1" class="pilcrow">¶</a></p>
+delegation, which <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> excludes.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-1.2-2.3">
-            <p id="section-1.2-2.3.1"><strong>An accepted grant:</strong> The gateway's access token comes from a RAS
+          <li class="normal" id="section-1.2-3.3">
+            <p id="section-1.2-3.3.1"><strong>An accepted grant:</strong> The gateway's access token comes from a RAS
 that redeemed a governed grant. Where the IdP itself issues the
-gateway's access tokens, there is no hop to continue.<a href="#section-1.2-2.3.1" class="pilcrow">¶</a></p>
+gateway's access tokens, there is no hop to continue.<a href="#section-1.2-3.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-1.2-3">Whether a call still serves approved work is outside this document, as
-in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. This document defines one claim, <code>continuation_via</code>
+<p id="section-1.2-4">As in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, whether a call still serves approved work is
+out of scope. This document defines one claim, <code>continuation_via</code>
 (<a href="#continuation-via" class="auto internal xref">Section 7.5.2</a>), and no new token format, error code, or
-request parameter.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
+request parameter.<a href="#section-1.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1492,8 +1494,8 @@ in <code>continuation_via</code> and keeps the agent in <code>act</code>
 for this agent? May this agent read files for Alice here? The IdP
 records the first permission in a Continuation Association.
 Permission to invoke a tool alone cannot answer either question.<a href="#section-2-4" class="pilcrow">¶</a></p>
-<p id="section-2-5">The file service can process the new grant under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
-with DPoP at its token endpoint (<a href="#target-processing" class="auto internal xref">Section 8</a>).<a href="#section-2-5" class="pilcrow">¶</a></p>
+<p id="section-2-5">The gateway redeems the new grant at the file service
+(<a href="#target-processing" class="auto internal xref">Section 8</a>).<a href="#section-2-5" class="pilcrow">¶</a></p>
 <div id="continuing-the-request">
 <section id="section-2.1">
         <h3 id="name-continuing-the-request">

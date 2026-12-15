@@ -178,11 +178,14 @@ Table of Contents
 
 1.2.  Scope
 
-   This document applies under these conditions:
+   At the end of a chain, the target resource authorization server (RAS)
+   needs only [FEDERATION] with DPoP at its token endpoint unless it
+   supports path disclosure (Section 11.1).
 
-   *  *One IdP:* Every resource authorization server (RAS) in a chain
-      trusts the IdP that issued the root grant.  Continuity across a
-      chain of IdPs is out of scope.
+   Continuation has three prerequisites.
+
+   *  *One IdP:* Each RAS trusts the IdP that issued the root grant.
+      Chains across IdPs are out of scope.
 
    *  *One agent:* Continuation never changes the Agent Principal.  A
       continuing client is governed as a client, through its
@@ -197,10 +200,10 @@ Table of Contents
       that redeemed a governed grant.  Where the IdP itself issues the
       gateway's access tokens, there is no hop to continue.
 
-   Whether a call still serves approved work is outside this document,
-   as in [FEDERATION].  This document defines one claim,
-   continuation_via (Section 7.5.2), and no new token format, error
-   code, or request parameter.
+   As in [FEDERATION], whether a call still serves approved work is out
+   of scope.  This document defines one claim, continuation_via
+   (Section 7.5.2), and no new token format, error code, or request
+   parameter.
 
 2.  Protocol Overview
 
@@ -229,8 +232,7 @@ Table of Contents
    records the first permission in a Continuation Association.
    Permission to invoke a tool alone cannot answer either question.
 
-   The file service can process the new grant under [FEDERATION] with
-   DPoP at its token endpoint (Section 8).
+   The gateway redeems the new grant at the file service (Section 8).
 
 2.1.  Continuing the Request
 

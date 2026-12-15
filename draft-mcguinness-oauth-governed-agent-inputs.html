@@ -1283,8 +1283,8 @@ distinguish them.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> lets the IdP use either
 a dedicated client identity or a platform JWT for this decision.
 This document adds optional inputs for deployments that already use
-SPIFFE credentials or OAuth Client Attestation. Each input supplies
-an identity that the IdP can map to an Agent Principal.<a href="#section-1-2" class="pilcrow">¶</a></p>
+SPIFFE credentials or OAuth Client Attestation. The IdP can map the
+identity from client authentication to an Agent Principal.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <div id="motivation">
 <section id="section-1.1">
         <h3 id="name-motivating-example">
@@ -1301,11 +1301,11 @@ right agent? <a href="#overview" class="auto internal xref">Section 2</a> shows 
         <h3 id="name-scope">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
-<p id="section-1.2-1">This document covers inputs that the IdP validates during client
-authentication. An implementation that uses only the inputs in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> needs no additional profile here. The rules for
-grant issuance, redemption, and API access in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> still
-apply.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">This profile covers agent resolution during client authentication.
+Deployments using only <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> inputs need no additional
+profile. For each input they claim, the client, IdP, and resource
+authorization server (RAS) apply the corresponding rules alongside
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#conformance" class="auto internal xref">Section 4</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
