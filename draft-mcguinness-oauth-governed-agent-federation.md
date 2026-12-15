@@ -156,7 +156,9 @@ informative:
 
 An agent can act for a user or on its own behalf. An application
 needs to know which agent is acting, whose authority it exercises,
-and what that authority permits at the requested resource.
+and what that authority permits at the requested resource. Several
+agents can share one OAuth client, and one agent can use different
+clients over time.
 
 In this OAuth 2.0 profile, an enterprise identity provider resolves
 a client or workload credential to a stable agent identity, the
@@ -175,21 +177,17 @@ agent as subject. The profile defines no new workload credential format.
 
 # Introduction
 
-An agent can read a report for a user. Can it also update the report?
-Even with the same user, agent, and OAuth client, the answer depends
-on what the user delegated and what the file service allows.
+Alice can read a report. Can this agent read it for her? Two agents
+can use the same OAuth client to request the same scope for Alice.
+The file service may allow one agent to act for her and refuse the
+other ({{actor-authorization}}).
 
-The enterprise identity provider (IdP) checks what the agent may do
-for the user. For an agent acting on its own behalf, the IdP checks
-a separate authorization ({{authorization}}). On success, the IdP
-issues a signed grant for a resource. The resource domain applies its
-own policy and can grant less access or refuse the request.
-
-To apply policy to an agent, both domains need to recognize it.
-Several agents can share one OAuth client, and an agent can change
-clients when it moves to a new platform. The IdP gives the agent a
-stable identity in its own namespace, the *Agent Principal*.
-Before checking the agent's authority, the IdP answers two questions
+OAuth can authenticate the client and carry an actor in `act`.
+This profile specifies how the enterprise identity provider (IdP)
+resolves a client or workload credential to a stable agent identity
+in its namespace, the *Agent Principal*. For delegated access, that
+principal is the actor in the grant ({{actor-construction}}).
+The IdP answers two questions before checking the agent's authority
 ({{profile-additions}}).
 
 * **Which agent is this?** An Identity Binding maps an authenticated
@@ -197,10 +195,14 @@ Before checking the agent's authority, the IdP answers two questions
 * **May this client use that identity?** A Client Association tells
   the IdP whether the client may use that binding.
 
-The IdP names the agent in a signed grant. The resource domain uses
-the IdP issuer and agent identifier to find the agent's local account
-and apply policy. If the governing authority preserves the principal,
-the IdP can bind the new credential without changing that pair
+The IdP checks what the agent may do for Alice. For an agent acting
+on its own behalf, it checks a separate authorization ({{authorization}}).
+On success, the IdP names the agent in a signed grant for the resource.
+
+The resource domain uses the IdP issuer and agent identifier to find
+the agent's local account and apply policy. When the agent moves to
+a new platform under the same governing authority, the IdP can bind
+the new credential to the same principal without changing that pair
 ({{canonical-identity}}). Only the IdP needs to understand the
 platform's credential.
 
