@@ -248,6 +248,19 @@ Client          IdP              Alice            RAS
 6. The RAS processes the grant as any governed grant under
    {{FEDERATION}}.
 
+## Waiting for Issuance or Redemption {#waiting}
+
+When the IdP defers issuance, the client waits for a grant
+({{deferred-issuance}}). When the RAS defers redemption, it has
+already accepted the grant. The client waits for an access token
+({{deferred-redemption}}). Approval alone delivers neither.
+
+At either endpoint the initial deferred response carries
+`authorization_pending` or `interaction_required` with an
+`interaction_uri` ({{Section 6.4 of DTR}}). A pending poll can also
+return `interaction_pending`. {{Section 6.6 of DTR}} specifies the
+poll responses, including `slow_down`.
+
 # Conventions and Terminology {#terms}
 
 {::boilerplate bcp14-tagged}
@@ -356,14 +369,34 @@ not that it was correct. A notice under supervised issuance supports an
 observation, and an intervention is a decision. This document does not
 define how such acts are recorded.
 
+# Conformance {#conformance}
+
+Each claim below is optional and names the role that makes it:
+
+| Role | Claim | Requirements |
+|---|---|---|
+| IdP | Deferred governed issuance | {{deferred-issuance}}, except {{deferred-continuation}} |
+| IdP | Deferred continuation | {{deferred-continuation}}, with an IdP continuation claim under {{CONTINUATION}} |
+| IdP | Supervised issuance, per target | {{supervised}} |
+| RAS | Deferred redemption | {{deferred-redemption}} |
+| Client | Deferred governed issuance | {{opt-in}}; polling with the same key under {{DTR}}; the no-retry rule of {{resolution}} |
+| Client | Deferred redemption | {{redemption-opt-in}}; polling with the same key under {{DTR}}; recovery only as {{redemption-recovery}} defines |
+| API | Per-action oversight | {{per-action}} |
+{: title="Conformance claims"}
+
+A claim of deferred governed issuance or deferred redemption requires
+the polling mode of
+{{DTR}}; callback notification ({{Section 7 of DTR}}) is optional. Each
+claim requires the realization of {{FEDERATION}} it applies to.
+
 # Deferred Governed Issuance {#deferred-issuance}
 
 This section profiles {{DTR}} for ID-JAG and WAG requests under
 {{FEDERATION}} and continuation requests under {{CONTINUATION}}.
 
-**When does the client receive a grant?** Approval alone does not
-deliver a grant. At the next poll, the IdP checks the request again.
-If the checks pass, it issues the grant with the approved authority.
+**When does the client receive a grant?** At the next poll after
+approval, the IdP checks the request again. If the checks pass, it
+issues the grant with the approved authority.
 
 | Event | What the IdP does |
 |---|---|
@@ -373,11 +406,7 @@ If the checks pass, it issues the grant with the approved authority.
 | Client polls after approval | Check the request again ({{resolution}}). On success, issue the grant. |
 {: title="Steps of a pending governed request"}
 
-**While the client waits.** The initial deferred response carries
-`authorization_pending` or `interaction_required` with an
-`interaction_uri` ({{Section 6.4 of DTR}}). A pending poll can also
-return `interaction_pending`. {{Section 6.6 of DTR}} specifies the
-poll responses, including `slow_down`.
+For pending responses, see {{waiting}}.
 
 **When the IdP issues no grant.** After a denial, cancellation, or
 failed check at resolution, the poll returns `access_denied`. If the
@@ -678,10 +707,8 @@ pending together from exceeding a limit.
 
 # Deferred Redemption {#deferred-redemption}
 
-A client already has a grant. Suppose the resource authorization
-server (RAS) requires a person's approval to issue an access token.
-Even if the IdP asked for approval, the RAS needs its own decision
-({{modes}}). That decision limits what this RAS can issue. It gives
+A RAS can require approval even when the IdP already obtained it
+({{modes}}). The decision limits what this RAS can issue and gives
 no authority at another server ({{redemption-refresh}}).
 
 The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
@@ -693,10 +720,9 @@ authorization cannot support a further continuation
 This section profiles {{DTR}} for an approver's decision. It
 excludes delays for other reasons, such as fraud review.
 
-**When does the client receive a token?** Approval alone does not
-deliver a token. When the client next polls, the RAS checks the
-redemption again. If the checks pass, the RAS issues the tokens
-for the approved authority.
+**When does the client receive a token?** At the next poll after
+approval, the RAS checks the redemption again. If the checks pass,
+it issues the tokens for the approved authority.
 
 | Event | What the RAS does |
 |---|---|
@@ -707,11 +733,8 @@ for the approved authority.
 | Client polls after approval | Check the redemption and approval again ({{redemption-resolution}}). On success, issue the access token and any refresh token. |
 {: title="Steps of a pending governed redemption"}
 
-**While the client waits.** The initial deferred response carries
-`authorization_pending` or `interaction_required` with an
-`interaction_uri` ({{Section 6.4 of DTR}}). A pending poll can also
-return `interaction_pending`. {{Section 6.6 of DTR}} specifies the
-poll responses, including `slow_down`.
+For pending responses, see {{waiting}}. For recovery after a lost
+deferred response, see {{redemption-recovery}}.
 
 **When the RAS issues no token.**
 
@@ -1149,26 +1172,6 @@ each tool call it serves. It realizes the modes as follows.
   deny tool calls and sampling requests in the client. Such a
   confirmation is client behavior, not an approval under this document
   ({{per-action}}).
-
-# Conformance {#conformance}
-
-Each claim below is optional and names the role that makes it:
-
-| Role | Claim | Requirements |
-|---|---|---|
-| IdP | Deferred governed issuance | {{deferred-issuance}}, except {{deferred-continuation}} |
-| IdP | Deferred continuation | {{deferred-continuation}}, with an IdP continuation claim under {{CONTINUATION}} |
-| IdP | Supervised issuance, per target | {{supervised}} |
-| RAS | Deferred redemption | {{deferred-redemption}} |
-| Client | Deferred governed issuance | {{opt-in}}; polling with the same key under {{DTR}}; the no-retry rule of {{resolution}} |
-| Client | Deferred redemption | {{redemption-opt-in}}; polling with the same key under {{DTR}}; recovery only as {{redemption-recovery}} defines |
-| API | Per-action oversight | {{per-action}} |
-{: title="Conformance claims"}
-
-A claim of deferred governed issuance or deferred redemption requires
-the polling mode of
-{{DTR}}; callback notification ({{Section 7 of DTR}}) is optional. Each
-claim requires the realization of {{FEDERATION}} it applies to.
 
 # Security Considerations {#security}
 
