@@ -148,8 +148,16 @@ The following remain outside this profile:
 
 # Provisioning Overview {#overview}
 
-The connector uses four SCIM resources to manage an agent and
-its relationships.
+For a platform-hosted agent that needs no grants, the connector
+registers just the Agent ({{platform-hosted}}).
+
+For delegated ID-JAG issuance, the connector also references an
+OAuthClient. A dedicated-client binding both identifies the agent
+and permits client use ({{dedicated-example}}). With an external
+workload identity, the binding identifies the agent and a separate
+Client Association permits client use ({{example}}).
+
+The connector manages these four SCIM resources:
 
 | Resource | Question it answers |
 |---|---|
@@ -161,16 +169,14 @@ its relationships.
 One Agent can have several bindings. One OAuthClient can participate
 in several associations. The OAuthClient represents a local
 registration or local admission of a Client ID Metadata Document
-(CIMD) client. Agent resources reference the registration through
-these relationships. They store no copies of client metadata, keys,
-or CIMD documents.
+(CIMD) client. The relationships reference it without copying
+metadata, keys, or CIMD documents.
 
 ## Onboarding an Agent with a Shared Client
 
 In {{example}}, the IdP already trusts the platform's credential
-issuer. It permits the connector to manage the relationships for
-the new agent. The connector uses an existing OAuthClient resource
-for the shared client.
+issuer. It authorizes the connector to manage the new agent's
+relationships and reference the existing shared OAuthClient.
 
 1. **Create the agent.** The connector creates an inactive Agent.
    The IdP assigns it the subject `agent-42`. The IdP issuer and
@@ -186,10 +192,7 @@ for the shared client.
    It still checks user delegation. The service still decides
    whether to allow access.
 
-**What changes for a dedicated client?** The administrator
-uses one binding both to identify the agent and to permit that
-client to use it. The shared client in the example needs a separate
-permission.
+The two configurations differ in where they record client use.
 
 ~~~
  Dedicated client                     Shared client
@@ -279,6 +282,99 @@ These permissions can be delegated together, but each decision remains
 independent. Policy may authorize an operation automatically; no
 per-resource human approval is required by this profile. Rejection uses
 SCIM errors rather than a new approval state.
+
+# Effect on Grant Issuance {#issuance}
+
+New issuance requires all of the following:
+
+* An active OAuthClient whose issuer-qualified `clientId` matches the
+  authenticated client.
+* An eligible Agent Principal represented by an active Agent.
+* Exactly one matching, active Identity Binding whose Agent exists.
+  Dedicated-client matching uses the authenticated OAuthClient
+  reference; other classes use the independently validated external
+  identity.
+* Client-use permission for delegated ID-JAG issuance: either the active
+  dedicated-client binding's `client`, or an active
+  AgentClientAssociation referencing the matched external-identity
+  binding and authenticated OAuthClient.
+* All remaining credential, delegation, target, and policy checks in
+  {{FEDERATION}}.
+
+Missing configuration grants no permission. Client registration
+alone establishes neither an Identity Binding nor a Client Association.
+
+## What Disablement Blocks {#disablement}
+
+Disabling an Agent blocks every path to that principal. Disabling
+one binding or association blocks only its use. Independent approved
+relationships remain available.
+
+Disabling an OAuthClient blocks dedicated-client resolution through
+it and its use of every association. The associated Agent Principals
+and independent workload bindings keep their own state. Re-enabling
+a parent leaves explicitly disabled children disabled.
+
+The durable restriction rule of {{OAUTH-CLIENT}} applies with the IdP
+grant decision point as the decision point: an inactive resource or a
+deny marker MUST be observable there before a restrictive write is
+reported successful. After a failed write the connector reconciles
+current state before retrying.
+
+The IdP applies these restrictions when it processes a refresh token
+as a subject token because that requires a new issuance decision.
+
+## Previously Issued Credentials {#existing-credentials}
+
+Previously issued ID-JAGs, resource access tokens, and RAS refresh
+authorizations have their own validation and revocation rules.
+{{LIFECYCLE}} covers agent-wide propagation. This profile sets no
+downstream revocation deadline and defines no selective relationship
+revocation event or automatic cancellation of existing work.
+
+# Platform-Hosted Agents {#platform-hosted}
+
+A platform can register agents that use only its own resources.
+The IdP can govern them without participating at runtime. With
+neither an Identity Binding nor a Client Association, a registered
+Agent obtains no grant ({{issuance}}).
+
+For a registered Agent:
+
+* **Registration:** The connector sets `externalId` to the platform's
+  identifier for the agent and supplies descriptive attributes such as
+  `displayName`, `description`, and `owners`. A platform that sends WISE
+  events about the agent uses their workload identifier URI
+  ({{LIFECYCLE}}). The Service Provider
+  assigns `AgentFederation.subject`; the platform retains the qualified
+  Agent Principal identifier as its correlation to the Agent.
+* **Administrative state:** The IdP decides `active`. Authority to
+  register or describe Agents MUST NOT include authority to set
+  `active: true` on an Agent that the IdP disabled. The platform's own
+  deactivation of an agent is local to the platform ({{LIFECYCLE}}).
+* **Retirement:** When the platform deletes the agent, the connector
+  deletes the Agent ({{deletion}}). Its qualified identity is not
+  reused.
+* **Approval:** IdP policy MAY create registered Agents with
+  `active: false` until it approves them. Until approval, the platform
+  denies authorization for the agent, as for any inactive Agent. After
+  activation, it authorizes from locally applied state without requiring
+  the IdP on its runtime path. A deployment whose agents operate before
+  approval does not use this policy; this profile defines no separate
+  approval state.
+
+The platform applies the IdP's administrative state under
+{{LIFECYCLE}}. For later access beyond the platform, an authorized
+administrator adds a binding to the same Agent and grants the
+client-use permission that {{issuance}} requires
+({{association-schema}}).
+{{FEDERATION}} then applies. The Agent Principal identifier and
+governance history stay the same. This profile manages no client-use
+permission for self-acting issuance.
+
+IdP discovery through a platform inventory is outside this profile.
+{{GUIDE}} follows a hosted agent from registration to retirement.
+{{LIFECYCLE}} shows its signals, disablement, and re-enablement.
 
 # Resources and Schemas {#resources}
 
@@ -758,97 +854,6 @@ errors retain their meanings. Responses MUST NOT reveal cross-tenant
 resource existence. {{implementation-sp}} covers diagnostics for
 authorized administrators.
 
-# Effect on Grant Issuance {#issuance}
-
-For new issuance, the IdP evaluates the conjunction of:
-
-* An active OAuthClient whose issuer-qualified `clientId` matches the
-  authenticated client.
-* An eligible Agent Principal represented by an active Agent.
-* Exactly one matching, active Identity Binding whose Agent exists.
-  Dedicated-client matching uses the authenticated OAuthClient
-  reference; other classes use the independently validated external
-  identity.
-* Client-use permission for delegated ID-JAG issuance: either the active
-  dedicated-client binding's `client`, or an active
-  AgentClientAssociation referencing the matched external-identity
-  binding and authenticated OAuthClient.
-* All remaining credential, delegation, target, and policy checks in
-  {{FEDERATION}}.
-
-Missing configuration is not implicit permission. Disabling an Agent
-blocks every path to that principal. Disabling one binding or
-association blocks only its use; independent approved relationships
-remain available. Disabling an OAuthClient blocks dedicated-client
-resolution through it and its use of every association, without
-disabling the associated Agent Principals or independent workload
-bindings. Client registration alone establishes neither an Identity
-Binding nor a Client Association. Re-enabling a parent does not change a
-child's explicit disabled state.
-
-The durable restriction rule of {{OAUTH-CLIENT}} applies with the IdP
-grant decision point as the decision point: an inactive resource or a
-deny marker MUST be observable there before a restrictive write is
-reported successful. After a failed write the connector reconciles
-current state before retrying.
-
-This is a new-issuance guarantee, not a downstream revocation bound. The
-IdP's refresh-token subject processing still makes a new issuance
-decision and therefore applies these restrictions. Previously issued
-ID-JAGs, resource access tokens, and RAS refresh authorizations require
-their own validation and revocation processing. {{LIFECYCLE}} addresses
-agent-wide propagation; this document defines no selective relationship
-revocation event or automatic cancellation of existing work.
-
-# Platform-Hosted Agents {#platform-hosted}
-
-A platform can host agents that use only its own resources, so the IdP
-issues them no grants. Registering such agents as Agents gives the IdP
-inventory and governance over them without placing the IdP in the
-platform's runtime path. A registered Agent has no Identity Binding or
-Client Association, so under {{issuance}} it obtains no grant.
-
-For a registered Agent:
-
-* **Registration:** The connector sets `externalId` to the platform's
-  identifier for the agent and supplies descriptive attributes such as
-  `displayName`, `description`, and `owners`. A platform that sends WISE
-  events about the agent uses their workload identifier URI
-  ({{LIFECYCLE}}). The Service Provider
-  assigns `AgentFederation.subject`; the platform retains the qualified
-  Agent Principal identifier as its correlation to the Agent.
-* **Administrative state:** The IdP decides `active`. Authority to
-  register or describe Agents MUST NOT include authority to set
-  `active: true` on an Agent that the IdP disabled. The platform's own
-  deactivation of an agent is local to the platform ({{LIFECYCLE}}).
-* **Retirement:** When the platform deletes the agent, the connector
-  deletes the Agent ({{deletion}}). Its qualified identity is not
-  reused.
-* **Approval:** IdP policy MAY create registered Agents with
-  `active: false` until it approves them. Until approval, the platform
-  denies authorization for the agent, as for any inactive Agent. After
-  activation, it authorizes from locally applied state without requiring
-  the IdP on its runtime path. A deployment whose agents operate before
-  approval does not use this policy; this profile defines no separate
-  approval state.
-
-The platform applies the IdP's administrative state to its own
-authorization under {{LIFECYCLE}}. To give the agent access beyond the
-platform later, an authorized administrator adds an Identity Binding to
-the same Agent, with the client-use permission {{FEDERATION}} requires
-before any governed grant. For delegated ID-JAG issuance, a
-dedicated-client binding carries it, and an external-identity binding
-needs a Client Association ({{association-schema}}); this profile
-manages no client-use permission for self-acting issuance.
-{{FEDERATION}} then applies, and the Agent Principal identifier and its
-governance history do not change.
-
-This profile defines registration by the platform. An IdP can also
-discover hosted agents by reading a platform's agent inventory; that
-interface is outside this profile. {{GUIDE}} follows one
-platform-hosted agent from registration to retirement, and
-{{LIFECYCLE}} shows its signals, disablement, and re-enablement.
-
 # Implementation Considerations {#implementation}
 
 These considerations add no requirements. They describe how a
@@ -990,13 +995,13 @@ SCIM requests.
 
 ## Obtain the OAuthClient Reference
 
-The connector first obtains an authorized OAuthClient under
-{{OAUTH-CLIENT}}. It can reference an existing registration, create one
-with separate permission, or admit a CIMD client. Client authentication
-and token-exchange metadata are established by that profile, not by the
-agent-management requests below.
+Under {{OAUTH-CLIENT}}, the connector can reference a registration,
+create one with separate permission, or admit a CIMD client.
+That profile governs client authentication and token-exchange metadata.
 
-For this example, the client is already active and has:
+This example starts with an active token-exchange client. Here
+`oc7` identifies the registration for `platform-sso`. The example in
+{{OAUTH-CLIENT}} uses `oc7` for a different registration.
 
 | Attribute | Value used here |
 |---|---|
