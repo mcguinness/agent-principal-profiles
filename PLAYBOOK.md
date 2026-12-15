@@ -154,6 +154,26 @@ tests, and these common checks:
   503, not 401 `invalid_token`, while the introspection endpoint is
   unreachable.
 
+#### Test grant redemption after failover
+
+For a replicated RAS, use the [first exchange](conformance/README.md#first-exchange)
+configuration in a test deployment. Use a dedicated client, a bound
+ID-JAG and immediate issuance. For each attempt, sign a new client
+assertion with the client authentication key. Sign a fresh proof
+with the grant's DPoP key.
+
+1. Redeem the grant on one replica. Confirm that it issues a token.
+2. Switch to another replica while the grant is still within its
+   acceptance window. Present the same grant again. Expect
+   `invalid_grant` and no second issuance.
+3. With a fresh grant, send two valid redemption requests concurrently
+   to different replicas. With both replicas healthy, expect one
+   issuance and one `invalid_grant`.
+
+Record the replica names, response codes and number of issuances.
+Keep tokens and proofs out of the report. If both attempts succeed,
+review [how the replicas coordinate acceptance](IMPLEMENTERS-GUIDE.md#one-grant-at-two-ras-replicas).
+
 ### 4. Add capabilities when needed
 
 Each capability is independent of the others. Add one when the
