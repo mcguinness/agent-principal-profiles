@@ -411,9 +411,10 @@ Shared client:
   client identity alone cannot distinguish those agents; resolution
   requires independently validated workload identity.
 
-For Alice's request, the IdP uses three separate mappings. One
-identifies `agent-42`, one permits `analysis-client` to use that
-identity, and one supplies the client's RAS identifier, `analysis-api`.
+For Alice's request, an Identity Binding identifies `agent-42`.
+A Client Association permits `analysis-client` to use that identity.
+A client registration association supplies the client's identifier
+at the RAS, `analysis-api`.
 
 Identity Binding:
 : An approved association from an exact client or workload identity,
