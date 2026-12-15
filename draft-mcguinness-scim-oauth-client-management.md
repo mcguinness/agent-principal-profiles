@@ -84,8 +84,9 @@ HTTP interfaces. SCIM {{RFC7643}} {{RFC7644}} adds resource discovery,
 collection queries, attribute updates, and concurrency controls.
 
 For a Client ID Metadata Document (CIMD) client {{CIMD}}, SCIM
-manages local admission and provides a stable reference. The
-publisher controls the metadata. CIMD also works without SCIM.
+manages local admission and provides a stable reference without
+changing the Client Identifier URL. The publisher controls the
+metadata. CIMD also works without SCIM.
 
 {{changes}} compares this profile with the original SCIM proposal
 {{HUNT}}. No participation or endorsement by its authors is implied.
@@ -154,9 +155,10 @@ instance, or an Agent Principal.
 
 **What stops?** Setting `active` to false blocks new authorization
 and issuance, including refresh. Reactivation needs separate
-authorization. DELETE deregisters the client. After either operation,
-an API validating tokens offline may still accept an existing token.
-Rediscovering a CIMD document cannot restore admission ({{disablement}}).
+authorization. DELETE deregisters the client at this server. After
+either operation, an API validating tokens offline may still accept
+an existing token. Rediscovering a CIMD document cannot restore
+admission ({{disablement}}).
 
 # Conventions and Administrative Authority {#trust}
 
@@ -270,6 +272,9 @@ not change that client's identity. A second SCIM resource for the same
 the identifier already belongs to a locally managed registration, the
 server rejects the conflicting creation with `409` and `uniqueness`; it
 MUST NOT convert that registration to CIMD.
+
+{{trust}} governs authorization of admission and any requested
+activation; {{exposure}} covers `active` on a CIMD POST.
 
 ### Exposing an Existing Registration {#exposure}
 
