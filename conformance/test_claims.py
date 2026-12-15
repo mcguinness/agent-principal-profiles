@@ -12,6 +12,25 @@ import suite
 
 
 class Selection(unittest.TestCase):
+    def test_case_catalog(self):
+        """The catalog groups related cases rather than following suite order."""
+        catalog = Path(__file__).with_name("cases.md").read_text(encoding="utf-8")
+        _, _, table = catalog.partition("| Case | Role |")
+        self.assertTrue(table, "Missing Case and Role columns in cases.md")
+        documented = []
+        for line in table.splitlines()[2:]:  # Skip the rest of the header and separator.
+            if not line.strip():
+                break
+            self.assertTrue(line.startswith("|") and line.count("|") >= 3, line)
+            _, case_id, role, _ = line.split("|", 3)
+            documented.append((case_id.strip(), role.strip()))
+
+        registered = {}
+        for case in suite.CASES:
+            self.assertNotIn(case.id, registered, f"Duplicate case ID {case.id} in suite.py")
+            registered[case.id] = case.role
+        self.assertCountEqual(documented, registered.items(), "Check IDs and roles in cases.md")
+
     def test_matrix(self):
         for role, grant, profile in itertools.product(claims.ROLES, claims.GRANTS, claims.PROFILES):
             with self.subTest(role=role, grant=grant, profile=profile):
