@@ -3,19 +3,19 @@
 # Agent Principal Profiles
 
 Alice asks a coding agent to investigate a production incident. It
-reads the logs and finds the bug. Alice asks it to open a pull request
-with a fix. **What gives the same agent permission to do more?**
-
-Access to the logs gives the agent no rights at the code repository.
-To propose a fix, it needs authority to open a pull request there.
-Alice can delegate that work and keep deployment to herself.
+reads the logs and finds the bug. **Can it open a pull request for
+Alice?** Only if Alice's standing delegation at the enterprise identity
+provider (IdP) covers that action and the repository allows it.
+Policy can also require Alice's approval for each grant.
+[Limiting access to this incident](ARCHITECTURE.md#beyond-these-drafts)
+is outside these profiles.
 
 These proposed OAuth and SCIM profiles let applications recognize
-the same agent and enforce different limits on its work. The
-enterprise identity provider (IdP) checks what Alice has delegated.
-If the delegation permits the request, the IdP can issue a signed
-**grant** for the repository. The repository trusts the IdP and
-decides how much of that authority to accept.
+the same agent and enforce different limits on its work. Access to
+the logs gives the agent no rights at the repository. The IdP checks
+Alice's delegation before issuing a signed **grant** for the repository.
+The repository can let the agent propose a fix while reserving
+deployment for Alice.
 
 **For IAM architects.** You may already trust the IdP for single
 sign-on. Who can authorize the agent to act for Alice? If Alice
