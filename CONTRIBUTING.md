@@ -63,9 +63,9 @@ application bars an agent. Follow the same decision through the repo.
 
 | Question | Where to look | Example |
 |---|---|---|
-| What does the protocol require? | [Federation](draft-mcguinness-oauth-governed-agent-federation.md) | Find “Delegated Actor Authorization” and “Error Responses”. The actor gate and a scope check can each deny a read. |
+| What does the protocol require? | [Federation](draft-mcguinness-oauth-governed-agent-federation.md) | Find "Delegated Actor Authorization" and "Error Responses". The actor gate and a scope check can each deny a read. |
 | What should a reader see? | [First exchange](conformance/README.md#first-exchange) and [wire examples](EXAMPLES.md#two-agents-share-one-client) | The walkthrough changes policy between reads with one token. The wire example compares two agents under one policy. |
-| Who implements the decision? | [API guide](docs/implementers/api.md) and [implementation index](IMPLEMENTERS-GUIDE.md) | Explain when the API checks the gate directly and when it can rely on the authorization server. |
+| Who implements the decision? | [API guide](docs/implementers/api.md) and [implementation index](IMPLEMENTERS-GUIDE.md) | Read how this API checks the gate on every read, and what to document if an API relies on the authorization server instead. |
 | How can I verify it? | [Case catalog](conformance/cases.md), [suite](conformance/suite.py) and [reference servers](conformance/reference.py) | Find `N20` in the catalog and suite. Its helper `read_then_deny` checks for a successful read followed by `403 actor_unauthorized`. Search the reference server for `api.actor_gate`. |
 
 When changing a case, keep its ID and role in sync with the catalog.
@@ -84,8 +84,8 @@ claim selections, then run the example above.
 For a copied wire message, edit the draft first and update its copy
 in [EXAMPLES.md](EXAMPLES.md#reading-the-examples). The examples
 checker compares copied blocks verbatim. For a new message marked
-`new`, it checks only the cited section. Review the message itself
-against the rule.
+`new`, it checks only that any cited section exists. Review the
+message itself against the rule.
 
 ## Building the drafts and checking changes
 
