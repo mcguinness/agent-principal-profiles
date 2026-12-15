@@ -1,19 +1,18 @@
 # One Agent, End to End
 
-This document is non-normative. It follows one agent, `agent-42`, with
-the messages on the wire: first the core, one delegated transaction and
-its self-acting counterpart; then optional variations, each stating
-where it starts and what it adds; then an incident, and the SCIM
-provisioning that can create some of the records the core assumes. The
-drafts define every requirement and govern wherever this document
-differs. The [architecture overview](ARCHITECTURE.md) explains why each
+This non-normative walkthrough follows `agent-42` from a delegated
+read to self-acting access, an incident and recovery. The optional
+[shared-client example](#two-agents-share-one-client) follows the
+README's two other agents. The drafts define all requirements and
+govern wherever this walkthrough differs.
+The [architecture overview](ARCHITECTURE.md) explains why each
 step holds, and the [playbook](PLAYBOOK.md) turns the same example into
 operating steps and tests.
 
 * [Reading the examples](#reading-the-examples)
 * [First delegated transaction](#first-delegated-transaction)
 * [Self-acting transaction](#self-acting-transaction)
-* [Optional variations](#optional-variations)
+* [Optional variations](#optional-variations), including [two agents on one client](#two-agents-share-one-client) and [a platform move](#move-an-agent-to-another-platform)
 * [Incident and recovery](#incident-and-recovery)
 * [Provisioning with SCIM](#provisioning-with-scim)
 * [Variants not traced here](#variants-not-traced-here)
@@ -422,6 +421,8 @@ They are alternatives, not a sequence:
 
 | Variation | Starts from | Leads to |
 |---|---|---|
+| [Two agents share one client](#two-agents-share-one-client) | Alice signed in to the platform, 12:01:03 | Two tokens and different API decisions |
+| [Move an agent to another platform](#move-an-agent-to-another-platform) | After the shared-client read, 12:15 | A new client and credential for the same agent |
 | [Approval at issuance](#approval-at-issuance) | The refused write, 12:05 | A grant for `files.write`, then the write |
 | [Approval at redemption](#approval-at-redemption) | `grant-1` before its redemption, 12:01:04 | Access here, and refresh where permitted; no continuation |
 | [Gateway continuation](#gateway-continuation) | Alice signed in; a second root grant, 12:01:03 | An onward grant, and the read at the file service |
@@ -432,6 +433,149 @@ They are alternatives, not a sequence:
 Approval at redemption replaces the first transaction's redemption.
 Because its authorization cannot be continued, the gateway variations
 start from a root grant redeemed without deferral.
+
+### Two agents share one client
+
+* **Starts from** Alice signed in to `platform-client` at 12:01:03,
+  in place of the [first read](#first-delegated-transaction).
+* **Adds** two workloads behind that client and an API rule that
+  distinguishes them. The file service knows the client as `platform-api`.
+
+The [README demo](README.md#try-it-locally) runs this variation
+using the current time. Its IdP serves multiple tenants, so both
+grants carry `tenant` set to `acme`.
+
+**1. Exchange Alice's ID Token twice.** The client authenticates
+separately from the workload. It presents the same ID Token for Alice
+(audience `platform-client`) and a different [platform JWT][core-inputs]
+for each workload. The IdP trusts `https://platform.example/` for this
+client and checks that the JWT is intended for `https://idp.example/`.
+
+The IdP maps `workload-43` to `agent-43` and `workload-44` to
+`agent-44`. It permits the shared client to use both bindings and
+checks Alice's `files.read` delegation separately for each agent.
+
+Here is the first exchange *(new)*. For the second, substitute
+`PLATFORM_JWT_44` for `PLATFORM_JWT_43`. Each token request uses a
+fresh client assertion. Every request uses a fresh DPoP proof.
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#issuance-request -->
+```http
+POST /token HTTP/1.1
+Host: idp.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: IDP_PROOF_43
+
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
+&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid-jag
+&client_id=platform-client
+&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer
+&client_assertion=IDP_ASSERTION_43
+&subject_token=ALICE_ID_TOKEN
+&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aid_token
+&actor_token=PLATFORM_JWT_43
+&actor_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt
+&audience=https%3A%2F%2Fras.example%2F
+&resource=https%3A%2F%2Fapi.example%2Ftenants%2Facme-data%2F
+&scope=files.read
+```
+
+**2. Redeem each grant.** Both exchanges succeed. The client presents
+each returned ID-JAG once, using its registration at the resource
+authorization server (RAS) and the DPoP key it proved at the IdP.
+Here is the redemption for `agent-43` *(new)*.
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#redemption-request -->
+```http
+POST /token HTTP/1.1
+Host: ras.example
+Content-Type: application/x-www-form-urlencoded
+DPoP: RAS_PROOF_43
+
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-dpop
+&client_id=platform-api
+&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer
+&client_assertion=RAS_ASSERTION_43
+&assertion=ID_JAG_43
+&resource=https%3A%2F%2Fapi.example%2Ftenants%2Facme-data%2F
+```
+
+At redemption, the RAS checks whether each agent may act for Alice
+in `acme-data`. Its policy admits both agents, so it issues both
+access tokens. The API applies a narrower rule on every read.
+
+In all four tokens, `act.iss` is
+`https://idp.example/`, `client_id` is `platform-api`, and `scope`
+is `files.read`.
+
+| Workload | Grant `sub` | Access token `sub` | `act.sub` in both |
+|---|---|---|---|
+| `workload-43` | `alice-ras` | `user-108` | `agent-43` |
+| `workload-44` | `alice-ras` | `user-108` | `agent-44` |
+
+**3. Read the same report.** Of these two agents, the API allows
+only `agent-44` to act for Alice in `acme-data`. Here is the first
+read *(new)*.
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#walkthrough -->
+```http
+GET /tenants/acme-data/files/report-7 HTTP/1.1
+Host: api.example
+Authorization: DPoP ACCESS_TOKEN_43
+DPoP: API_PROOF_43
+```
+
+<!-- new: draft-mcguinness-oauth-governed-agent-federation.md#resource-errors -->
+```http
+HTTP/1.1 403 Forbidden
+WWW-Authenticate: DPoP error="actor_unauthorized", algs="ES256"
+```
+
+With `ACCESS_TOKEN_44` and a proof for that token, the same GET returns
+`200 OK` and the report. Asking for more scope would not fix the
+[first denial][core-resource-errors]. Both tokens already cover the read.
+
+For an example of configuring workload trust, see the [AWS STS
+binding][guide-aws].
+
+### Move an agent to another platform
+
+* **Starts from** the successful read by `agent-44`. At 12:15 the
+  enterprise moves that agent to another platform.
+* **Adds** a new workload credential and the new platform's OAuth
+  client. The governing authority preserves [the same principal][core-identity].
+
+This configuration example goes beyond the demo. The file service
+can keep the agent's policy and audit history even as `client_id`
+changes.
+
+| What to check | Before the move | After the move |
+|---|---|---|
+| Platform JWT (`iss`, `sub`) | `https://platform.example/`, `workload-44` | `https://new-platform.example/`, `job-9` |
+| Client at the IdP | `platform-client` | `new-platform-client` |
+| Grant and access token `client_id` | `platform-api` | `new-platform-api` |
+| Grant and access token (`act.iss`, `act.sub`) | `https://idp.example/`, `agent-44` | `https://idp.example/`, `agent-44` |
+| File service account | `service-principal-44` | `service-principal-44` |
+
+1. Register the new client at the IdP and the RAS. At the IdP,
+   associate the two registrations and configure trust for the new
+   platform's issuer and credential class for `new-platform-client`.
+2. Bind `job-9` to `agent-44`. Authorize the new client to use that
+   binding. Check that Alice's delegation covers the new client and
+   that the file service accepts its registration for delegated access.
+   Keeping the agent's identity alone grants neither permission.
+3. Retire the old binding. The old workload can no longer obtain a new
+   grant through it. Check [existing access](docs/architects/adoption.md#test-a-change-of-access)
+   separately.
+4. Repeat the exchange with Alice's ID Token for `new-platform-client`
+   and the new platform JWT. Redeem as `new-platform-api`. With the
+   permissions above and unchanged policy for `agent-44`, the API
+   returns the report.
+
+A transfer to another Governance Tenant under a different authority
+requires a new agent identifier. The old delegation does not carry over
+automatically. The RAS cannot reassign the old account link to the
+new identifier.
 
 ### Approval at issuance
 
@@ -1896,7 +2040,6 @@ first transaction.
 
 | Variant | Where its messages are |
 |---|---|
-| A shared platform client presenting a platform JWT, such as AWS STS, as the actor token | Core, [Input Variants][core-inputs]; the guide's [AWS STS binding][guide-aws] |
 | SPIFFE JWT-SVID, WIT-SVID, and X.509-SVID inputs, and Client Attestation | [Inputs draft][inputs-examples]: a comparison table and a decoded JWT-SVID, without requests |
 | Onboarding a shared platform client through SCIM, with an Agent Client Association | SCIM management, [Example: Platform Onboarding][scim-onboarding] |
 | Admitting a Client ID Metadata Document client | SCIM client management, [Example: Admit a CIMD Client][oc-cimd] |
@@ -1944,6 +2087,7 @@ invent one:
 [core-registration-free]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free
 [core-registration-free-ras]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-ras
 [core-registration-free-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#registration-free-api
+[core-identity]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#canonical-identity
 [core-inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#input-variants
 [guide-aws]: docs/implementers/configuration.md#platform-jwt-example-aws-sts
 [inputs-examples]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html#input-variants
