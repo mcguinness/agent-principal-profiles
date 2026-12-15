@@ -115,7 +115,7 @@ until 12:11:04, with no refresh token.
 | `access-1`, introspected on each request | Yes until the RAS applies a revocation, if one reaches it | R, or 12:11:04 if no revocation reaches the RAS | Core: Authorization Changes and Revocation |
 | `access-1`, with cached introspection | An active response cached before R stays usable until its cache limit | The later of R and the last cached response's limit, never after 12:11:04 | Core: Token Validation (Introspection caching) |
 | Tokens already issued downstream through continuation | Yes until they expire or their revocation is applied | Their expiry, or when revocation is applied | Continuation profile: Disablement Windows |
-| `agent-42`'s delegations for other users, and its Agent Authorization | Unaffected | — | PLAYBOOK: delegated recipe, rejection tests; The decisions an identity team owns ("None of these implies another") |
+| `agent-42`'s delegations for other users, and its Agent Authorization | Unaffected | — | [IAM decision table](../../docs/architects/adoption.md#who-decides-what-the-agent-can-do) and [delegated access tests](../../docs/operations/recipes.md#recipe-delegated-access-to-a-saas-application) |
 
 For example, with cached introspection and a 60 s cache limit, an active
 response cached at 12:01:59 lets `access-1` through until 12:02:59, even

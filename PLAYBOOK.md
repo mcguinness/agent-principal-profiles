@@ -18,24 +18,13 @@ environment. Agree on these conditions with the application owner.
 
 ## The decisions an identity team owns
 
-Each decision is recorded in its own relationship, so most can be
-granted, reviewed, and withdrawn on their own; SCIM management records a
-dedicated client's Identity Binding and Client Association together:
+Use the [IAM decision table](docs/architects/adoption.md#who-decides-what-the-agent-can-do)
+to identify the owner, binding, client permissions, delegation and
+local access rules. Review independent access and gateway permissions
+separately. Owning an agent does not make its owner a delegator.
 
-| Decision | Recorded as | Where |
-|---|---|---|
-| Which agent is this? | Agent Principal, with an accountable owner | The IdP |
-| Which execution identity is that agent? | Identity Binding: an exact client or workload identity mapped to the Agent Principal | The IdP |
-| Which OAuth clients may act as that agent? | Client Association, or a dedicated-client binding that records both | The IdP |
-| What may the agent do for a user? | Delegation Authorization: agent, user, client, tenant, target, and authority | The IdP |
-| What may the agent do on its own? | Agent Authorization | The IdP |
-| Which gateways may carry its requests further? | Continuation Association | The IdP |
-| Is the agent known and allowed here? | The local agent principal, its eligibility, and any Local Suspension | Each resource domain |
-
-None of these implies another. A valid credential does not authorize
-use of the agent, owning an agent does not make the owner its
-delegator, and a user's sign-in does not authorize an agent to act for
-that user.
+To withdraw access, [choose the control that stops it](docs/operations/containment.md)
+and check what remains usable.
 
 ## Runbooks and procedures
 
