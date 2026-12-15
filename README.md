@@ -7,7 +7,7 @@ reads the logs and finds the bug. **Can it open a pull request for
 Alice?** Only if Alice's standing delegation at the enterprise identity
 provider (IdP) covers that action and the repository allows it.
 Policy can also require Alice's approval for each grant.
-[Limiting access to this incident](ARCHITECTURE.md#beyond-these-drafts)
+[Limiting access to this incident](docs/architecture/integrations.md#beyond-these-drafts)
 is outside these profiles.
 
 These proposed OAuth and SCIM profiles let applications recognize
@@ -20,8 +20,9 @@ deployment for Alice.
 **For IAM architects.** You may already trust the IdP for single
 sign-on. Who can authorize the agent to act for Alice? If Alice
 changes teams, how long can it still act for her?
-[Review the trust and access decisions](ARCHITECTURE.md#design-review-for-iam-architects).
+[Review the trust and access decisions](docs/architects/adoption.md#design-review-for-iam-architects).
 
+[Test withdrawal](docs/architects/adoption.md#test-a-change-of-access) ·
 [Run the first exchange](conformance/README.md#first-exchange) ·
 [Follow the messages](EXAMPLES.md#first-delegated-transaction) ·
 [Find a profile](#the-drafts)
@@ -145,7 +146,7 @@ covers only the work the agent does for her.
 
 | The agent acts | Grant from the IdP | Identity in the access token |
 |---|---|---|
-| [For a user](ARCHITECTURE.md#delegated-access) | Identity Assertion JWT Authorization Grant (ID-JAG) | The user is the subject. The agent is the actor in `act`. |
+| [For a user](docs/architecture/flows.md#delegated-access) | Identity Assertion JWT Authorization Grant (ID-JAG) | The user is the subject. The agent is the actor in `act`. |
 | [For itself](EXAMPLES.md#self-acting-transaction) | Workload Authorization Grant (WAG) | The local agent account is the subject. There is no user or `act`. |
 
 An application can support either or both. If it accepts both, it
@@ -178,12 +179,12 @@ check the status of grants and access tokens.
 ## Can the agent delegate part of the fix?
 
 Suppose the coding agent asks a second agent on another platform to
-write tests. If the [second agent](ARCHITECTURE.md#sub-agents-and-orchestrators)
+write tests. If the [second agent](docs/architecture/identity.md#sub-agents-and-orchestrators)
 has its own identity and permissions, it needs its own authorization.
 [Continuation][continuation] lets a gateway act for the same agent.
 These profiles define no automatic transfer of Alice's delegation
 or task-wide revocation when the incident closes.
-See [how task authorization fits](ARCHITECTURE.md#beyond-these-drafts).
+See [how task authorization fits](docs/architecture/integrations.md#beyond-these-drafts).
 
 ## Where to start
 
@@ -191,18 +192,23 @@ See [how task authorization fits](ARCHITECTURE.md#beyond-these-drafts).
   and [check what your products can report and revoke](exercises/authority-inventory/README.md).
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
   or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
-* **Building an agent platform?** [See how shared clients identify agents](ARCHITECTURE.md#shared-platform-clients)
-  and [how a platform registers them](IMPLEMENTERS-GUIDE.md#platform-hosted-agents).
-* **Building one component?** [Find your role](IMPLEMENTERS-GUIDE.md#what-each-role-builds)
-  and [see the configuration you exchange](IMPLEMENTERS-GUIDE.md#configuration-exchanged-between-implementations).
-* **Planning a pilot?** [Pick a recipe](PLAYBOOK.md#recipes) or
-  [ask a vendor to demonstrate it](PLAYBOOK.md#capability-worksheet).
-* **Investigating access?** [Trace a read back to its authorization](PLAYBOOK.md#a-worked-trace)
-  or [stop one agent at one application](PLAYBOOK.md#cut-one-agent-off-from-one-application).
-* **Testing a product?** [Run the suite](conformance/README.md#run)
+* **Building an agent platform?** [See how shared clients identify agents](docs/architecture/flows.md#shared-platform-clients)
+  and [how a platform registers them](docs/implementers/hosting.md#platform-hosted-agents).
+* **Building one component?** [Find your role](IMPLEMENTERS-GUIDE.md)
+  and [see the configuration you exchange](docs/implementers/connections.md#configuration-exchanged-between-implementations).
+* **Planning a pilot?** [Pick a recipe](docs/operations/recipes.md#recipes) or
+  [ask a vendor to demonstrate it](docs/operations/vendors.md#capability-worksheet).
+* **Investigating access?** [Trace a read back to its authorization](docs/operations/audit.md#a-worked-trace)
+  or [stop one agent at one application](docs/operations/suspend-application.md#cut-one-agent-off-from-one-application).
+* **Testing a product?** [Select tests for a claim](conformance/README.md#test-a-claim)
   and [record what you tested](conformance/CLAIM-TEMPLATE.md).
 
 ## The drafts
+
+Choose [delegated ID-JAG](https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#delegated-flow)
+or [self-acting WAG](https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-flow).
+Both chapters use the same identity, proof and replay rules.
+[Why these boundaries?](docs/standards/boundaries.md)
 
 Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]
 ([source](draft-mcguinness-oauth-governed-agent-federation.md)). The
@@ -221,7 +227,7 @@ for Alice's approval adds [Human Oversight][oversight].
 | Provision agents, propagate disablement, or check token status | [Agent Principal Lifecycle][lifecycle] | SCIM | [Source](draft-mcguinness-oauth-governed-agent-lifecycle.md) |
 
 All seven are individual Internet-Drafts under development. The profile
-names link to the editors' copies. [See how the profiles connect](ARCHITECTURE.md#how-they-connect)
+names link to the editors' copies. [See how the profiles connect](docs/architecture/glossary.md#how-they-connect)
 or [review their dependencies](COORDINATION.md).
 
 [Contribute](CONTRIBUTING.md) · [Build and check the drafts](CONTRIBUTING.md#building-the-drafts-and-checking-changes)
