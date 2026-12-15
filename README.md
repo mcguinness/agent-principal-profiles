@@ -56,9 +56,10 @@ python3 -m venv .venv-conformance
 .venv-conformance/bin/python conformance/demo.py
 ```
 
-The demo starts local test servers, makes both requests, checks the
+The demo starts local test servers, runs both exchanges, checks the
 results above and shuts down. It uses test identities and keys. You
-don't need a cloud account or a running agent.
+don't need a cloud account or a running agent. [Compare the two
+exchanges and the API responses](EXAMPLES.md#two-agents-share-one-client).
 
 ## How it works
 
@@ -96,8 +97,9 @@ sequenceDiagram
    that the token covers the read, that Alice may read this report,
    and that this agent may act for Alice here.
 
-If the agent moves to another platform, the enterprise can link the
-new platform credential to the same Agent Principal. The file service
+If the [agent moves to another platform](EXAMPLES.md#move-an-agent-to-another-platform),
+the enterprise can link the new platform credential to the same Agent
+Principal under the same governing authority. The file service
 can keep the agent's policy and audit history across the move.
 
 ### One client per agent
