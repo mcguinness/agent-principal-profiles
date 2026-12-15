@@ -95,10 +95,10 @@ access that another service already issued.
 
 Agent Principal Federation {{FEDERATION}} assumes that the identity
 provider (IdP) knows which credentials identify each agent and
-which OAuth clients may use that identity. A platform can manage
-these relationships at the IdP through SCIM. The platform is the
-Provisioning Client and the IdP is the Service Provider ({{trust}}).
-For client registration alone, see {{OAUTH-CLIENT}}.
+which OAuth clients may use that identity. The platform's SCIM
+connector (Provisioning Client) manages these relationships at the
+IdP's SCIM service (Service Provider) under {{trust}}.
+{{OAUTH-CLIENT}} separately defines client registration.
 
 An Identity Binding maps a validated client or workload identity
 to an Agent Principal. A Client Association determines whether a client
@@ -137,8 +137,7 @@ under {{FEDERATION}}.
 The following remain outside this profile:
 
 * Establishing trust in a new credential authority. Trust remains a
-  prerequisite, not an effect of a binding write. OAuth client
-  registration is defined separately by {{OAUTH-CLIENT}}.
+  prerequisite, not an effect of a binding write.
 * User delegation, resource permissions, and cross-domain user linking.
 * Runtime enrollment, credential issuance, key custody, and instance
   continuity.

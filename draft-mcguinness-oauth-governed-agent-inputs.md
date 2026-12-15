@@ -88,10 +88,11 @@ right agent? {{overview}} shows the mapping.
 
 ## Scope
 
-Deployments using only {{FEDERATION}} inputs can stop here.
-Otherwise the client, IdP, and resource authorization server (RAS)
-follow {{FEDERATION}} and the rules for their chosen inputs
-({{conformance}}).
+This profile covers agent resolution during client authentication.
+Deployments using only {{FEDERATION}} inputs need no additional
+profile. For each input they claim, the client, IdP, and resource
+authorization server (RAS) apply the corresponding rules alongside
+{{FEDERATION}} ({{conformance}}).
 
 # Agent Resolution Overview {#overview}
 

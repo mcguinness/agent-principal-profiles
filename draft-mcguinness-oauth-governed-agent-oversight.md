@@ -176,10 +176,11 @@ request while the client waits.
 
 ## Scope {#scope}
 
-Use {{overview}} to locate the approval decision and
-{{conformance}} to find the optional claims for the client, IdP,
-RAS, or API. Each builds on {{FEDERATION}}. Issuance includes
-continuation requests ({{CONTINUATION}}).
+This profile covers oversight of grant issuance at the IdP,
+redemption at the RAS, and individual actions at the API
+({{overview}}). Issuance includes continuation requests
+({{CONTINUATION}}). The optional claims for clients, IdPs, RASs,
+and APIs in {{conformance}} build on {{FEDERATION}}.
 
 Approval covers one request or action. Mission-Bound Authorization
 addresses approval of a task ({{MISSION-APPROVAL}}). This profile

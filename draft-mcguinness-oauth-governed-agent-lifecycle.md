@@ -132,7 +132,7 @@ and when an API can enforce the decision.
 
 The IdP can provision an agent and its administrative state through
 SCIM. Shared Signals can prompt the service to check that state or
-revoke specific sessions. Without SCIM, a RAS can still check
+revoke specific sessions. Independently of SCIM, a RAS can check
 grant status ({{grant-status}}) and an API can check access-token
 status ({{access-token-status}}).
 
@@ -147,11 +147,11 @@ Can the API still accept the old token?
 
 ## Scope
 
-This profile covers how the IdP provisions agents in a resource
-domain for delegated access. It also covers how a platform applies
-the IdP's administrative decisions to agents it hosts
-({{platform-hosted}}). {{conformance}} explains how to claim either
-status capability independently.
+This profile covers IdP provisioning of agents for delegated access
+in a resource domain and how hosting platforms apply the IdP's
+administrative decisions ({{platform-hosted}}). It also defines
+grant status and access-token status as independent capabilities
+({{conformance}}).
 
 Platform enrollment and the management of identity bindings and
 client permissions use a separate interface ({{AGENT-MANAGEMENT}}).
