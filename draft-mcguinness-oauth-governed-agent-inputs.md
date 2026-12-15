@@ -104,10 +104,11 @@ may use that binding and whether the agent may act for Alice
 
 Trusted configuration selects the input. For all four inputs,
 the IdP uses the identity validated during client authentication
-and its credential authority or client registration context
-("Agent Resolution Inputs" in {{FEDERATION}}). The client omits
-`actor_token` and `actor_token_type` ("Agent Resolution Input
-Validation" in {{FEDERATION}}).
+and its credential authority or client registration context to
+find the approved Identity Binding ("Agent Resolution Inputs" in
+{{FEDERATION}}). The client omits `actor_token` and
+`actor_token_type` ("Agent Resolution Input Validation" in
+{{FEDERATION}}).
 
 ## Choosing an Input {#choosing}
 
@@ -168,9 +169,13 @@ respective requirements for that input in this document together with
 Conformance claims under {{FEDERATION}} name each supported input of
 this document.
 
-The separate claim of generic shared-client interoperability
-requires support for the platform JWT input in {{FEDERATION}}
-("Conformance Claims").
+For each input, {{choosing}} lists the supported access modes and
+the identity the IdP matches. {{lifetime}} gives the corresponding
+grant lifetime limit.
+
+Federation's separate claim of generic shared-client interoperability
+requires support for the platform JWT input ("Conformance Claims"
+in {{FEDERATION}}).
 
 # Common Rules for These Inputs
 
@@ -178,7 +183,6 @@ requires support for the platform JWT input in {{FEDERATION}}
 
 For Client Attestation, `sub` identifies the OAuth client. Its
 mapping to an Agent Principal is explicit ({{agent-evidence}}).
-The following comparisons apply to SPIFFE inputs.
 
 An approved trust domain is a SPIFFE trust domain that a server's
 configuration trusts, together with the source of its bundle. The IdP
@@ -188,7 +192,8 @@ configured bundle or bundle endpoint ({{Section 6 of SPIFFE-OAUTH}})
 or, for one client only, that client's Client ID Metadata Document
 ({{client-metadata-bundles}}).
 
-Two comparisons follow Section 2.4 of {{SPIFFE-ID}}.
+For the SPIFFE inputs in {{choosing}}, two comparisons follow
+Section 2.4 of {{SPIFFE-ID}}.
 
 * **Find the approved trust domain.** The server MUST compare the
   trust domain name in the validated SPIFFE ID with configured trust
@@ -273,6 +278,8 @@ does not replace it.
   this input rather than treat DPoP as that proof
   ("Bearer Evidence Limits" in {{FEDERATION}}).
 
+For the grant lifetime limit, see {{lifetime}}.
+
 ## Algorithms {#algorithms-inputs}
 
 Implementations that support the JWT-SVID input, including a RAS that
@@ -321,9 +328,12 @@ identity granularity. {{svid-context-example}} illustrates both inputs.
   Attestation PoP JWT remains required. Key retention follows
   {{resolution-key-lifecycle}}.
 
+For the grant lifetime limit, see {{lifetime}}.
+
 ## X.509-SVID {#x509-svid}
 
-This input supports delegated access only ({{choosing}}).
+This input supports delegated access only ("WAG Request" in
+{{FEDERATION}}).
 
 * **Presentation:** The client certificate on the mutual-TLS connection
   carrying the token request.
@@ -344,6 +354,8 @@ This input supports delegated access only ({{choosing}}).
   proofs. The certificate does not endorse the DPoP key; the
   authenticated request associates it with this issuance, and the grant
   uses `cnf.jkt`, not certificate confirmation.
+
+For the grant lifetime limit, see {{lifetime}}.
 
 # Client Attestation {#agent-evidence}
 
@@ -381,6 +393,8 @@ distinct workload evidence, such as a JWT-SVID or platform JWT.
   retention follows {{resolution-key-lifecycle}}, and
   {{implementation-instance}} covers instance keys at the RAS.
 
+For the grant lifetime limit, see {{lifetime}}.
+
 ## Managed Installation {#managed-installation}
 
 A client-level binding identifies one agent for the whole client.
@@ -414,17 +428,20 @@ key for Client Attestation, or the certificate key for an X.509-SVID.
 **Key replacement.** When used with DPoP, both WIT-SVID and Client
 Attestation bind the grant to the resolution key. Replacing a key
 does not rebind outstanding grants or tokens. For continued use,
-the client retains the old proof key or obtains a new grant and new
-RAS authorization. Subject-credential binding may require a new
-subject credential. "Grant Protection" in {{FEDERATION}} defines no
-grant key transition.
+the client retains the old proof key or obtains a new grant with
+the replacement key and new RAS authorization. Subject-credential
+binding may require a new subject credential. "Grant Protection" in
+{{FEDERATION}} defines no grant key transition.
 
 **WIT-SVID expiry.** {{Section 9.5 of WIT}} forbids use of the key
 after the WIT-SVID expires. The client can use a grant, access token,
 or refresh token bound to that key only while an unexpired WIT-SVID
 carries the same key. If each WIT-SVID has a new key, the client
-obtains a new grant with each one. The RAS and API do not see the
-WIT-SVID. An access or refresh token can outlive it.
+obtains a new grant with each one.
+
+WIT-SVID expiry limits the client's use of the key. The RAS and
+API do not see the WIT-SVID, so an access or refresh token can
+remain valid after the client can no longer use it.
 
 ## Instance Keys at the RAS {#implementation-instance}
 
@@ -465,10 +482,10 @@ This document has no IANA actions.
 # Input Variants {#input-variants}
 
 These non-normative examples use the message sequence from the
-dedicated-client walkthrough in {{FEDERATION}}. Each resolves
-`agent-42` at `https://idp.example/`. The walkthrough's negative tests
-apply to each binding and supported grant, with replay rules from
-the input specification.
+dedicated-client walkthrough in {{FEDERATION}}. Each yields the actor
+`agent-42` from `https://idp.example/`. The walkthrough's negative
+tests apply to each binding and supported grant, with replay rules
+from the input specification.
 
 ## Shared Platform Client with SPIFFE {#shared-client-example}
 
