@@ -3,6 +3,7 @@
 
     python3 conformance/run.py                   run every case
     python3 conformance/run.py --first-exchange  follow the first delegated exchange
+    python3 conformance/run.py --self-acting     follow an agent acting on its own
     python3 conformance/run.py --vacuity         also show each case fails with each
                                                  check it cites switched off, and why
     python3 conformance/run.py --list            list cases, sources and needs
@@ -32,6 +33,12 @@ FIRST_EXCHANGE = (
     "N06", "N08", "N09",     # binding, client permission, delegation
     "N12", "N85",            # proof key, single use
     "N18", "N20",            # missing actor, denied actor
+)
+
+SELF_ACTING = (
+    "P14", "P15",     # issue, redeem and read
+    "N44", "N45",     # client permission, tenant pair
+    "N86", "N18",     # unexpected actor, missing delegated actor
 )
 
 
@@ -95,6 +102,18 @@ def reference_config(ras_only=False):
     return cfg, adapter, servers
 
 
+def show_claims(grant_type, issued, access):
+    """Compare only the selected fields of the two checked tokens."""
+    print(f"   {'Claim':<12} {grant_type:<24} Access token")
+    for name in ("iss", "aud", "sub", "client_id", "scope"):
+        print(f"   {name:<12} {suite.single(issued[name]):<24} {suite.single(access[name])}")
+    if "act" in issued or "act" in access:
+        for name in ("iss", "sub"):
+            print(f"   {'act.' + name:<12} {issued['act'][name]:<24} {access['act'][name]}")
+    else:
+        print(f"   {'act':<12} {'absent':<24} absent")
+
+
 def walkthrough(cfg, adapter):
     """Carry one grant and one token through the checks from P1, P2 and N20."""
     adapter.reset()
@@ -119,36 +138,75 @@ def walkthrough(cfg, adapter):
     print("   The RAS checks the grant, proof and local policy. It issues a bound")
     print("   access token with Alice's local account ID in sub. The issuer and")
     print("   ID in act still identify the same agent.\n")
-    print(f"   {'Claim':<12} {'ID-JAG':<24} Access token")
-    for name in ("iss", "aud", "sub", "client_id", "scope"):
-        print(f"   {name:<12} {suite.single(issued[name]):<24} {suite.single(access[name])}")
-    for name in ("iss", "sub"):
-        print(f"   {'act.' + name:<12} {issued['act'][name]:<24} {access['act'][name]}")
+    show_claims("ID-JAG", issued, access)
     print(f"\n3. Read the report    GET {cfg.api_base + cfg.read_path}")
     print(f"   {before.status} report returned. Alice can read it and this agent may act for her.")
     print("\n   The runner changes API policy. This agent can no longer act for Alice")
     print("   in this tenant. Repeat the GET with the same access token and a fresh proof.")
     error = suite.challenge_error(after, "DPoP")
     print(f"   {after.status} {error}. This API checks that permission on every read.")
-    print("\nRules for each step\nhttps://github.com/mcguinness/agent-principal-profiles/"
-          "blob/main/conformance/README.md#first-exchange")
+
+
+def self_acting_walkthrough(cfg, adapter):
+    """Follow a WAG to the API, then compare a separate delegated test token."""
+    adapter.reset()
+    ctx = suite.Context(cfg, adapter)
+    grant, issued = suite.issue_wag(ctx)
+    access, read = suite.redeem_wag_and_read(ctx, grant)
+    suite.check(access.get("iss") == cfg.ras.issuer, "unexpected access token issuer")
+    suite.check(suite.single(access.get("aud")) == cfg.resource, "unexpected access token audience")
+    suite.check(access.get("scope") == cfg.scope, "unexpected access token scope")
+    suite.check(suite.jkt(access) == suite.jkt(issued), "access token binding changed")
+    suite.check(read.body, "the successful read returned no report")
+    rejected = suite.reject_missing_actor(ctx)
+    suite.check(not ctx.notes, ", ".join(ctx.notes))
+
+    report = cfg.read_path.rsplit("/", 1)[-1]
+    print(f"{issued['sub']} reads {report} on its own authority. All three servers run locally.")
+    print("The client uses private_key_jwt at both token endpoints. Each request")
+    print("carries a fresh DPoP proof signed with the same proof key.\n")
+    print(f"1. Request a grant    POST {cfg.idp.token_endpoint}")
+    print(f"   {cfg.idp_client_id} repeats its client assertion byte for byte as")
+    print("   subject_token. There is no user ID Token or actor_token.")
+    print("   The IdP checks client permission and the agent's own authorization")
+    print(f"   for {issued['scope']}. It issues a Workload Authorization Grant (WAG).\n")
+    print(f"2. Redeem the grant   POST {cfg.ras.token_endpoint}")
+    print(f"   The client authenticates as {cfg.self_acting_client_id}. The RAS maps")
+    print("   the grant issuer and subject to a local agent account. It issues")
+    print("   an access token for that account and no refresh token.\n")
+    show_claims("WAG", issued, access)
+    print(f"\n3. Read the report    GET {cfg.api_base + cfg.read_path}")
+    print("   This API uses the registered client and audience to identify")
+    print("   self-acting access. It checks the local agent's permissions.")
+    print(f"   {read.status} report returned.\n")
+    print("   What if a delegated token also lacks act?")
+    print(f"   The runner mints a separate test token for {cfg.ras_client_id} without act.")
+    error = suite.challenge_error(rejected, "DPoP")
+    print(f"   {rejected.status} {error}. This registration and audience require an actor.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vacuity", action="store_true")
     parser.add_argument("--list", action="store_true")
-    parser.add_argument("--first-exchange", action="store_true",
-                        help="run the walkthrough and ten checks "
-                             "(with --ras-only, run six checks and skip the walkthrough)")
+    paths = parser.add_mutually_exclusive_group()
+    paths.add_argument("--first-exchange", dest="path", action="store_const",
+                       const=(FIRST_EXCHANGE, walkthrough, "first-exchange"),
+                       help="run the walkthrough and ten checks "
+                            "(with --ras-only, run six checks and skip the walkthrough)")
+    paths.add_argument("--self-acting", dest="path", action="store_const",
+                       const=(SELF_ACTING, self_acting_walkthrough, "self-acting-access"),
+                       help="run the WAG walkthrough and six checks "
+                            "(with --ras-only, run three checks and skip the walkthrough)")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
     args = parser.parse_args()
 
     selected = suite.CASES
-    if args.first_exchange:
+    if args.path:
+        case_ids, demonstrate, anchor = args.path
         by_id = {c.id: c for c in suite.CASES}
-        selected = [by_id[name] for name in FIRST_EXCHANGE]
+        selected = [by_id[name] for name in case_ids]
 
     if args.list:
         for c in selected:
@@ -161,9 +219,11 @@ def main():
     try:
         suite.wait_ready(cfg)
         walkthrough_failed = False
-        if args.first_exchange and not args.ras_only:
+        if args.path and not args.ras_only:
             try:
-                walkthrough(cfg, adapter)
+                demonstrate(cfg, adapter)
+                print("\nRules for each step\nhttps://github.com/mcguinness/agent-principal-profiles/"
+                      f"blob/main/conformance/README.md#{anchor}")
             except (AssertionError, suite.NotRun) as err:
                 print(f"Walkthrough failed. {err}", file=sys.stderr)
                 walkthrough_failed = True
