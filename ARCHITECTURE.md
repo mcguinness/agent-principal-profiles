@@ -1059,6 +1059,19 @@ also leaves out request provenance through intermediaries other than
 governed continuation, and behavioral monitoring and anomaly detection;
 the lifecycle profile carries anomaly signals but detects nothing.
 
+## Which document answers my question?
+
+Take one decision from the exchange. Two replicas of the same RAS
+receive the same grant at the same time. Can both issue a token?
+
+| Question | Where to look |
+|---|---|
+| What do independent implementations need to support? | [Interoperability by role][core-interop] |
+| When does a grant count as used? | [Redemption Checks][core-redemption], step 3. At most one request can succeed. |
+| Why does proof of possession still leave a race? | [Security Considerations][core-race] |
+| How could two replicas coordinate? | [Implementer's guide](IMPLEMENTERS-GUIDE.md#one-grant-at-two-ras-replicas) |
+| How can I test this after failover? | [Operations playbook](PLAYBOOK.md#test-grant-redemption-after-failover) |
+
 ## Specification map and glossary
 
 The standards the drafts build on exist separately and do not yet
@@ -1088,19 +1101,6 @@ at issuance and redemption.
 
 The [README](README.md#the-drafts) lists the companion profiles and
 when to add each.
-
-### Which document answers my question?
-
-Take one decision from the exchange. Two replicas of the same RAS
-receive the same grant at the same time. Can both issue a token?
-
-| Question | Where to look |
-|---|---|
-| What do independent implementations need to support? | [Interoperability by role][core-interop] |
-| When does a grant count as used? | [Redemption Checks][core-redemption], step 3. At most one request can succeed. |
-| Why does proof of possession still leave a race? | [Security Considerations][core-race] |
-| How could two replicas coordinate? | [Implementer's guide](IMPLEMENTERS-GUIDE.md#one-grant-at-two-ras-replicas) |
-| How can I test this after failover? | [Operations playbook](PLAYBOOK.md#test-grant-redemption-after-failover) |
 
 ### How they connect
 
