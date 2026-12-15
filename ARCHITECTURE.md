@@ -1046,6 +1046,8 @@ that takes on part of the fix needs its own authorization. These
 drafts define no transfer or cascading withdrawal of authority
 between the two agents.
 
+Each concern has its own decision and an owner responsible for it.
+
 | Concern | Question | Responsibility | Specifications |
 |---|---|---|---|
 | Identity | Which governed agent is acting? | The IdP resolves the Agent Principal; the resource domain correlates it locally | These drafts |
