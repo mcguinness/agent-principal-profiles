@@ -14,13 +14,8 @@ out of Federation. The portable outcome today is a constrained grant.
 The deployment decides whether a standing record, policy evaluation
 or consent justifies issuance. A grant cannot reconstruct that decision.
 
-| What an IAM team wants to change | Current mechanism | Gap and recommended next step |
-|---|---|---|
-| Who owns the agent, which credential identifies it, which client can use it | SCIM agent, binding and client association resources | Use those records. Check separate RAS registrations and resource-local suspension with each application. |
-| Which agent may act for which person | IdP delegation policy and the application's actor gate | Export effective authority and provenance separately from observed grant usage. Track who can withdraw it. |
-| What remains after Alice leaves | Independent Agent Authorization and the application's local principal | Inventory separately. Never infer withdrawal from Alice's departure. |
-| Which gateway may continue and under what conditions | Continuation Association plus authorization to continue | The client association alone cannot express this. Track both dependencies and which chains end. |
-| Whether a human approved a request | Oversight decision for the covered operation or request | Retain decision evidence. An approval does not create a reusable standing assignment. |
+Use the [IAM decision table](../architects/adoption.md#who-decides-what-the-agent-can-do)
+to identify who controls each permission and what evidence to collect.
 
 For an access review, compare issuer and agent ID, acting relationship,
 user where applicable, client, tenant pair, resource, allowable operations,

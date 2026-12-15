@@ -7,20 +7,42 @@ Alice's account at the file service. Her sign-in identifies Alice.
 Her account lets the service look up her permissions. Neither tells
 the service whether `agent-42` may use those permissions for her.
 
-Start with one application. Here is one way to [assign owners](../operations/onboarding.md#2-assign-owners-and-record-the-decisions)
-and test their decisions.
+## Who decides what the agent can do?
 
-| Decision | Who makes it | Evidence to ask for |
+Start with one application. Adapt these [suggested assignments](../operations/onboarding.md#2-assign-owners-and-record-the-decisions)
+to your organization. Ask who can withdraw each permission and how
+the application will learn of the change.
+
+| Decision | Who decides | Evidence to ask for |
 |---|---|---|
-| Who can use the agent's identity? | The platform team identifies the workload. IAM records an agent owner and authorizes specific clients. | Show the credential binding and the clients allowed to use it. |
-| Which grants will the application accept? | IAM and the application owner [agree on trust](../architecture/trust.md#trust-between-parties) for the issuer, agent namespace, tenants, clients and proof requirements. | Show that the RAS rejects a grant from an untrusted issuer. |
-| What can the agent do for Alice? | IAM sets delegation policy at the IdP. The application owner sets local permissions. | Show the delegation, then demonstrate a permitted read and a refused write. |
-| What can it do independently? | IAM and the application owner review the agent's own access. | List the permissions that remain if Alice leaves. |
+| Which agent is this? | IAM registers the Agent Principal at the identity provider (IdP). | Identify the issuer, agent ID and accountable owner. |
+| Which credential identifies it? | The platform team identifies the workload. IAM approves an Identity Binding. | Show the exact client or workload identity that resolves to this agent. |
+| Which clients can use that binding? | IAM approves a Client Association at the IdP. | List the permitted clients and whether each can request delegated or self-acting access. |
+| What can it do for Alice? | IAM sets delegation policy at the IdP. | Show the Delegation Authorization the IdP checks at issuance for this agent, client, user, tenant and resource. Demonstrate a permitted read and a refused write. |
+| Will the application accept the grant? | IAM and the application owner [agree on trust](../architecture/trust.md#trust-between-parties). The application owner sets redemption policy. | Check issuer, agent namespace, tenant, client registration and proof keys. Show that the resource authorization server (RAS) rejects an untrusted issuer. |
+| May it read this file for Alice? | The application owner sets local eligibility, Alice's permissions and the rule for acting on her behalf (the actor gate). | Find the local agent account and any Local Suspension. Does the API check directly or rely on a sufficiently recent RAS decision covering this read? |
+| What can it do on its own? | IAM sets a separate Agent Authorization at the IdP. The application owner grants the agent its local permissions. | List the access that remains if Alice leaves. |
+| May a gateway continue the request? | IAM authorizes the gateway and sets policy for the agent at the IdP. | Show how the IdP checks the gateway's Continuation Association and the agent's authorization for the next resource. Which chains end if either is withdrawn? |
+| What did a person approve? | The designated approver decides. The IdP, RAS or API applies the decision. | Retain the approval record for the grant request, redemption or API action. It creates no standing permission. |
 
-SCIM can provision the agent and its status. These profiles leave
-the administration of delegations and the agent's own authorizations
-to the deployment. Use the [authority inventory exercise](../../exercises/authority-inventory/README.md)
-to find out which records your products can export and withdraw.
+**Review each permission separately.** A valid credential alone
+does not authorize a client to use the agent. A Client Association
+alone does not authorize continuation. Alice's sign-in does not
+authorize an agent to act for her. Alice's departure alone does
+not guarantee withdrawal. Withdrawing her delegation leaves other
+users' delegations and the agent's independent authorization intact.
+
+**How are these decisions managed?** SCIM is optional. It can manage
+agents, Identity Bindings and Client Associations for delegated access.
+For delegated access with a dedicated client, one SCIM binding
+records both the identity and the client's permission to use it.
+The application still controls its client registrations and local access.
+
+The profiles define the authorization checks. Each deployment chooses
+how to administer delegations and the agent's independent authority.
+Use the [authority inventory](../../exercises/authority-inventory/README.md)
+to separate the source of a permission from evidence that someone
+used it.
 
 ## Choose the first integration
 
@@ -48,8 +70,8 @@ After [setup](../../conformance/README.md#setup), run from the repository root.
 
 The runner changes only Alice's delegation at first. It compares two
 local deployments after the simulated publication and cache delays.
-Grant status tells the resource authorization server (RAS) whether an
-unused grant is still valid. This API validates access tokens locally.
+Grant status tells the RAS whether an unused grant is still valid.
+This API validates access tokens locally.
 
 | Check | No grant status | With grant status |
 |---|---|---|

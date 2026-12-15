@@ -39,8 +39,8 @@ every production agent is a rollout measure in step 5.
 
 ## 2. Assign owners and record the decisions
 
-Assign each decision in [the table above](../../PLAYBOOK.md#the-decisions-an-identity-team-owns)
-to a team:
+Assign each [IAM decision](../architects/adoption.md#who-decides-what-the-agent-can-do)
+to a team. Adapt these assignments to your organization.
 
 | Team | Owns |
 |---|---|

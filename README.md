@@ -157,8 +157,8 @@ one token without `act` and rejects another.
 
 ## Where to start
 
-* **Reviewing enterprise access?** [Review the trust and access decisions](docs/architects/adoption.md),
-  [identify who owns each decision](PLAYBOOK.md#the-decisions-an-identity-team-owns)
+* **Reviewing enterprise access?** [Identify who makes each access decision](docs/architects/adoption.md#who-decides-what-the-agent-can-do),
+  [test a withdrawal](docs/architects/adoption.md#test-a-change-of-access)
   and [check what your products can report and revoke](exercises/authority-inventory/README.md).
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
   or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
