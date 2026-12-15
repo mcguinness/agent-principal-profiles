@@ -102,8 +102,8 @@ a RAS registration, follow these sections.
 | Role | What to implement |
 |---|---|
 | Client | Send the [exchange request][issuance-request]. For this [WAG request][wag-request], repeat the client assertion byte for byte as `subject_token` and omit both actor-token parameters. [Redeem the WAG][redemption-request] as `analysis-agent-client`. |
-| IdP | [Resolve the agent][identity]. Check [client permission][association] and [the agent's own authorization][agent-authorization]. [Issue the WAG][wag-issuance] with the [required claims][wag-claims]. |
-| RAS | Apply the [redemption checks][redemption]. [Match the issuer and agent ID][agent-correlation] to a local account. [Issue an access token][access-token-response] for that account without a refresh token. |
+| IdP | [Reject a `subject_token` that differs by even one byte from the client assertion][wag-request]. [Resolve the agent][identity]. Check [client permission][association] and [the agent's own authorization][agent-authorization]. [Issue the WAG][wag-issuance] with the [required claims][wag-claims]. |
+| RAS | Apply the [redemption checks][redemption]. [Match the issuer and agent ID][agent-correlation] to a local account. [Issue an access token][access-token-response] for that account without a refresh token. [Ensure the API can distinguish self-acting tokens from other tokens][api-applicability]. |
 | API | Determine [which token form to expect][api-applicability]. [Validate the token and proof][validation], enforce [the agent's own permissions][wag-api] and apply the [error rules][api-errors]. |
 
 For subsequent requests, see [token reuse and authorization changes][continuing-access].
