@@ -1,4 +1,4 @@
-[Architecture](../../ARCHITECTURE.md) / Authority management
+[Architecture](../../ARCHITECTURE.md) / Authority management · Non-normative design notes
 
 # What changes when Alice asks for a fix?
 

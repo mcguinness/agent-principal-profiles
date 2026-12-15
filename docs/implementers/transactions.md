@@ -1,4 +1,4 @@
-[Implementation](../../IMPLEMENTERS-GUIDE.md)
+[Implementation](../../IMPLEMENTERS-GUIDE.md) · Non-normative guidance
 
 # Transaction Tokens inside a resource domain
 

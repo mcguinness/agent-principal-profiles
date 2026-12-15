@@ -11,7 +11,7 @@ verify the result.
 | [An identity provider](docs/implementers/idp.md) | May this client use this agent's identity for this request? |
 | [A resource authorization server](docs/implementers/ras.md) | Can I accept this grant once and issue a narrower token? |
 | [An API](docs/implementers/api.md) | Can this agent perform this operation here? |
-| [A shared platform](docs/implementers/hosting.md) | Which workload credential identifies each agent? |
+| [A shared platform](docs/architecture/flows.md#shared-platform-clients) | Which workload credential identifies each agent? |
 
 Read the [primer](#primer-two-grants-one-identity-model) for the model
 or jump to [configuration and extensions](#configuration-and-extensions).
@@ -149,7 +149,6 @@ minting a grant, disabling a binding, or changing policy, which its
 [redemption-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-request
 [api-processing]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-processing
 [scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope
-[client-token-reuse]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-token-reuse
 [CONTINUATION]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
 [OVERSIGHT]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html
 [client-token-reuse]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-token-reuse
@@ -168,7 +167,7 @@ minting a grant, disabling a binding, or changing policy, which its
   * <a id="choices-to-agree"></a>[Choices to agree](docs/implementers/connections.md#choices-to-agree)
 * <a id="distributed-platforms-and-key-use"></a>[Distributed platforms and key use](docs/implementers/platforms.md)
   * <a id="intermediate-adoption"></a>[Intermediate adoption](docs/implementers/platforms.md#intermediate-adoption)
-* <a id="self-acting-access-without-a-ras-client-registration"></a>[Self-acting access without a RAS client registration](docs/implementers/registration-free.md)
+* <a id="self-acting-access-without-a-ras-client-registration"></a>[Self-acting access without a RAS client registration](docs/implementers/registration-free.md) for the IdP, client, RAS and API
 * <a id="errors-and-recovery"></a>[Errors and recovery](docs/implementers/errors.md)
   * <a id="at-the-idp"></a>[At the IdP](docs/implementers/errors.md#at-the-idp)
   * <a id="at-the-ras"></a>[At the RAS](docs/implementers/errors.md#at-the-ras)
@@ -176,12 +175,12 @@ minting a grant, disabling a binding, or changing policy, which its
   * <a id="at-the-api"></a>[At the API](docs/implementers/errors.md#at-the-api)
   * <a id="in-optional-capabilities"></a>[In optional capabilities](docs/implementers/errors.md#in-optional-capabilities)
   * <a id="one-request-several-outcomes"></a>[One request, several outcomes](docs/implementers/errors.md#one-request-several-outcomes)
-* <a id="continuation-through-gateways"></a>[Continuation through gateways](docs/implementers/continuation.md)
-* <a id="human-oversight"></a>[Human oversight](docs/implementers/oversight.md)
+* <a id="continuation-through-gateways"></a>[Continuation through gateways](docs/implementers/continuation.md) for the IdP, gateway and participating authorization servers
+* <a id="human-oversight"></a>[Human oversight](docs/implementers/oversight.md) for the IdP, RAS, client and API or MCP server
   * <a id="how-long-a-request-can-wait"></a>[How long a request can wait](docs/implementers/oversight.md#how-long-a-request-can-wait)
   * <a id="approval-at-an-mcp-gateway"></a>[Approval at an MCP gateway](docs/implementers/oversight.md#approval-at-an-mcp-gateway)
   * <a id="what-oversight-does-not-provide"></a>[What oversight does not provide](docs/implementers/oversight.md#what-oversight-does-not-provide)
-* <a id="authorization-decisions-with-authzen"></a>[Authorization decisions with AuthZEN](docs/implementers/authzen.md)
+* <a id="authorization-decisions-with-authzen"></a>[Authorization decisions with AuthZEN](docs/implementers/authzen.md) for the API or MCP gateway
   * <a id="integration-points"></a>[Integration points](docs/implementers/authzen.md#integration-points)
   * <a id="use-cases"></a>[Use cases](docs/implementers/authzen.md#use-cases)
   * <a id="inputs-the-enforcement-point-supplies"></a>[Inputs the enforcement point supplies](docs/implementers/authzen.md#inputs-the-enforcement-point-supplies)
@@ -192,20 +191,20 @@ minting a grant, disabling a binding, or changing policy, which its
   * <a id="self-acting-access"></a>[Self-acting access](docs/implementers/authzen.md#self-acting-access)
   * <a id="access-through-gateways"></a>[Access through gateways](docs/implementers/authzen.md#access-through-gateways)
   * <a id="counter-example-the-client-as-the-agent"></a>[Counter-example: the client as the agent](docs/implementers/authzen.md#counter-example-the-client-as-the-agent)
-* <a id="transaction-tokens-inside-a-resource-domain"></a>[Transaction Tokens inside a resource domain](docs/implementers/transactions.md)
-  * <a id="risk-signals"></a>[Risk signals](docs/implementers/transactions.md#risk-signals)
-* <a id="platform-hosted-agents"></a>[Platform-hosted agents](docs/implementers/hosting.md)
+* <a id="transaction-tokens-inside-a-resource-domain"></a>[Transaction Tokens inside a resource domain](docs/implementers/transactions.md) for services within a resource domain
+  * <a id="risk-signals"></a>[Risk signals](docs/implementers/transactions.md#risk-signals) for the IdP, platforms and resource domains
+* <a id="platform-hosted-agents"></a>[Platform-hosted agents](docs/implementers/hosting.md) for the platform and IdP
   * <a id="configure-the-relationship"></a>[Configure the relationship](docs/implementers/hosting.md#configure-the-relationship)
   * <a id="register-the-agent"></a>[Register the agent](docs/implementers/hosting.md#register-the-agent)
   * <a id="operate-on-the-platform"></a>[Operate on the platform](docs/implementers/hosting.md#operate-on-the-platform)
   * <a id="signals-risk-and-disablement"></a>[Signals, risk, and disablement](docs/implementers/hosting.md#signals-risk-and-disablement)
   * <a id="reach-a-third-party-resource"></a>[Reach a third-party resource](docs/implementers/hosting.md#reach-a-third-party-resource)
   * <a id="retire-the-agent"></a>[Retire the agent](docs/implementers/hosting.md#retire-the-agent)
-* <a id="sub-agents-and-orchestrators"></a>[Sub-agents and orchestrators](docs/implementers/orchestration.md)
+* <a id="sub-agents-and-orchestrators"></a>[Sub-agents and orchestrators](docs/implementers/orchestration.md) for the platform and orchestrator
   * <a id="a-sub-agent-within-its-parents-authority"></a>[A sub-agent within its parent's authority](docs/implementers/orchestration.md#a-sub-agent-within-its-parents-authority)
   * <a id="a-sub-agent-that-needs-its-own-governance"></a>[A sub-agent that needs its own governance](docs/implementers/orchestration.md#a-sub-agent-that-needs-its-own-governance)
   * <a id="what-to-avoid"></a>[What to avoid](docs/implementers/orchestration.md#what-to-avoid)
-* <a id="credential-brokers"></a>[Credential brokers](docs/implementers/brokers.md)
+* <a id="credential-brokers"></a>[Credential brokers](docs/implementers/brokers.md) for the broker, client and IdP
   * <a id="stable-identity"></a>[Stable identity](docs/implementers/brokers.md#stable-identity)
   * <a id="pattern-1-the-agent-authenticates-itself"></a>[Pattern 1: the agent authenticates itself](docs/implementers/brokers.md#pattern-1-the-agent-authenticates-itself)
   * <a id="pattern-2-the-broker-as-a-governed-shared-client"></a>[Pattern 2: the broker as a governed shared client](docs/implementers/brokers.md#pattern-2-the-broker-as-a-governed-shared-client)

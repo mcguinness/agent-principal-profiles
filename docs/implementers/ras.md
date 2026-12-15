@@ -1,4 +1,4 @@
-[Implementation](../../IMPLEMENTERS-GUIDE.md) / Resource authorization server
+[Implementation](../../IMPLEMENTERS-GUIDE.md) / Resource authorization server · Non-normative guidance
 
 # Redeem a grant exactly once
 

@@ -1,4 +1,4 @@
-[Implementation](../../IMPLEMENTERS-GUIDE.md) / IdP
+[Implementation](../../IMPLEMENTERS-GUIDE.md) / IdP · Non-normative guidance
 
 # Decide whether to issue a grant
 

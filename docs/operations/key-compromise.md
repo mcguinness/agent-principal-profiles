@@ -1,4 +1,4 @@
-[Operations](../../PLAYBOOK.md)
+[Operations](../../PLAYBOOK.md) · Non-normative guidance
 
 # Respond to a compromised credential or key
 

@@ -1,4 +1,4 @@
-[Operations](../../PLAYBOOK.md)
+[Operations](../../PLAYBOOK.md) · Non-normative guidance
 
 # Cut one agent off from one application
 

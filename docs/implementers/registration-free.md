@@ -1,4 +1,4 @@
-[Implementation](../../IMPLEMENTERS-GUIDE.md)
+[Implementation](../../IMPLEMENTERS-GUIDE.md) · Non-normative guidance
 
 # Self-acting access without a RAS client registration
 

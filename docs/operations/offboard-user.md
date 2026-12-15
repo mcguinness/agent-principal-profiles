@@ -1,4 +1,4 @@
-[Operations](../../PLAYBOOK.md)
+[Operations](../../PLAYBOOK.md) · Non-normative guidance
 
 # Offboard a user
 

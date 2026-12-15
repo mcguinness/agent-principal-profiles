@@ -12,8 +12,9 @@ An agent can keep its own permissions after a user leaves.
 | Evaluate a supplier | [Ask for evidence](docs/operations/vendors.md) |
 
 The [runbooks](#runbooks-and-procedures) are non-normative. The
-[drafts](README.md#the-drafts) define the protocol. Set operational
-limits with the application owner.
+[drafts](README.md#the-drafts) define the protocol. A **deployment
+requirement** is an additional condition an operator sets for its own
+environment. Agree on these conditions with the application owner.
 
 ## The decisions an identity team owns
 

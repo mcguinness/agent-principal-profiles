@@ -1,4 +1,4 @@
-[Architecture](../../ARCHITECTURE.md)
+[Architecture](../../ARCHITECTURE.md) · Non-normative guidance
 
 # Changes, failures, and recovery
 

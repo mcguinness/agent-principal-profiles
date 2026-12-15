@@ -1,4 +1,4 @@
-[Coordination](../../COORDINATION.md#family-structure) / Editorial decisions
+[Coordination](../../COORDINATION.md#family-structure) / Editorial decisions · Non-normative design notes
 
 # What belongs in Federation?
 
