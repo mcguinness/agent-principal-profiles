@@ -178,20 +178,26 @@ access to the old team's reports on her behalf. Agree on the longest
 acceptable delay with the application owner, then measure it.
 
 1. [Trace a successful read](PLAYBOOK.md#a-worked-trace) back to the
-   grant and the delegation that allowed it. Set aside unused grants
-   for the same delegation.
+   grant and the delegation that allowed it. Obtain fresh grants
+   under that delegation just before withdrawal. Record each grant's
+   expiry (`exp`) and keep it unused until its trial.
 2. Withdraw that delegation at the IdP. Verify that a request for a
-   new grant under it fails once the IdP applies the change.
-3. Check whether the application still accepts a grant issued before
-   withdrawal. Use a separate grant for each trial because successful
-   redemption consumes it. Test refresh separately if enabled.
+   new grant under it fails once the IdP applies the change. Keep
+   Alice's own permissions unchanged for this test.
+3. Present each unused grant to the RAS before its `exp`. If all
+   other checks pass and the RAS has no way to learn of the withdrawal,
+   expect redemption to succeed. Grant status or a revocation signal
+   can stop redemption earlier. A refusal due to expiry tells you
+   nothing about propagation. Test refresh separately if enabled.
 4. Repeat the read with the original access token and any tokens
    obtained after withdrawal. Use a fresh proof for each request.
-   Record the last successful read and the first refusal. An API
-   validating a JWT locally without a status check can accept the
-   token until expiry.
+   An API validating a JWT locally without a status check can accept
+   the token until expiry.
 
-Compare those times with the configured token lifetimes, propagation
+Record the last success, the first refusal and the response to each
+failed request. If Alice also loses her own access, verify which
+check denied the read in the application's audit records.
+Compare the times with the configured token lifetimes, propagation
 delays and cache limits. Review [revocation and token status](#changes-failures-and-recovery)
 if access can outlast the agreed limit.
 
