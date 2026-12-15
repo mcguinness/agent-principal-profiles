@@ -1530,7 +1530,7 @@ Changing what an existing claim requires needs separate review.
 | Federation, shared rules | Issuer-qualified agent identity, tenant boundaries, client authority, trust, proof, replay, eligibility and downgrade prevention. Each grant uses these rules. |
 | Federation, delegated access | The three requests, ID-JAG, user delegation, preservation of the actor, and the resource domain's checks on user and agent. Keep the complete dedicated-client exchange here. |
 | Self-acting access | A peer WAG specification that cites the shared rules. Give it the agent's own authorization, token shape, metadata, failures and optional registration-free redemption. A WAG-only implementation can skip delegated processing. |
-| Agent Resolution Inputs | Put the platform JWT alongside SPIFFE and Client Attestation. Preserve the platform JWT requirement for the generic shared-client claim. The RAS and API still receive the resolved identity. |
+| Agent Resolution Inputs | Keep SPIFFE and Client Attestation in Inputs. The platform JWT stays in Federation's Optional Capabilities. The generic shared-client claim still requires platform JWT support. The RAS and API receive the resolved identity. |
 | Optional capabilities | Keep independent sections for other credentials, protection choices, just-in-time correlation, introspection, policy services and refresh. Each names the roles, checks and failure responses it changes. |
 | Existing companions | Keep approval, continuation, management and lifecycle with the roles that implement them. |
 
@@ -1555,9 +1555,18 @@ Use grant redemption as a test of the boundary.
   and failover exercises. A local storage choice cannot shorten the
   protocol's replay window.
 
+**Open protocol question.** What should the RAS return if it cannot
+determine whether its own acceptance transaction committed? A failed
+lookup can leave a check incomplete. A lost commit confirmation can
+leave the grant already consumed. Step 3 of Redemption Checks requires
+atomic acceptance but does not specify a response for that uncertainty.
+
 #### Checks before splitting the drafts
 
-1. Ask a new API implementer to explain the denial in N20 and what
+On December 14, 2026, an editorial review of six questions replaced
+the planned timed trial of the opening. No reader results were collected.
+
+1. Verify that the API rules explain the denial in N20 and what
    changes at the API when the [client is shared](README.md#try-it-locally).
    Test client discovery, refusal to downgrade and nonce retries
    separately. The first exchange exercises the servers.
@@ -1566,8 +1575,8 @@ Use grant redemption as a test of the boundary.
    and mixed populations. A missing delegated actor still fails.
 3. Update Continuation's request references and Oversight's redemption
    references with any move. Check the claim template, examples and
-   registrations. Moving the platform JWT does not resolve the
-   [Inputs dependency](#publication-cluster-with-the-input-profiles-companion).
+   registrations. The [Inputs dependency](#publication-cluster-with-the-input-profiles-companion)
+   remains while the core relies on the companion's JWT-SVID rules.
    Preserve the RAS's JWT-SVID validation rules during an editorial split.
 
 ### Normative Reference to WAG
