@@ -143,11 +143,22 @@ Token to the IdP. This deployment binds the grant and the access
 token to the same DPoP key. The resource chooses access-token
 protection separately from grant protection.
 
-Add [optional integrations](#optional-integrations-and-boundaries)
-as needed. A [shared client](#shared-platform-clients) needs evidence
-that distinguishes its agents. The generic shared-client claim
-requires support for the platform JWT input. A deployment can also
-use inputs the client and IdP agree on.
+Choose optional capabilities by the work you need to do.
+
+* **Identify the agent.** A [shared client](#shared-platform-clients)
+  needs evidence that distinguishes its agents. The generic shared-client
+  claim requires platform JWT support. A deployment can use other
+  [inputs][inputs] the client and IdP agree on.
+* **Manage access.** Use [SCIM management][management] to register
+  agents and [lifecycle propagation](#changes-failures-and-recovery)
+  to communicate changes to applications.
+* **Reach another service.** A [gateway](#continuation-through-gateways)
+  can continue for the same agent. For self-acting access, the RAS
+  can support [redemption without a client registration](#self-acting-access-without-a-ras-client-registration).
+* **Make and carry decisions.** Add [human oversight](#human-oversight)
+  or an [external policy service](#policy-decision-services). Within a
+  resource domain, [Transaction Tokens](IMPLEMENTERS-GUIDE.md#transaction-tokens-inside-a-resource-domain)
+  can carry context between services.
 
 ## Design review for IAM architects
 
