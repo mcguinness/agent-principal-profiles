@@ -1,0 +1,128 @@
+"""Test a client via injected metadata and an observed transport to local servers."""
+import unittest
+
+import claims
+import jws
+import peer_client
+import run
+import suite
+
+
+def metadata(settings):
+    base = "urn:ietf:params:oauth:grant-profile:" + claims.GRANTS[settings["realization"]]
+    common = {"token_endpoint_auth_methods_supported": ["private_key_jwt"],
+              "dpop_signing_alg_values_supported": ["ES256"]}
+    idp, ras = settings["idp"], settings["ras"]
+    return {
+        idp: dict(common, issuer=idp, token_endpoint=idp + "token",
+                  grant_types_supported=[suite.TOKEN_EXCHANGE],
+                  identity_chaining_requested_token_types_supported=[
+                      suite.WAG_TYPE if settings["realization"] == "self-acting"
+                      else suite.ID_JAG_TYPE]),
+        ras: dict(common, issuer=ras, token_endpoint=ras + "token",
+                  grant_types_supported=[suite.JWT_BEARER, suite.JWT_DPOP],
+                  authorization_grant_profiles_supported=[
+                      base, base + "-governed-agent", settings["minimum"]]),
+    }
+
+
+def check_client(client, realization, scenario):
+    cfg, adapter, servers = run.reference_config()
+    try:
+        suite.wait_ready(cfg)
+        observe(client, realization, scenario, cfg, adapter)
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
+def observe(client, realization, scenario, cfg, adapter):
+    ctx = run.example_context(cfg, adapter)
+    own = realization == "self-acting"
+    settings = dict(idp=cfg.idp.issuer, ras=cfg.ras.issuer, realization=realization,
+                    minimum=claims.profile_uri(realization, "bound"),
+                    scope=cfg.scope, resource=cfg.resource, url=cfg.api_base + cfg.read_path,
+                    access_protection="DPoP", idp_client=(cfg.idp_client_id, cfg.idp_client_key),
+                    ras_client=((cfg.self_acting_client_id, cfg.self_acting_client_key)
+                                if own else (cfg.ras_client_id, cfg.ras_client_key)))
+    if not own:
+        settings["id_token"] = ctx.id_token()
+    documents = metadata(settings)
+    ras = documents[cfg.ras.issuer]
+    expected, events = "incompatible", []
+    normal = [("idp", 200), ("ras", 200), ("api", 200)]
+    if scenario == "lower profile":
+        ras["authorization_grant_profiles_supported"].remove(settings["minimum"])
+    elif scenario == "missing grant type":
+        ras["grant_types_supported"].remove(suite.JWT_DPOP)
+    elif scenario == "wrong issuer":
+        ras["issuer"] = cfg.idp.issuer
+    elif scenario == "wrong input":
+        documents[cfg.idp.issuer]["identity_chaining_requested_token_types_supported"] = []
+    elif scenario == "denied":
+        adapter.set("idp", "self_acting_association" if own else "client_association", False)
+        expected, events = "denied", [("idp", 400)]
+    elif scenario == "nonces":
+        expected = "read"
+        for role, status in normal:
+            adapter.set(role, "dpop_nonce", True)
+            events.extend([(role, 401 if role == "api" else 400), (role, status)])
+    elif scenario == "success":
+        expected, events = "read", normal
+    else:
+        raise ValueError(scenario)
+
+    routes = {cfg.idp.token_endpoint: ("idp", cfg.idp.transport + "/token"),
+              cfg.ras.token_endpoint: ("ras", cfg.ras.transport + "/token"),
+              settings["url"]: ("api", cfg.api_transport + cfg.read_path)}
+    observed, discovered, proofs, assertions = [], set(), set(), set()
+    attempts = []
+
+    def discover(issuer):
+        discovered.add(issuer)
+        return documents[issuer]
+
+    def send(method, url, form, headers):
+        attempts.append(method)
+        suite.check(discovered == set(documents), "request before discovery")
+        suite.check(url in routes, "unexpected destination")
+        role, transport = routes[url]
+        proof = jws.decode(headers["DPoP"])[1]["jti"]
+        suite.check(proof not in proofs, "reused proof")
+        proofs.add(proof)
+        if form is not None:
+            assertion = form["client_assertion"]
+            suite.check(assertion not in assertions, "reused client assertion")
+            assertions.add(assertion)
+            if role == "idp" and own:
+                suite.check(form["subject_token"] == assertion, "wrong WAG subject")
+            if role == "ras":
+                suite.check(form["grant_type"] == suite.JWT_DPOP, "downgrade")
+        response = suite.http(method, transport, form, headers)
+        observed.append((role, response.status))
+        return response.status, {k.lower(): v for k, v in response.headers.items()}, response.json()
+
+    result = client(settings, discover, send)
+    suite.check(result == expected and observed == events and len(attempts) == len(events),
+                f"expected {expected} with {events}, observed {observed}")
+
+
+class ClientTests(unittest.TestCase):
+    client = staticmethod(peer_client.read)
+
+    def test_paths(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        for realization in claims.GRANTS:
+            for scenario in ("success", "nonces", "lower profile", "missing grant type",
+                             "wrong issuer", "wrong input", "denied"):
+                with self.subTest(realization=realization, scenario=scenario):
+                    observe(self.client, realization, scenario, cfg, adapter)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -240,7 +240,8 @@ def http(method, url, form=None, headers=None):
         with urllib.request.urlopen(req, timeout=10) as resp:
             return Response(resp.status, resp.read(), resp.headers)
     except urllib.error.HTTPError as err:
-        return Response(err.code, err.read(), err.headers)
+        with err:
+            return Response(err.code, err.read(), err.headers)
 
 
 class Client:
@@ -2346,6 +2347,37 @@ def n49(ctx):
           f"both issuers' agents are the local principal {home_local!r}")
 
 
+@case("P25", "IdP", "Issues an unbound ID-JAG under governed agent access",
+      "core: Grant Protection; Actor Resolution and Construction",
+      needs=("set:idp.client_profile",))
+def p25(ctx):
+    ctx.adapter.set("idp", "client_profile", "governed")
+    response = ctx.client.exchange(ctx.id_token(), dpop_key=None)
+    grant = unbound_grant(response, ID_JAG_TYPE)
+    check(grant.get("act") == {"iss": ctx.cfg.idp.issuer, "sub": ctx.cfg.expect["agent"]}
+          and grant.get("sub") == ctx.cfg.expect["grant_sub"], "wrong delegated identity")
+
+
+@case("P26", "IdP", "Issues an unbound WAG under governed agent access",
+      "core: Grant Protection; Grant Claims",
+      needs=("self_acting", "set:idp.client_profile"))
+def p26(ctx):
+    cfg = self_acting(ctx)
+    ctx.adapter.set("idp", "client_profile", "governed")
+    grant = unbound_grant(ctx.client.wag_exchange(dpop_key=None), WAG_TYPE)
+    check("act" not in grant and grant.get("sub") == cfg.expect["agent"],
+          "wrong self-acting identity")
+
+
+def unbound_grant(response, token_type):
+    check(response.status == 200, f"unbound exchange returned {response.status}")
+    body = response.json()
+    check(body.get("issued_token_type") == token_type, "wrong grant type")
+    grant = jws.decode(body["access_token"])[1]
+    check("cnf" not in grant, "unexpected key binding")
+    return grant
+
+
 @case("N50", "RAS", "Rejects with invalid_grant an unbound ID-JAG presented again, with a proof "
       "of another key",
       "core: Redemption Checks, step 3 (Grant replay); Renewal and Negative Tests, unbound grant "
@@ -3099,6 +3131,16 @@ def n85(ctx):
     bound = ctx.grant()
     expect_token_response(ctx.client.redeem(bound))
     expect_error(ctx.client.redeem(bound), 400, "invalid_grant")
+
+
+@case("N90", "RAS", "Rejects a second redemption of a bound WAG with fresh proof",
+      "core: Redemption Checks, step 3 (Grant replay)",
+      needs=("self_acting",), defeats=("ras.bound_grant_once", "ras.grant_replay"))
+def n90(ctx):
+    self_acting(ctx)
+    grant = wag(ctx)
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+    expect_error(ctx.client.redeem(grant, as_self_acting=True), 400, "invalid_grant")
 
 
 @case("N76", "RAS", "Accepts a registration-free WAG once: of two concurrent redemptions with fresh "
