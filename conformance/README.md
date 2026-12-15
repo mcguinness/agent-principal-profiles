@@ -1,7 +1,8 @@
 # Conformance suite
 
-Follow an agent [acting for Alice](#first-exchange) or
-[acting on its own](#self-acting-access). Either walkthrough runs
+Follow an agent [reading for Alice](#first-exchange),
+[requesting approval to write](#approval-at-issuance) or
+[acting on its own](#self-acting-access). Each walkthrough runs
 independently. The suite plays the client and tests the reference
 IdP, RAS and API on localhost.
 
@@ -18,8 +19,9 @@ python3 -m venv .venv-conformance
 .venv-conformance/bin/pip install -r conformance/requirements.txt
 ```
 
-Both walkthroughs follow the [mandatory interoperability path][core-interop]
-with a dedicated client. The runner generates test keys. The `.example`
+All three walkthroughs start with a [dedicated client][core-interop].
+The approval walkthrough adds optional oversight at the IdP.
+The runner generates test keys. The `.example`
 URLs identify the endpoints in the protocol. The client uses
 `private_key_jwt` at both token endpoints and a separate
 DPoP key for the [bound grant][grant-protection]. This API also
@@ -48,8 +50,8 @@ Alice's identifier change from `alice-ras` to `user-108`. Both
 [Withdrawing the delegation at the IdP][changes] alone need not stop
 an existing token immediately.
 
-Both walkthroughs use the [same configuration](../EXAMPLES.md#the-cast).
-The issuer serves one tenant, so neither grant needs `tenant`. The
+All walkthroughs start with the [same configuration](../EXAMPLES.md#the-cast).
+The issuer serves one tenant, so grants omit `tenant`. The
 independent cases reset the servers to the [multi-tenant configuration](reference.md)
 before testing each rule.
 
@@ -71,6 +73,50 @@ the walkthrough.
 For discovery, downgrade prevention and retry behavior, [test a client](clients.md).
 
 To see two agents share a client, run the [demo](../README.md#try-it-locally).
+
+## Approval at issuance
+
+Can the same agent update the report it just read? Run this after
+[setup](#setup). It starts three local servers and changes only
+in-memory test data.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --approval
+```
+
+Alice can edit the report. Her delegation to `agent-42` initially
+covers only reads. The IdP requires her approval for writes from
+the start. Only the delegation changes during the walkthrough.
+
+| Step | What to look for |
+|---|---|
+| 1–2. Read, then try to write | The API returns the report, then refuses the PUT with `403 insufficient_scope`. A second read confirms the report is unchanged. |
+| 3. Ask for `files.write` | The IdP returns `invalid_scope` before asking Alice. Opting in to wait cannot expand the delegation. |
+| 4. Allow writes with approval | The runner changes the delegation. The IdP checks the request and returns `authorization_pending`. The client polls once while waiting. |
+| 5. Alice approves | Test control supplies her decision. On the next poll the IdP checks current authority and issues a bound ID-JAG. The RAS exchanges it for a write token. |
+| 6. Update the report | The API checks the write token and local permissions. The client uses the original read token to verify the change. |
+| 7. Ask for another grant | The IdP returns a new deferral code. Alice's earlier approval covered only the first grant request. |
+
+**One approval does not mean one write.** A valid write token can
+authorize several updates. The API still decides on each request.
+Compare the [refused write](../EXAMPLES.md#a-write-the-token-does-not-cover)
+and [approval messages](../EXAMPLES.md#approval-at-issuance). The
+runner advances the test clocks between polls and simulates Alice's
+decision without a real authenticator.
+
+The ten IdP checks cover [opt-in and proof][issue-opt-in] (I01–I02),
+[polling and resolution][issue-resolve] (I03–I08), [one decision per
+request][issue-approve] (I09) and [scope checks before deferral][issue-defer]
+(I10).
+Use `--approval --list` for the rules and test controls or
+`--approval --vacuity` to see each cited check disabled in turn.
+This selection needs the IdP. The full `--ras-only` run skips these
+cases. [Approval at redemption](deferred.md) is a separate RAS decision.
+
+[issue-opt-in]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#opt-in
+[issue-defer]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#deferring
+[issue-resolve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#resolution
+[issue-approve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#approval
 
 ## Self-acting access
 
@@ -161,7 +207,7 @@ matching selection.
 |---|---|
 | `multi-tenant` | Bound delegated IdP or bound RAS for either grant |
 | `jit`, `authorization-details` | Bound RAS, either grant |
-| `approval` | Bound delegated RAS, error precedence when approval is required |
+| `approval` | Bound delegated IdP checks issuance (I01–I10). Bound delegated RAS checks opt-in (D01), proof key (D03) and error precedence (N66, N68). |
 | `nonces` | Bound delegated, any server |
 | `shared-client` | Bound delegated IdP |
 | `registration-free` | Bound self-acting, any server |
@@ -182,6 +228,7 @@ name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
 missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's
+[deferred issuance at the IdP](#approval-at-issuance) and
 deferred redemption at the reference RAS ([Deferred redemption at the
 RAS](deferred.md#deferred-redemption-at-the-ras)), and of the core's Optional
 Policy Services, error selection order, self-acting access and

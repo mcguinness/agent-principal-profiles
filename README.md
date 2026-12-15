@@ -120,6 +120,15 @@ the API's policy to bar the agent from acting for Alice. This API checks
 that permission on every read, so the same token with a fresh proof
 now gets `403 actor_unauthorized`.
 
+To see how Alice can let the same agent update the report, run the
+[approval walkthrough](conformance/README.md#approval-at-issuance).
+It simulates Alice's decision and verifies the update by reading the
+report back.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --approval
+```
+
 ## What if the agent acts on its own?
 
 The same agent might run a nightly job on its own behalf. The IdP

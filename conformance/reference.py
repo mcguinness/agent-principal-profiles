@@ -7,6 +7,10 @@ exercises: a dedicated client using private_key_jwt, an ID Token subject,
 bound governed agent access (DPoP at both token endpoints), and JWT access
 tokens validated at the API.
 
+For the dedicated client the IdP can hold a grant request for Alice's
+decision, supplied by test control. The API accepts CSV updates to existing
+files with write scope and local permission.
+
 The RAS also implements the oversight companion's Deferred Redemption for
 an ID-JAG: when its policy requires approval for a scope, a redemption
 that opts in with completion_mode=deferred and a DPoP proof is held for an
@@ -77,6 +81,7 @@ import urllib.error
 import urllib.request
 import uuid
 import zlib
+from dataclasses import dataclass
 from urllib.parse import parse_qs, quote_plus, unquote_plus, urlencode
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -86,7 +91,7 @@ SKEW = 60          # seconds of clock skew allowed on time claims
 DPOP_WINDOW = 60   # seconds a DPoP proof's iat may differ from now
 GRANT_LIFETIME = 300
 ACCESS_TOKEN_LIFETIME = 600
-MAX_PENDING_LIFETIME = 3600         # a deferred redemption's longest pending time
+MAX_PENDING_LIFETIME = 3600         # longest pending time at either endpoint
 AUTHORIZATION_LIFETIME = 8 * 3600   # absolute authorization expiration, from receipt
 # What re-evaluation returns on reaching a lookup that cannot complete; not a failure.
 UNFINISHED = "a required check could not complete"
@@ -184,6 +189,14 @@ CHECKS = {
     "idp.delegation": "Delegation Authorization permits the agent for the user",
     "idp.categorical_prohibition": "policy's categorical prohibition of the agent for a requested "
                                    "scope is enforced",
+    "idp.approval_after_checks": "a scope outside the delegation cannot reach approval",
+    "idp.approval_gate": "no issuance for a scope requiring approval without that decision",
+    "idp.approval_denial": "a denial ends a pending issuance",
+    "idp.approval_binding": "a decision applies only to its own pending request",
+    "idp.approval_key": "a poll proves the key of the deferred issuance request",
+    "idp.approval_once": "one successful poll consumes the deferral code",
+    "idp.approval_deadline": "the pending request ends by the subject credential's expiry",
+    "idp.approval_recheck": "authorization still holds for this request at the approving poll",
     "idp.scope_ceiling": "the issued scope stays within the Delegation Authorization's scope set",
     "idp.grant_status_final": "a grant set to INVALID stays INVALID when the agent is re-enabled",
     "idp.grant_status_skew": "withdrawal sets INVALID every grant the RAS can still accept, "
@@ -454,6 +467,7 @@ class Deferred(Exception):
 def _respond(start_response, status, body, headers=None, content_type="application/json"):
     reasons = {200: "OK", 400: "Bad Request", 401: "Unauthorized",
                403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
+               415: "Unsupported Media Type",
                503: "Service Unavailable"}
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     hdrs = [("Content-Type", content_type), ("Cache-Control", "no-store"),
@@ -861,6 +875,31 @@ class Server:
         return jws.thumbprint(header["jwk"])
 
 
+@dataclass(frozen=True)
+class DelegatedGrant:
+    """Validated terms, before assigning a grant ID or starting the redemption window."""
+    client: str
+    binding: str
+    agent: str
+    user: str
+    audience: str
+    resource: str
+    scope: str
+    tenant: str
+    target_tenant: str
+    ras_sub: str
+    ras_client: str
+
+
+@dataclass
+class PendingIssuance:
+    grant: DelegatedGrant
+    jkt: str
+    expires: int
+    subject_exp: int
+    decision: str = "pending"
+
+
 class IdP(Server):
     """Grant Issuance at the IdP, delegated access with a dedicated or a shared client.
 
@@ -954,6 +993,8 @@ class IdP(Server):
         self.multi_tenant_issuer = True
         self.status_list = StatusList(IDP_STATUS_URI)
         self.grant_records = []
+        self.approval_required = set()
+        self.pending_issuance = {}
 
     def control_op(self, op, body):
         if op == "id_token":
@@ -972,7 +1013,23 @@ class IdP(Server):
             return {"grant": jws.sign({"typ": typ, "kid": self.kid}, claims, self.key)}
         if op == "set":
             what, value = body["what"], body["value"]
-            if what == "binding_enabled":
+            if what == "approval_required":
+                # Test policy for the dedicated client's delegated requests only.
+                self.approval_required = set(value)
+            elif what == "issuance_decision":
+                # Simulate Alice's decision out of band. A token request cannot set it.
+                code, decision = value
+                pending = self.pending_issuance.get(code)
+                if pending is None or pending.decision != "pending" or \
+                        decision not in ("approved", "denied") or self.now() >= pending.expires:
+                    raise OAuthError("invalid_request")
+                pending.decision = decision
+                if not self.on("idp.approval_binding"):
+                    # Non-conforming: extend the decision to identical requests.
+                    for other in self.pending_issuance.values():
+                        if other.grant == pending.grant and other.decision == "pending":
+                            other.decision = decision
+            elif what == "binding_enabled":
                 self.bindings["b12"]["enabled"] = value
                 if not value:
                     self.invalidate_grants(binding="b12")
@@ -1047,7 +1104,7 @@ class IdP(Server):
         if environ.get("PATH_INFO") != "/token" or environ["REQUEST_METHOD"] != "POST":
             return _respond(start_response, 404, {"error": "not_found"})
         form = _form(environ)
-        if form.get("grant_type") != [TOKEN_EXCHANGE]:
+        if form.get("grant_type") not in ([TOKEN_EXCHANGE], [DEFERRED_GRANT]):
             raise OAuthError("unsupported_grant_type")
         # Client authentication and proofs come before authorization (core, Token Endpoint Errors).
         client_id = self.authenticate_client(form, self.clients, self.issuer, "idp")
@@ -1055,6 +1112,8 @@ class IdP(Server):
         if jkt is None and self.clients[client_id]["profile"] == "bound" and \
                 self.on("idp.require_dpop"):
             raise OAuthError("invalid_request", description="DPoP proof required")
+        if form["grant_type"] == [DEFERRED_GRANT]:
+            return self.poll_issuance(start_response, _one(form, "deferral_code"), client_id, jkt)
         if form.get("requested_token_type") == [WAG_TYPE]:
             return _respond(start_response, 200, self.issue_wag(form, client_id, jkt))
         # Request parameters (core, Token Exchange Request; ID-JAG Request).
@@ -1087,6 +1146,27 @@ class IdP(Server):
                 client_id, _one(form, "actor_token"))
         else:
             binding_id, agent = self.resolve_agent(client_id)
+        grant = self.delegated_terms(client_id, binding_id, agent, user, audience, resource, scope)
+        if (client_id == "analysis-client" and self.on("idp.approval_gate")
+                and self.approval_required.intersection(grant.scope.split())):
+            # Oversight: Client Opt-In and Deferring. No approval request exists
+            # until the ordinary exchange checks above have succeeded.
+            if jkt is None or "deferred" not in (_optional(form, "completion_mode") or "").split():
+                raise OAuthError("actor_unauthorized")
+            now = int(self.now())
+            deadline = now + MAX_PENDING_LIFETIME
+            if self.on("idp.approval_deadline"):
+                deadline = min(deadline, int(id_token_exp))
+            if deadline <= now:
+                raise OAuthError("invalid_request")
+            code = secrets.token_urlsafe(32)
+            self.pending_issuance[code] = PendingIssuance(grant, jkt, deadline, id_token_exp)
+            raise Deferred({"error": "authorization_pending", "deferral_code": code,
+                            "expires_in": deadline - now, "interval": POLL_INTERVAL})
+        return self.issue_id_jag(start_response, grant, jkt, id_token_exp, int(self.now()),
+                                 evidence_deadline)
+
+    def delegated_terms(self, client_id, binding_id, agent, user, audience, resource, scope):
         # Subject resolution in the target RAS's namespace.
         if audience not in self.targets:
             raise OAuthError("invalid_target")
@@ -1128,31 +1208,71 @@ class IdP(Server):
         prohibited = self.prohibitions.get((agent, resource), set()) \
             if self.on("idp.categorical_prohibition") else set()
         ceiling = delegation if self.on("idp.scope_ceiling") else None
+        if ceiling is not None and not self.on("idp.approval_after_checks"):
+            # Non-conforming: treat scopes requiring approval as already delegated.
+            ceiling = ceiling | self.approval_required
         granted = [s for s in requested if s not in prohibited and
                    (ceiling is None or s in ceiling)]
         if not granted:
             if prohibited & set(requested):
                 raise OAuthError("actor_unauthorized", description="agent prohibited for the scope")
             raise OAuthError("invalid_scope")
+        return DelegatedGrant(client=client_id, binding=binding_id, agent=agent, user=user,
+                              audience=audience, resource=resource, scope=" ".join(granted),
+                              tenant=tenant, target_tenant=pair[1], ras_sub=ras_sub,
+                              ras_client=downstream_client)
+
+    def poll_issuance(self, start_response, code, client_id, jkt):
+        """Oversight: Resolution. The server lock covers rechecking and consuming the code."""
+        pending = self.pending_issuance.get(code)
+        if pending is None or pending.grant.client != client_id:
+            raise OAuthError("invalid_grant")
+        if jkt is None or (jkt != pending.jkt and self.on("idp.approval_key")):
+            raise OAuthError("invalid_dpop_proof")
         now = int(self.now())
+        if now >= pending.expires:
+            raise OAuthError("expired_token")
+        if pending.decision == "pending":
+            raise Deferred({"error": "authorization_pending"})
+        if pending.decision != "approved" and self.on("idp.approval_denial"):
+            raise OAuthError("access_denied")
+
+        grant = pending.grant
+        if self.on("idp.approval_recheck"):
+            # Re-resolve the dedicated client and reapply policy to the approved
+            # scope. A changed mapping or loss of authority ends this request.
+            try:
+                binding, agent = self.resolve_agent(client_id)
+                current = self.delegated_terms(client_id, binding, agent, grant.user,
+                                               grant.audience, grant.resource, grant.scope)
+            except OAuthError:
+                current = None
+            if current != grant:
+                pending.decision = "denied"
+                raise OAuthError("access_denied")
+        if self.on("idp.approval_once"):
+            del self.pending_issuance[code]
+        return self.issue_id_jag(start_response, grant, pending.jkt, pending.subject_exp, now)
+
+    def issue_id_jag(self, start_response, terms, jkt, id_token_exp, now, evidence_deadline=None):
         exp = now + GRANT_LIFETIME
         if self.on("idp.subject_deadline"):
             exp = min(exp, id_token_exp)
         if evidence_deadline is not None and self.on("idp.evidence_deadline"):
             exp = min(exp, evidence_deadline)
-        claims = {"iss": self.issuer, "sub": ras_sub, "aud": audience, "iat": now,
-                  "exp": exp, "jti": uuid.uuid4().hex, "client_id": downstream_client,
-                  "resource": resource, "scope": " ".join(granted),
-                  "act": {"iss": self.issuer, "sub": agent}}
+        claims = {"iss": self.issuer, "sub": terms.ras_sub, "aud": terms.audience,
+                  "iat": now, "exp": exp, "jti": uuid.uuid4().hex, "client_id": terms.ras_client,
+                  "resource": terms.resource, "scope": terms.scope,
+                  "act": {"iss": self.issuer, "sub": terms.agent}}
         if self.multi_tenant_issuer:
-            claims["tenant"] = tenant
+            claims["tenant"] = terms.tenant
         if jkt is not None:
             claims["cnf"] = {"jkt": jkt}
-        if self.grant_status and audience == RAS_ISSUER:
+        if self.grant_status and terms.audience == RAS_ISSUER:
             claims["status"] = self.track_grant(
-                exp, agent=agent, binding=binding_id,
-                association=(client_id, binding_id, "delegated"),
-                authorization=(agent, user, client_id, resource))
+                exp, agent=terms.agent, binding=terms.binding,
+                association=(terms.client, terms.binding, "delegated"),
+                authorization=(terms.agent, terms.user, terms.client, terms.resource))
         grant = jws.sign({"typ": "oauth-id-jag+jwt", "kid": self.kid}, claims, self.key)
         return _respond(start_response, 200, {
             "access_token": grant, "issued_token_type": ID_JAG_TYPE,
@@ -3087,7 +3207,7 @@ class API(Server):
         # population, whose tokens name no client (core: Optional
         # Registration-Free Redemption; Profile Applicability).
         self.registration_free_audiences = {REGISTRATION_FREE_RESOURCE}
-        self.permissions = {("user-108", "acme-data"): {"read"},
+        self.permissions = {("user-108", "acme-data"): {"read", "write"},
                             ("user-108", "beta-data"): {"read"}}
         self.actor_gate = {(IDP_ISSUER, "agent-42", "user-108", "acme-data"),
                            (IDP_ISSUER, "agent-42", "user-108", "beta-data"),
@@ -3153,11 +3273,12 @@ class API(Server):
         # The API protects every path it serves. It validates the token, its
         # proof and its applicability before it says whether a route exists,
         # and reports a file's absence only after authorization (core: Error
-        # Disclosure). The read's route is GET /tenants/{t}/files/{name}.
+        # Disclosure). GET reads a file and PUT updates an existing file.
         routed = len(parts) == 4 and parts[0] == "tenants" and parts[2] == "files"
         # Non-conforming without api.proof_method: every proof checked as for GET.
         htm = method if self.on("api.proof_method") else "GET"
-        if not self.on("api.authenticate_before_route") and (not routed or method != "GET"):
+        supported = method in ("GET", "PUT")
+        if not self.on("api.authenticate_before_route") and (not routed or not supported):
             # Non-conforming: routed first, as by a router in front of the API.
             return _respond(start_response, 404, {"error": "not_found"})
         tenant, name = (parts[1], parts[3]) if routed else (None, None)
@@ -3304,12 +3425,13 @@ class API(Server):
             if status != VALID and self.on("api.access_token_status"):
                 raise invalid
         # Route, now that the token is known to be for this API: an unknown
-        # path, then a method the read does not support.
+        # path, then an unsupported method.
         if not routed:
             return _respond(start_response, 404, {"error": "not_found"})
-        if method != "GET":
+        if not supported:
             return _respond(start_response, 405, {"error": "method_not_allowed"},
-                            headers=[("Allow", "GET")])
+                            headers=[("Allow", "GET, PUT")])
+        action = "write" if method == "PUT" else "read"
         if not self.on("api.existence_after_authorization") and (tenant, name) not in self.files:
             # Non-conforming: the file's absence reported before authorization.
             return _respond(start_response, 404, {"error": "not_found"})
@@ -3325,15 +3447,16 @@ class API(Server):
         # other denial. failures maps each reason to the scope it lacks.
         order = self.order()
         failures = {}
-        if "files.read" not in token_scopes:
+        required_scope = "files." + action
+        if required_scope not in token_scopes:
             # The token's scope, which no policy permit overrides.
-            failures["authority"] = ["files.read"]
+            failures["authority"] = [required_scope]
         elif self.on("api.authorization_details") and \
-                not details_permit(claims.get("authorization_details"), "read", aud):
-            # Authorization details that do not permit the read: token
+                not details_permit(claims.get("authorization_details"), action, aud):
+            # Authorization details that do not permit this action: token
             # authority, which no policy permit overrides either (core: Token
             # Validation, Authority; Error Responses, row 5). The scope the
-            # read needs is present, so the challenge names none.
+            # action needs is present, so the challenge names none.
             failures["authority"] = []
         agent = self.agent_identity(population, claims, act)
         incomplete = None
@@ -3341,7 +3464,7 @@ class API(Server):
             # The policy service replaces the local evaluation below. Its
             # decision names the first failing condition in the API's order.
             request = self.evaluation_request(population, claims, agent, aud, token_tenant,
-                                              name, attributes)
+                                              name, action, attributes)
             # The first condition the service would evaluate, for an
             # evaluation that did not complete at all.
             first = next(r for r in order if population == "delegated" or r != "actor")
@@ -3364,9 +3487,9 @@ class API(Server):
             if agent is not None and self.on("api.actor_gate") and \
                     (agent["iss"], agent["sub"], user, tenant) not in self.actor_gate:
                 failures["actor"] = []
-            if "read" not in self.permissions.get((user, tenant), set()):
+            if action not in self.permissions.get((user, tenant), set()):
                 failures["other"] = []
-        elif "read" not in self.agent_permissions.get((claims.get("sub"), tenant), set()):
+        elif action not in self.agent_permissions.get((claims.get("sub"), tenant), set()):
             # Self-acting access: the agent's own permissions; no actor gate.
             failures["other"] = []
         if bad_arguments and self.on("api.argument_rank"):
@@ -3394,6 +3517,11 @@ class API(Server):
         data = self.files.get((tenant, name))
         if data is None:
             return _respond(start_response, 404, {"error": "not_found"})
+        if method == "PUT":
+            media_type = environ.get("CONTENT_TYPE", "").partition(";")[0].strip().lower()
+            if media_type != "text/csv":
+                return _respond(start_response, 415, {"error": "unsupported_media_type"})
+            data = self.files[tenant, name] = _read_body(environ)
         return _respond(start_response, 200, data, content_type="text/csv")
 
     def validate_jwt(self, token, invalid):
@@ -3467,7 +3595,7 @@ class API(Server):
             return {"iss": IDP_ISSUER, "sub": act["sub"]}
         return {"iss": act["iss"], "sub": act["sub"]}
 
-    def evaluation_request(self, population, claims, agent, aud, tenant, name, attributes):
+    def evaluation_request(self, population, claims, agent, aud, tenant, name, action, attributes):
         """The policy evaluation request (see PolicyService).
 
         The subject, agent, client, tenant and token constraints come from
@@ -3496,7 +3624,7 @@ class API(Server):
             else:
                 # Non-conforming: the agent stands in as the client.
                 context["client"] = claims.get("sub")
-        request = {"subject": subject, "action": {"name": "read"},
+        request = {"subject": subject, "action": {"name": action},
                    "resource": {"type": "file", "id": name}, "context": context}
         if not self.on("api.policy_source"):
             # Non-conforming: request attributes supply or override the

@@ -75,6 +75,13 @@ The server suite leaves the following areas untested or partly tested.
   N35, S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
+* in deferred issuance, everything beyond the [dedicated client's
+  delegated ID-JAG cases](README.md#approval-at-issuance). I01, I02
+  and I10 test refusal before approval. I03 to I09 simulate decisions
+  through test control. These cases do not test approver
+  authentication or display, narrower approvals, cancellation, outages,
+  polling rate limits, WAGs, shared clients or continuation. The API
+  write and read-back are part of the local walkthrough only.
 * in deferred redemption: grant-derived revocation while pending,
   cancellation by revoking the deferral code, a change of the user's
   account link while pending, a grant status change while pending, and
