@@ -291,8 +291,9 @@ deployment MUST meet the requirements of each one.
   document, including {{identity}} and {{enforcement}}. A platform
   applying state to agents it hosts follows {{platform-hosted}} in
   place of the OAuth Receiver behavior.
-* **Token status.** A deployment can check grants, access tokens,
-  or both ({{status-capabilities}}), independently of provisioning.
+* **Token status.** A deployment can claim grant status, access-token
+  status, or both ({{status-capabilities}}), independently of
+  provisioning.
 
 Events are optional. A deployment using them MUST apply {{signals}}.
 Support for events alone does not establish conformance.
@@ -301,7 +302,8 @@ If grant-derived revocation ({{grant-revocation}}) is enabled, the IdP
 MUST retain the identifiers of the ID-JAGs it issued under each
 delegation, Identity Binding, and Client Association. This lets the
 IdP propagate the withdrawal of a relationship to the authorization
-derived from those ID-JAGs.
+derived from those ID-JAGs. Grant status has its own retention rules
+({{status-at-idp}}).
 
 ## Token Status Capabilities {#status-capabilities}
 
@@ -692,11 +694,12 @@ An issuer publishes token status in a signed, compressed Token
 Status List {{STATUS-LIST}}. A relying party retrieves and caches
 the list instead of querying the issuer about each token.
 
-At redemption the RAS can reject a withdrawn grant ({{grant-status}}).
-An API validating a JWT offline can reject a revoked access token
-before expiry ({{access-token-status}}). Neither check requires SCIM
-or Shared Signals ({{signals}}) or changes the agent's administrative
-state.
+This profile defines two optional capabilities that use it, each
+claimed separately ({{status-capabilities}}). At redemption the RAS
+can reject a withdrawn grant ({{grant-status}}). An API validating a
+JWT offline can reject a revoked access token before expiry
+({{access-token-status}}). Neither check requires SCIM or Shared
+Signals ({{signals}}) or changes the agent's administrative state.
 
 ## Common Rules {#status-common}
 
@@ -805,17 +808,17 @@ refresh: authorization derived from a grant follows {{application}} and
 {{grant-revocation}}, and an issuer can stop serving the status of
 expired tokens ({{Section 13.1 of STATUS-LIST}}).
 
-A grant invalidated on disablement stays INVALID after reactivation,
-even if the Receiver missed both changes ({{missed-transitions}}).
-Publication and caching affect when the RAS sees the change
-({{status-delay}}).
-Grant status alone cannot revoke authorization already derived from
-that grant.
+Grant status rejects a grant whose authority the IdP withdrew before
+the grant's acceptance period ended ({{status-at-idp}}), including
+across a disablement and reactivation that the Receiver never observed
+({{missed-transitions}}), within the IdP's publication interval and the
+RAS's maximum status age ({{status-delay}}). It does not revoke
+authorization already derived from the grant.
 
 ### At the Governing IdP {#status-at-idp}
 
-The IdP MUST set to INVALID each grant whose acceptance period
-({{status-common}}) has not ended when it:
+The IdP MUST set to INVALID each grant it issued under this capability
+whose acceptance period ({{status-common}}) has not ended when it:
 
 * disables or deletes the grant's Agent Principal;
 * disables the Identity Binding, or withdraws the Client Association,
