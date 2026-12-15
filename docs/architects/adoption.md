@@ -9,21 +9,28 @@ the service whether `agent-42` may use those permissions for her.
 
 ## Who decides what the agent can do?
 
-Start with one application. [Assign an owner](../operations/onboarding.md#2-assign-owners-and-record-the-decisions)
-to each decision that applies. Ask who can withdraw the permission
-and how the application will learn of the change.
+Start with one application. Adapt these [suggested assignments](../operations/onboarding.md#2-assign-owners-and-record-the-decisions)
+to your organization. Ask who can withdraw each permission and how
+the application will learn of the change.
 
 | Decision | Who decides | Evidence to ask for |
 |---|---|---|
 | Which agent is this? | IAM registers the Agent Principal at the identity provider (IdP). | Identify the issuer, agent ID and accountable owner. |
-| Which credential identifies it? | The platform identifies the workload. IAM approves an Identity Binding. | Show the exact client or workload identity that resolves to this agent. |
+| Which credential identifies it? | The platform team identifies the workload. IAM approves an Identity Binding. | Show the exact client or workload identity that resolves to this agent. |
 | Which clients can use that binding? | IAM approves a Client Association at the IdP. | List the permitted clients and whether each can request delegated or self-acting access. |
-| What can it do for Alice? | The IdP checks Delegation Authorization before issuing a grant. | Show what permits this agent and client to read for Alice in this tenant at this resource. Demonstrate a refused write. |
-| Will the application accept the grant? | IAM and the application owner [agree on trust](../architecture/trust.md#trust-between-parties). The resource authorization server (RAS) decides at redemption. | Check issuer, agent namespace, tenant, client registration and proof keys. Show that the RAS rejects an untrusted issuer. |
-| May it read this file for Alice? | The application checks local eligibility, Alice's permissions and whether this agent may act for her here (the actor gate). | Find the local agent account and any Local Suspension. Does the API check directly or rely on a sufficiently recent RAS decision covering this read? |
-| What can it do on its own? | The IdP checks a separate Agent Authorization. The application applies the agent's own permissions. | List the access that remains if Alice leaves. |
-| May a gateway continue the request? | The IdP checks the Continuation Association and authority to continue to the next resource. | Identify both permissions and which chains end if either is withdrawn. |
-| What did a person approve? | The IdP, RAS or API applies the decision to the request or action under review. | Match the approval to one grant request, redemption or API action. It creates no standing permission. |
+| What can it do for Alice? | IAM sets delegation policy at the IdP. | Show the Delegation Authorization the IdP checks at issuance for this agent, client, user, tenant and resource. Demonstrate a permitted read and a refused write. |
+| Will the application accept the grant? | IAM and the application owner [agree on trust](../architecture/trust.md#trust-between-parties). The application owner sets redemption policy. | Check issuer, agent namespace, tenant, client registration and proof keys. Show that the resource authorization server (RAS) rejects an untrusted issuer. |
+| May it read this file for Alice? | The application owner sets local eligibility, Alice's permissions and the rule for acting on her behalf (the actor gate). | Find the local agent account and any Local Suspension. Does the API check directly or rely on a sufficiently recent RAS decision covering this read? |
+| What can it do on its own? | IAM sets a separate Agent Authorization at the IdP. The application owner grants the agent its local permissions. | List the access that remains if Alice leaves. |
+| May a gateway continue the request? | IAM authorizes the gateway and sets policy for the agent at the IdP. | Show how the IdP checks the gateway's Continuation Association and the agent's authorization for the next resource. Which chains end if either is withdrawn? |
+| What did a person approve? | The designated approver decides. The IdP, RAS or API applies the decision. | Retain the approval record for the grant request, redemption or API action. It creates no standing permission. |
+
+**Review each permission separately.** A valid credential alone
+does not authorize a client to use the agent. A Client Association
+alone does not authorize continuation. Alice's sign-in does not
+authorize an agent to act for her. Alice's departure alone does
+not guarantee withdrawal. Withdrawing her delegation leaves other
+users' delegations and the agent's independent authorization intact.
 
 **How are these decisions managed?** SCIM is optional. It can manage
 agents, Identity Bindings and Client Associations for delegated access.
@@ -63,7 +70,8 @@ After [setup](../../conformance/README.md#setup), run from the repository root.
 
 The runner changes only Alice's delegation at first. It compares two
 local deployments after the simulated publication and cache delays.
-Grant status tells the RAS whether an unused grant is still valid. This API validates access tokens locally.
+Grant status tells the RAS whether an unused grant is still valid.
+This API validates access tokens locally.
 
 | Check | No grant status | With grant status |
 |---|---|---|
