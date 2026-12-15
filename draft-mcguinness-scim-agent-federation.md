@@ -157,6 +157,8 @@ and permits client use ({{dedicated-example}}). With an external
 workload identity, the binding identifies the agent and a separate
 Client Association permits client use ({{example}}).
 
+The connector manages these four SCIM resources:
+
 | Resource | Question it answers |
 |---|---|
 | OAuthClient ({{OAUTH-CLIENT}}) | Which OAuth client does this IdP admit? |
@@ -165,10 +167,10 @@ Client Association permits client use ({{example}}).
 | AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
 
 One Agent can have several bindings. One OAuthClient can participate
-in several associations. The OAuthClient represents a local registration or
-local admission of a Client ID Metadata Document (CIMD) client.
-The relationships reference it without copying metadata, keys,
-or CIMD documents.
+in several associations. The OAuthClient represents a local
+registration or local admission of a Client ID Metadata Document
+(CIMD) client. The relationships reference it without copying
+metadata, keys, or CIMD documents.
 
 ## Onboarding an Agent with a Shared Client
 
@@ -283,7 +285,7 @@ SCIM errors rather than a new approval state.
 
 # Effect on Grant Issuance {#issuance}
 
-The IdP issues a new grant only if all of these conditions hold.
+New issuance requires all of the following:
 
 * An active OAuthClient whose issuer-qualified `clientId` matches the
   authenticated client.
@@ -363,8 +365,9 @@ For a registered Agent:
 
 The platform applies the IdP's administrative state under
 {{LIFECYCLE}}. For later access beyond the platform, an authorized
-administrator adds a binding and the required client-use permission
-to the same Agent ({{issuance}}, {{association-schema}}).
+administrator adds a binding to the same Agent and grants the
+client-use permission that {{issuance}} requires
+({{association-schema}}).
 {{FEDERATION}} then applies. The Agent Principal identifier and
 governance history stay the same. This profile manages no client-use
 permission for self-acting issuance.
@@ -996,9 +999,9 @@ Under {{OAUTH-CLIENT}}, the connector can reference a registration,
 create one with separate permission, or admit a CIMD client.
 That profile governs client authentication and token-exchange metadata.
 
-This example starts with an active token-exchange client.
-The two drafts use independent examples. Here `oc7` identifies
-the registration for `platform-sso`.
+This example starts with an active token-exchange client. Here
+`oc7` identifies the registration for `platform-sso`. The example in
+{{OAUTH-CLIENT}} uses `oc7` for a different registration.
 
 | Attribute | Value used here |
 |---|---|
