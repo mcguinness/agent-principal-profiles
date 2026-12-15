@@ -265,11 +265,13 @@ IdP `invalid_request` for a request that previously succeeded, or after
 a RAS `invalid_grant`; a corrected request after `invalid_scope` or the
 rejection of an invalid argument, a token with more authority after
 `insufficient_scope`, a retry after a 503, and otherwise no automatic
-retry of the unchanged request. After
-`invalid_continuation`, a gateway should answer the agent with 401
-`invalid_token`; after a continuation `invalid_grant`, it must not, and
-fails the request with an error of its own API instead ([Gateway
-Requirements][cont-gateway]).
+retry of the unchanged request.
+
+For [a failed continuation][cont-gateway-failures], distinguish two
+errors. After `invalid_continuation`, a gateway should answer the
+agent with 401 `invalid_token`. A continuation limit failure
+(`invalid_grant`) alone does not invalidate the incoming token.
+The gateway reports that failure with an error of its own API.
 
 ## One request, several outcomes
 
@@ -295,7 +297,7 @@ S30.
 [ov-redemption-resolution]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#redemption-resolution
 [ov-opt-in]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#opt-in
 [ov-redemption-refresh]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#redemption-refresh
-[cont-gateway]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#gateway-reuse
+[cont-gateway-failures]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#gateway-failures
 [cont-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-validation
 [cont-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-errors
 [policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
