@@ -210,9 +210,8 @@ Table of Contents
 
 2.  Protocol Overview
 
-   In Appendix A, an agent calls a gateway to read a file for Alice.
-   The IdP issues one grant for the gateway and another for the file
-   service.  Both are Identity Assertion JWT Authorization Grants (ID-
+   In Appendix A, an agent reads a file for Alice through a gateway.
+   The IdP issues two Identity Assertion JWT Authorization Grants (ID-
    JAGs) under [FEDERATION].
 
                              For the gateway    For the file service
@@ -223,21 +222,19 @@ Table of Contents
 
           Figure 1: Selected claims from the two delegated grants
 
-   Alice has a different identifier at each service.  Both grants
-   identify the same agent.  The gateway becomes the OAuth client
-   gateway-files at the file service.
+   Each service has its own identifier for Alice.  The gateway tool-
+   gateway is registered as gateway-files at the file service.
 
-   *Who does act identify?* In both ID-JAGs it identifies agent-42.  In
-   the assertion between those grants, it identifies the gateway, tool-
-   gateway (Appendix A.2).  The onward grant discloses the gateway in
-   continuation_via in this example (Section 8.5.1, Section 8.5.2).
+   *Who does act identify?* In the assertion, act names tool-gateway so
+   the IdP can match it to the authenticated client (Appendix A.2).
+   Both grants name agent-42 in act.  The IdP takes the onward grant's
+   actor from its chain record, never from the assertion (Section 8.5.1,
+   Section 13.2).  Every onward grant lists the continuing clients in
+   continuation_via (Section 8.5.2).
 
-   The IdP checks two permissions.  May this gateway continue requests
-   for this agent?  May this agent read files for Alice here?  The IdP
-   records the first permission in a Continuation Association.
-   Permission to invoke a tool alone cannot answer either question.
-
-   For the gateway's duties as API and client, see Section 4.
+   The IdP checks the gateway's Continuation Association for this agent
+   and the agent's authority to read for Alice. tools.invoke alone
+   grants neither permission.  Section 4 covers the gateway's duties.
 
 2.1.  Continuing the Request
 
@@ -294,11 +291,12 @@ Table of Contents
    tokens and any refresh tokens keep their own lifetimes (Section 10,
    Section 6 of [ICA]).
 
-   A Model Context Protocol (MCP) gateway can use [EMA].  In
-   Appendix A.5, a Workload Authorization Grant (WAG) starts a chain
-   anchored to an agent session.  Other variants cover two gateways
-   (Appendix A.6) and scheduled work after sign-out (Appendix A.7).
-   Appendix B compares this profile with [ICA] and [FEDERATION].
+   An agent can reach a Model Context Protocol (MCP) gateway through
+   [EMA].  In Appendix A.5, a Workload Authorization Grant (WAG) starts
+   a chain anchored to an agent session.  Appendix A.6 adds a second
+   gateway.  For scheduled work after sign-out, the agent's own client
+   continues the chain without a gateway (Appendix A.7).  Appendix B
+   compares this profile with [ICA] and [FEDERATION].
 
 3.  Conventions and Terminology
 
@@ -390,10 +388,10 @@ Table of Contents
 
 4.  Gateway Requirements
 
-   The gateway acts first as an API, then as a client.  The actor gate
-   applies to delegated access.  For self-acting access the API checks
-   the agent's own permissions ([FEDERATION]).  [GUIDE] describes
-   gateway configuration and topologies.
+   The gateway acts first as an API, then as a continuing client.  The
+   API applies the actor gate for delegated access and checks the
+   agent's own permissions for self-acting access ([FEDERATION]).
+   [GUIDE] describes gateway configuration and topologies.
 
    To continue a request, a gateway:
 
@@ -436,6 +434,10 @@ Table of Contents
    continuation, once for each target.
 
 4.3.  Handling a Failed Continuation
+
+   Section 8.6 distinguishes unusable hops from limit failures.  The
+   rule against fallback applies to every continuing client, including
+   the agent's own client in Appendix A.7.
 
    When continuation from a request's source hop fails with
    invalid_continuation, the gateway SHOULD reject the agent's request
@@ -1113,7 +1115,7 @@ Table of Contents
    permanently unusable (Section 5.5.6 of [ICA]).  If the IdP revoked
    only the subtree rooted at that hop or an ancestor, other branches
    can remain active (Section 6.2 of [ICA]).  To start a new chain, the
-   agent's client obtains a new root grant (Section 4).
+   agent's client obtains a new root grant (Section 4.3).
 
    *Limit failure.* When a limit blocks continuation, invalid_grant does
    not identify which limit applied (Section 6.3 of [ICA] and
@@ -1136,7 +1138,8 @@ Table of Contents
    A limit failure establishes neither that the chain has ended nor that
    the incoming access token is invalid.  Unless the continuing client
    can identify the limit, it treats the failure as affecting only the
-   request (Section 4).  Any other error code affects only the request.
+   request (Section 4.3).  Any other error code affects only the
+   request.
 
    *Temporary refusal.* The IdP might be unable to confirm shared state
    that a continuation depends on, such as an agent session
@@ -1341,7 +1344,7 @@ Table of Contents
       compromised CAI can use the hop (Section 13.1).  Its cost is that
       the IdP rejects new continuation requests from a hop whose tokens
       are still accepted, and the gateway fails those requests without
-      prompting a new root grant (Section 4).  A deployment whose
+      prompting a new root grant (Section 4.3).  A deployment whose
       gateway or client continues from durable task state sets the
       window to the task's needs, as in Appendix A.7.  This document
       sets no default.  Lengthening the window does not extend the
@@ -1356,7 +1359,7 @@ Table of Contents
       yields no refresh token, so a deployment sets the idle timeout
       longer than that token's lifetime.  If the token outlives the
       session, continuation fails, and the gateway's response leads the
-      agent's client to a new root grant (Section 4).  Work that a
+      agent's client to a new root grant (Section 4.3).  Work that a
       gateway performs after the agent stops authenticating, such as
       queued work, loses continuation at the idle timeout; work that
       must outlive the agent's authentication needs a durable anchor
@@ -1781,9 +1784,10 @@ A.1.  Root Grant and Gateway Access Token
      "identity_continuation_handle": "Qm7zXu2VtL9pKe4RaW1nHc"
    }
 
-   The agent calls a tool with this token and a proof of K.  The gateway
-   validates both, enforces the actor gate for agent-42 acting for
-   Alice, and routes the call to the file service in acme-data.
+   The gateway validates the tool call's token and proof of K, checks
+   that agent-42 may act for Alice and routes the call to the file
+   service in acme-data.  It presents that token to the CAI
+   (Section 4.1).
 
    [MCP] has MCP clients send access tokens with the Bearer scheme and
    defines no DPoP usage, so this walkthrough assumes that the agent's
@@ -1914,18 +1918,17 @@ A.4.  Redemption at the Target
    and the tenant, as it would for the agent's own client.  The gateway
    caches the token for Alice, agent-42, Target Tenant acme-data,
    https://ras.example/, the resource, files.read, key G, and H0
-   (Section 4).
+   (Section 4.2).
 
 A.5.  Self-Acting Variant
 
-   For this variant, tenant policy and the Agent Authorization for
-   agent-42 permit continuation.  A separate Continuation Association
-   allows tool-gateway to continue self-acting chains to resources in
-   acme-data.  The IdP maps it to gateway-files-svc at the file service.
-   The gateway distinguishes the two forms of access by the agent
-   client's registration.
+   Tenant policy and agent-42's Agent Authorization permit continuation.
+   A separate Continuation Association lets tool-gateway continue agent-
+   42's self-acting chains to resources in acme-data.  The IdP maps
+   tool-gateway to gateway-files-svc at the file service.
 
    The agent's client obtains a WAG for GatewayRAS as analysis-gw-svc.
+   The gateway uses this registration to recognize self-acting access.
    The IdP creates an agent session for agent-42 through the binding of
    analysis-client, with a 30-minute idle timeout and an absolute
    expiration eight hours later, and anchors a self-acting chain to it:
@@ -2292,7 +2295,7 @@ A.8.  Negative Tests
    |The CAI refuses the         |Gateway|The gateway fails the agent's |
    |assertion for any reason    |       |request; it does not call the |
    |above, and the gateway holds|       |tool with its own authority   |
-   |client credentials of its   |       |(Section 4)                   |
+   |client credentials of its   |       |(Section 4.3)                 |
    |own that the tool accepts   |       |                              |
    +----------------------------+-------+------------------------------+
    |The gateway redeems the     |Target |HTTP 400, invalid_grant or    |
@@ -2509,7 +2512,7 @@ B.2.  Changes to FEDERATION
    | Fallback      | No retry as ordinary | Also no service of the    |
    |               | access or without    | request with the          |
    |               | proof ("Profile      | continuing client's own   |
-   |               | Applicability and    | authority (Section 4)     |
+   |               | Applicability and    | authority (Section 4.3)   |
    |               | Downgrade            |                           |
    |               | Prevention")         |                           |
    +---------------+----------------------+---------------------------+
