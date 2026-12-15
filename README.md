@@ -140,6 +140,14 @@ An application can support either or both. If it accepts both, it
 uses trusted configuration or authenticated token context to tell
 them apart. A missing `act` on a delegated token is an error.
 
+Run the [self-acting walkthrough](conformance/README.md#self-acting-access)
+in the [same environment](#try-it-locally). See why this API accepts
+one token without `act` and rejects another.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --self-acting
+```
+
 ## How agents are managed
 
 A deployment can configure agents and their relationships locally.
