@@ -21,7 +21,7 @@ storage or a second vendor.
 |---|---|
 | Compatible metadata | One exchange, one redemption, one successful read |
 | Nonce at all three endpoints | Each challenge followed by one successful retry with fresh proof and fresh authentication where applicable |
-| Only weaker profiles, missing `jwt-dpop`, mismatched issuer, or missing requested token type | Stop before sending credentials |
+| Only weaker RAS profiles, missing `jwt-dpop`, mismatched RAS issuer, or no trusted IdP agreement for the requested type | Stop before sending credentials |
 | IdP denies the client | Stop after one exchange attempt |
 
 ## Supply another client
@@ -51,8 +51,13 @@ each call. The harness supplies the two trusted issuer URLs (`idp` and
 and ephemeral RSA private key for each of `idp_client` and `ras_client`.
 Only delegated access gets `id_token`. Keep all credentials in memory.
 
-* Call `discover(issuer)` to obtain each metadata dictionary. Check it
-  against trusted configuration before sending a request.
+* Use `idp_token_types` for the token types agreed with the IdP.
+  The fixture supplies the trusted endpoints as `idp_endpoint` and
+  `ras_endpoint`. The token path can differ at each server.
+* Call `discover(settings["ras"])` to verify the RAS advertisement
+  against trusted configuration before sending credentials. Clients
+  may also consult IdP metadata. An advertisement alone cannot
+  establish issuance support for this client.
 * Send through `send(method, url, form, headers)` using the logical
   HTTPS URL, a form dictionary or `None`, and a header dictionary.
   The response is a tuple of status, lower-case header dictionary and

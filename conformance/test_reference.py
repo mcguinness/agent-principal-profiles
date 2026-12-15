@@ -140,6 +140,14 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
         self.assertEqual(own["aud"], delegated["aud"])
 
+    @mock.patch.object(suite, "self_acting_token", return_value="valid")
+    def test_n86_requires_a_successful_self_acting_read(self, _token):
+        ctx = mock.Mock()
+        ctx.client.get.return_value = suite.Response(401, b"", {})
+        with self.assertRaisesRegex(AssertionError, "self-acting token was refused"):
+            suite.n86(ctx)
+        ctx.client.get.assert_called_once_with(ctx.cfg.read_path, "valid")
+
     def test_n20_requires_a_successful_read_before_denial(self):
         ctx = mock.Mock()
         ctx.client.get.return_value = suite.Response(403, b"", {})
@@ -265,6 +273,6 @@ if __name__ == "__main__":
     # Include the standalone contract tests in this reference test run.
     # Discovery already finds these modules when run from the directory.
     from test_claims import Selection
-    from test_client import ClientTests
+    from test_client import ClientTests, ExampleClientTests
 
     unittest.main()

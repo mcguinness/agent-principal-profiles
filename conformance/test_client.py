@@ -14,12 +14,12 @@ def metadata(settings):
               "dpop_signing_alg_values_supported": ["ES256"]}
     idp, ras = settings["idp"], settings["ras"]
     return {
-        idp: dict(common, issuer=idp, token_endpoint=idp + "token",
+        idp: dict(common, issuer=idp, token_endpoint=settings["idp_endpoint"],
                   grant_types_supported=[suite.TOKEN_EXCHANGE],
                   identity_chaining_requested_token_types_supported=[
                       suite.WAG_TYPE if settings["realization"] == "self-acting"
                       else suite.ID_JAG_TYPE]),
-        ras: dict(common, issuer=ras, token_endpoint=ras + "token",
+        ras: dict(common, issuer=ras, token_endpoint=settings["ras_endpoint"],
                   grant_types_supported=[suite.JWT_BEARER, suite.JWT_DPOP],
                   authorization_grant_profiles_supported=[
                       base, base + "-governed-agent", settings["minimum"]]),
@@ -41,6 +41,8 @@ def observe(client, realization, scenario, cfg, adapter):
     ctx = run.example_context(cfg, adapter)
     own = realization == "self-acting"
     settings = dict(idp=cfg.idp.issuer, ras=cfg.ras.issuer, realization=realization,
+                    idp_endpoint=cfg.idp.token_endpoint, ras_endpoint=cfg.ras.token_endpoint,
+                    idp_token_types=[suite.WAG_TYPE if own else suite.ID_JAG_TYPE],
                     minimum=claims.profile_uri(realization, "bound"),
                     scope=cfg.scope, resource=cfg.resource, url=cfg.api_base + cfg.read_path,
                     access_protection="DPoP", idp_client=(cfg.idp_client_id, cfg.idp_client_key),
@@ -58,8 +60,9 @@ def observe(client, realization, scenario, cfg, adapter):
         ras["grant_types_supported"].remove(suite.JWT_DPOP)
     elif scenario == "wrong issuer":
         ras["issuer"] = cfg.idp.issuer
-    elif scenario == "wrong input":
-        documents[cfg.idp.issuer]["identity_chaining_requested_token_types_supported"] = []
+    elif scenario == "no issuance agreement":
+        # Even a positive IdP advertisement cannot establish authorization to use this path.
+        settings["idp_token_types"] = []
     elif scenario == "denied":
         adapter.set("idp", "self_acting_association" if own else "client_association", False)
         expected, events = "denied", [("idp", 400)]
@@ -85,7 +88,7 @@ def observe(client, realization, scenario, cfg, adapter):
 
     def send(method, url, form, headers):
         attempts.append(method)
-        suite.check(discovered == set(documents), "request before discovery")
+        suite.check(cfg.ras.issuer in discovered, "request before RAS discovery")
         suite.check(url in routes, "unexpected destination")
         role, transport = routes[url]
         proof = jws.decode(headers["DPoP"])[1]["jti"]
@@ -119,9 +122,38 @@ class ClientTests(unittest.TestCase):
         suite.wait_ready(cfg)
         for realization in claims.GRANTS:
             for scenario in ("success", "nonces", "lower profile", "missing grant type",
-                             "wrong issuer", "wrong input", "denied"):
+                             "wrong issuer", "no issuance agreement", "denied"):
                 with self.subTest(realization=realization, scenario=scenario):
                     observe(self.client, realization, scenario, cfg, adapter)
+
+
+class ExampleClientTests(unittest.TestCase):
+    def test_configured_endpoints_and_no_idp_discovery(self):
+        settings = dict(idp="https://idp.example/", ras="https://ras.example/",
+                        idp_endpoint="https://idp.example/oauth/issue",
+                        ras_endpoint="https://ras.example/oauth/redeem",
+                        realization="delegated", idp_token_types=[suite.ID_JAG_TYPE],
+                        minimum=claims.profile_uri("delegated", "bound"),
+                        idp_client=("source", jws.new_rsa_key()),
+                        ras_client=("target", jws.new_rsa_key()),
+                        access_protection="DPoP", resource="https://api.example/",
+                        scope="files.read", id_token="test")
+        documents = metadata(settings)
+        sent = []
+
+        def discover(issuer):
+            self.assertEqual(issuer, settings["ras"])
+            return documents[issuer]
+
+        def send(method, url, form, headers):
+            sent.append(url)
+            self.assertEqual(jws.decode(headers["DPoP"])[1]["htu"], url)
+            if len(sent) == 1:
+                return 200, {}, {"issued_token_type": suite.ID_JAG_TYPE, "access_token": "grant"}
+            return 400, {}, {"error": "invalid_grant"}
+
+        self.assertEqual(peer_client.read(settings, discover, send), "denied")
+        self.assertEqual(sent, [settings["idp_endpoint"], settings["ras_endpoint"]])
 
 
 if __name__ == "__main__":

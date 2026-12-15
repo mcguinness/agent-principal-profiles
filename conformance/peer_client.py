@@ -6,22 +6,25 @@ EXCHANGE = OAUTH + "grant-type:token-exchange"
 REDEEM = OAUTH + "grant-type:jwt-dpop"
 
 
-def compatible(metadata, issuer, grant_type):
+def compatible(metadata, issuer, endpoint, grant_type):
     return (metadata.get("issuer") == issuer
-            and metadata.get("token_endpoint") == issuer + "token"
+            and metadata.get("token_endpoint") == endpoint
             and grant_type in metadata.get("grant_types_supported", [])
             and "private_key_jwt" in metadata.get("token_endpoint_auth_methods_supported", [])
             and "ES256" in metadata.get("dpop_signing_alg_values_supported", []))
 
 
 def read(settings, discover, send):
-    """One report on the bound path, with fresh metadata and keys for this test."""
+    """One report on the bound path, with trusted issuance settings and RAS metadata for this test."""
     own = settings["realization"] == "self-acting"
     token_type = OAUTH + "token-type:" + ("wag" if own else "id-jag")
-    issuer, audience = settings["idp"], settings["ras"]
-    idp, ras = discover(issuer), discover(audience)
-    if not (compatible(idp, issuer, EXCHANGE) and compatible(ras, audience, REDEEM)
-            and token_type in idp.get("identity_chaining_requested_token_types_supported", [])
+    audience = settings["ras"]
+    # Issuance support comes from the trusted agreement with the IdP.
+    # The RAS must also advertise the selected profile and grant type.
+    if token_type not in settings["idp_token_types"]:
+        return "incompatible"
+    ras = discover(audience)
+    if not (compatible(ras, audience, settings["ras_endpoint"], REDEEM)
             and settings["minimum"] in ras.get("authorization_grant_profiles_supported", [])
             and settings["access_protection"] == "DPoP"):
         return "incompatible"
@@ -59,7 +62,7 @@ def read(settings, discover, send):
                     audience=audience, resource=settings["resource"], scope=settings["scope"])
     if not own:
         exchange["subject_token"] = settings["id_token"]
-    grant = request(idp["token_endpoint"], "idp", exchange)
+    grant = request(settings["idp_endpoint"], "idp", exchange)
     if not grant or grant.get("issued_token_type") != token_type:
         return "denied"
     access = request(ras["token_endpoint"], "ras",
