@@ -1265,6 +1265,9 @@ conveys a session's expiration to the gateway (open item 3).
 
 ### Mission
 
+The [composition assessment](docs/standards/authority.md#mission-composition-decision)
+keeps task authorization external and records proposed acceptance tests.
+
 How Mission-Bound Authorization composes with governed continuation is
 unresolved. Mission stays optional, as the candidate layer for task
 authorization. The "Identity Continuation Transport" of
@@ -1505,6 +1508,13 @@ directly.
 
 ### Proposal for a smaller Federation core
 
+**Decision, December 14, 2026.** Use peer ID-JAG and WAG chapters in
+one Federation draft. This replaces the December 9 decision to organize
+all grant rules by protocol stage and supersedes the separate WAG draft
+proposal. Each grant chapter owns its specific rules. Shared checks and
+error ordering stay organized by stage at the IdP, RAS and API. See the [rule moves and publication tradeoffs](docs/standards/boundaries.md)
+and [authority administration decision](docs/standards/authority.md).
+
 Start with one question. Alice can read a report. Can this agent
 read it for her? A reader should be able to implement that transaction
 without first learning how agents act on their own, how a platform
@@ -1519,17 +1529,17 @@ deny the agent even when Alice has permission.
 
 These choices describe one deployment. The bound profile URI
 identifies grant protection. It leaves access-token protection to
-resource policy. The proposal preserves all four profile URIs and
+resource policy. This structure preserves all four profile URIs and
 the ability to implement either acting relationship independently.
 Changing what an existing claim requires needs separate review.
 
-#### Proposed division of work
+#### Division of work
 
 | Where | What belongs there |
 |---|---|
 | Federation, shared rules | Issuer-qualified agent identity, tenant boundaries, client authority, trust, proof, replay, eligibility and downgrade prevention. Each grant uses these rules. |
 | Federation, delegated access | The three requests, ID-JAG, user delegation, preservation of the actor, and the resource domain's checks on user and agent. Keep the complete dedicated-client exchange here. |
-| Self-acting access | A peer WAG specification that cites the shared rules. Give it the agent's own authorization, token shape, metadata, failures and optional registration-free redemption. A WAG-only implementation can skip delegated processing. |
+| Self-acting access | A peer WAG chapter covers the agent's own authorization, requests, claims and API access. Keep optional registration-free redemption in Optional Capabilities. A WAG-only implementation can skip delegated processing. |
 | Agent Resolution Inputs | Keep SPIFFE and Client Attestation in Inputs. The platform JWT stays in Federation's Optional Capabilities. The generic shared-client claim still requires platform JWT support. The RAS and API receive the resolved identity. |
 | Optional capabilities | Keep independent sections for other credentials, protection choices, just-in-time correlation, introspection, policy services and refresh. Each names the roles, checks and failure responses it changes. |
 | Existing companions | Keep approval, continuation, management and lifecycle with the roles that implement them. |
@@ -1565,6 +1575,8 @@ atomic acceptance but does not specify a response for that uncertainty.
 
 On December 14, 2026, an editorial review of six questions replaced
 the planned timed trial of the opening. No reader results were collected.
+
+See the [client checks](conformance/clients.md) and [move record](docs/standards/boundaries.md#trace-the-moves). Before any future split:
 
 1. Verify that the API rules explain the denial in N20 and what
    changes at the API when the [client is shared](README.md#try-it-locally).

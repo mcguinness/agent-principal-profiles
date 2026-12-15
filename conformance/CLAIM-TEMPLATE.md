@@ -27,21 +27,29 @@ Copy it, fill in each line, and delete the guidance in italics.
 
 ### Cases that test each claim
 
+[Select evidence](README.md#test-a-claim) for a server or
+[test a client](clients.md). Each selection covers only part of a
+claim. In particular, `governed` selects unbound-grant cases at the
+IdP and RAS. Record the governance checks separately. The rows below
+include additional cases
+that depend on optional features or a second configuration.
+
 Passing these cases is evidence for the claim, not the claim itself.
 A claim whose cases were not run says so in Part 5. Cases listed as
 reference-implementation tests need test control that a product may not
 expose, such as its Access Request Service, its clock, its policy
 service, or minted tokens; they are evidence only where the adapter
 provides those hooks ([Running against another
-implementation](README.md#running-against-another-implementation)).
+implementation](adapters.md#running-against-another-implementation)).
 
 | Claim | Cases |
 |---|---|
-| IdP: delegated access, dedicated client, ID Token subjects | P1, P16, N01 to N09, N21, N22, N25, N28, N31 to N33, N41 |
+| IdP: delegated access, dedicated client, ID Token subjects | P1, P16, P25, N01 to N09, N21, N22, N25, N28, N31 to N33, N41 |
 | RAS: delegated access | P2, P5, P7, P23, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85, N87 to N89 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36, S41 to S43 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
-| Self-acting access | P14, N44, N45 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Self-acting access | P14, P26, N44, N45 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Governed access with unbound grants | P25 (IdP, delegated), P26 (IdP, self-acting), N30, N50, N51, N59 to N61 (RAS) |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |

@@ -1,0 +1,219 @@
+[Conformance](README.md)
+
+# Running against another implementation
+
+The cases in [suite.py](suite.py) use only HTTP. To run them against
+another IdP, RAS or API:
+
+1. Build a `suite.Config` with the deployment's issuers, token
+   endpoints, API origin, transport URLs, client identifiers and keys,
+   and the identities `expect` names: the agent's issuer and
+   identifier, the user's subject in the grant, and the user's subject
+   in the access token. Set `max_grant_lifetime` to the IdP's configured
+   grant lifetime limit. N13 needs a second client registered at the RAS;
+   N17 needs a second tenant in which the user and the agent also have
+   rights. N27 needs `uncorrelated_agent`, an agent the RAS has no
+   correlation for; N34 uses it too, with just-in-time correlation
+   turned on (`set:ras.jit`). N33 needs `governance_tenant`, the tenant
+   of the user and the agent at the IdP, and `set:idp.tenant_pair`.
+   N41 to N43 run only where `multi_tenant_issuer` is set, and use
+   `other_governance_tenant`, another tenant of the IdP's issuer: N41
+   needs `set:idp.agent_governance_tenant`; N42 and N43 need
+   `mint_grant`, `other_tenant_sub`, a subject of that tenant, and
+   `set:ras.user_link`; N43 also needs `set:ras.tenant_trust`. D25 and
+   D26 also run only where `multi_tenant_issuer` is set, and need
+   `set:ras.tenant_trust`. P14, P15, P26, N44 to N49 and N90 need
+   `self_acting_client_key`, the key of the RAS registration the IdP
+   names in the client's WAGs (`self_acting_client_id`, which is
+   `ras_client_id` where a deployment keeps one registration); N44 also
+   needs `set:idp.self_acting_association`, N45 `set:idp.tenant_pair`,
+   and N46 `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
+   `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
+   `set:ras.jit_eligible` and `set:ras.self_acting_rule`; N49 also needs
+   `partner_agent_iss` and `set:ras.trusted_issuer`. N50 and N51 need
+   `set:idp.client_profile` and `set:ras.client_profile`, N51 for the
+   self-acting registration too; N52 needs `mint_grant`, `mint_wag` and
+   the just-in-time controls of N47; N53 needs `extra_scope` and
+   `set:idp.delegation_scope`; N54 needs the controls of N47 except
+   `agent_record`, and `set:ras.remove_correlation`; N55 and N56 run
+   only where `multi_tenant_issuer` is set and need
+   `set:ras.multi_tenant_issuer`, N55 with `mint_grant` and N56 with
+   `self_acting_client_key` and `mint_wag`. N59 needs the controls
+   of N50; N60 needs those and `set:ras.resource_protection`, and N61
+   those of N51 and `set:ras.resource_protection`; N62, N64 and N67 need
+   `mint_grant`; N63 needs `mint_wag`, `uncorrelated_agent` and the
+   just-in-time controls of N47 except `agent_record`; N65 needs
+   `extra_scope`. D10 and D11 need
+   `second_agent`, another agent the RAS correlates and lets act for
+   the user; D12 needs `extra_scope`, a
+   scope beyond `scope` the RAS can require approval for, and N25 and N28
+   use it as a scope the IdP can exclude from the delegation or prohibit
+   for the agent. The S cases
+   need `tenant` and `other_tenant`, the Target Tenants of the two
+   resources, and `self_acting_client_id` and `self_acting_sub`, a
+   registration the API configures as the self-acting population for
+   `resource` and the local agent principal its tokens name. S32 to S35
+   use `unknown_path`, a path under the API that names no route, and
+   `missing_path`, a well-formed read of a file that does not exist; by
+   default, `read_path` plus `/unknown`, and `report-99` beside the
+   read's file. S36 and S37 need `partner_agent_iss`, a second issuer
+   whose agents the API trusts the RAS to assert, and
+   `untrusted_agent_iss`, an issuer the API does not trust for agents.
+   They assume the API's actor gate, and the policy S37 sets, permit the
+   user's `agent-42` only under `expect["agent_iss"]`, with no entry for
+   the partner issuer's. P11 to P13, P21 and N36 to N39 need
+   `shared_client`, P13 as a second IdP client, a
+   `suite.SharedClient`: a shared client at the IdP and its RAS
+   registration, a platform issuer whose JWTs the suite signs with a key
+   the IdP approves, the workload `sub` the IdP binds exactly to an agent,
+   and an audience the IdP accepts; the IdP also holds the Client
+   Association and the user's Delegation Authorization for that agent
+   through the shared client. Without it, those cases are not run. P21
+   also needs `second_shared_workload`, a `suite.SharedWorkload`: a
+   second workload `sub` the IdP binds exactly to another agent, with
+   that agent's Client Association and the user's Delegation
+   Authorization through the same shared client; the RAS correlates that
+   agent to a local principal of its own, the RAS and the API let it act
+   for the user, and the API accepts the shared client's registration as
+   the delegated population for `resource`. P21 also needs
+   `SharedClient.ras_client_key`, the key of the shared client's RAS
+   registration, to redeem its grants, and `set:ras.agent_active` with
+   `[agent, active]` for the shared client's agent. Without either
+   field, P21 is not run.
+   The L cases need `status_list_locations`, where the suite retrieves
+   each issuer's Status List Token by its `uri`, and the configured
+   timing: `status_publication_interval`, `status_max_age` and
+   `status_cache`. L04 also needs `clock_skew`, the RAS's permitted
+   clock skew, which the IdP and the RAS configure. L09 runs only where
+   `status_cache` is set. L02 to L05 and L10 are not run in RAS-only
+   mode, which has no IdP to publish grant status. P17 to P20, N70 to
+   N84, S40 and D30 need `registration_free_resource`, the dedicated
+   audience: a resource the IdP and the RAS know for `tenant`, which the
+   API configures as the registration-free self-acting population. Its
+   tokens name `self_acting_sub`. Without it, the default, those cases
+   are not run. P17 also needs `self_acting_client_id`, the registration the
+   IdP names without the configuration, and P20
+   `set:idp.client_registration` with `[idp_client_id, null]`, which
+   removes the client's registration associations; N71's `beta` WAGs run only where
+   `multi_tenant_issuer` is set, with `other_governance_tenant`; N72
+   uses `untrusted_agent_iss`; N74 needs a second RAS client, whose key
+   signs an assertion that fails, and uses `self_acting_client_key`
+   where set; N82 needs `self_acting_client_key`, `mint_grant` and
+   `set:ras.registration_free_audience`; N84 needs
+   `set:ras.agent_active` and `set:ras.remove_correlation`. D36 needs
+   `authorization_detail`, one authorization detail (RFC 9396) as a
+   JSON object that the RAS accepts as well formed for `resource` and
+   that the test grant does not include, so the case tests the retained
+   authorization and not the detail's schema; without it, the default,
+   D36 is not run. N88 needs `grant_authorization_detail`, one
+   authorization detail as a JSON object that the deployment's grants
+   can carry for `resource` and the RAS client: its type supports
+   `locations`, its `locations` name only `resource`, and the RAS admits
+   a grant carrying it to deferred approval. N88 redeems it as given and
+   with its `locations` changed to name `other_resource`. P23, P24, D38
+   and D39 also need it, and need the RAS to grant it unchanged in an
+   ID-JAG or a WAG: they expect it in the tokens the RAS issues. Without
+   it, these cases are not run. D40 also needs
+   `second_grant_authorization_detail`, a different detail meeting the
+   same contract that the RAS grants beside it in one grant; without it,
+   D40 is not run. S43 needs `read_permitting_detail` and
+   `read_denying_detail`, two authorization details for `resource`
+   that the API's semantics for details with scope read as permitting
+   and as not permitting the read of `read_path`; without them, S43 is
+   not run.
+2. Implement `suite.Adapter` for the deployment. Every case whose grant
+   the IdP issues needs `id_token`; the "Test control" column lists the
+   other capabilities. A case whose capability the deployment cannot
+   provide is skipped by raising `suite.NotRun` from the adapter method
+   it needs; `run_case` then reports it as not run. The base `Adapter`
+   raises it from every capability method, so an adapter defines only
+   what the deployment provides, and `reset`. Any other exception ends
+   the run. N25 and N28 use `set` on the IdP
+   (`delegation_scope`, `prohibited_scope`). The D cases use `set` on
+   the RAS (`approval_required`, `refresh_permitted`,
+   `max_pending_lifetime`, `authorization_lifetime`, `client_profile`,
+   `resolution_unavailable`),
+   the Access Request Service hooks `tasks`, `approve`, `deny`, `revoke`,
+   `shorten` and `substitute`, and `advance_clock`, which must advance
+   every server's clock. The S cases use `set` on the API
+   (`policy_service`, `actor_gate`, `policy_unavailable`,
+   `condition_unavailable`, `evaluation_order`) and on the RAS
+   (`introspection_omit_act`, `introspection_unavailable`), the policy
+   service hooks `set_policy` and
+   `evaluations`, `mint_access_token`, and `mint_opaque_token`. The
+   `Adapter` docstring defines each one, including the policy document
+   that `set_policy` takes. S22 to S31 send `version`, which the API
+   must declare as a positive integer, and expect its rejection as
+   `Adapter.argument_rejection` recognizes it: HTTP 400 with
+   `invalid_request` unless the adapter overrides that for its protocol.
+   They also set `evaluation_order`; a deployment that cannot switch it
+   can skip them and report them as not run, or run them in its own
+   order with an adapter whose `set` accepts that setting without acting
+   on it. S32 and S33 ask `Adapter.route_rejection` whether an unknown
+   path or an unsupported method was rejected; by default any response
+   that does not serve the request counts, and only the reference
+   adapter requires 404 and 405 with `Allow: GET`. The L cases use
+   `set` on the IdP (`grant_status`, `agent_active`,
+   `status_unavailable`, `status_fractional_times`), on the RAS
+   (`grant_status`, `access_token_status`, `agent_active`,
+   `status_unavailable`, `status_fractional_times`) and on the API
+   (`access_token_status`). The registration-free cases use `set` on
+   the IdP (`registration_free`, the resource for which the IdP
+   client's self-acting grants name no client; N81 also
+   `client_profile`) and on the RAS (`registration_free_route`, an
+   issuer, issuer tenant and resource for which the RAS redeems such a
+   WAG without client authentication; N77 `dpop_nonce`;
+   N78 `approval_required`), `mint_wag`, `mint_grant`,
+   `mint_opaque_token` and `mint_access_token`, and `introspect`: the
+   RAS's introspection response for a token, as the API's authenticated
+   call gets it (P18, N79). S40 also uses the policy service hooks.
+3. Select the cases for one [claim](README.md#test-a-claim) or use
+   `suite.CASES` for all cases. Record each missing capability. The
+   following loop assumes your `cfg` and `adapter` are ready.
+
+```python
+import claims
+import suite
+
+for case in claims.select("ras", "delegated", "bound"):
+    passed, detail, notes = suite.run_case(case, cfg, adapter)
+    result = {True: "PASS", False: "FAIL", None: "NOT RUN"}[passed]
+    print(case.id, result, detail, notes)
+```
+
+P25 and P26 need `set:idp.client_profile` to permit an unbound
+grant. Test controls can change policy and issue credentials. Use
+isolated test tenants and keys.
+
+`disable_check` exists only for the reference implementation's vacuity
+mode.
+
+The suite's client keeps any `DPoP-Nonce` a server returns and puts it
+in later proofs to that server. When a server demands a nonce (HTTP 400
+`use_dpop_nonce` at a token endpoint, or a 401 challenge with it at the
+API, RFC 9449 Sections 8 and 9), the client retries once with a fresh
+proof and fresh client authentication. N01 and N22 send a fixed client
+assertion and D18 a fixed proof, so they do not retry; against a
+server that demands a nonce on every request, they can fail for that
+reason alone.
+
+## RAS-only mode
+
+A RAS and API can be tested without a governed IdP. Wrap the adapter in
+`suite.SigningAdapter(adapter, issuer, key, audience)`: the suite then
+signs ID-JAGs itself, for `issuer` and the RAS issuer `audience`, with a
+private key whose public key the RAS trusts for that issuer. The grants
+carry the claims the reference IdP issues (the user's subject in the
+RAS namespace, the RAS registration as `client_id`, `resource`,
+`scope`, `act`, `cnf.jkt` for the client's key, `tenant` where
+`multi_tenant_issuer` is set, 300 s). IdP cases, and
+any case that needs an ID Token, are reported as not run; `mint_grant`
+needs no IdP test control. The suite signs WAGs the same way, including
+N49's WAGs for `partner_agent_iss` with the same key, so the adapter's
+`trusted_issuer` control must trust that key for the partner issuer,
+and the registration-free WAGs of P18, P19, N70, N74, N76 to N79 and N82
+to N84,
+which name no client.
+With the reference, `run.py --ras-only` has
+the reference RAS trust a key the suite generates for
+`https://idp.example/`, and CI runs this mode with `--vacuity`.

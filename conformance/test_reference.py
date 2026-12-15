@@ -4,6 +4,8 @@ and of suite assertions whose leniency the suite's own runs cannot show.
 
 Usage: .venv-conformance/bin/python conformance/test_reference.py
 
+As a script this also runs the selection and client tests used by CI.
+
 The suite plays the client and reads only what test control returns. These
 tests start the reference servers as run.py does and inspect a server's
 state directly. A suite assertion that accepts too much passes against a
@@ -13,6 +15,8 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -89,6 +93,24 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(forms[1]["assertion"], responses[0].json()["access_token"])
         tokens = [h["Authorization"].split()[1] for h in headers[2:]]
         self.assertEqual(tokens[0], responses[1].json()["access_token"])
+        # Compare the actual grant and access token with the published examples.
+        examples = (Path(__file__).resolve().parents[1] / "EXAMPLES.md").read_text()
+        chapter = ("Self-acting transaction" if forms[0]["requested_token_type"] == suite.WAG_TYPE
+                   else "First delegated transaction")
+        section = examples.split("## " + chapter + "\n", 1)[1].split("\n## ", 1)[0]
+        blocks = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", section, re.S)]
+        expected = [block for block in blocks if "cnf" in block and "client_id" in block]
+        self.assertEqual(len(expected), 2)
+        for value, example in zip((forms[1]["assertion"], tokens[0]), expected):
+            claims = jws.decode(value)[1]
+            for field in ("iss", "sub", "aud", "client_id", "scope", "act", "tenant", "resource"):
+                self.assertEqual(claims.get(field), example.get(field), field)
+            # The grant can be clipped by the remaining lifetime of Alice's ID Token.
+            expiry = claims["iat"] + example["exp"] - example["iat"]
+            if "resource" in example and "act" in example:
+                expiry = min(expiry, jws.decode(forms[0]["subject_token"])[1]["exp"])
+            self.assertEqual(claims["exp"], expiry)
+        self.assertNotIn("refresh_token", responses[1].json())
         proofs = [jws.decode(h["DPoP"])[1] for h in headers]
         self.assertEqual(len({proof["jti"] for proof in proofs}), 4)
         for h in headers:
@@ -117,6 +139,14 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(delegated["client_id"], cfg.ras_client_id)
         self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
         self.assertEqual(own["aud"], delegated["aud"])
+
+    @mock.patch.object(suite, "self_acting_token", return_value="valid")
+    def test_n86_requires_a_successful_self_acting_read(self, _token):
+        ctx = mock.Mock()
+        ctx.client.get.return_value = suite.Response(401, b"", {})
+        with self.assertRaisesRegex(AssertionError, "self-acting token was refused"):
+            suite.n86(ctx)
+        ctx.client.get.assert_called_once_with(ctx.cfg.read_path, "valid")
 
     def test_n20_requires_a_successful_read_before_denial(self):
         ctx = mock.Mock()
@@ -232,5 +262,17 @@ class GrantedDetailsAssertion(unittest.TestCase):
         self.assertFalse(suite.details_shown([first, first], [first, second]))
 
 
+class Withdrawal(unittest.TestCase):
+    def test_with_and_without_grant_status(self):
+        import withdrawal
+        with contextlib.redirect_stdout(io.StringIO()):
+            withdrawal.main()
+
+
 if __name__ == "__main__":
+    # Include the standalone contract tests in this reference test run.
+    # Discovery already finds these modules when run from the directory.
+    from test_claims import Selection
+    from test_client import ClientTests, ExampleClientTests
+
     unittest.main()

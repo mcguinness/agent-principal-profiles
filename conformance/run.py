@@ -15,12 +15,14 @@ failure here. Against another implementation a note is reported and
 does not fail the case.
 """
 import argparse
+from dataclasses import replace
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import claims  # noqa: E402
 import jws  # noqa: E402
 import reference  # noqa: E402
 import suite  # noqa: E402
@@ -103,8 +105,19 @@ def reference_config(ras_only=False):
     return cfg, adapter, servers
 
 
+def example_context(cfg, adapter):
+    """The single-tenant issuer of EXAMPLES. Each suite case resets to multi-tenant."""
+    adapter.reset()
+    for role in ("idp", "ras"):
+        adapter.set(role, "multi_tenant_issuer", False)
+    return suite.Context(replace(cfg, multi_tenant_issuer=False), adapter)
+
+
 def show_claims(grant_type, issued, access):
     """Compare only the selected fields of the two checked tokens."""
+    suite.check("tenant" not in issued, "unexpected issuer tenant")
+    suite.check(0 < issued["exp"] - issued["iat"] <= 300, "unexpected grant lifetime")
+    suite.check(access["exp"] - access["iat"] == 600, "unexpected access lifetime")
     print(f"   {'Claim':<12} {grant_type:<24} Access token")
     for name in ("iss", "aud", "sub", "client_id", "scope"):
         print(f"   {name:<12} {suite.single(issued[name]):<24} {suite.single(access[name])}")
@@ -117,8 +130,7 @@ def show_claims(grant_type, issued, access):
 
 def walkthrough(cfg, adapter):
     """Carry one grant and one token through the checks from P1, P2 and N20."""
-    adapter.reset()
-    ctx = suite.Context(cfg, adapter)
+    ctx = example_context(cfg, adapter)
     grant, issued = suite.issue_id_jag(ctx)
     token, access = suite.redeem_id_jag(ctx, grant)
     suite.check(access.get("iss") == cfg.ras.issuer, "unexpected access token issuer")
@@ -150,8 +162,7 @@ def walkthrough(cfg, adapter):
 
 def self_acting_walkthrough(cfg, adapter):
     """Follow a WAG to the API, then compare a separate delegated test token."""
-    adapter.reset()
-    ctx = suite.Context(cfg, adapter)
+    ctx = example_context(cfg, adapter)
     grant, issued = suite.issue_wag(ctx)
     access, read = suite.redeem_wag_and_read(ctx, grant)
     suite.check(access.get("iss") == cfg.ras.issuer, "unexpected access token issuer")
@@ -201,9 +212,14 @@ def main():
                             "(with --ras-only, run four checks and skip the walkthrough)")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
+    claims.configure(parser)
     args = parser.parse_args()
-
-    selected = suite.CASES
+    try:
+        selected = claims.selection(args)
+    except (OSError, ValueError) as err:
+        parser.error(str(err))
+    if selected is None:
+        selected = suite.CASES
     if args.path:
         case_ids, demonstrate, anchor = args.path
         by_id = {c.id: c for c in suite.CASES}
