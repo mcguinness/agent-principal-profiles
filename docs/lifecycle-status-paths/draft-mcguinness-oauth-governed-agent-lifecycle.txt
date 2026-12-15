@@ -332,8 +332,8 @@ Table of Contents
       state to agents it hosts follows Section 11 in place of the OAuth
       Receiver behavior.
 
-   *  *Token status.* A deployment can check grants, access tokens, or
-      both (Section 4.1), independently of provisioning.
+   *  *Token status.* A deployment can claim grant status, access-token
+      status, or both (Section 4.1), independently of provisioning.
 
    Events are optional.  A deployment using them MUST apply Appendix A.
    Support for events alone does not establish conformance.
@@ -342,7 +342,8 @@ Table of Contents
    retain the identifiers of the ID-JAGs it issued under each
    delegation, Identity Binding, and Client Association.  This lets the
    IdP propagate the withdrawal of a relationship to the authorization
-   derived from those ID-JAGs.
+   derived from those ID-JAGs.  Grant status has its own retention rules
+   (Section 9.3.2).
 
 4.1.  Token Status Capabilities
 
@@ -797,10 +798,12 @@ Table of Contents
    List [STATUS-LIST].  A relying party retrieves and caches the list
    instead of querying the issuer about each token.
 
-   At redemption the RAS can reject a withdrawn grant (Section 9.3).  An
-   API validating a JWT offline can reject a revoked access token before
-   expiry (Section 9.2).  Neither check requires SCIM or Shared Signals
-   (Appendix A) or changes the agent's administrative state.
+   This profile defines two optional capabilities that use it, each
+   claimed separately (Section 4.1).  At redemption the RAS can reject a
+   withdrawn grant (Section 9.3).  An API validating a JWT offline can
+   reject a revoked access token before expiry (Section 9.2).  Neither
+   check requires SCIM or Shared Signals (Appendix A) or changes the
+   agent's administrative state.
 
 9.1.  Common Rules
 
@@ -917,16 +920,18 @@ Table of Contents
    Section 6.2 and Appendix A.4, and an issuer can stop serving the
    status of expired tokens (Section 13.1 of [STATUS-LIST]).
 
-   A grant invalidated on disablement stays INVALID after reactivation,
-   even if the Receiver missed both changes (Section 13.3).  Publication
-   and caching affect when the RAS sees the change (Section 9.1.2).
-   Grant status alone cannot revoke authorization already derived from
-   that grant.
+   Grant status rejects a grant whose authority the IdP withdrew before
+   the grant's acceptance period ended (Section 9.3.2), including across
+   a disablement and reactivation that the Receiver never observed
+   (Section 13.3), within the IdP's publication interval and the RAS's
+   maximum status age (Section 9.1.2).  It does not revoke authorization
+   already derived from the grant.
 
 9.3.2.  At the Governing IdP
 
-   The IdP MUST set to INVALID each grant whose acceptance period
-   (Section 9.1) has not ended when it:
+   The IdP MUST set to INVALID each grant it issued under this
+   capability whose acceptance period (Section 9.1) has not ended when
+   it:
 
    *  disables or deletes the grant's Agent Principal;
 

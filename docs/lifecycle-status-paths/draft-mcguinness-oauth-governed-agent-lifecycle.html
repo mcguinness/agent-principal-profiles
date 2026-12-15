@@ -1648,8 +1648,9 @@ applying state to agents it hosts follows <a href="#platform-hosted" class="auto
 place of the OAuth Receiver behavior.<a href="#section-4-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-4-2.2">
-          <p id="section-4-2.2.1"><strong>Token status.</strong> A deployment can check grants, access tokens,
-or both (<a href="#status-capabilities" class="auto internal xref">Section 4.1</a>), independently of provisioning.<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-4-2.2.1"><strong>Token status.</strong> A deployment can claim grant status, access-token
+status, or both (<a href="#status-capabilities" class="auto internal xref">Section 4.1</a>), independently of
+provisioning.<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-4-3">Events are optional. A deployment using them <span class="bcp14">MUST</span> apply <a href="#signals" class="auto internal xref">Appendix A</a>.
@@ -1658,7 +1659,8 @@ Support for events alone does not establish conformance.<a href="#section-4-3" c
 <span class="bcp14">MUST</span> retain the identifiers of the ID-JAGs it issued under each
 delegation, Identity Binding, and Client Association. This lets the
 IdP propagate the withdrawal of a relationship to the authorization
-derived from those ID-JAGs.<a href="#section-4-4" class="pilcrow">¶</a></p>
+derived from those ID-JAGs. Grant status has its own retention rules
+(<a href="#status-at-idp" class="auto internal xref">Section 9.3.2</a>).<a href="#section-4-4" class="pilcrow">¶</a></p>
 <div id="status-capabilities">
 <section id="section-4.1">
         <h3 id="name-token-status-capabilities">
@@ -2196,11 +2198,12 @@ not revoke existing tokens.<a href="#section-8.1-8" class="pilcrow">¶</a></p>
 <p id="section-9-1">An issuer publishes token status in a signed, compressed Token
 Status List <span>[<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>. A relying party retrieves and caches
 the list instead of querying the issuer about each token.<a href="#section-9-1" class="pilcrow">¶</a></p>
-<p id="section-9-2">At redemption the RAS can reject a withdrawn grant (<a href="#grant-status" class="auto internal xref">Section 9.3</a>).
-An API validating a JWT offline can reject a revoked access token
-before expiry (<a href="#access-token-status" class="auto internal xref">Section 9.2</a>). Neither check requires SCIM
-or Shared Signals (<a href="#signals" class="auto internal xref">Appendix A</a>) or changes the agent's administrative
-state.<a href="#section-9-2" class="pilcrow">¶</a></p>
+<p id="section-9-2">This profile defines two optional capabilities that use it, each
+claimed separately (<a href="#status-capabilities" class="auto internal xref">Section 4.1</a>). At redemption the RAS
+can reject a withdrawn grant (<a href="#grant-status" class="auto internal xref">Section 9.3</a>). An API validating a
+JWT offline can reject a revoked access token before expiry
+(<a href="#access-token-status" class="auto internal xref">Section 9.2</a>). Neither check requires SCIM or Shared
+Signals (<a href="#signals" class="auto internal xref">Appendix A</a>) or changes the agent's administrative state.<a href="#section-9-2" class="pilcrow">¶</a></p>
 <div id="status-common">
 <section id="section-9.1">
         <h3 id="name-common-rules">
@@ -2350,12 +2353,12 @@ can. Nor does the RAS check grant status at
 refresh: authorization derived from a grant follows <a href="#application" class="auto internal xref">Section 6.2</a> and
 <a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>, and an issuer can stop serving the status of
 expired tokens (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21#section-13.1" class="relref">Section 13.1</a> of [<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>).<a href="#section-9.3.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.3.1-2">A grant invalidated on disablement stays INVALID after reactivation,
-even if the Receiver missed both changes (<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>).
-Publication and caching affect when the RAS sees the change
-(<a href="#status-delay" class="auto internal xref">Section 9.1.2</a>).
-Grant status alone cannot revoke authorization already derived from
-that grant.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-2">Grant status rejects a grant whose authority the IdP withdrew before
+the grant's acceptance period ended (<a href="#status-at-idp" class="auto internal xref">Section 9.3.2</a>), including
+across a disablement and reactivation that the Receiver never observed
+(<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>), within the IdP's publication interval and the
+RAS's maximum status age (<a href="#status-delay" class="auto internal xref">Section 9.1.2</a>). It does not revoke
+authorization already derived from the grant.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="status-at-idp">
@@ -2363,8 +2366,8 @@ that grant.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
           <h4 id="name-at-the-governing-idp">
 <a href="#section-9.3.2" class="section-number selfRef">9.3.2. </a><a href="#name-at-the-governing-idp" class="section-name selfRef">At the Governing IdP</a>
           </h4>
-<p id="section-9.3.2-1">The IdP <span class="bcp14">MUST</span> set to INVALID each grant whose acceptance period
-(<a href="#status-common" class="auto internal xref">Section 9.1</a>) has not ended when it:<a href="#section-9.3.2-1" class="pilcrow">¶</a></p>
+<p id="section-9.3.2-1">The IdP <span class="bcp14">MUST</span> set to INVALID each grant it issued under this capability
+whose acceptance period (<a href="#status-common" class="auto internal xref">Section 9.1</a>) has not ended when it:<a href="#section-9.3.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.3.2-2.1">
               <p id="section-9.3.2-2.1.1">disables or deletes the grant's Agent Principal;<a href="#section-9.3.2-2.1.1" class="pilcrow">¶</a></p>
