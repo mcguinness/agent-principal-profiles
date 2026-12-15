@@ -1213,6 +1213,11 @@ def expect_argument_rejection(ctx, resp, data, label=""):
 @case("P1", "IdP", "Issues a DPoP-bound ID-JAG naming the agent as actor",
       "core: Actor Resolution and Construction; Grant Issuance; Common Grant Claims")
 def p1(ctx):
+    issue_id_jag(ctx)
+
+
+def issue_id_jag(ctx):
+    """Run P1 and return the checked grant and claims for the next request."""
     cfg, id_token = ctx.cfg, ctx.id_token()
     resp = ctx.client.exchange(id_token)
     check(resp.status == 200, f"exchange failed: {resp}")
@@ -1243,13 +1248,19 @@ def p1(ctx):
     if lifetime > 300:
         ctx.notes.append(f"grant lifetime {lifetime} s exceeds the recommended 300 s (SHOULD)")
     check(grant["exp"] <= subject["exp"], "grant does not outlive the ID Token")
+    return body["access_token"], grant
 
 
 @case("P2", "RAS", "Redeems the grant for a DPoP-bound access token that keeps act unchanged",
       "core: Actor Preservation; Access Token Issuance and Response; Access-Token Protection",
       defeats=("ras.actor_preservation",))
 def p2(ctx):
-    cfg, grant = ctx.cfg, ctx.grant()
+    redeem_id_jag(ctx, ctx.grant())
+
+
+def redeem_id_jag(ctx, grant):
+    """Run P2 on the supplied grant and return the checked access token and claims."""
+    cfg = ctx.cfg
     resp = ctx.client.redeem(grant)
     check(resp.status == 200, f"redemption failed: {resp}")
     body = resp.json()
@@ -1266,6 +1277,7 @@ def p2(ctx):
     check(single(token.get("aud")) == cfg.resource, "aud is the tenant resource")
     check(jkt(token) == jws.thumbprint(jws.public_jwk(ctx.client.k)),
           "access token bound to the same key")
+    return body["access_token"], token
 
 
 @case("P3", "API", "Serves a read to the bound access token with a fresh proof",
@@ -1628,13 +1640,21 @@ def n19(ctx):
     expect_challenge(ctx, resp, 401, "invalid_token")
 
 
-@case("N20", "API", "Denies the actor with actor_unauthorized, not insufficient_scope",
+@case("N20", "API", "Reads once, then denies the same token with actor_unauthorized",
       "core: Error Responses; Delegated Actor Authorization",
       needs=("set:api.actor_gate",), defeats=("api.actor_gate",))
 def n20(ctx):
-    token = ctx.access_token()
+    read_then_deny(ctx, ctx.access_token())
+
+
+def read_then_deny(ctx, token):
+    """Run N20 with the same access token and a fresh proof on each read."""
+    before = ctx.client.get(ctx.cfg.read_path, token)
+    check(before.status == 200, f"read before closing the actor gate failed: {before}")
     ctx.adapter.set("api", "actor_gate", False)
-    expect_denial_code(ctx, ctx.client.get(ctx.cfg.read_path, token), "actor_unauthorized")
+    after = ctx.client.get(ctx.cfg.read_path, token)
+    expect_denial_code(ctx, after, "actor_unauthorized")
+    return before, after
 
 
 # Time claims ---------------------------------------------------------------

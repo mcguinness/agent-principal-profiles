@@ -11,8 +11,9 @@ are both bound to the client's DPoP key.
 
 ## First exchange
 
-From the repository root, use Python 3 to install `cryptography` and
-run ten cases.
+Follow one request from Alice, then run ten independent checks. From
+the repository root, use Python 3 to install `cryptography` and run
+the walkthrough.
 
 ```sh
 python3 -m venv .venv-conformance
@@ -20,8 +21,35 @@ python3 -m venv .venv-conformance
 .venv-conformance/bin/python conformance/run.py --first-exchange
 ```
 
-The first three cases follow the successful read. The remaining cases
-check denials. Each case starts with fresh server state.
+The runner generates test keys and starts three servers on localhost.
+The `.example` URLs identify the endpoints in the protocol. The
+client uses `private_key_jwt` at both token endpoints and a separate
+DPoP key for the [bound grant][grant-protection]. This API also
+requires a [DPoP-bound access token][access-protection].
+
+| Request | What the server decides |
+|---|---|
+| 1. Exchange Alice's ID Token at the IdP | An [Identity Binding][binding] identifies `agent-42`. A [Client Association][association] lets `analysis-client` use that agent identity. [Alice's delegation][issuance-auth] permits `files.read`. |
+| 2. Redeem the grant at the RAS | The client authenticates as `analysis-api`. The RAS [checks the grant, proof and policy][redemption], [links Alice][user-link] to `user-108` and [preserves the actor][preserve]. |
+| 3. Read `report-7` at the API | The API [validates the token and proof][validation]. [Alice can read the report and the agent may act for her][delegated]. The API returns `200`. |
+| Repeat the read after changing API policy | The client keeps the access token and signs a fresh proof. The API [checks the agent's permission][gate] on every read. Only that check now fails, so it returns [`403 actor_unauthorized`][api-errors]. |
+
+The output compares selected decoded claims. Read across `sub` to see
+Alice's identifier change from `alice-ras` to `user-108`. Both
+`act.iss` and `act.sub` stay the same. The API policy change is local.
+[Withdrawing the delegation at the IdP][changes] alone need not stop
+an existing token immediately.
+
+The [reference configuration](#configuration-the-reference-assumes)
+uses the IdP tenant `acme` and the resource tenant `acme-data`. The
+RAS already has accounts for Alice and the agent. The [message
+examples](../EXAMPLES.md#first-delegated-transaction) use a single-tenant
+IdP, so their grant omits the reference grant's `tenant` claim.
+
+### Independent checks
+
+Each case starts with fresh server state. The walkthrough does not
+count as an extra case.
 
 | Server | Success | What the server rejects |
 |---|---|---|
@@ -29,7 +57,10 @@ check denials. Each case starts with fresh server state.
 | RAS | P2 issues an access token with the same actor | A different proof key (N12) or a second redemption (N85) |
 | API | P3 serves the report | A missing actor (N18) or an agent barred from acting for Alice (N20) |
 
-Use `--first-exchange --list` to find the rule behind each case.
+Use `--first-exchange --list` to find the rule behind each case
+without starting servers. With `--first-exchange --ras-only`, the
+suite signs the grants and runs the six RAS and API cases without
+the walkthrough.
 This selection tests one configuration. It does not test an independent
 client's discovery, downgrade prevention or retry behavior.
 
@@ -146,7 +177,7 @@ single-tenant issuer omits.
 | N17 | API | An access token used in another tenant, with a fresh proof, fails with 401 `invalid_token` | core: Renewal and Negative Tests, another tenant | None; needs a second tenant |
 | N18 | API | A delegated-population token without `act` fails with 401 `invalid_token` | core: Renewal and Negative Tests, missing act; Profile Applicability | Mint an access token |
 | N19 | API | A request proven with another key fails with 401 `invalid_token` | core: Token Validation; RFC 9449 Section 7.1 | None |
-| N20 | API | A closed actor gate fails with 403 `actor_unauthorized`, not `insufficient_scope` | core: Error Responses | Close the actor gate at the API |
+| N20 | API | The first read returns 200. With the actor gate closed, the same token and a fresh proof get 403 `actor_unauthorized` | core: Error Responses; Delegated Actor Authorization | Close the actor gate at the API between reads |
 | N21 | IdP | An ID Token whose `iat` is an hour ahead fails with `invalid_request` | core: Time, Replay, and Key Validation | ID Token with chosen claims |
 | N22 | IdP | A client assertion whose `nbf` is an hour ahead fails with `invalid_client` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | None |
 | N23 | RAS | A grant whose `nbf` is an hour ahead fails with `invalid_grant` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | Mint a grant |
@@ -1182,3 +1213,16 @@ that settled it.
    test control.
 
 [core-interop]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#interoperability
+[grant-protection]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#grant-protection
+[access-protection]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#access-token-protection
+[binding]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity-binding
+[association]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-association
+[issuance-auth]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-authorization
+[redemption]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common
+[user-link]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#subject-resolution
+[preserve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-preservation
+[validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-validation
+[delegated]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-delegated
+[gate]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
+[api-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
+[changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes

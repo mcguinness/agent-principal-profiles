@@ -7,10 +7,11 @@
                                                  check it cites switched off, and why
     python3 conformance/run.py --list            list cases, sources and needs
 
-Exits 1 if a case fails, or, with --vacuity, if a case still passes with one
-of its checks switched off. The reference follows every recommendation the
-suite notes, so a note from it counts as a failure here; against another
-implementation, a note is reported and does not fail the case.
+Exits 1 if the walkthrough or a case fails, or if --vacuity finds a case
+that still passes with one of its checks switched off. The reference
+follows every recommendation the suite notes, so a note counts as a
+failure here. Against another implementation a note is reported and
+does not fail the case.
 """
 import argparse
 import json
@@ -94,12 +95,51 @@ def reference_config(ras_only=False):
     return cfg, adapter, servers
 
 
+def walkthrough(cfg, adapter):
+    """Carry one grant and one token through the checks from P1, P2 and N20."""
+    adapter.reset()
+    ctx = suite.Context(cfg, adapter)
+    grant, issued = suite.issue_id_jag(ctx)
+    token, access = suite.redeem_id_jag(ctx, grant)
+    suite.check(access.get("iss") == cfg.ras.issuer, "unexpected access token issuer")
+    suite.check(access.get("scope") == cfg.scope, "unexpected access token scope")
+    before, after = suite.read_then_deny(ctx, token)
+    suite.check(before.body, "the successful read returned no report")
+
+    report = cfg.read_path.rsplit("/", 1)[-1]
+    print(f"Alice asks an agent to read {report}. All three servers run locally.")
+    print("The client uses private_key_jwt at both token endpoints. Each request")
+    print("carries a fresh DPoP proof signed with the same proof key.\n")
+    print(f"1. Request a grant    POST {cfg.idp.token_endpoint}")
+    print(f"   {cfg.idp_client_id} presents Alice's ID Token and requests {cfg.scope}.")
+    print(f"   The IdP identifies {issued['act']['sub']}, checks client permission and")
+    print("   confirms Alice's delegation. It issues a key-bound grant (ID-JAG).\n")
+    print(f"2. Redeem the grant   POST {cfg.ras.token_endpoint}")
+    print(f"   The client authenticates as {cfg.ras_client_id} and presents the grant.")
+    print("   The RAS checks the grant, proof and local policy. It issues a bound")
+    print("   access token with Alice's local account ID in sub. The issuer and")
+    print("   ID in act still identify the same agent.\n")
+    print(f"   {'Claim':<12} {'ID-JAG':<24} Access token")
+    for name in ("iss", "aud", "sub", "client_id", "scope"):
+        print(f"   {name:<12} {suite.single(issued[name]):<24} {suite.single(access[name])}")
+    for name in ("iss", "sub"):
+        print(f"   {'act.' + name:<12} {issued['act'][name]:<24} {access['act'][name]}")
+    print(f"\n3. Read the report    GET {cfg.api_base + cfg.read_path}")
+    print(f"   {before.status} report returned. Alice can read it and this agent may act for her.")
+    print("\n   Now the API bars this agent from acting for Alice in this tenant.")
+    print("   Repeat the GET with the same access token and a fresh proof.")
+    error = suite.challenge_error(after, "DPoP")
+    print(f"   {after.status} {error}. The API checks that permission on every read.")
+    print("\nRules for each step\nhttps://github.com/mcguinness/agent-principal-profiles/"
+          "blob/main/conformance/README.md#first-exchange")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vacuity", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--first-exchange", action="store_true",
-                        help="run only the dedicated client's first delegated exchange and denials")
+                        help="run ten delegated checks, with a walkthrough unless --ras-only")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
     args = parser.parse_args()
@@ -117,7 +157,25 @@ def main():
         return 0
 
     cfg, adapter, servers = reference_config(ras_only=args.ras_only)
-    suite.wait_ready(cfg)
+    try:
+        suite.wait_ready(cfg)
+        walkthrough_failed = False
+        if args.first_exchange and not args.ras_only:
+            try:
+                walkthrough(cfg, adapter)
+            except (AssertionError, suite.NotRun) as err:
+                print(f"Walkthrough failed. {err}", file=sys.stderr)
+                walkthrough_failed = True
+            print("\nIndependent checks (each starts with fresh server state)")
+        result = run_cases(selected, cfg, adapter, args.vacuity)
+        return 1 if walkthrough_failed else result
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
+def run_cases(selected, cfg, adapter, vacuity):
     failures = not_run = 0
     skipped = set()
     for c in selected:
@@ -140,7 +198,7 @@ def main():
           + (f"; {not_run} not run" if not_run else ""))
 
     vacuous = checked = 0
-    if args.vacuity:
+    if vacuity:
         print("\nVacuity: each case must fail with each check it cites switched off")
         for c in selected:
             if c.id in skipped:
@@ -158,8 +216,6 @@ def main():
         print(f"\n{checked - vacuous} of {checked} runs fail: {cases} cases, each without "
               "each check it cites")
 
-    for server in servers:
-        server.shutdown()
     return 1 if failures or vacuous else 0
 
 
