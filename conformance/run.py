@@ -38,6 +38,7 @@ FIRST_EXCHANGE = (
 SELF_ACTING = (
     "P14", "P15",     # issue, redeem and read
     "N44", "N45",     # client permission, tenant pair
+    "N46",            # missing or untrusted issuer tenant at redemption
     "N86", "N18",     # unexpected actor, missing delegated actor
 )
 
@@ -196,8 +197,8 @@ def main():
                             "(with --ras-only, run six checks and skip the walkthrough)")
     paths.add_argument("--self-acting", dest="path", action="store_const",
                        const=(SELF_ACTING, self_acting_walkthrough, "self-acting-access"),
-                       help="run the WAG walkthrough and six checks "
-                            "(with --ras-only, run three checks and skip the walkthrough)")
+                       help="run the WAG walkthrough and seven checks "
+                            "(with --ras-only, run four checks and skip the walkthrough)")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
     args = parser.parse_args()

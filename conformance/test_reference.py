@@ -52,7 +52,7 @@ class FirstExchange(unittest.TestCase):
                         result.stdout.index("401 invalid_token"))
         passed = [line.split()[1] for line in result.stdout.splitlines()
                   if line.startswith("PASS ")]
-        self.assertEqual(passed, ["P14", "P15", "N44", "N45", "N86", "N18"])
+        self.assertEqual(passed, ["P14", "P15", "N44", "N45", "N46", "N86", "N18"])
 
     @mock.patch.object(sys, "argv", ["run.py", "--first-exchange"])
     @mock.patch.object(run, "walkthrough", side_effect=AssertionError("forced failure"))

@@ -112,18 +112,22 @@ what you support. A WAG-only implementation can skip user delegation.
 
 ### Checks in this run
 
-Five checks cover issuance (P14), redemption and the read (P15),
-client and tenant restrictions (N44, N45), and a self-acting token
-carrying `act` (N86). The sixth (N18) tests the delegated comparison
-on this API, which supports both forms.
+| Server | What the seven checks cover |
+|---|---|
+| IdP | Issue a WAG (P14). Reject a client without permission (N44) or a disallowed tenant pair (N45). |
+| RAS | Redeem the WAG and read the report (P15). Reject a WAG from this multi-tenant issuer if the tenant is missing or untrusted for the target (N46). |
+| API | Reject a self-acting token carrying `act` (N86). This API also supports delegated access, so N18 checks the delegated token missing `act`. |
+
+P14 uses the same JWT for `client_assertion` and `subject_token` in
+one request. It does not test whether the IdP rejects a mismatch.
 
 Use `--self-acting --list` to see the sources. With
 `--self-acting --ras-only`, the suite skips the walkthrough and IdP
-cases and runs P15, N86 and N18.
+cases and runs P15, N46, N86 and N18.
 
 ## Full suite
 
-The full suite also tests self-acting issuance and redemption (P14,
+The full suite tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
