@@ -1363,10 +1363,10 @@ access that another service already issued.<a href="#section-abstract-3" class="
       </h2>
 <p id="section-1-1">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> assumes that the identity
 provider (IdP) knows which credentials identify each agent and
-which OAuth clients may use that identity. A platform can manage
-these relationships at the IdP through SCIM. The platform is the
-Provisioning Client and the IdP is the Service Provider (<a href="#trust" class="auto internal xref">Section 4</a>).
-For client registration alone, see <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-1-1" class="pilcrow">¶</a></p>
+which OAuth clients may use that identity. The platform's SCIM
+connector (Provisioning Client) manages these relationships at the
+IdP's SCIM service (Service Provider) under <a href="#trust" class="auto internal xref">Section 4</a>.
+<span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> separately defines client registration.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">An Identity Binding maps a validated client or workload identity
 to an Agent Principal. A Client Association determines whether a client
 may use that binding. Changing either can change who can obtain
@@ -1407,8 +1407,7 @@ under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a h
 <ul class="normal">
 <li class="normal" id="section-1.2-3.1">
             <p id="section-1.2-3.1.1">Establishing trust in a new credential authority. Trust remains a
-prerequisite, not an effect of a binding write. OAuth client
-registration is defined separately by <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
+prerequisite, not an effect of a binding write.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-1.2-3.2">
             <p id="section-1.2-3.2.1">User delegation, resource permissions, and cross-domain user linking.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>

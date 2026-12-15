@@ -130,9 +130,11 @@ Table of Contents
 
 1.2.  Scope
 
-   Deployments using only [FEDERATION] inputs can stop here.  Otherwise
-   the client, IdP, and resource authorization server (RAS) follow
-   [FEDERATION] and the rules for their chosen inputs (Section 4).
+   This profile covers agent resolution during client authentication.
+   Deployments using only [FEDERATION] inputs need no additional
+   profile.  For each input they claim, the client, IdP, and resource
+   authorization server (RAS) apply the corresponding rules alongside
+   [FEDERATION] (Section 4).
 
 2.  Agent Resolution Overview
 
