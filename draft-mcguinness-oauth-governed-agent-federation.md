@@ -154,18 +154,17 @@ informative:
   SPIFFE-OAUTH: I-D.ietf-oauth-spiffe-client-auth-03
 --- abstract
 
-Several agents can share one OAuth client, and one agent can use
-different clients over time. A resource server needs to know which
-agent is acting so it can apply policy to that agent and audit its
-actions.
+An agent can act for a user or on its own behalf. An application
+needs to know which agent is acting, whose authority it exercises,
+and what that authority permits at the requested resource.
 
-This OAuth 2.0 profile defines how an enterprise identity provider
-identifies the agent from a client or workload credential and conveys
-its stable identity, the Agent Principal, in a signed grant. The
-resource domain matches that identity to a local principal and decides
-what access to allow. Only the identity provider needs to understand
-the workload credential. Identity resolution, client authority, user
-delegation, and resource authorization remain separate decisions.
+In this OAuth 2.0 profile, an enterprise identity provider resolves
+a client or workload credential to a stable agent identity, the
+Agent Principal. It checks the agent's authority and issues a signed
+grant naming the agent and the permitted access. The resource domain
+matches that identity to a local principal and decides what access
+to allow within the grant's limits. Only the identity provider needs
+to understand the workload credential.
 
 For delegated access, an Identity Assertion JWT Authorization Grant
 (ID-JAG) names the user as subject and the agent as actor. For
@@ -176,22 +175,27 @@ agent as subject. The profile defines no new workload credential format.
 
 # Introduction
 
-How can an API recognize an agent after it moves to a new platform
-and OAuth client? A rule keyed to `client_id` misses the agent after
-the move and treats all agents sharing a client alike.
+An agent can read a report for a user. Can it also update the report?
+Even with the same user, agent, and OAuth client, the answer depends
+on what the user delegated and what the file service allows.
 
-The enterprise identity provider (IdP) gives the agent a stable
-identity in its own namespace, the *Agent Principal*. OAuth can
-authenticate the client and carry an actor in `act`. That leaves
-two questions for the IdP ({{profile-additions}}).
+The enterprise identity provider (IdP) checks what the agent may do
+for the user. For an agent acting on its own behalf, the IdP checks
+a separate authorization ({{authorization}}). On success, the IdP
+issues a signed grant for a resource. The resource domain applies its
+own policy and can grant less access or refuse the request.
+
+To apply policy to an agent, both domains need to recognize it.
+Several agents can share one OAuth client, and an agent can change
+clients when it moves to a new platform. The IdP gives the agent a
+stable identity in its own namespace, the *Agent Principal*.
+Before checking the agent's authority, the IdP answers two questions
+({{profile-additions}}).
 
 * **Which agent is this?** An Identity Binding maps an authenticated
   client or workload identity to the Agent Principal.
 * **May this client use that identity?** A Client Association tells
   the IdP whether the client may use that binding.
-
-The IdP separately checks what the agent may do on a user's behalf
-or on its own ({{authorization}}).
 
 The IdP names the agent in a signed grant. The resource domain uses
 the IdP issuer and agent identifier to find the agent's local account
@@ -203,8 +207,9 @@ platform's credential.
 ## Motivating Example {#motivation}
 
 Alice can read ordinary and confidential reports. Her agent can
-read only ordinary reports for her. {{overview}} shows how the file
-service checks both Alice's permission and the agent's.
+read only ordinary reports for her. Alice delegates `files.read`
+to the agent. {{overview}} follows a read and shows what happens
+when Alice then asks the agent to update the report.
 
 ## Scope of the Profile
 
@@ -263,9 +268,19 @@ The API can also rely on a validated RAS authorization for this
 check if its scope and freshness satisfy resource policy
 ({{actor-authorization}}).
 
-**What changes in the token?** The grant names Alice as the subject
-(`sub`) and the agent as the actor (`act`). The RAS uses Alice's local
-account in the access token. It preserves the actor's identity.
+**Can the agent update the ordinary report?** Suppose the update
+requires `files.write` and all other API checks pass. The read token
+covers only `files.read`, so the API returns HTTP 403 with
+`insufficient_scope` ({{resource-errors}}). If the client asks the
+IdP for a new grant for `files.write` and only the delegation's
+scope excludes it, the IdP returns `invalid_scope`
+({{issuance-errors}}). Alice's request to the agent does not itself
+change the delegation.
+
+**Who does the read token identify?** The grant names Alice as the
+subject (`sub`) and the agent as the actor (`act`). The RAS uses
+Alice's local account in the access token. It preserves the actor's
+identity.
 
 ~~~
 Field        Grant from the IdP      Access token from the RAS
