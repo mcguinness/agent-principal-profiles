@@ -189,6 +189,7 @@ CHECKS = {
     "idp.delegation": "Delegation Authorization permits the agent for the user",
     "idp.categorical_prohibition": "policy's categorical prohibition of the agent for a requested "
                                    "scope is enforced",
+    "idp.approval_after_checks": "a scope outside the delegation cannot reach approval",
     "idp.approval_gate": "no issuance for a scope requiring approval without that decision",
     "idp.approval_denial": "a denial ends a pending issuance",
     "idp.approval_binding": "a decision applies only to its own pending request",
@@ -466,6 +467,7 @@ class Deferred(Exception):
 def _respond(start_response, status, body, headers=None, content_type="application/json"):
     reasons = {200: "OK", 400: "Bad Request", 401: "Unauthorized",
                403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
+               415: "Unsupported Media Type",
                503: "Service Unavailable"}
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     hdrs = [("Content-Type", content_type), ("Cache-Control", "no-store"),
@@ -1206,6 +1208,9 @@ class IdP(Server):
         prohibited = self.prohibitions.get((agent, resource), set()) \
             if self.on("idp.categorical_prohibition") else set()
         ceiling = delegation if self.on("idp.scope_ceiling") else None
+        if ceiling is not None and not self.on("idp.approval_after_checks"):
+            # Non-conforming: treat scopes requiring approval as already delegated.
+            ceiling = ceiling | self.approval_required
         granted = [s for s in requested if s not in prohibited and
                    (ceiling is None or s in ceiling)]
         if not granted:
@@ -3513,8 +3518,9 @@ class API(Server):
         if data is None:
             return _respond(start_response, 404, {"error": "not_found"})
         if method == "PUT":
-            if environ.get("CONTENT_TYPE") != "text/csv":
-                raise OAuthError("invalid_request", description="expected text/csv")
+            media_type = environ.get("CONTENT_TYPE", "").partition(";")[0].strip().lower()
+            if media_type != "text/csv":
+                return _respond(start_response, 415, {"error": "unsupported_media_type"})
             data = self.files[tenant, name] = _read_body(environ)
         return _respond(start_response, 200, data, content_type="text/csv")
 

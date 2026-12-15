@@ -84,14 +84,14 @@ in-memory test data.
 .venv-conformance/bin/python conformance/run.py --approval
 ```
 
-Alice already has permission to edit the report. Her delegation to
-`agent-42` initially covers only reads. The client, proof key, agent
-and user stay the same throughout.
+Alice can edit the report. Her delegation to `agent-42` initially
+covers only reads. The IdP requires her approval for writes from
+the start. Only the delegation changes during the walkthrough.
 
 | Step | What to look for |
 |---|---|
 | 1–2. Read, then try to write | The API returns the report, then refuses the PUT with `403 insufficient_scope`. A second read confirms the report is unchanged. |
-| 3. Ask for `files.write` | The IdP returns `invalid_scope`. Opting in to wait cannot expand the delegation. |
+| 3. Ask for `files.write` | The IdP returns `invalid_scope` before asking Alice. Opting in to wait cannot expand the delegation. |
 | 4. Allow writes with approval | The runner changes the delegation. The IdP checks the request and returns `authorization_pending`. The client polls once while waiting. |
 | 5. Alice approves | Test control supplies her decision. On the next poll the IdP checks current authority and issues a bound ID-JAG. The RAS exchanges it for a write token. |
 | 6. Update the report | The API checks the write token and local permissions. The client uses the original read token to verify the change. |
@@ -104,9 +104,10 @@ and [approval messages](../EXAMPLES.md#approval-at-issuance). The
 runner advances the test clocks between polls and simulates Alice's
 decision without a real authenticator.
 
-The nine independent IdP checks cover [opt-in and proof][issue-opt-in]
-(I01–I02), [the pending request][issue-defer] and [resolution][issue-resolve]
-(I03–I08), and [one decision per request][issue-approve] (I09).
+The ten IdP checks cover [opt-in and proof][issue-opt-in] (I01–I02),
+[polling and resolution][issue-resolve] (I03–I08), [one decision per
+request][issue-approve] (I09) and [scope checks before deferral][issue-defer]
+(I10).
 Use `--approval --list` for the rules and test controls or
 `--approval --vacuity` to see each cited check disabled in turn.
 This selection needs the IdP. The full `--ras-only` run skips these
@@ -206,7 +207,7 @@ matching selection.
 |---|---|
 | `multi-tenant` | Bound delegated IdP or bound RAS for either grant |
 | `jit`, `authorization-details` | Bound RAS, either grant |
-| `approval` | Bound delegated IdP, issuance (I01–I09), or bound delegated RAS, error precedence (N66, N68) |
+| `approval` | Bound delegated IdP checks issuance (I01–I10). Bound delegated RAS checks opt-in (D01), proof key (D03) and error precedence (N66, N68). |
 | `nonces` | Bound delegated, any server |
 | `shared-client` | Bound delegated IdP |
 | `registration-free` | Bound self-acting, any server |

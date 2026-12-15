@@ -56,7 +56,7 @@ class FirstExchange(unittest.TestCase):
                         result.stdout.index("200 report updated"))
         passed = [line.split()[1] for line in result.stdout.splitlines()
                   if line.startswith("PASS ")]
-        self.assertEqual(passed, [f"I{i:02}" for i in range(1, 10)])
+        self.assertEqual(passed, [f"I{i:02}" for i in range(1, 11)])
 
     def test_self_acting(self):
         result = subprocess.run([sys.executable, run.__file__, "--self-acting"],
@@ -190,6 +190,11 @@ class IssuanceApproval(unittest.TestCase):
 
         def record(method, url, form=None, headers=None, **kwargs):
             response = send(method, url, form, headers, **kwargs)
+            if response.json().get("error") == "invalid_scope":
+                idp = self.servers[0].get_app()
+                self.assertIn(self.cfg.extra_scope, idp.approval_required)
+                self.assertEqual(form["completion_mode"], "deferred")
+                self.assertFalse(idp.pending_issuance)
             exchanges.append((method, form or {}, headers, response))
             return response
 
@@ -221,6 +226,27 @@ class IssuanceApproval(unittest.TestCase):
         self.assertEqual(len({jws.thumbprint(jws.decode(p)[0]["jwk"]) for p in proofs}), 1)
         for secret in proofs + [read, write, code, forms[6]["subject_token"], forms[9]["assertion"]]:
             self.assertNotIn(secret, output.getvalue())
+
+    def test_no_approval_request_for_undelegated_scope(self):
+        suite.i10(self.ctx)
+        self.assertFalse(self.servers[0].get_app().pending_issuance)
+
+    def test_failed_checks_open_no_approval_request(self):
+        ctx = self.ctx
+        for setting, value, error in (
+                ("agent_active", False, "invalid_grant"),
+                ("binding_enabled", False, "invalid_grant"),
+                ("client_association", False, "actor_unauthorized"),
+                ("delegation", False, "actor_unauthorized"),
+                ("client_registration", [self.cfg.idp_client_id, None], "invalid_target")):
+            with self.subTest(setting=setting):
+                self.adapter.reset()
+                suite.allow_with_approval(ctx)
+                self.adapter.set("idp", setting, value)
+                resp = ctx.client.exchange(ctx.id_token(), scope=self.cfg.extra_scope, deferred=True)
+                suite.expect_error(resp, 400, error)
+                self.assertNotIn("deferral_code", resp.json())
+                self.assertFalse(self.servers[0].get_app().pending_issuance)
 
     def test_recheck_agent_binding_and_client_permission(self):
         for what in ("agent_active", "binding_enabled", "client_association"):
@@ -255,7 +281,7 @@ class IssuanceApproval(unittest.TestCase):
             suite.expect_error(suite.poll_issuance(ctx, pending), 400, "invalid_grant")
         suite.approved_grant(ctx, pending, subject)
 
-    def test_write_respects_api_policy(self):
+    def approved_write_token(self):
         ctx = self.ctx
         suite.allow_with_approval(ctx)
         subject = ctx.id_token()
@@ -263,6 +289,21 @@ class IssuanceApproval(unittest.TestCase):
         suite.decide_issuance(ctx, pending, "approved")
         grant, _ = suite.approved_grant(ctx, pending, subject)
         token, _ = suite.redeem_id_jag(ctx, grant)
+        return token
+
+    def test_csv_media_type(self):
+        ctx = self.ctx
+        token = self.approved_write_token()
+        path = self.cfg.read_path
+        data = b"region,revenue\nwest,800\n"
+        result = ctx.client.put(path, token, data, "text/csv; charset=utf-8")
+        self.assertEqual(result.status, 200)
+        self.assertEqual(ctx.client.put(path, token, b"{}", "application/json").status, 415)
+        self.assertEqual(ctx.client.get(path, ctx.access_token()).body, data)
+
+    def test_write_respects_api_policy(self):
+        ctx = self.ctx
+        token = self.approved_write_token()
         ctx.adapter.set("api", "actor_gate", False)
         refused = ctx.client.put(self.cfg.read_path, token, b"blocked")
         suite.expect_denial_code(ctx, refused, "actor_unauthorized")

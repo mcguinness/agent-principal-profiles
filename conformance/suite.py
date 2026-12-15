@@ -483,10 +483,10 @@ class Client:
             return http(method, self.cfg.api_transport + path, headers=headers)
         return self.send(self.cfg.api_base + path, build)
 
-    def put(self, path, token, data):
+    def put(self, path, token, data, content_type="text/csv"):
         def build():
             proof = self.proof("k", "PUT", self.cfg.api_base + path, access_token=token)
-            headers = {"Authorization": f"DPoP {token}", "DPoP": proof, "Content-Type": "text/csv"}
+            headers = {"Authorization": f"DPoP {token}", "DPoP": proof, "Content-Type": content_type}
             return http("PUT", self.cfg.api_transport + path, headers=headers, data=data)
         return self.send(self.cfg.api_base + path, build)
 
@@ -524,7 +524,9 @@ class Adapter:
                                           self_acting_association (the
                                           Client Association for
                                           self-acting issuance), delegation,
-                                          approval_required (scopes held at issuance),
+                                          approval_required (scopes held for
+                                          the dedicated client's delegated
+                                          ID-JAG requests only),
                                           issuance_decision ([code, "approved" or
                                           "denied"], simulating the user's decision),
                                           client_profile ("bound" or "governed"),
@@ -3454,9 +3456,20 @@ def expect_pending(resp):
 # The extra scope is initially outside the delegation. Allow it only
 # after installing the approval requirement, as in Approval at issuance.
 
-def allow_with_approval(ctx):
+def require_issuance_approval(ctx):
     ctx.adapter.set("idp", "approval_required", [ctx.cfg.extra_scope])
+
+
+def allow_with_approval(ctx):
+    require_issuance_approval(ctx)
     ctx.adapter.set("idp", "delegation_scope", [ctx.cfg.scope, ctx.cfg.extra_scope])
+
+
+def reject_undelegated_scope(ctx, subject):
+    resp = ctx.client.exchange(subject, scope=ctx.cfg.extra_scope, deferred=True)
+    expect_error(resp, 400, "invalid_scope")
+    check("deferral_code" not in resp.json(), "out-of-scope write reached approval")
+    return resp
 
 
 def request_issuance(ctx, subject):
@@ -3595,6 +3608,15 @@ def i09(ctx):
     expect_pending(poll_issuance(ctx, second))
     approved_grant(ctx, first, subject)
     expect_pending(poll_issuance(ctx, second))
+
+
+@case("I10", "IdP", "Rejects a scope outside the delegation before asking for approval",
+      "oversight: Deferring; core: Issuance Authorization; Issuance Errors",
+      needs=ISSUANCE_POLICY, defeats=("idp.approval_after_checks",))
+def i10(ctx):
+    require_issuance_approval(ctx)
+    ctx.adapter.set("idp", "delegation_scope", [ctx.cfg.scope])
+    reject_undelegated_scope(ctx, ctx.id_token())
 
 
 # Deferred redemption at the RAS ---------------------------------------------

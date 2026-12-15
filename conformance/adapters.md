@@ -129,7 +129,7 @@ another IdP, RAS or API:
    raises it from every capability method, so an adapter defines only
    what the deployment provides, and `reset`. Any other exception ends
    the run. N25 and N28 use `set` on the IdP
-   (`delegation_scope`, `prohibited_scope`). I01 to I09 use
+   (`delegation_scope`, `prohibited_scope`). I01 to I10 use
    `set("idp", "approval_required", [extra_scope])` and
    `delegation_scope` for the dedicated client. I03 to I09 also need
    `advance_clock` and `set("idp", "issuance_decision", [code, decision])`

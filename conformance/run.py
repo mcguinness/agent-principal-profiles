@@ -38,7 +38,7 @@ FIRST_EXCHANGE = (
     "N18", "N20",            # missing actor, denied actor
 )
 
-APPROVAL = ("I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "I09")
+APPROVAL = ("I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "I09", "I10")
 
 SELF_ACTING = (
     "P14", "P15",     # issue, redeem and read
@@ -203,6 +203,7 @@ def self_acting_walkthrough(cfg, adapter):
 def approval_walkthrough(cfg, adapter):
     """One user, client, agent and proof key throughout. Only the delegation changes."""
     ctx = example_context(cfg, adapter)
+    suite.require_issuance_approval(ctx)
     client = ctx.client
     grant, read_grant = suite.issue_id_jag(ctx)
     read_token, read_access = suite.redeem_id_jag(ctx, grant)
@@ -217,11 +218,9 @@ def approval_walkthrough(cfg, adapter):
     suite.check(unchanged.status == 200 and unchanged.body == before.body,
                 "the refused write changed the report")
     subject = ctx.id_token()
-    rejected = client.exchange(subject, scope=cfg.extra_scope, deferred=True)
-    suite.expect_error(rejected, 400, "invalid_scope")
-    suite.check("deferral_code" not in rejected.json(), "out-of-scope write reached approval")
+    rejected = suite.reject_undelegated_scope(ctx, subject)
 
-    suite.allow_with_approval(ctx)
+    adapter.set("idp", "delegation_scope", [cfg.scope, cfg.extra_scope])
     pending = suite.request_issuance(ctx, subject)
     suite.expect_pending(suite.poll_issuance(ctx, pending))
     suite.decide_issuance(ctx, pending, "approved")
@@ -246,7 +245,8 @@ def approval_walkthrough(cfg, adapter):
     error = suite.challenge_error(refused, "DPoP")
     print(f"2. Try to write with the read token     {refused.status} {error}")
     print(f"3. Ask the IdP for {cfg.extra_scope:<20} {rejected.json()['error']}")
-    print("   Alice's delegation permits only reads. Asking to wait cannot expand it.\n")
+    print("   Writes require approval, but Alice delegated only reads. The IdP")
+    print("   refuses the request before asking Alice.\n")
     print("   The runner changes the delegation to allow writes with Alice's approval.")
     print(f"4. Ask for a write grant again          {pending['error']}")
     print("   The runner simulates Alice approving this request. The client polls")
@@ -270,7 +270,7 @@ def main():
                             "(with --ras-only, run six checks and skip the walkthrough)")
     paths.add_argument("--approval", dest="path", action="store_const",
                        const=(APPROVAL, approval_walkthrough, "approval-at-issuance"),
-                       help="follow a write requiring approval and run nine IdP checks")
+                       help="follow a write requiring approval and run ten IdP checks")
     paths.add_argument("--self-acting", dest="path", action="store_const",
                        const=(SELF_ACTING, self_acting_walkthrough, "self-acting-access"),
                        help="run the WAG walkthrough and seven checks "

@@ -76,8 +76,9 @@ The server suite leaves the following areas untested or partly tested.
 * continuation, including the CAI's refusal to attest an access token
   from a deferred redemption or one refreshed from it;
 * in deferred issuance, everything beyond the [dedicated client's
-  delegated ID-JAG cases](README.md#approval-at-issuance). I01 to I09
-  model a decision through test control. They do not test approver
+  delegated ID-JAG cases](README.md#approval-at-issuance). I01, I02
+  and I10 test refusal before approval. I03 to I09 simulate decisions
+  through test control. These cases do not test approver
   authentication or display, narrower approvals, cancellation, outages,
   polling rate limits, WAGs, shared clients or continuation. The API
   write and read-back are part of the local walkthrough only.

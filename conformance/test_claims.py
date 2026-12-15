@@ -56,8 +56,8 @@ class Selection(unittest.TestCase):
                 self.assertGreater(len(added), len(claims.select(role, grant, profile)))
 
     def test_approval_is_selected_by_role(self):
-        for role, extra in (("idp", {f"I{i:02}" for i in range(1, 10)}),
-                            ("ras", {"N66", "N68"})):
+        for role, extra in (("idp", {f"I{i:02}" for i in range(1, 11)}),
+                            ("ras", {"N66", "N68", "D01", "D03"})):
             base = claims.select(role, "delegated", "bound")
             selected = claims.select(role, "delegated", "bound", ["approval"])
             self.assertEqual({c.id for c in selected} - {c.id for c in base}, extra)

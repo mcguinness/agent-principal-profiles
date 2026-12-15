@@ -125,10 +125,11 @@
 | I03 | IdP | The request stays pending, then issues a bound grant for the approved scope. A second collection fails with `invalid_grant` | oversight: Deferring; Resolution | As I01, decide and advance clocks |
 | I04 | IdP | After denial the poll returns `access_denied` | oversight: Approval; Resolution | As I03 |
 | I05 | IdP | The pending lifetime fits within the subject lifetime. A poll after expiry gets `expired_token` even after approval | oversight: Deferring; Resolution | As I03, set ID Token expiry |
-| I06 | IdP | Withdrawing delegation after approval gives `access_denied` at the poll. Restoring it cannot reopen that request | oversight: Resolution | As I03, withdraw and restore delegation |
+| I06 | IdP | Withdrawing delegation after approval gives `access_denied` at the poll. The reference keeps that denial final after reinstatement | oversight: Resolution | As I03, withdraw and restore delegation |
 | I07 | IdP | A wrong-key poll gets `invalid_dpop_proof`. The original key still collects the grant | oversight: Deferring; Resolution | As I03 |
 | I08 | IdP | Changing the RAS registration after approval gives `access_denied` at the poll | oversight: Resolution | As I03, change client registration |
 | I09 | IdP | Two requests for the same authority get distinct codes. Approving one leaves the other pending | oversight: Approval; Resolution | As I03 |
+| I10 | IdP | With approval required for writes and a read-only delegation, an opted-in write request gets `invalid_scope` and no deferral code | oversight: Deferring; core: Issuance Authorization; Issuance Errors | Require approval at issuance and restrict the delegation to reads |
 | D01 | RAS | Without `completion_mode=deferred`, a redemption that needs approval fails with `access_denied` and carries no deferral code | oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval) | Require approval |
 | D02 | RAS | A deferred redemption stays pending until approved, then issues an access token like P2's, expiring within `approved_until`, that the API accepts; a second poll fails with `invalid_grant` | oversight: Deferring a Redemption; Redemption Resolution | Require approval; approve |
 | D03 | RAS | A poll proven with another key fails with `invalid_dpop_proof` | oversight: Deferring a Redemption | Require approval |
@@ -315,7 +316,8 @@ For issuance, disabling the cited checks allows a grant without
 approval (I01, I03), changes the missing-proof error (I02), permits a
 second collection (I03), ignores denial (I04), extends the deadline
 (I05), skips the policy or registration recheck (I06, I08), accepts
-another proof key (I07), or shares a decision across requests (I09).
+another proof key (I07), shares a decision across requests (I09),
+or opens an approval for an undelegated scope (I10).
 
 The D cases fail without their check in these ways:
 
