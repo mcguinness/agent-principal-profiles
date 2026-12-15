@@ -176,10 +176,10 @@ request while the client waits.
 
 ## Scope {#scope}
 
-This document covers oversight when the IdP issues a grant, when
-the RAS redeems it, and when an API performs an individual action.
-Issuance includes requests to continue an agent's work at another
-service ({{CONTINUATION}}).
+Use {{overview}} to locate the approval decision and
+{{conformance}} to find the optional claims for the client, IdP,
+RAS, or API. Each builds on {{FEDERATION}}. Issuance includes
+continuation requests ({{CONTINUATION}}).
 
 Approval covers one request or action. Mission-Bound Authorization
 addresses approval of a task ({{MISSION-APPROVAL}}). This profile

@@ -144,11 +144,14 @@ makes the call? {{overview}} compares the two grants.
 
 ## Scope {#scope-boundaries}
 
-This document applies under these conditions:
+At the end of a chain, the target resource authorization server
+(RAS) needs only {{FEDERATION}} with DPoP at its token endpoint
+unless it supports path disclosure ({{conformance-claims}}).
 
-* **One IdP:** Every resource authorization server (RAS) in a chain
-  trusts the IdP that issued the root grant. Continuity across a
-  chain of IdPs is out of scope.
+Continuation has three prerequisites.
+
+* **One IdP:** Each RAS trusts the IdP that issued the root grant.
+  Chains across IdPs are out of scope.
 * **One agent:** Continuation never changes the Agent Principal. A
   continuing client is governed as a client, through its Continuation
   Associations, its attribution as `client_id`, and its registrations.
@@ -161,8 +164,8 @@ This document applies under these conditions:
   that redeemed a governed grant. Where the IdP itself issues the
   gateway's access tokens, there is no hop to continue.
 
-Whether a call still serves approved work is outside this document, as
-in {{FEDERATION}}. This document defines one claim, `continuation_via`
+As in {{FEDERATION}}, whether a call still serves approved work is
+out of scope. This document defines one claim, `continuation_via`
 ({{continuation-via}}), and no new token format, error code, or
 request parameter.
 
@@ -194,8 +197,8 @@ for this agent? May this agent read files for Alice here? The IdP
 records the first permission in a Continuation Association.
 Permission to invoke a tool alone cannot answer either question.
 
-The file service can process the new grant under {{FEDERATION}}
-with DPoP at its token endpoint ({{target-processing}}).
+The gateway redeems the new grant at the file service
+({{target-processing}}).
 
 ## Continuing the Request
 
