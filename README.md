@@ -67,8 +67,8 @@ With [one client per agent](EXAMPLES.md#first-delegated-transaction),
 the IdP can identify the agent from the client's own authentication.
 The client can omit the platform token. The file service handles the
 grant the same way. [Run the first exchange](conformance/README.md#first-exchange)
-to see how the file service maps Alice to its own account for her
-and keeps the agent's identity intact.
+to see the file service replace Alice's identifier with its own
+account ID and keep the agent's identity intact.
 
 ## What the API sees
 
