@@ -84,25 +84,17 @@ HTTP interfaces. SCIM {{RFC7643}} {{RFC7644}} adds resource discovery,
 collection queries, attribute updates, and concurrency controls.
 
 For a Client ID Metadata Document (CIMD) client {{CIMD}}, SCIM
-manages admission at this server. The document supplies the metadata.
-The Client Identifier URL stays the same. SCIM provides local
-administrative state and a stable reference for relationships.
-Other deployments can use CIMD without SCIM.
+manages local admission and provides a stable reference without
+changing the Client Identifier URL. The publisher controls the
+metadata. CIMD also works without SCIM.
 
-{{HUNT}} first proposed SCIM resources for OAuth registrations.
-This proposal keeps that approach and uses current OAuth metadata
-and SCIM 2.0 semantics. {{changes}} describes the differences.
-The proposal implies no participation or endorsement by the
-original authors.
+{{changes}} compares this profile with the original SCIM proposal
+{{HUNT}}. No participation or endorsement by its authors is implied.
 
 ## Motivating Example {#motivation}
 
-A provisioning service needs to disable an OAuth client. The
-registration has a SCIM identifier and an OAuth client identifier.
-Which one does the service use to change the registration?
-
-{{overview}} shows where each identifier belongs and what happens
-to existing access when the service disables the client.
+A client has two identifiers. Which one does a connector use to
+disable the client? What happens to existing access? See {{overview}}.
 
 ## Scope
 
@@ -129,9 +121,8 @@ require exposing either interface.
 
 # Registration Management Overview {#overview}
 
-A connector manages the registration through the SCIM
-`/OAuthClients` endpoint. The OAuth client uses that registration
-when it authenticates to the authorization server.
+A connector manages one registration per OAuthClient resource
+at `/OAuthClients` ({{operations}}).
 
 ~~~
  SCIM provisioning client          Authorization server
@@ -142,8 +133,16 @@ when it authenticates to the authorization server.
                                   OAuth protocol use
 ~~~
 
-In {{example-provision-and-disable-a-client}}, the authorization
-server returns two identifiers for the same registration.
+**Which operation?** For a new local registration, the POST includes
+the metadata extension ({{local-creation}}, {{metadata}}). For CIMD
+admission, it includes the Client Identifier URL in
+`clientIdMetadataDocument` instead ({{admission}}, {{cimd}}).
+Administrators can expose an existing registration without a POST.
+It keeps its OAuth identifier, credentials and activation state
+({{exposure}}, {{coexistence}}).
+
+**Which identifier?** In {{example-provision-and-disable-a-client}},
+the server returns two identifiers for one registration.
 
 | Identifier | Example | Where it goes |
 |---|---|---|
@@ -154,12 +153,12 @@ server returns two identifiers for the same registration.
 Neither identifier automatically identifies a workload, a running
 instance, or an Agent Principal.
 
-The connector sets `active` to false to stop new authorization and
-token issuance, including refresh. An administrator can
-reactivate the registration with separate authorization. DELETE
-removes the underlying registration. In either case, an API that
-validates tokens offline may still accept an existing token
-({{disablement}}).
+**What stops?** Setting `active` to false blocks new authorization
+and issuance, including refresh. Reactivation needs separate
+authorization. DELETE deregisters the client at this server. After
+either operation, an API validating tokens offline may still accept
+an existing token. Rediscovering a CIMD document cannot restore
+admission ({{disablement}}).
 
 # Conventions and Administrative Authority {#trust}
 
@@ -192,9 +191,8 @@ authorization.
 
 # Common Provisioning Conventions {#conventions}
 
-The conventions below apply to the OAuthClient resource. The companion
-profiles for agent management and lifecycle reference them and state
-their own narrowings.
+Agent management and lifecycle also use these OAuthClient conventions
+with the restrictions each profile specifies.
 
 * **Correlation:** Provisioning clients SHOULD supply `externalId` for
   reconciliation and retry recovery. When present, it MUST be non-empty
@@ -248,6 +246,160 @@ their own narrowings.
   write MUST NOT be reported successful; queuing an update alone is
   insufficient. An in-flight decision made before the restriction can
   still complete.
+
+# SCIM Operations {#operations}
+
+The Service Provider MUST support POST, individual and paginated
+collection GET, PUT, PATCH, and DELETE under {{RFC7644}}. SCIM request
+and response formats apply, including `application/scim+json`,
+ListResponse, and Error. SCIM Bulk is not required.
+
+## Creation and Existing Registrations
+
+### Creating a Local Registration {#local-creation}
+
+POST creates one registration and returns its SCIM representation,
+Location, and ETag. Creation MUST be authorized for the effective
+metadata and any requested activation. Supplied read-only identifiers
+cannot attach the request to an existing registration.
+
+### Admitting a CIMD Client {#admission}
+
+For CIMD, POST instead establishes local management of the identified
+client, including one previously discovered during OAuth use. It does
+not change that client's identity. A second SCIM resource for the same
+(`authorizationServer`, `clientId`) receives `409` with `uniqueness`. If
+the identifier already belongs to a locally managed registration, the
+server rejects the conflicting creation with `409` and `uniqueness`; it
+MUST NOT convert that registration to CIMD.
+
+{{trust}} governs authorization of admission and any requested
+activation; {{exposure}} covers `active` on a CIMD POST.
+
+### Exposing an Existing Registration {#exposure}
+
+Existing registrations, including registrations created through RFC
+7591, MAY be exposed as OAuthClient resources after administrative
+authorization. They retain their OAuth `client_id` and credentials.
+Establishing this management representation MUST NOT create a second
+OAuth registration or merge clients based on names, redirect URIs, or
+keys. Attachment and read permission are administrative decisions, not
+an unauthenticated discovery mechanism.
+
+When exposing an existing locally managed registration, the Service
+Provider MUST represent its effective supported metadata, including
+values established by RFC 7591 omission defaults. This materializes
+configuration without changing OAuth behavior; it does not require the
+original registration request to have supplied those values. Unmapped
+metadata and credentials remain subject to {{coexistence}}.
+
+An existing CIMD client's representation includes
+`clientIdMetadataDocument`. When exposing an existing registration
+without a creation request, `active` reflects its administrative
+enablement; exposure MUST NOT itself enable or disable it. An explicit
+CIMD POST instead applies the requested `active` state under the
+caller's administrative authority.
+
+## Read, Query, and Update
+
+The Service Provider MUST support `eq` filters on `id`, `externalId`,
+`authorizationServer`, `clientId`, and `active`, including `and`
+combinations. Results MUST remain within the caller's management scope.
+An authorized reader spanning provisioning domains cannot assume
+`externalId` alone is unique.
+
+Versions, conditional writes, explicit `active` state, PUT handling of
+immutable values, and incremental reads follow {{conventions}}.
+
+PATCH and PUT retain their SCIM semantics. The Service Provider MUST
+validate and authorize the resulting registration before committing the
+atomic resource change. Removal of a required attribute, including one
+conditionally required under {{metadata}}, is invalid; read-only
+attributes follow SCIM's read-only processing. A mutation MUST NOT
+change unrelated agent bindings, consent, or resource permissions.
+
+## Disablement and Deletion {#disablement}
+
+Setting `active: false` disables the registration. The durable
+restriction rule in {{conventions}} applies with the authorization and
+token endpoints as the decision points: they MUST deny new authorization
+and issuance, including refresh decisions beginning after the response.
+Reactivation requires separate administrative authorization.
+
+DELETE de-registers the underlying client; it is not merely removal of
+its SCIM representation. The server MUST invalidate any RFC 7592
+registration access token for that registration. The recommendation to
+invalidate outstanding grants and tokens in {{Section 2.3 of RFC7592}}
+also applies; HTTP processing and error responses remain SCIM's. The
+server MUST document the treatment of outstanding authorization on
+reversible disablement as well.
+
+For a CIMD client, disablement and deletion apply to its local
+admission, not the publisher's document. Neither operation requires
+successful document retrieval. The authorization server MUST retain an
+administrative denial for the issuer-qualified client identifier after
+deletion so that CIMD rediscovery cannot bypass the decision. Restoring
+admission requires explicit administrative authorization; fetching valid
+metadata is not such authorization. Deletion does not disable the client
+at other servers.
+
+Neither response implies immediate rejection by offline resource
+servers. Reactivation MUST NOT restore authorization already revoked.
+Client eligibility is separate from any Agent Principal's eligibility:
+disabling a shared client does not declare its associated agents
+disabled.
+
+## Errors {#errors}
+
+| Failure | Response |
+|---|---|
+| Malformed SCIM message | `400`, `invalidSyntax` |
+| Invalid metadata, missing required value, or inconsistent configuration | `400`, `invalidValue` |
+| Duplicate connector correlation value or managed OAuth client | `409`, `uniqueness` |
+| Attempt to change the metadata source | `400`, `mutability` |
+| CIMD requested at a server without CIMD support | `400`, `invalidValue` |
+| CIMD metadata temporarily unavailable when creation or activation requires retrieval | `503` |
+| Unauthorized administrative change | `403` |
+| Reactivation without a version ETag, including `If-Match: *` | `409` with explanatory `detail` |
+| Failed conditional-write precondition | `412` |
+
+Other errors retain SCIM meanings. OAuth DCR errors such as
+`invalid_client_metadata` are not substituted for SCIM error responses.
+Error details MUST NOT expose secrets or resources outside the caller's
+administrative scope.
+
+# Coexistence with Dynamic Registration {#coexistence}
+
+For locally managed metadata, the following coexistence rules apply.
+CIMD metadata remains document-owned under {{cimd}}; an RFC 7592
+endpoint MUST NOT replace it with an independent, locally editable copy.
+
+When SCIM and RFC 7591/7592 manage the same registration, they MUST
+share one authoritative configuration. A change through any
+administrative interface that alters the SCIM representation MUST change
+its ETag. An update cannot leave different effective keys, redirect
+URIs, or grants behind the two representations.
+
+Each interface retains its own protocol:
+
+| Interface | Representation and management authority |
+|---|---|
+| SCIM | OAuthClient resource, SCIM authorization, queries, PATCH, and ETags |
+| RFC 7591 | OAuth client-registration request and response |
+| RFC 7592 | Client configuration endpoint and registration access token |
+
+SCIM `meta.location` is not RFC 7592's `registration_client_uri`. A
+registration access token and a SCIM management token are not implicitly
+interchangeable. Supporting one interface does not advertise support for
+the other, and this profile defines no additional RFC 8414 metadata.
+
+Update omission rules apply to the attributes managed by that interface.
+An RFC 7592 update MUST NOT clear SCIM-only `active`, `externalId`, or
+administrative extension values merely because they have no RFC 7592
+representation. Conversely, a SCIM update MUST preserve credentials and
+unmapped metadata that its schema does not manage. Changes to supported
+metadata still require validation against the complete registration,
+including RFC 7591's exclusivity of `jwks` and `jwks_uri`.
 
 # OAuthClient Resource {#schema}
 
@@ -441,151 +593,6 @@ meaning. A name's presence in an OAuth registry does not alone define a
 SCIM schema. Unrecognized attributes follow SCIM processing rules.
 Unsupported metadata MUST NOT be silently reported as accepted
 configuration.
-
-# SCIM Operations {#operations}
-
-The Service Provider MUST support POST, individual and paginated
-collection GET, PUT, PATCH, and DELETE under {{RFC7644}}. SCIM request
-and response formats apply, including `application/scim+json`,
-ListResponse, and Error. SCIM Bulk is not required.
-
-## Creation and Existing Registrations
-
-POST creates one registration and returns its SCIM representation,
-Location, and ETag. Creation MUST be authorized for the effective
-metadata and any requested activation. Supplied read-only identifiers
-cannot attach the request to an existing registration.
-
-For CIMD, POST instead establishes local management of the identified
-client, including one previously discovered during OAuth use. It does
-not change that client's identity. A second SCIM resource for the same
-(`authorizationServer`, `clientId`) receives `409` with `uniqueness`. If
-the identifier already belongs to a locally managed registration, the
-server rejects the conflicting creation with `409` and `uniqueness`; it
-MUST NOT convert that registration to CIMD.
-
-Existing registrations, including registrations created through RFC
-7591, MAY be exposed as OAuthClient resources after administrative
-authorization. They retain their OAuth `client_id` and credentials.
-Establishing this management representation MUST NOT create a second
-OAuth registration or merge clients based on names, redirect URIs, or
-keys. Attachment and read permission are administrative decisions, not
-an unauthenticated discovery mechanism.
-
-When exposing an existing locally managed registration, the Service
-Provider MUST represent its effective supported metadata, including
-values established by RFC 7591 omission defaults. This materializes
-configuration without changing OAuth behavior; it does not require the
-original registration request to have supplied those values. Unmapped
-metadata and credentials remain subject to {{coexistence}}.
-
-An existing CIMD client's representation includes
-`clientIdMetadataDocument`. When exposing an existing registration
-without a creation request, `active` reflects its administrative
-enablement; exposure MUST NOT itself enable or disable it. An explicit
-CIMD POST instead applies the requested `active` state under the
-caller's administrative authority.
-
-## Read, Query, and Update
-
-The Service Provider MUST support `eq` filters on `id`, `externalId`,
-`authorizationServer`, `clientId`, and `active`, including `and`
-combinations. Results MUST remain within the caller's management scope.
-An authorized reader spanning provisioning domains cannot assume
-`externalId` alone is unique.
-
-Versions, conditional writes, explicit `active` state, PUT handling of
-immutable values, and incremental reads follow {{conventions}}.
-
-PATCH and PUT retain their SCIM semantics. The Service Provider MUST
-validate and authorize the resulting registration before committing the
-atomic resource change. Removal of a required attribute, including one
-conditionally required under {{metadata}}, is invalid; read-only
-attributes follow SCIM's read-only processing. A mutation MUST NOT
-change unrelated agent bindings, consent, or resource permissions.
-
-## Disablement and Deletion {#disablement}
-
-Setting `active: false` disables the registration. The durable
-restriction rule in {{conventions}} applies with the authorization and
-token endpoints as the decision points: they MUST deny new authorization
-and issuance, including refresh decisions beginning after the response.
-Reactivation requires separate administrative authorization.
-
-DELETE de-registers the underlying client; it is not merely removal of
-its SCIM representation. The server MUST invalidate any RFC 7592
-registration access token for that registration. The recommendation to
-invalidate outstanding grants and tokens in {{Section 2.3 of RFC7592}}
-also applies; HTTP processing and error responses remain SCIM's. The
-server MUST document the treatment of outstanding authorization on
-reversible disablement as well.
-
-For a CIMD client, disablement and deletion apply to its local
-admission, not the publisher's document. Neither operation requires
-successful document retrieval. The authorization server MUST retain an
-administrative denial for the issuer-qualified client identifier after
-deletion so that CIMD rediscovery cannot bypass the decision. Restoring
-admission requires explicit administrative authorization; fetching valid
-metadata is not such authorization. Deletion does not disable the client
-at other servers.
-
-Neither response implies immediate rejection by offline resource
-servers. Reactivation MUST NOT restore authorization already revoked.
-Client eligibility is separate from any Agent Principal's eligibility:
-disabling a shared client does not declare its associated agents
-disabled.
-
-## Errors {#errors}
-
-| Failure | Response |
-|---|---|
-| Malformed SCIM message | `400`, `invalidSyntax` |
-| Invalid metadata, missing required value, or inconsistent configuration | `400`, `invalidValue` |
-| Duplicate connector correlation value or managed OAuth client | `409`, `uniqueness` |
-| Attempt to change the metadata source | `400`, `mutability` |
-| CIMD requested at a server without CIMD support | `400`, `invalidValue` |
-| CIMD metadata temporarily unavailable when creation or activation requires retrieval | `503` |
-| Unauthorized administrative change | `403` |
-| Reactivation without a version ETag, including `If-Match: *` | `409` with explanatory `detail` |
-| Failed conditional-write precondition | `412` |
-
-Other errors retain SCIM meanings. OAuth DCR errors such as
-`invalid_client_metadata` are not substituted for SCIM error responses.
-Error details MUST NOT expose secrets or resources outside the caller's
-administrative scope.
-
-# Coexistence with Dynamic Registration {#coexistence}
-
-For locally managed metadata, the following coexistence rules apply.
-CIMD metadata remains document-owned under {{cimd}}; an RFC 7592
-endpoint MUST NOT replace it with an independent, locally editable copy.
-
-When SCIM and RFC 7591/7592 manage the same registration, they MUST
-share one authoritative configuration. A change through any
-administrative interface that alters the SCIM representation MUST change
-its ETag. An update cannot leave different effective keys, redirect
-URIs, or grants behind the two representations.
-
-Each interface retains its own protocol:
-
-| Interface | Representation and management authority |
-|---|---|
-| SCIM | OAuthClient resource, SCIM authorization, queries, PATCH, and ETags |
-| RFC 7591 | OAuth client-registration request and response |
-| RFC 7592 | Client configuration endpoint and registration access token |
-
-SCIM `meta.location` is not RFC 7592's `registration_client_uri`. A
-registration access token and a SCIM management token are not implicitly
-interchangeable. Supporting one interface does not advertise support for
-the other, and this profile defines no additional RFC 8414 metadata.
-
-Update omission rules apply to the attributes managed by that interface.
-An RFC 7592 update MUST NOT clear SCIM-only `active`, `externalId`, or
-administrative extension values merely because they have no RFC 7592
-representation. Conversely, a SCIM update MUST preserve credentials and
-unmapped metadata that its schema does not manage. Changes to supported
-metadata still require validation against the complete registration,
-including RFC 7591's exclusivity of `jwks` and `jwks_uri`.
 
 # Security Considerations
 
