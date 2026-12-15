@@ -22,7 +22,7 @@ UNBOUND = {"delegated": "P25 N30 N50 N59 N60", "self-acting": "P26 N51 N61"}
 API = {"delegated": "P3 P4 N17 N18 N19 N20 N24 N53", "self-acting": "N86"}
 EXTRAS = {
     # (realization, profile, cases)
-    "approval": ("delegated", "bound", "N66 N68"),
+    "approval": ("delegated", "bound", "I01 I02 I03 I04 I05 I06 I07 I08 I09 N66 N68"),
     "nonces": ("delegated", "bound", "P8 P9 P10"),
     "shared-client": ("delegated", "bound", "P11 P12 P13 P21 N36 N37 N38 N39"),
     "bearer": ("delegated", "governed", "P5 P6 P7 P22 N35"),

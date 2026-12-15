@@ -120,6 +120,15 @@
 | N87 | RAS | One grant: a redemption with `scope` sent twice fails with `invalid_request`, and one whose scope tokens a tab or two spaces separate fails with `invalid_scope`, each leaving the grant redeemable; a redemption with an empty `scope` then redeems it, with the scope an equivalent grant redeemed without `scope` gets | core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); RFC 6749 Sections 3.2, 3.3 and 5.2 | None |
 | N88 | RAS | With approval required and the redemption opting in to deferral, a grant carrying `grant_authorization_detail` with its `locations` changed to name `https://api.example/tenants/beta-data/`, alone or beside the grant's resource, or beside the unchanged detail, fails with `invalid_grant` and opens no access request; a grant carrying the unchanged detail is deferred | core: Redemption Checks, step 2 (Authorization details); RFC 9396 Section 2.2 | Require approval; mint a grant; `grant_authorization_detail` |
 | N89 | RAS | With approval required and the redemption opting in to deferral, a grant whose `authorization_details` carry one detail of a type the RAS does not support, with no `locations`, fails with `invalid_grant` and opens no access request; the same grant without `authorization_details` is deferred | core: Redemption Checks, step 2 (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Section 5 | Require approval; mint a grant |
+| I01 | IdP | Without opt-in a write needing approval gets `actor_unauthorized` and no deferral code | oversight: Client Opt-In | Require approval at issuance and allow the scope |
+| I02 | IdP | A bound request that opts in without a proof gets `invalid_request` and no deferral code | oversight: Client Opt-In; core: Grant Protection | As I01 |
+| I03 | IdP | The request stays pending, then issues a bound grant for the approved scope. A second collection fails with `invalid_grant` | oversight: Deferring; Resolution | As I01, decide and advance clocks |
+| I04 | IdP | After denial the poll returns `access_denied` | oversight: Approval; Resolution | As I03 |
+| I05 | IdP | The pending lifetime fits within the subject lifetime. A poll after expiry gets `expired_token` even after approval | oversight: Deferring; Resolution | As I03, set ID Token expiry |
+| I06 | IdP | Withdrawing delegation after approval gives `access_denied` at the poll. Restoring it cannot reopen that request | oversight: Resolution | As I03, withdraw and restore delegation |
+| I07 | IdP | A wrong-key poll gets `invalid_dpop_proof`. The original key still collects the grant | oversight: Deferring; Resolution | As I03 |
+| I08 | IdP | Changing the RAS registration after approval gives `access_denied` at the poll | oversight: Resolution | As I03, change client registration |
+| I09 | IdP | Two requests for the same authority get distinct codes. Approving one leaves the other pending | oversight: Approval; Resolution | As I03 |
 | D01 | RAS | Without `completion_mode=deferred`, a redemption that needs approval fails with `access_denied` and carries no deferral code | oversight: Redemption Opt-In; core: Redemption Checks, step 7 (Approval) | Require approval |
 | D02 | RAS | A deferred redemption stays pending until approved, then issues an access token like P2's, expiring within `approved_until`, that the API accepts; a second poll fails with `invalid_grant` | oversight: Deferring a Redemption; Redemption Resolution | Require approval; approve |
 | D03 | RAS | A poll proven with another key fails with `invalid_dpop_proof` | oversight: Deferring a Redemption | Require approval |
@@ -192,7 +201,7 @@
 | S30 | API | With `version=abc`, while the policy service cannot be reached, the request gets the argument's rejection, not HTTP 503, in both orders; without the argument, the request gets HTTP 503 | core: Error Responses (row 3; evaluation that cannot complete); Optional Policy Services | Set the evaluation order; turn on the policy service; set its policy; make it unavailable |
 | S31 | API | With `version=abc` and an opaque token the API has not introspected before, while introspection cannot complete, the request gets HTTP 503 in both orders | core: Error Responses (rows 1 and 3); Optional Opaque Access Tokens and Introspection | Set the evaluation order; mint an opaque token; make introspection fail |
 | S32 | API | An unknown path under the API, with no token, an expired token, or a proof made with another key, gets the same status and error as the read path; with a valid token it is rejected as `Adapter.route_rejection` recognizes (the reference: 404). A difference is noted | core: Error Disclosure (SHOULD); Error Responses | Mint an access token |
-| S33 | API | `POST` to the read path with a proof made for `POST` is rejected as `Adapter.route_rejection` recognizes (the reference: 405 with `Allow: GET`) and not as `invalid_dpop_proof`, and `POST` with a proof made for `GET` gets the same answer on the read path and an unknown path. A rejected proof or a difference is noted | core: Error Disclosure (SHOULD); Token Validation (Protection); RFC 9449 Section 4.3 | None |
+| S33 | API | `POST` to the read path with a proof made for `POST` is rejected as `Adapter.route_rejection` recognizes (the reference: 405 with `Allow: GET, PUT`) and not as `invalid_dpop_proof`, and `POST` with a proof made for `GET` gets the same answer on the read path and an unknown path. A rejected proof or a difference is noted | core: Error Disclosure (SHOULD); Token Validation (Protection); RFC 9449 Section 4.3 | None |
 | S34 | API | While introspection cannot complete, an unknown path gets the same answer as the read path (HTTP 503, S20), each with an opaque token the API has not introspected; a difference is noted | core: Error Disclosure (SHOULD; precedence not specified) | Mint an opaque token; make introspection fail |
 | S35 | API | A read of a file that does not exist, while the API's actor gate denies, gets 403 `actor_unauthorized`, not 404 | core: Error Responses; Error Disclosure | Close the actor gate at the API |
 | S36 | API | A token whose `act` names `agent-42` under the home issuer is served; the same `sub` under a trusted partner issuer gets 403 `actor_unauthorized` at the API's own actor gate, and under an untrusted issuer 401 `invalid_token` | core: Delegated Access (Identity); Delegated Actor Authorization; Error Responses | Mint access tokens |
@@ -301,6 +310,12 @@ N48 fails because the RAS then refuses the ineligible record's agent on
 policy (`invalid_target`), and N49 because both issuers' agents then get
 one local principal. Without `ras.wag_policy`, N47 and N49 fail because
 the RAS then admits a WAG that its policy does not permit.
+
+For issuance, disabling the cited checks allows a grant without
+approval (I01, I03), changes the missing-proof error (I02), permits a
+second collection (I03), ignores denial (I04), extends the deadline
+(I05), skips the policy or registration recheck (I06, I08), accepts
+another proof key (I07), or shares a decision across requests (I09).
 
 The D cases fail without their check in these ways:
 

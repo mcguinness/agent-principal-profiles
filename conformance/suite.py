@@ -6,6 +6,9 @@ test-control capability it needs from the deployment's Adapter. Cases that
 need no adapter capability beyond an ID Token run against any deployment
 with the configured identities.
 
+The I cases exercise delegated issuance at the IdP. Test control stands in
+for Alice's approval channel and advances the clock for polling.
+
 The D cases test deferred redemption at the RAS. Most of them approve,
 deny or revoke through the RAS's Access Request Service, or advance the
 clock, so they are reference-implementation tests rather than black-box
@@ -231,10 +234,11 @@ class Response:
         return f"HTTP {self.status} {self.body[:200]!r}"
 
 
-def http(method, url, form=None, headers=None):
-    data = urlencode(form, doseq=True).encode() if form is not None else None
+def http(method, url, form=None, headers=None, *, data=None):
+    if form is not None:
+        data = urlencode(form, doseq=True).encode()
     req = urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
-    if data is not None:
+    if form is not None:
         req.add_header("Content-Type", "application/x-www-form-urlencoded")
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -287,7 +291,7 @@ class Client:
         return resp
 
     def exchange(self, id_token, dpop_key="k", assertion=None, resources=None,
-                 assertion_aud=None, scope=None):
+                 assertion_aud=None, scope=None, deferred=False):
         cfg = self.cfg
 
         def build():
@@ -299,6 +303,8 @@ class Client:
                     "subject_token": id_token, "subject_token_type": ID_TOKEN_TYPE,
                     "audience": cfg.ras.issuer, "resource": resources or [cfg.resource],
                     "scope": scope or cfg.scope}
+            if deferred:
+                form["completion_mode"] = "deferred"
             headers = {}
             if dpop_key:
                 headers["DPoP"] = self.proof(dpop_key, "POST", cfg.idp.token_endpoint)
@@ -434,6 +440,19 @@ class Client:
                         form, headers)
         return self.send(cfg.ras.token_endpoint, build)
 
+    def poll_issuance(self, code, dpop_key="k"):
+        cfg = self.cfg
+
+        def build():
+            form = {"grant_type": DEFERRED_GRANT, "deferral_code": code,
+                    "client_id": cfg.idp_client_id, "client_assertion_type": ASSERTION_TYPE,
+                    "client_assertion": jws.client_assertion(
+                        cfg.idp_client_key, cfg.idp_client_id, cfg.idp.issuer, now=self.now())}
+            headers = {"DPoP": self.proof(dpop_key, "POST", cfg.idp.token_endpoint)}
+            return http("POST", cfg.idp.transport + urlsplit(cfg.idp.token_endpoint).path,
+                        form, headers)
+        return self.send(cfg.idp.token_endpoint, build)
+
     def poll(self, deferral_code, dpop_key="k"):
         return self.ras_token({"grant_type": DEFERRED_GRANT, "deferral_code": deferral_code},
                               dpop_key)
@@ -462,6 +481,13 @@ class Client:
                            "DPoP": self.proof(dpop_key, proof_method or method,
                                               self.cfg.api_base + path, access_token=token)}
             return http(method, self.cfg.api_transport + path, headers=headers)
+        return self.send(self.cfg.api_base + path, build)
+
+    def put(self, path, token, data):
+        def build():
+            proof = self.proof("k", "PUT", self.cfg.api_base + path, access_token=token)
+            headers = {"Authorization": f"DPoP {token}", "DPoP": proof, "Content-Type": "text/csv"}
+            return http("PUT", self.cfg.api_transport + path, headers=headers, data=data)
         return self.send(self.cfg.api_base + path, build)
 
     def get_bearer(self, path, token, query=None):
@@ -498,6 +524,9 @@ class Adapter:
                                           self_acting_association (the
                                           Client Association for
                                           self-acting issuance), delegation,
+                                          approval_required (scopes held at issuance),
+                                          issuance_decision ([code, "approved" or
+                                          "denied"], simulating the user's decision),
                                           client_profile ("bound" or "governed"),
                                           delegation_scope (the scopes the
                                           user's Delegation Authorization for
@@ -680,7 +709,7 @@ class Adapter:
                                    form, so by default any response that
                                    does not serve the request; the
                                    reference adapter requires the
-                                   reference's 404 and 405 with Allow: GET
+                                   reference's 404 and 405 with Allow: GET, PUT
 
     The deferral cases also control the RAS's Access Request Service and
     the clock. A task is a dict with id, status ("pending", "approved",
@@ -866,11 +895,10 @@ class ReferenceAdapter(Adapter):
     """Adapter for the reference servers' POST /_test/<op> endpoints."""
 
     def route_rejection(self, resp, kind):
-        """The reference's choices: 404 for an unknown path; 405 with Allow: GET for a
-        method the read does not support."""
+        """The file supports GET and PUT. An unknown path receives 404."""
         if kind == "method":
             allow = {m.strip() for m in (resp.headers.get("Allow") or "").split(",")}
-            return resp.status == 405 and "GET" in allow
+            return resp.status == 405 and {"GET", "PUT"} <= allow
         return resp.status == 404
 
     def __init__(self, transports):
@@ -1219,8 +1247,13 @@ def p1(ctx):
 
 def issue_id_jag(ctx):
     """Run P1 and return the checked grant and claims for the next request."""
-    cfg, id_token = ctx.cfg, ctx.id_token()
-    resp = ctx.client.exchange(id_token)
+    id_token = ctx.id_token()
+    return check_id_jag(ctx, ctx.client.exchange(id_token), id_token, ctx.cfg.scope)
+
+
+def check_id_jag(ctx, resp, id_token, scope):
+    """Check a synchronous exchange or the successful poll for that exchange."""
+    cfg = ctx.cfg
     check(resp.status == 200, f"exchange failed: {resp}")
     body = resp.json()
     check(body.get("issued_token_type") == ID_JAG_TYPE, "issued_token_type")
@@ -1233,7 +1266,7 @@ def issue_id_jag(ctx):
     check(grant.get("sub") == cfg.expect["grant_sub"], "sub is the user in the RAS namespace")
     check(grant.get("client_id") == cfg.ras_client_id, "client_id is the RAS registration")
     check(single(grant.get("resource")) == cfg.resource, "resource")
-    check(grant.get("scope") == cfg.scope, "scope")
+    check(grant.get("scope") == scope, "scope")
     if cfg.multi_tenant_issuer:
         check(grant.get("tenant") == cfg.governance_tenant,
               f"tenant {grant.get('tenant')!r} is not the user's tenant {cfg.governance_tenant}")
@@ -3380,17 +3413,7 @@ def n84(ctx):
     inactive(token, "after correlation removal")
 
 
-# Deferred redemption at the RAS ---------------------------------------------
-#
-# The oversight companion's Deferred Redemption rows. In every case RAS
-# policy requires approval for the requested scope. Cases that approve,
-# deny, revoke or substitute need control of the RAS's Access Request
-# Service, and the clock cases advance every clock: they are tests of the
-# reference implementation, not black-box conformance cases.
-
-def require_approval(ctx, scopes=None):
-    ctx.adapter.set("ras", "approval_required", list(scopes or [ctx.cfg.scope]))
-
+# Deferred responses at either token endpoint ---------------------------------
 
 def expect_deferred(resp):
     """A DTR deferred response (DTR Section 6.4): HTTP 400, authorization_pending or
@@ -3424,6 +3447,166 @@ def expect_pending(resp):
         check(isinstance(body.get("interaction_uri"), str), "interaction_required without "
               "interaction_uri")
     check("access_token" not in body, "a pending response carried a token")
+
+
+# Deferred issuance at the IdP -----------------------------------------------
+#
+# The extra scope is initially outside the delegation. Allow it only
+# after installing the approval requirement, as in Approval at issuance.
+
+def allow_with_approval(ctx):
+    ctx.adapter.set("idp", "approval_required", [ctx.cfg.extra_scope])
+    ctx.adapter.set("idp", "delegation_scope", [ctx.cfg.scope, ctx.cfg.extra_scope])
+
+
+def request_issuance(ctx, subject):
+    resp = ctx.client.exchange(subject, scope=ctx.cfg.extra_scope, deferred=True)
+    pending = expect_deferred(resp)
+    check(pending["interval"] > 0, "expected a positive polling interval")
+    return pending
+
+
+def decide_issuance(ctx, pending, decision):
+    ctx.adapter.set("idp", "issuance_decision", [pending["deferral_code"], decision])
+
+
+def poll_issuance(ctx, pending, dpop_key="k"):
+    ctx.advance(pending["interval"])
+    return ctx.client.poll_issuance(pending["deferral_code"], dpop_key)
+
+
+def approved_grant(ctx, pending, subject):
+    response = poll_issuance(ctx, pending)
+    grant, claims = check_id_jag(ctx, response, subject, ctx.cfg.extra_scope)
+    check(response.json().get("scope") == ctx.cfg.extra_scope, "unexpected approved scope")
+    check(claims["exp"] > claims["iat"], "no redemption window remained")
+    return grant, claims
+
+
+ISSUANCE_POLICY = ("set:idp.approval_required", "set:idp.delegation_scope")
+ISSUANCE_DECISION = ISSUANCE_POLICY + ("set:idp.issuance_decision", "advance_clock")
+
+
+@case("I01", "IdP", "Refuses a write grant without opt-in when issuance requires approval",
+      "oversight: Client Opt-In", needs=ISSUANCE_POLICY, defeats=("idp.approval_gate",))
+def i01(ctx):
+    allow_with_approval(ctx)
+    resp = ctx.client.exchange(ctx.id_token(), scope=ctx.cfg.extra_scope)
+    expect_error(resp, 400, "actor_unauthorized")
+    check("deferral_code" not in resp.json(), "a refusal carried a deferral code")
+
+
+@case("I02", "IdP", "Refuses a bound request without DPoP before opening approval",
+      "oversight: Client Opt-In; core: Grant Protection", needs=ISSUANCE_POLICY,
+      defeats=("idp.require_dpop",))
+def i02(ctx):
+    allow_with_approval(ctx)
+    resp = ctx.client.exchange(ctx.id_token(), scope=ctx.cfg.extra_scope, deferred=True,
+                               dpop_key=None)
+    expect_error(resp, 400, "invalid_request")
+    check("deferral_code" not in resp.json(), "a refusal carried a deferral code")
+
+
+@case("I03", "IdP", "Waits for approval, issues a fresh bound grant and consumes the code",
+      "oversight: Deferring; Resolution", needs=ISSUANCE_DECISION,
+      defeats=("idp.approval_gate", "idp.approval_once"))
+def i03(ctx):
+    allow_with_approval(ctx)
+    subject = ctx.id_token()
+    pending = request_issuance(ctx, subject)
+    expect_pending(poll_issuance(ctx, pending))
+    decide_issuance(ctx, pending, "approved")
+    earliest = ctx.now()
+    _, claims = approved_grant(ctx, pending, subject)
+    check(claims["iat"] >= earliest, "grant issued before approval")
+    expect_error(poll_issuance(ctx, pending), 400, "invalid_grant")
+
+
+@case("I04", "IdP", "Returns access_denied after the user declines",
+      "oversight: Approval; Resolution", needs=ISSUANCE_DECISION,
+      defeats=("idp.approval_denial",))
+def i04(ctx):
+    allow_with_approval(ctx)
+    pending = request_issuance(ctx, ctx.id_token())
+    decide_issuance(ctx, pending, "denied")
+    expect_error(poll_issuance(ctx, pending), 400, "access_denied")
+
+
+@case("I05", "IdP", "Bounds the pending window by the subject and rejects a late poll",
+      "oversight: Deferring; Resolution", needs=ISSUANCE_DECISION,
+      defeats=("idp.approval_deadline",))
+def i05(ctx):
+    allow_with_approval(ctx)
+    subject = ctx.id_token(claims={"exp": ctx.now() + 120})
+    pending = request_issuance(ctx, subject)
+    check(pending["expires_in"] <= 120, "pending window outlives the subject")
+    decide_issuance(ctx, pending, "approved")
+    ctx.advance(pending["expires_in"])
+    expect_error(poll_issuance(ctx, pending), 400, "expired_token")
+
+
+@case("I06", "IdP", "A poll after withdrawal fails permanently, even if delegation later returns",
+      "oversight: Resolution", needs=ISSUANCE_DECISION + ("set:idp.delegation",),
+      defeats=("idp.approval_recheck",))
+def i06(ctx):
+    allow_with_approval(ctx)
+    pending = request_issuance(ctx, ctx.id_token())
+    decide_issuance(ctx, pending, "approved")
+    ctx.adapter.set("idp", "delegation", False)
+    expect_error(poll_issuance(ctx, pending), 400, "access_denied")
+    allow_with_approval(ctx)
+    expect_error(poll_issuance(ctx, pending), 400, "access_denied")
+
+
+@case("I07", "IdP", "A different proof key cannot collect the approved grant",
+      "oversight: Deferring; Resolution", needs=ISSUANCE_DECISION,
+      defeats=("idp.approval_key",))
+def i07(ctx):
+    allow_with_approval(ctx)
+    subject = ctx.id_token()
+    pending = request_issuance(ctx, subject)
+    decide_issuance(ctx, pending, "approved")
+    expect_error(poll_issuance(ctx, pending, "k2"), 400, "invalid_dpop_proof")
+    approved_grant(ctx, pending, subject)
+
+
+@case("I08", "IdP", "Refuses to issue for a changed RAS registration after approval",
+      "oversight: Resolution", needs=ISSUANCE_DECISION + ("set:idp.client_registration",),
+      defeats=("idp.approval_recheck",))
+def i08(ctx):
+    allow_with_approval(ctx)
+    pending = request_issuance(ctx, ctx.id_token())
+    decide_issuance(ctx, pending, "approved")
+    ctx.adapter.set("idp", "client_registration",
+                    [ctx.cfg.idp_client_id, ctx.cfg.other_ras_client_id])
+    expect_error(poll_issuance(ctx, pending), 400, "access_denied")
+
+
+@case("I09", "IdP", "Approval covers only one of two requests for the same authority",
+      "oversight: Approval; Resolution", needs=ISSUANCE_DECISION,
+      defeats=("idp.approval_binding",))
+def i09(ctx):
+    allow_with_approval(ctx)
+    subject = ctx.id_token()
+    first = request_issuance(ctx, subject)
+    second = request_issuance(ctx, subject)
+    check(first["deferral_code"] != second["deferral_code"], "two requests shared a code")
+    decide_issuance(ctx, first, "approved")
+    expect_pending(poll_issuance(ctx, second))
+    approved_grant(ctx, first, subject)
+    expect_pending(poll_issuance(ctx, second))
+
+
+# Deferred redemption at the RAS ---------------------------------------------
+#
+# The oversight companion's Deferred Redemption rows. In every case RAS
+# policy requires approval for the requested scope. Cases that approve,
+# deny, revoke or substitute need control of the RAS's Access Request
+# Service, and the clock cases advance every clock: they are tests of the
+# reference implementation, not black-box conformance cases.
+
+def require_approval(ctx, scopes=None):
+    ctx.adapter.set("ras", "approval_required", list(scopes or [ctx.cfg.scope]))
 
 
 def expect_token_response(resp):
