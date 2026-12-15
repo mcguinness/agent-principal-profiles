@@ -1,19 +1,13 @@
 # Agent Principal Profiles: Architecture Overview
 
-This overview is non-normative. A reader should finish it able to
-explain the system, choose a deployment model, and understand its
-guarantees and limits. The [playbook for identity teams](PLAYBOOK.md)
-covers operating a deployment, the [implementer's
-guide](IMPLEMENTERS-GUIDE.md) covers configuring and implementing it,
-and the drafts define every requirement and govern wherever this
-overview differs from them.
+Alice's agent reads a report for her. Then she asks it to update
+the report. Who can authorize the write? Who can still say no?
 
-One example runs throughout: the enterprise identity provider (IdP)
-`https://idp.example/` governs the agent `agent-42`, which acts for the
-user Alice through the OAuth client `analysis-client` against the
-resource domain whose authorization server (RAS) is
-`https://ras.example/` and whose tenant is `acme-data`.
-[EXAMPLES.md](EXAMPLES.md) shows the same example's messages.
+This overview follows [one agent from grant to API](EXAMPLES.md)
+and explains the decisions each party owns. It is non-normative.
+The drafts define the requirements. The [implementer's guide](IMPLEMENTERS-GUIDE.md)
+covers configuration and implementation. The [playbook](PLAYBOOK.md)
+covers deployment and operations.
 
 * [The system in one page](#the-system-in-one-page)
 * [Identity, authority, and responsibility](#identity-authority-and-responsibility)
@@ -21,22 +15,42 @@ resource domain whose authorization server (RAS) is
 * [Access flows and deployment variants](#access-flows-and-deployment-variants)
 * [Changes, failures, and recovery](#changes-failures-and-recovery)
 * [Optional integrations and boundaries](#optional-integrations-and-boundaries)
+* [Which document answers my question?](#which-document-answers-my-question)
 * [Specification map and glossary](#specification-map-and-glossary)
 
 ## The system in one page
 
 ### The problem
 
-Enterprises run agents on platforms they do not operate. Each platform
-issues its own identity for the workload it runs, and that identity is
-not the principal the enterprise governs. The enterprise needs to
-recognize, authorize, and audit each agent as one principal across
-changes in platforms, workloads, and credentials.
+Alice's enterprise governs the agent. The file service controls
+access to its reports. Three questions connect their decisions.
 
-The common workaround is one shared OAuth client per platform
-integration. Every agent behind it looks identical to the resource
-server, so actions cannot be attributed and revocation becomes all or
-nothing.
+* **Identity.** Which agent is acting? The enterprise identity provider
+  (IdP) can link credentials from different platforms to the same
+  agent. The file service recognizes that identity.
+* **Authority.** What may that agent do for Alice? The IdP checks the
+  delegation and issues a grant for the file service. In this example
+  the delegation permits only `files.read`.
+* **Enforcement.** What can the agent do here? The file service's
+  resource authorization server (RAS) issues an access token within
+  the grant's limits. The API checks the token and decides whether to
+  allow the requested operation.
+
+### When the work changes
+
+Alice and `agent-42` keep the same identities throughout.
+
+| What happens | Who decides | Result |
+|---|---|---|
+| The agent [reads the report](EXAMPLES.md#read-a-file) | Files API | The token covers the read, Alice can read the report and the agent may act for her. |
+| The agent [tries to write](EXAMPLES.md#a-write-the-token-does-not-cover) with the read token | Files API | `403 insufficient_scope` when the other checks pass. The token lacks `files.write`. |
+| The client asks for `files.write` under the read-only delegation | IdP | `invalid_scope`. A new token request cannot expand the delegation. |
+| In a [variation](EXAMPLES.md#approval-at-issuance), the delegation permits writes with Alice's approval | IdP, then the file service | After approval the IdP can issue a new grant. The RAS and API still apply local policy. |
+
+The same separation applies to a [production incident](README.md).
+The log service and code repository each decide what access to
+accept. Each needs [a trust agreement](#trust-between-parties) with
+the issuer. Discovering a new endpoint creates no such agreement.
 
 ### Four identities
 
@@ -48,7 +62,8 @@ nothing.
 | User | The person a delegated agent acts for, resolved from the user's own sign-in | Alice, `alice-ras` in the grant, `user-108` at the resource |
 
 `analysis-client` and `analysis-api` are the same client's registrations
-at the IdP and at the RAS. The IdP derives the grant's `client_id` from
+at the IdP and at the RAS (`https://ras.example/`). The file service
+tenant is `acme-data`. The IdP derives the grant's `client_id` from
 a configured association between the two, never from the client's
 request. For a client that uses one identifier at both servers, such as
 a Client ID Metadata Document URL that both servers use, each accepting
@@ -57,10 +72,8 @@ identity mapping.
 
 ### How it works
 
-Three parties make the decisions: the IdP identifies the agent and
-authorizes its grant, the RAS decides what access to issue, and the API
-enforces that access, with its own checks, on each request. The agent's
-OAuth client carries the decisions between them:
+The agent's OAuth client carries the grant from the IdP to the RAS
+and the resulting access token from the RAS to the API.
 
 ```mermaid
 sequenceDiagram
@@ -121,15 +134,19 @@ Every deployment using governed federation needs:
 * resource authorization at the RAS and the API, including the actor
   gate for delegated access.
 
-The rest are optional mechanisms, adopted as needed: inputs other than
-the dedicated client (the core's existing platform JWT input, which an
-implementation needs only to claim generic shared-client
-interoperability; a shared client can also use the input profiles),
-registration-free redemption of self-acting grants, SCIM administration
-of the relationships, lifecycle propagation into resource
-domains, gateway continuation, human oversight of grants and actions, an
-external policy decision point, and Transaction Tokens inside a resource
-domain.
+For a [first exchange](conformance/README.md#first-exchange), give the
+agent a dedicated client, configure local accounts for Alice and the
+agent, and use one resource and one scope. The client authenticates with
+`private_key_jwt` at both token endpoints and presents Alice's ID
+Token to the IdP. This deployment binds the grant and the access
+token to the same DPoP key. The resource chooses access-token
+protection separately from grant protection.
+
+Add [optional integrations](#optional-integrations-and-boundaries)
+as needed. A [shared client](#shared-platform-clients) needs evidence
+that distinguishes its agents. The generic shared-client claim
+requires support for the platform JWT input. A deployment can also
+use inputs the client and IdP agree on.
 
 ## Identity, authority, and responsibility
 
@@ -945,10 +962,21 @@ AuthZEN profiles.
 
 ### Beyond these drafts
 
-These drafts define agent identity and authority up to the allow or deny
-decision at an action. Approved work is a third concern with its own
-owner: being authorized is not being approved for this work. Work
-context and per-action authorization belong to other specifications:
+Suppose the incident closes while the coding agent still holds a
+valid token. Who connects that incident to a specific pull request?
+Which systems learn that the work has ended? Closing the incident
+has no automatic effect on a grant or token in these profiles.
+
+[Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
+proposes a way to bind authority to approved work. How to combine it
+with these profiles [remains open](COORDINATION.md#mission), including
+how to narrow authority at each service and enforce a task deadline.
+
+[Continuation through a gateway](#continuation-through-gateways)
+preserves the same agent. A [separately governed agent](#sub-agents-and-orchestrators)
+that takes on part of the fix needs its own authorization. These
+drafts define no transfer or cascading withdrawal of authority
+between the two agents.
 
 | Concern | Question | Responsibility | Specifications |
 |---|---|---|---|
@@ -992,6 +1020,19 @@ at issuance and redemption.
 
 The [README](README.md#the-drafts) lists the companion profiles and
 when to add each.
+
+### Which document answers my question?
+
+Take one decision from the exchange. Two replicas of the same RAS
+receive the same grant at the same time. Can both issue a token?
+
+| Question | Where to look |
+|---|---|
+| What do independent implementations need to support? | [Interoperability by role][core-interop] |
+| When does a grant count as used? | [Redemption Checks][core-redemption], step 3. At most one request can succeed. |
+| Why does proof of possession still leave a race? | [Security Considerations][core-race] |
+| How could two replicas coordinate? | [Implementer's guide](IMPLEMENTERS-GUIDE.md#one-grant-at-two-ras-replicas) |
+| How can I test this after failover? | [Operations playbook](PLAYBOOK.md#test-grant-redemption-after-failover) |
 
 ### How they connect
 
@@ -1073,6 +1114,9 @@ What each draft needs from the specifications it depends on is in
 | WAG | Workload Authorization Grant: the self-acting grant, with the agent as subject | WAG, profiled by the core |
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
+[core-interop]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#interoperability
+[core-redemption]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common
+[core-race]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-concurrent-redemption
 [core-walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
