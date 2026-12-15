@@ -80,18 +80,20 @@ Table of Contents
      1.1.  Motivating Example
      1.2.  Scope
    2.  Agent Resolution Overview
+     2.1.  Choosing an Input
+     2.2.  Grant Lifetime
    3.  Conventions and Terminology
    4.  Conformance
    5.  Common Rules for These Inputs
      5.1.  Qualified Identities
      5.2.  Trust Bundles from Client Metadata
-     5.3.  Grant Lifetime
-     5.4.  Algorithms
    6.  SPIFFE JWT-SVID
-   7.  Client Attestation
-   8.  SPIFFE WIT-SVID and X.509-SVID Resolution
-     8.1.  WIT-SVID
-     8.2.  X.509-SVID
+     6.1.  Algorithms
+   7.  SPIFFE WIT-SVID and X.509-SVID Resolution
+     7.1.  WIT-SVID
+     7.2.  X.509-SVID
+   8.  Client Attestation
+     8.1.  Managed Installation
    9.  Implementation Considerations
      9.1.  Resolution-Key Lifecycle
      9.2.  Instance Keys at the RAS
@@ -102,8 +104,8 @@ Table of Contents
      13.1.  Normative References
      13.2.  Informative References
    Appendix A.  Input Variants
-     A.1.  Identity Mapping Example
-     A.2.  Shared Platform Client with SPIFFE
+     A.1.  Shared Platform Client with SPIFFE
+     A.2.  Identity Mapping Example
      A.3.  WIT-SVID and X.509-SVID
    Appendix B.  Document History
    Author's Address
@@ -138,28 +140,78 @@ Table of Contents
 
 2.  Agent Resolution Overview
 
-   Trusted configuration selects the input.  For each input in this
-   document the client omits actor-token parameters.  The IdP uses the
-   authenticated identity together with its credential authority or
-   client registration context to find the approved Identity Binding
-   ("Agent Resolution Inputs" in [FEDERATION]).
+   In Appendix A.1, the platform authenticates as platform-sso.  An
+   Identity Binding maps the workload's exact SPIFFE ID to agent-42.
+   The IdP separately checks whether the client may use that binding and
+   whether the agent may act for Alice (Appendix A.2).
 
-   In Appendix A.1, the IdP validates a SPIFFE JWT-SVID during client
-   authentication.  An approved Identity Binding maps the exact SPIFFE
-   ID to agent-42.  The IdP separately checks whether the shared client
-   platform-sso may use that binding and whether the agent may act for
-   Alice.
+   Trusted configuration selects the input.  For all four inputs, the
+   IdP uses the identity validated during client authentication and its
+   credential authority or client registration context to find the
+   approved Identity Binding ("Agent Resolution Inputs" in
+   [FEDERATION]).  The client omits actor_token and actor_token_type
+   ("Agent Resolution Input Validation" in [FEDERATION]).
 
-   *Which input do you need?*
+2.1.  Choosing an Input
 
-   *  *SPIFFE credential.* Use the section for the credential that
-      authenticates the client.  Section 6 covers JWT-SVIDs.  Section 8
-      covers WIT-SVIDs and X.509-SVIDs.  X.509-SVIDs support delegated
-      access only.
+   All four inputs support delegated access.  JWT-SVID, WIT-SVID and
+   Client Attestation also support self-acting access.  To request a
+   Workload Authorization Grant (WAG), the client repeats the
+   authentication JWT byte for byte as subject_token.  An accompanying
+   proof-of-possession (PoP) JWT cannot serve as the subject token.
+   X.509-SVID authentication supplies no JWT ("WAG Request" in
+   [FEDERATION]).
 
-   *  *Client Attestation.* Section 7 covers an attested client or a
-      managed installation.  An attestation of the shared client alone
-      cannot distinguish the agents behind it.
+   When a client binds a grant with DPoP ([RFC9449]), which key can it
+   use?
+
+    +===============+==========================+======================+
+    | Input         | What the IdP matches     | DPoP key at          |
+    |               |                          | issuance, when used  |
+    +===============+==========================+======================+
+    | JWT-SVID      | SPIFFE ID in sub         | The bearer SVID does |
+    | (Section 6)   |                          | not endorse the key  |
+    +---------------+--------------------------+----------------------+
+    | WIT-SVID      | SPIFFE ID in sub         | Same as cnf.jwk.     |
+    | (Section 7.1) |                          | The PoP JWT is still |
+    |               |                          | required             |
+    +---------------+--------------------------+----------------------+
+    | X.509-SVID    | SPIFFE ID in the         | May differ from the  |
+    | (Section 7.2) | certificate's URI        | TLS key              |
+    |               | Subject Alternative Name |                      |
+    +---------------+--------------------------+----------------------+
+    | Client        | Trusted attester and     | Same as the          |
+    | Attestation   | client sub               | attestation's        |
+    | (Section 8)   |                          | confirmation key     |
+    +---------------+--------------------------+----------------------+
+
+                    Table 1: Identity and proof by input
+
+   Each SPIFFE match uses the approved trust domain and the complete
+   SPIFFE ID (Section 5.1).  An attested client identity alone cannot
+   distinguish agents behind a shared client.  For a managed
+   installation, the binding also names the IdP Receiver Scope and exact
+   client_instance_id (Section 8.1).
+
+2.2.  Grant Lifetime
+
+   Under the grant lifetime rule ("Common Grant Claims, Lifetime, and
+   Response" in [FEDERATION]), these inputs bound the grant as follows:
+
+   +====================+==============================================+
+   | Input              | Lifetime bound on the grant                  |
+   +====================+==============================================+
+   | JWT-SVID           | Its exp                                      |
+   +--------------------+----------------------------------------------+
+   | WIT-SVID and       | The credential's exp; the                    |
+   | Client Attestation | PoP JWT adds no limit                        |
+   +--------------------+----------------------------------------------+
+   | X.509-SVID         | The earliest notAfter in the                 |
+   |                    | validated certificate path,                  |
+   |                    | excluding the trust anchor                   |
+   +--------------------+----------------------------------------------+
+
+                   Table 2: Grant lifetime bound by input
 
 3.  Conventions and Terminology
 
@@ -177,49 +229,28 @@ Table of Contents
 4.  Conformance
 
    The following inputs are OPTIONAL: SPIFFE JWT-SVID (Section 6),
-   Client Attestation (Section 7), and SPIFFE WIT-SVID and X.509-SVID
-   (Section 8).
+   Client Attestation (Section 8), and SPIFFE WIT-SVID and X.509-SVID
+   (Section 7).
 
    For each input it claims, the IdP, RAS, and client MUST implement
    their respective requirements for that input in this document
    together with [FEDERATION].  Conformance claims under [FEDERATION]
    name each supported input of this document.
 
-   Each input of this document resolves from authentication context,
-   with actor-token parameters omitted ("Agent Resolution Input
-   Validation" in [FEDERATION]).  The JWT-SVID, WIT-SVID, and Client
-   Attestation inputs apply to delegated and self-acting access.  A
-   client authenticated by X.509-SVID presents no JWT to repeat as the
-   self-acting subject token, so the X.509-SVID input applies to
-   delegated access only ("WAG Request" in [FEDERATION]).
+   For each input, Section 2.1 lists the supported access modes and the
+   identity the IdP matches.  Section 2.2 gives the corresponding grant
+   lifetime limit.
+
+   Federation's separate claim of generic shared-client interoperability
+   requires support for the platform JWT input ("Conformance Claims" in
+   [FEDERATION]).
 
 5.  Common Rules for These Inputs
 
 5.1.  Qualified Identities
 
-   +=============+=========================================+===========+
-   | Input       | Qualified identity                      | Reference |
-   +=============+=========================================+===========+
-   | SPIFFE JWT- | Approved trust domain and exact         | Section 6 |
-   | SVID        | SPIFFE ID in sub                        |           |
-   +-------------+-----------------------------------------+-----------+
-   | SPIFFE WIT- | Approved trust domain and exact         | Section 8 |
-   | SVID        | SPIFFE ID in the validated sub          |           |
-   +-------------+-----------------------------------------+-----------+
-   | SPIFFE      | Approved trust domain and exact         | Section 8 |
-   | X.509-SVID  | SPIFFE ID in the certificate's          |           |
-   |             | URI Subject Alternative Name            |           |
-   +-------------+-----------------------------------------+-----------+
-   | Client      | Trusted attester and validated          | Section 7 |
-   | Attestation | sub; for a managed installation,        |           |
-   |             | also the IdP Receiver Scope and         |           |
-   |             | client_instance_id                      |           |
-   +-------------+-----------------------------------------+-----------+
-
-         Table 1: Agent-resolution inputs and qualified identities
-
-   For Client Attestation, sub identifies the OAuth client, and the
-   client-to-agent mapping is explicit.
+   For Client Attestation, sub identifies the OAuth client.  Its mapping
+   to an Agent Principal is explicit (Section 8).
 
    An approved trust domain is a SPIFFE trust domain that a server's
    configuration trusts, together with the source of its bundle.  The
@@ -229,7 +260,8 @@ Table of Contents
    or, for one client only, that client's Client ID Metadata Document
    (Section 5.2).
 
-   Two comparisons follow Section 2.4 of [SPIFFE-ID].
+   For the SPIFFE inputs in Section 2.1, two comparisons follow
+   Section 2.4 of [SPIFFE-ID].
 
    *  *Find the approved trust domain.* The server MUST compare the
       trust domain name in the validated SPIFFE ID with configured trust
@@ -243,7 +275,7 @@ Table of Contents
    comparison.  A valid SPIFFE ID contains no percent-encoded characters
    or dot segments (Sections 2.1 and 2.2 of [SPIFFE-ID]).
 
-   For example, changing workload-7 to Workload-7 in Appendix A.1 leaves
+   For example, changing workload-7 to Workload-7 in Appendix A.2 leaves
    the trust domain unchanged but gives a different SPIFFE ID.
 
 5.2.  Trust Bundles from Client Metadata
@@ -286,43 +318,6 @@ Table of Contents
        trust model to ignore these endpoints.  A server that accepts no
        bundles from documents is such a deployment.
 
-5.3.  Grant Lifetime
-
-   Under the grant lifetime rule ("Common Grant Claims, Lifetime, and
-   Response" in [FEDERATION]), these inputs bound the grant as follows:
-
-   +====================+==============================================+
-   | Input              | Lifetime bound on the grant                  |
-   +====================+==============================================+
-   | JWT-SVID           | Its exp                                      |
-   +--------------------+----------------------------------------------+
-   | WIT-SVID and       | The credential's exp; the                    |
-   | Client Attestation | PoP JWT adds no limit                        |
-   +--------------------+----------------------------------------------+
-   | X.509-SVID         | The earliest notAfter in the                 |
-   |                    | validated certificate path,                  |
-   |                    | excluding the trust anchor                   |
-   +--------------------+----------------------------------------------+
-
-                   Table 2: Grant lifetime bound by input
-
-5.4.  Algorithms
-
-   Implementations that support the JWT-SVID input, including a RAS that
-   accepts JWT-SVID client authentication ("Client Authentication and
-   Algorithms" in [FEDERATION]), MUST support this capability in
-   addition to those of [FEDERATION]:
-
-      +=================+===========================================+
-      | Artifact        | Mandatory-to-implement (MTI) capability   |
-      +=================+===========================================+
-      | JWT-SVID, where | Validation at the IdP or the RAS: RS256   |
-      | supported       | and ES256, both required by this profile; |
-      |                 | [SPIFFE-OAUTH] requires no algorithm      |
-      +-----------------+-------------------------------------------+
-
-          Table 3: Mandatory-to-implement algorithm for JWT-SVIDs
-
 6.  SPIFFE JWT-SVID
 
    This OPTIONAL input identifies workloads independently of the OAuth
@@ -358,7 +353,98 @@ Table of Contents
       reject this input rather than treat DPoP as that proof ("Bearer
       Evidence Limits" in [FEDERATION]).
 
-7.  Client Attestation
+   For the grant lifetime limit, see Section 2.2.
+
+6.1.  Algorithms
+
+   Implementations that support the JWT-SVID input, including a RAS that
+   accepts JWT-SVID client authentication ("Client Authentication and
+   Algorithms" in [FEDERATION]), MUST support this capability in
+   addition to those of [FEDERATION]:
+
+      +=================+===========================================+
+      | Artifact        | Mandatory-to-implement (MTI) capability   |
+      +=================+===========================================+
+      | JWT-SVID, where | Validation at the IdP or the RAS: RS256   |
+      | supported       | and ES256, both required by this profile; |
+      |                 | [SPIFFE-OAUTH] requires no algorithm      |
+      +-----------------+-------------------------------------------+
+
+          Table 3: Mandatory-to-implement algorithm for JWT-SVIDs
+
+7.  SPIFFE WIT-SVID and X.509-SVID Resolution
+
+   These OPTIONAL inputs resolve the SPIFFE ID validated during OAuth
+   client authentication for this token request, in the SVID class that
+   the client and IdP configure.  General non-SPIFFE Workload Identity
+   Token (WIT) and Workload Identity Certificate (WIC) inputs of [WIT]
+   are excluded ("Agent Resolution Inputs" in [FEDERATION]).  One shared
+   SPIFFE ID cannot distinguish independently governed agents.  Either
+   input proves control of a credential-bound key.  Assurance about a
+   particular runtime or execution depends on the credential authority's
+   issuance rules and identity granularity.  Appendix A.3 illustrates
+   both inputs.
+
+7.1.  WIT-SVID
+
+   *  *Presentation:* The WIT-SVID in OAuth-Client-Attestation, with its
+      proof in OAuth-Client-Attestation-PoP.
+
+   *  *Validation:* The IdP MUST apply Section 3.4 of [SPIFFE-OAUTH] and
+      [WIT], including their client-identifier association, trust,
+      validity, and proof requirements.  It MUST require typ=wit+jwt.
+      It MUST validate possession of the key in cnf.jwk through the
+      Client Attestation PoP JWT.  A WIT-SVID MUST NOT be accepted as
+      bearer evidence.  Its optional iss MUST NOT select a different
+      trust domain or key authority.
+
+   *  *Resolution:* The IdP MUST resolve the approved trust domain and
+      exact SPIFFE ID in the validated sub through an Identity Binding
+      ("Identity Binding" in [FEDERATION]).
+
+   *  *Proof:* When DPoP is used at issuance, its key MUST match the
+      WIT-SVID's cnf.jwk.  The IdP MUST compare the JWK thumbprints of
+      the DPoP key and cnf.jwk as used in [RFC9449] and MUST reject a
+      mismatch with invalid_request.  This narrows Section 5.2 of
+      [ATTEST], under which a DPoP key used alongside the Client
+      Attestation PoP JWT need not match the attestation's cnf key.
+      This carries the WIT-endorsed key into the grant binding; the
+      Client Attestation PoP JWT remains required.  Key retention
+      follows Section 9.1.
+
+   For the grant lifetime limit, see Section 2.2.
+
+7.2.  X.509-SVID
+
+   This input supports delegated access only ("WAG Request" in
+   [FEDERATION]).
+
+   *  *Presentation:* The client certificate on the mutual-TLS
+      connection carrying the token request.
+
+   *  *Validation:* The IdP MUST apply Section 3.3 of [SPIFFE-OAUTH],
+      which profiles [RFC8705], to the certificate and proof established
+      by mutual TLS for this request.  This includes its client
+      identification (Section 3.1 of [SPIFFE-OAUTH]), trust, validity,
+      and proof requirements.  A certificate supplied only in a request
+      parameter or an untrusted forwarding header MUST NOT establish the
+      workload identity, and the request then fails client
+      authentication.  TLS termination follows Section 6.5 of [RFC8705].
+
+   *  *Resolution:* The IdP MUST resolve the approved trust domain and
+      exact SPIFFE ID in the certificate's URI Subject Alternative Name
+      through an Identity Binding ("Identity Binding" in [FEDERATION]).
+
+   *  *Proof:* A DPoP grant proof key, when required, is proven on the
+      same token request.  It MAY differ from the certificate key,
+      because mutual TLS can terminate separately from the component
+      generating DPoP proofs.  The certificate does not endorse the DPoP
+      key; the authenticated request associates it with this issuance,
+      and the grant uses cnf.jkt, not certificate confirmation.
+
+   For the grant lifetime limit, see Section 2.2.
+
+8.  Client Attestation
 
    This OPTIONAL input maps the attested OAuth client identity
    explicitly to one Agent Principal.  It relies on a trusted attester's
@@ -392,20 +478,6 @@ Table of Contents
       validated sub through an approved Identity Binding ("Identity
       Binding" in [FEDERATION]).
 
-   *  *Managed installation:* Where agents share one OAuth client, a
-      Client Attestation carrying client_instance_id under [INSTANCE]
-      MAY resolve the agent instead.  The IdP MUST accept it only from
-      an attester configured to assign that identifier at Installation
-      granularity (Section 1.1 of [INSTANCE]) under the continuity rules
-      of Section 6 of [INSTANCE].  The Identity Binding names the exact
-      attester, client (sub), IdP Receiver Scope, and
-      client_instance_id.  Trusted configuration for the client selects
-      client-level or installation-level resolution.  Attestation claims
-      MUST NOT select the level, and a failed match MUST NOT fall back
-      to the other level.  A new enrollment yields a new identifier that
-      needs its own approved Identity Binding.  The IdP MUST NOT infer
-      continuity across identifiers or attesters.
-
    *  *Proof:* With attest_jwt_client_auth, any grant proof key MUST
       match the attestation's confirmation key.  This narrows the
       allowance in Section 5.2 of [ATTEST] for a separate DPoP key.
@@ -413,70 +485,26 @@ Table of Contents
       roles.  Key retention follows Section 9.1, and Section 9.2 covers
       instance keys at the RAS.
 
-8.  SPIFFE WIT-SVID and X.509-SVID Resolution
+   For the grant lifetime limit, see Section 2.2.
 
-   These OPTIONAL inputs resolve the SPIFFE ID validated during OAuth
-   client authentication for this token request, in the SVID class that
-   the client and IdP configure.  General non-SPIFFE Workload Identity
-   Token (WIT) and Workload Identity Certificate (WIC) inputs of [WIT]
-   are excluded ("Agent Resolution Inputs" in [FEDERATION]).  One shared
-   SPIFFE ID cannot distinguish independently governed agents.  Either
-   input proves control of a credential-bound key.  Assurance about a
-   particular runtime or execution depends on the credential authority's
-   issuance rules and identity granularity.  Appendix A.3 illustrates
-   both inputs.
+8.1.  Managed Installation
 
-8.1.  WIT-SVID
+   A client-level binding identifies one agent for the whole client.
+   Where agents share one OAuth client, a Client Attestation carrying
+   client_instance_id under [INSTANCE] MAY resolve the agent instead.
+   The IdP MUST accept it only from an attester configured to assign
+   that identifier at Installation granularity (Section 1.1 of
+   [INSTANCE]) under the continuity rules of Section 6 of [INSTANCE].
 
-   *  *Presentation:* The WIT-SVID in OAuth-Client-Attestation, with its
-      proof in OAuth-Client-Attestation-PoP.
+   The Identity Binding names the exact attester, client (sub), IdP
+   Receiver Scope, and client_instance_id.  Trusted configuration for
+   the client selects client-level or installation-level resolution.
+   Attestation claims MUST NOT select the level, and a failed match MUST
+   NOT fall back to the other level.
 
-   *  *Validation:* The IdP MUST apply Section 3.4 of [SPIFFE-OAUTH] and
-      [WIT], including their client-identifier association, trust,
-      validity, and proof requirements.  It MUST require typ=wit+jwt.
-      It MUST validate possession of the key in cnf.jwk through the
-      Client Attestation PoP JWT.  A WIT-SVID MUST NOT be accepted as
-      bearer evidence.  Its optional iss MUST NOT select a different
-      trust domain or key authority.
-
-   *  *Resolution:* The IdP MUST resolve the approved trust domain and
-      exact SPIFFE ID in the validated sub through an Identity Binding
-      ("Identity Binding" in [FEDERATION]).
-
-   *  *Proof:* When DPoP is used at issuance, its key MUST match the
-      WIT-SVID's cnf.jwk.  The IdP MUST compare the JWK thumbprints of
-      the DPoP key and cnf.jwk as used in [RFC9449] and MUST reject a
-      mismatch with invalid_request.  This narrows Section 5.2 of
-      [ATTEST], under which a DPoP key used alongside the Client
-      Attestation PoP JWT need not match the attestation's cnf key.
-      This carries the WIT-endorsed key into the grant binding; the
-      Client Attestation PoP JWT remains required.  Key retention
-      follows Section 9.1.
-
-8.2.  X.509-SVID
-
-   *  *Presentation:* The client certificate on the mutual-TLS
-      connection carrying the token request.
-
-   *  *Validation:* The IdP MUST apply Section 3.3 of [SPIFFE-OAUTH],
-      which profiles [RFC8705], to the certificate and proof established
-      by mutual TLS for this request.  This includes its client
-      identification (Section 3.1 of [SPIFFE-OAUTH]), trust, validity,
-      and proof requirements.  A certificate supplied only in a request
-      parameter or an untrusted forwarding header MUST NOT establish the
-      workload identity, and the request then fails client
-      authentication.  TLS termination follows Section 6.5 of [RFC8705].
-
-   *  *Resolution:* The IdP MUST resolve the approved trust domain and
-      exact SPIFFE ID in the certificate's URI Subject Alternative Name
-      through an Identity Binding ("Identity Binding" in [FEDERATION]).
-
-   *  *Proof:* A DPoP grant proof key, when required, is proven on the
-      same token request.  It MAY differ from the certificate key,
-      because mutual TLS can terminate separately from the component
-      generating DPoP proofs.  The certificate does not endorse the DPoP
-      key; the authenticated request associates it with this issuance,
-      and the grant uses cnf.jkt, not certificate confirmation.
+   A new enrollment yields a new identifier that needs its own approved
+   Identity Binding.  The IdP MUST NOT infer continuity across
+   identifiers or attesters.
 
 9.  Implementation Considerations
 
@@ -485,25 +513,27 @@ Table of Contents
 
 9.1.  Resolution-Key Lifecycle
 
-   The resolution key is the key whose possession an input proves: the
-   cnf.jwk of a WIT-SVID or the confirmation key of a Client
-   Attestation, or the key of an X.509-SVID certificate.  When the
-   resolution key is also the grant proof key, replacing it does not
-   rebind an outstanding grant, access token, or refresh token.  This is
-   the case for WIT-SVID or Client Attestation when DPoP is used.
-   Continued use requires retaining the corresponding proof key.
-   Otherwise, the client obtains a new grant with the replacement key
-   and new RAS authorization.  For a WIT-SVID, retention ends with the
-   credential: Section 9.5 of [WIT] forbids the workload to use the key
-   once the WIT-SVID has expired.  A client that follows it therefore
-   uses a grant, access token, or refresh token bound to that key only
-   while an unexpired WIT-SVID carries the same key; where each new WIT-
-   SVID carries a new key, it obtains a new grant with each one.  This
-   limits the client's use, not the tokens: neither the RAS nor the API
-   sees the WIT-SVID, so the tokens do not expire with it.  Any subject-
-   credential binding still applies and may require a new subject
-   credential.  Grant key transition is not defined ("Grant Protection"
-   in [FEDERATION]).
+   Three inputs require the client to prove possession of a resolution
+   key.  This is the key in cnf.jwk for a WIT-SVID, the confirmation key
+   for Client Attestation, or the certificate key for an X.509-SVID.
+
+   *Key replacement.* When used with DPoP, both WIT-SVID and Client
+   Attestation bind the grant to the resolution key.  Replacing a key
+   does not rebind outstanding grants or tokens.  For continued use, the
+   client retains the old proof key or obtains a new grant with the
+   replacement key and new RAS authorization.  Subject-credential
+   binding may require a new subject credential.  "Grant Protection" in
+   [FEDERATION] defines no grant key transition.
+
+   *WIT-SVID expiry.* Section 9.5 of [WIT] forbids use of the key after
+   the WIT-SVID expires.  The client can use a grant, access token, or
+   refresh token bound to that key only while an unexpired WIT-SVID
+   carries the same key.  If each WIT-SVID has a new key, the client
+   obtains a new grant with each one.
+
+   WIT-SVID expiry limits the client's use of the key.  The RAS and API
+   do not see the WIT-SVID, so an access or refresh token can remain
+   valid after the client can no longer use it.
 
 9.2.  Instance Keys at the RAS
 
@@ -626,61 +656,41 @@ Table of Contents
 
 Appendix A.  Input Variants
 
-   These non-normative variants change only the agent-resolution input
-   of the dedicated-client walkthrough in [FEDERATION]; the message
-   sequence is unchanged.  The resulting actor is always the IdP issuer
-   and agent-42.
+   These non-normative examples use the message sequence from the
+   dedicated-client walkthrough in [FEDERATION].  Each yields the actor
+   agent-42 from https://idp.example/. The walkthrough's negative tests
+   apply to each binding and supported grant, with replay rules from the
+   input specification.
 
-    +=============+===============================+==================+
-    | Variant     | Authentication and            | Identity         |
-    |             | presentation                  | resolved         |
-    +=============+===============================+==================+
-    | Shared      | JWT-SVID as client_assertion, | Approved trust   |
-    | client with | with client_assertion_type    | domain and exact |
-    | JWT-SVID    | jwt-spiffe                    | SPIFFE ID in sub |
-    |             |                               | (Section 6)      |
-    +-------------+-------------------------------+------------------+
-    | WIT-SVID    | spiffe_wit: WIT-SVID in       | Exact SPIFFE ID  |
-    |             | OAuth-Client-Attestation,     | in the validated |
-    |             | with a fresh PoP header       | sub (Section 8)  |
-    |             | signed by its key             |                  |
-    +-------------+-------------------------------+------------------+
-    | X.509-SVID  | spiffe_x509: mutual-TLS       | Exact URI        |
-    |             | authentication with the       | Subject          |
-    |             | X.509-SVID                    | Alternative Name |
-    |             |                               | (Section 8)      |
-    +-------------+-------------------------------+------------------+
-
-         Table 4: Input variants relative to the dedicated-client
-                               walkthrough
-
-   The JWT-SVID variant uses IdP client_id platform-sso.  The WIT-SVID
-   and X.509-SVID variants use the SPIFFE ID as client_id.  Across the
-   variants:
-
-   *  *Proof key:* In the bound profile, K signs the issuance DPoP
-      proof, except that the WIT-SVID variant uses the WIT-SVID key.
-      The X.509-SVID variant's DPoP key may differ from its TLS key.
-
-   *  *Lifetime:* The input bounds the grant lifetime under Section 5.3.
-
-   *  *Client Association:* Each variant needs a Client Association for
-      its authenticated client.  The JWT-SVID variant needs a separate
-      one for platform-sso.  In the WIT-SVID and X.509-SVID variants,
-      where the authenticated client is the workload itself, the
-      association can be administered together with the binding.
-
-   *  *Negative tests:* The dedicated-client negative tests of
-      [FEDERATION] apply to each binding and to each grant its input
-      supports, except that replay rules follow the input specification.
-
-A.1.  Identity Mapping Example
+A.1.  Shared Platform Client with SPIFFE
 
    Alice asks a data-analysis agent to read a file.  The platform uses
-   one shared OAuth client for many agents, so its client identifier
-   alone cannot identify which agent is acting.  This non-normative
-   example uses the optional SPIFFE input to make that distinction
-   through four separate decisions:
+   platform-sso for many agents.  It presents this workload's JWT-SVID
+   as client_assertion (Section 6).  The audience is the IdP issuer.
+   This JWT-SVID omits iss and iat.  The expiration is illustrative.
+
+   {
+     "alg": "RS256",
+     "typ": "JWT",
+     "kid": "spiffe-key-1"
+   }
+
+   {
+     "sub": "spiffe://platform.example/accounts/acme/agents/workload-7",
+     "aud": ["https://idp.example/"],
+     "exp": 1789647063
+   }
+
+   The IdP verifies the signature using its configured bundle for
+   platform.example.  In the bound profile, the client signs the DPoP
+   proof with its grant proof key K.  The JWT-SVID supplies no evidence
+   that K belongs to the workload.  At redemption, the client
+   authenticates as platform-api at the RAS.
+
+A.2.  Identity Mapping Example
+
+   Four decisions connect the JWT-SVID in Appendix A.1 to Alice's access
+   token.
 
    1.  *Resolve the agent.* The IdP validates the workload's JWT-SVID,
        and an Identity Binding maps its exact SPIFFE ID,
@@ -722,7 +732,7 @@ A.1.  Identity Mapping Example
      | scope           | files.read           | files.read           |
      +-----------------+----------------------+----------------------+
 
-            Table 5: Identity claims across the domain boundary
+            Table 4: Identity claims across the domain boundary
 
    The RAS translates the user and preserves the agent:
 
@@ -734,43 +744,21 @@ A.1.  Identity Mapping Example
    *  The local agent record service-principal-42 supports authorization
       but does not replace act.sub.
 
-A.2.  Shared Platform Client with SPIFFE
-
-   This variant completes Appendix A.1.  The workload obtains a JWT-SVID
-   with the IdP issuer as its audience.  The existing SPIFFE format
-   omits iss and iat, and the expiration is an illustrative NumericDate
-   value.  The IdP selects trusted signing keys from its configured
-   bundle for the platform.example trust domain.
-
-   {
-     "alg": "RS256",
-     "typ": "JWT",
-     "kid": "spiffe-key-1"
-   }
-
-   {
-     "sub": "spiffe://platform.example/accounts/acme/agents/workload-7",
-     "aud": ["https://idp.example/"],
-     "exp": 1789647063
-   }
-
-   The JWT-SVID authenticates the client through the configured SPIFFE
-   association and resolves the agent separately.  It is bearer evidence
-   and does not attest that grant proof key K belongs to the workload.
-   platform-api replaces analysis-api in grants, access tokens, and RAS
-   client authentication.
-
 A.3.  WIT-SVID and X.509-SVID
 
-   Both variants resolve the workload authenticated on the exchange
-   request through an exact Identity Binding from
-   spiffe://platform.example/agents/analysis to agent-42.  The user ID
-   Token is issued to that authenticated client, not reused from
-   analysis-client.  The WIT-SVID carries the SPIFFE ID in sub and the
-   workload public key in cnf.jwk.  For X.509-SVID, mutual-TLS
-   authentication replaces the two attestation headers.  An
-   authoritative association supplies the downstream client identifier
-   in both cases.
+   In both variants the workload uses its SPIFFE ID,
+   spiffe://platform.example/agents/analysis, as client_id.  An exact
+   Identity Binding maps it to agent-42.  An administrator can manage
+   the required Client Association together with this binding.  Alice's
+   ID Token is issued to that authenticated client.  A token for
+   analysis-client would have the wrong audience.
+
+   With spiffe_wit, the client sends the WIT-SVID and a fresh proof in
+   the two attestation headers (Section 7.1).  With spiffe_x509, mutual
+   TLS replaces those headers (Section 7.2).  In the bound profile the
+   client signs the DPoP proof with the WIT-SVID key for spiffe_wit and
+   with K for spiffe_x509.  An authoritative association supplies the
+   downstream client identifier in both cases.
 
 Appendix B.  Document History
 
