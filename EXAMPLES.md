@@ -801,6 +801,11 @@ never eligible for continuation: a CAI refuses to attest its tokens
   RAS as a CAI ([continuation, Gateway Walkthrough][cont-walkthrough]),
   with a 15-minute continuation window.
 
+[Run this read locally](conformance/README.md#gateway-continuation)
+to see what changes when the IdP grants the gateway permission to
+continue and later withdraws Alice's delegation. The exercise requests
+a fresh grant on each call.
+
 The agent reaches the file service through an MCP gateway. The gateway
 is the API for the agent's access token, and the client of every
 server after it. MCP messages below follow MCP revision 2026-07-28,

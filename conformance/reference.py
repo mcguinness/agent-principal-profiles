@@ -1114,6 +1114,9 @@ class IdP(Server):
             raise OAuthError("invalid_request", description="DPoP proof required")
         if form["grant_type"] == [DEFERRED_GRANT]:
             return self.poll_issuance(start_response, _one(form, "deferral_code"), client_id, jkt)
+        return self.exchange(start_response, form, client_id, jkt)
+
+    def exchange(self, start_response, form, client_id, jkt):
         if form.get("requested_token_type") == [WAG_TYPE]:
             return _respond(start_response, 200, self.issue_wag(form, client_id, jkt))
         # Request parameters (core, Token Exchange Request; ID-JAG Request).
@@ -1254,9 +1257,10 @@ class IdP(Server):
             del self.pending_issuance[code]
         return self.issue_id_jag(start_response, grant, pending.jkt, pending.subject_exp, now)
 
-    def issue_id_jag(self, start_response, terms, jkt, id_token_exp, now, evidence_deadline=None):
+    def issue_id_jag(self, start_response, terms, jkt, id_token_exp, now, evidence_deadline=None,
+                     *, continuation=None):
         exp = now + GRANT_LIFETIME
-        if self.on("idp.subject_deadline"):
+        if id_token_exp is not None and self.on("idp.subject_deadline"):
             exp = min(exp, id_token_exp)
         if evidence_deadline is not None and self.on("idp.evidence_deadline"):
             exp = min(exp, evidence_deadline)
@@ -1268,6 +1272,8 @@ class IdP(Server):
             claims["tenant"] = terms.tenant
         if jkt is not None:
             claims["cnf"] = {"jkt": jkt}
+        if continuation:
+            claims.update(continuation)
         if self.grant_status and terms.audience == RAS_ISSUER:
             claims["status"] = self.track_grant(
                 exp, agent=terms.agent, binding=terms.binding,
@@ -1865,7 +1871,10 @@ class RAS(Server):
                                           ("Content-Length", str(len(data) + 64))])
                 return [data[:len(data) // 2]]
             return _respond(start_response, 200, body)
-        form = _form(environ)
+        body = self.token_request(environ, _form(environ))
+        return _respond(start_response, 200, body)
+
+    def token_request(self, environ, form):
         grant_type = form.get("grant_type")
         if grant_type in ([JWT_BEARER], [JWT_DPOP]):
             body = self.redeem(environ, form, grant_type[0])
@@ -1875,7 +1884,7 @@ class RAS(Server):
             body = self.refresh(environ, form)
         else:
             raise OAuthError("unsupported_grant_type")
-        return _respond(start_response, 200, body)
+        return body
 
     def redeem(self, environ, form, grant_type=JWT_BEARER):
         # Client authentication, or for a request that carries no client
@@ -2135,12 +2144,16 @@ class RAS(Server):
         status = self.token_status(resource, (act["iss"], act["sub"]), token_claims["exp"])
         if status:
             token_claims["status"] = status
-        token = jws.sign({"typ": "at+jwt", "kid": self.kid}, token_claims, self.key)
+        token = self.delegated_token(token_claims, claims)
         self.accepted_grants[grant_key] = claims["exp"] + SKEW
         self.agent_clients.setdefault((act["iss"], act["sub"]), set()).add(client_id)
         return self.with_details({"access_token": token,
                                   "token_type": "DPoP" if bind else "Bearer",
                                   "expires_in": ACCESS_TOKEN_LIFETIME, "scope": scope}, granted)
+
+    def delegated_token(self, token_claims, grant):
+        """Sign an access token at synchronous ID-JAG redemption."""
+        return jws.sign({"typ": "at+jwt", "kid": self.kid}, token_claims, self.key)
 
     def redeem_wag(self, claims, client_id, jkt, config, resource, scope, grant_key, now,
                    details, registration_free=None):

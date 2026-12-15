@@ -48,6 +48,11 @@ jobs:
     - name: "Reference behavior the suite cannot observe over HTTP"
       run: .venv-conformance/bin/python conformance/test_reference.py
 
+    - name: "Delegated gateway walkthrough and reference checks"
+      run: |
+        .venv-conformance/bin/python conformance/gateway.py
+        .venv-conformance/bin/python conformance/test_gateway.py
+
     - name: "Shared-issuer experiment matches its recorded outcomes"
       run: .venv-conformance/bin/python experiments/shared-issuer/shared_issuer.py
 
