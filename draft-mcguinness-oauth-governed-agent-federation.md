@@ -2341,9 +2341,9 @@ application-specific but MUST NOT convey `actor_unauthorized` or
 
 # Continuing Access and Authorization Changes {#continuing-access}
 
-The RAS checks locally applied restrictions even on the first
-redemption ({{applied-changes}}). A client reusing a cached grant
-or token checks its authorized context ({{client-token-reuse}}).
+The RAS checks locally applied restrictions at every redemption and
+refresh ({{applied-changes}}). A client reusing a cached grant or
+token checks its authorized context ({{client-token-reuse}}).
 
 For unattended work, choose how to renew access:
 
