@@ -2,87 +2,26 @@
 
 # Agent Principal Profiles
 
-Alice asks a coding agent to investigate a production incident. It
-reads the logs and finds the bug. **Can it open a pull request for
-Alice?** Only if Alice's standing delegation at the enterprise identity
-provider (IdP) covers that action and the repository allows it.
-Policy can also require Alice's approval for each grant.
-[Limiting access to this incident](docs/architecture/integrations.md#beyond-these-drafts)
-is outside these profiles.
+These proposed OAuth and SCIM profiles give each agent a stable
+identity at the enterprise identity provider (IdP). Each application
+can then decide what the agent may do and audit its actions.
 
-These proposed OAuth and SCIM profiles let applications recognize
-the same agent and enforce different limits on its work. Access to
-the logs gives the agent no rights at the repository. The IdP checks
-Alice's delegation before issuing a signed **grant** for the repository.
-The repository can let the agent propose a fix while reserving
-deployment for Alice.
+Alice can read `report-7` at a file service. **Can this agent read it
+for her?** Two agents on one platform can use the same OAuth client to
+request the same scope for Alice. The file service may let one act for
+her and refuse the other, but the client ID tells it only which
+application made the request.
 
-**For IAM architects.** You may already trust the IdP for single
-sign-on. Who can authorize the agent to act for Alice? If Alice
-changes teams, how long can it still act for her?
-[Review the trust and access decisions](docs/architects/adoption.md#design-review-for-iam-architects).
-
-[Test withdrawal](docs/architects/adoption.md#test-a-change-of-access) ·
-[Run the first exchange](conformance/README.md#first-exchange) ·
-[Follow the messages](EXAMPLES.md#first-delegated-transaction) ·
-[Find a profile](#the-drafts)
-
-## How it works
-
-The runnable example uses one file service. Alice asks an agent to
-read `report-7`. The agent has its own OAuth client, which makes three
-requests.
-
-```mermaid
-sequenceDiagram
-    participant C as Agent's client
-    participant I as Enterprise IdP
-    participant R as Authorization server
-    participant A as Files API
-    C->>I: Authenticate and present Alice's ID token
-    I-->>C: Signed grant for files.read naming Alice and the agent
-    C->>R: Redeem the grant
-    R-->>C: Access token for files.read
-    C->>A: Read report-7 with the access token
-    A-->>C: Report or denial
-```
-
-1. **The IdP checks the delegation.** The client authenticates and
-   presents Alice's ID token. A configured mapping (an *Identity
-   Binding*) identifies the agent from the client's credential. The
-   IdP checks that the client may use that identity and that the
-   agent may read files for Alice.
-2. **The file service decides what access to issue.** Its resource
-   authorization server (RAS) validates the grant from an IdP it trusts,
-   matches Alice and the agent to local accounts, and applies local
-   policy. It can issue an **access token** with less access than
-   the grant allows or refuse the request.
-3. **The API decides whether to return the report.** It validates the
-   access token and the client's proof of key possession. It checks
-   that the token covers the read, that Alice may read this report,
-   and that this agent may act for Alice here.
-
-### Can the agent update the report?
-
-Alice now asks the agent to update the report.
-The [write fails](EXAMPLES.md#a-write-the-token-does-not-cover)
-because the token covers only `files.read`. Asking for a new grant for
-`files.write` also fails while Alice's delegation permits only reads.
-
-In the [approval example](EXAMPLES.md#approval-at-issuance), the
-delegation permits writes **with Alice's approval**. Once she approves,
-the client can obtain a new grant and redeem it for a write token.
-The original read token stays read-only.
+The IdP gives each agent an identity called an **Agent Principal** and
+names it in the signed **grant** it issues for Alice. The file service
+recognizes the agent by that identity and decides whether it may act
+for Alice.
 
 ## What the API sees
 
-Now suppose two agents share a platform's OAuth client. The client
-also presents a platform-signed token to the IdP to identify the
-workload. Only the IdP needs to understand that credential.
-
-The file service uses its own account ID for Alice and preserves the
-agent identity from the grant. Here are selected fields from a
-successful read through the shared client.
+Here are selected fields from the **access token** for a successful
+read. The file service uses its own account ID for Alice and preserves the
+agent identity from the grant.
 
 ```json
 {
@@ -96,11 +35,6 @@ successful read through the shared client.
 `sub` identifies **whose permissions** apply. `client_id` identifies
 **which application** obtained the token. `act` identifies **which
 agent** is acting for Alice.
-
-The IdP gives each agent a stable identity called an **Agent Principal**.
-The file service recognizes it by the IdP issuer and agent ID in `act`.
-If the enterprise links a new platform credential to the same principal,
-the service can keep the agent's policy and audit history across the move.
 
 In the [local demo](conformance/demo.py), two agents obtain tokens for
 the same user, client, and scope. Of the two, only `agent-44` may act for
@@ -126,7 +60,53 @@ The demo starts local test servers, makes both requests, checks the
 results above and shuts down. It uses test identities and keys. You
 don't need a cloud account or a running agent.
 
-To follow one agent with its own client, use the same environment.
+## How it works
+
+For each agent, the platform's OAuth client makes three requests.
+
+```mermaid
+sequenceDiagram
+    participant C as Platform client
+    participant I as Enterprise IdP
+    participant R as Authorization server
+    participant A as Files API
+    C->>I: Present Alice's ID token and a workload token
+    I-->>C: Signed grant naming Alice and the agent
+    C->>R: Redeem the grant
+    R-->>C: Access token for files.read
+    C->>A: Read report-7 with the access token
+    A-->>C: Report or denial
+```
+
+1. **The IdP identifies the agent and checks its authority.** The
+   client authenticates and presents Alice's ID token. Because this
+   client serves several agents, it also presents a token signed by
+   the platform that identifies the workload running the agent. A
+   configured mapping (an *Identity Binding*) finds the Agent
+   Principal. The IdP checks that the client may use that identity
+   and that Alice's delegation lets the agent read files for her.
+2. **The file service decides what access to issue.** Its resource
+   authorization server (RAS) validates the grant from an IdP it trusts,
+   matches Alice and the agent to local accounts, and applies local
+   policy. It can issue an access token with less access than
+   the grant allows or refuse the request. Only the IdP needs to
+   understand the platform's credential.
+3. **The API decides whether to return the report.** It validates the
+   access token and the client's proof of key possession. It checks
+   that the token covers the read, that Alice may read this report,
+   and that this agent may act for Alice here.
+
+If the agent moves to another platform, the enterprise can link the
+new platform credential to the same Agent Principal. The file service
+can keep the agent's policy and audit history across the move.
+
+### One client per agent
+
+With [one client per agent](EXAMPLES.md#first-delegated-transaction),
+the IdP identifies the agent from the client's own authentication.
+The client omits the platform token. This is the [mandatory
+interoperability path][core-interop]. To follow it, use the same
+environment.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --first-exchange
@@ -161,34 +141,22 @@ one token without `act` and rejects another.
 .venv-conformance/bin/python conformance/run.py --self-acting
 ```
 
-## How agents are managed
+## Beyond the first read
 
-A deployment can configure agents and their relationships locally.
-For larger deployments, the System for Cross-domain Identity Management
-(SCIM) profiles let a platform register agents at the IdP and let the
-IdP provision agents and their status into applications.
-
-**What happens when the enterprise disables an agent?** Once the IdP
-applies the change, it stops issuing new grants. A service can learn
-of the change through provisioning updates. Shared Signals can notify
-it to retrieve the latest state. An API that validates tokens offline
-without checking their status may still accept an existing token
-until it expires. The [lifecycle profile][lifecycle] defines how to
-check the status of grants and access tokens.
-
-## Can the agent delegate part of the fix?
-
-Suppose the coding agent asks a second agent on another platform to
-write tests. If the [second agent](docs/architecture/identity.md#sub-agents-and-orchestrators)
-has its own identity and permissions, it needs its own authorization.
-[Continuation][continuation] lets a gateway act for the same agent.
-These profiles define no automatic transfer of Alice's delegation
-or task-wide revocation when the incident closes.
-See [how task authorization fits](docs/architecture/integrations.md#beyond-these-drafts).
+| What happens | What these profiles do | More |
+|---|---|---|
+| Alice asks the agent to update the report | The read token lacks `files.write`, so the API refuses the write. A new grant for `files.write` fails while Alice's delegation permits only reads. Her delegation can instead permit writes with her approval under [Human Oversight][oversight]. | [Refused write](EXAMPLES.md#a-write-the-token-does-not-cover), [approval](EXAMPLES.md#approval-at-issuance) |
+| A platform registers its agents at the IdP | SCIM lets the platform register each agent and its relationships. A small deployment can configure them locally. | [Management][management] |
+| Alice changes teams | Withdrawing her delegation stops new grants once the IdP applies the change. An unused grant or an existing token may still work. | [Test withdrawal](docs/architects/adoption.md#test-a-change-of-access) |
+| The enterprise disables the agent | Once the IdP applies the change, it stops issuing new grants. Applications can learn of the change through SCIM provisioning. Shared Signals can prompt them to fetch the new state. An API that validates tokens offline without checking their status may still accept an existing token until it expires. | [Lifecycle][lifecycle] |
+| The agent calls a tool through a gateway | The gateway obtains a new grant for the tool. It still names the same agent and, for delegated access, Alice. | [Continuation][continuation] |
+| The agent hands part of the work to another agent | A separately governed agent needs its own authorization. Alice's delegation does not transfer to it. | [Sub-agents](docs/architecture/identity.md#sub-agents-and-orchestrators) |
+| The task ends while a token is still valid | Nothing happens automatically. Binding authority to a task is outside these profiles. | [Beyond these drafts](docs/architecture/integrations.md#beyond-these-drafts) |
 
 ## Where to start
 
-* **Reviewing enterprise access?** [Identify who owns each decision](PLAYBOOK.md#the-decisions-an-identity-team-owns)
+* **Reviewing enterprise access?** [Review the trust and access decisions](docs/architects/adoption.md),
+  [identify who owns each decision](PLAYBOOK.md#the-decisions-an-identity-team-owns)
   and [check what your products can report and revoke](exercises/authority-inventory/README.md).
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
   or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
@@ -233,6 +201,7 @@ or [review their dependencies](COORDINATION.md).
 [Contribute](CONTRIBUTING.md) · [Build and check the drafts](CONTRIBUTING.md#building-the-drafts-and-checking-changes)
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
+[core-interop]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#interoperability
 [inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html
 [continuation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
 [management]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-scim-agent-federation.html

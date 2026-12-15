@@ -97,10 +97,11 @@ AuthZEN profiles.
 See the [authority assessment](../standards/authority.md) for the
 administration gaps and proposed tests for task limits.
 
-Suppose the incident closes while the coding agent still holds a
-valid token. Who connects that incident to a specific pull request?
-Which systems learn that the work has ended? Closing the incident
-has no automatic effect on a grant or token in these profiles.
+Suppose Alice asks a coding agent to fix a production incident, and
+the incident closes while the agent still holds a valid token. Who
+connects that incident to a specific pull request? Which systems
+learn that the work has ended? Closing the incident has no automatic
+effect on a grant or token in these profiles.
 
 [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
 proposes a way to bind authority to approved work. How to combine it
