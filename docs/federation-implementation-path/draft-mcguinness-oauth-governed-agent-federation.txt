@@ -183,6 +183,7 @@ Table of Contents
      13.8.  Misuse by an Authorized Agent
      13.9.  Authorization Changes and Revocation
      13.10. External Approval
+     13.11. Concurrent Redemption
    14. Privacy Considerations
    15. IANA Considerations
      15.1.  ID-JAG Grant Profile URIs
@@ -260,7 +261,7 @@ Table of Contents
    Disabling an agent or withdrawing a delegation at the IdP stops new
    grants for that agent or delegation.  Existing tokens can remain
    usable until revocation or expiry (Section 13.9).  [AGENT-LIFECYCLE]
-   describes how to propagate changes.
+   profiles one way to propagate those changes.
 
 2.  Protocol Overview
 
@@ -452,9 +453,10 @@ Table of Contents
       agents; resolution requires independently validated workload
       identity.
 
-   For Alice's request, the IdP uses three separate mappings.  One
-   identifies agent-42, one permits analysis-client to use that
-   identity, and one supplies the client's RAS identifier, analysis-api.
+   For Alice's request, an Identity Binding identifies agent-42.  A
+   Client Association permits analysis-client to use that identity.  A
+   client registration association supplies the client's identifier at
+   the RAS, analysis-api.
 
    Identity Binding:  An approved association from an exact client or
       workload identity, qualified by its registration context or
@@ -1496,8 +1498,8 @@ Table of Contents
    access.
 
    If the binding is disabled, resolution fails with invalid_grant.  If
-   the binding works but the association is missing, the IdP knows which
-   agent this is and denies the delegated request with
+   the binding is enabled but the Client Association is missing, the IdP
+   identifies the agent and denies the delegated request with
    actor_unauthorized (Section 6.8).
 
 6.3.1.  Agent Resolution Inputs
@@ -2759,8 +2761,8 @@ Table of Contents
 
 9.  Continuing Access and Authorization Changes
 
-   The RAS checks locally applied restrictions even on the first
-   redemption (Section 9.2).  A client reusing a cached grant or token
+   The RAS checks locally applied restrictions at every redemption and
+   refresh (Section 9.2).  A client reusing a cached grant or token
    checks its authorized context (Section 9.1).
 
    For unattended work, choose how to renew access:
@@ -3569,12 +3571,6 @@ Table of Contents
    The security requirements of the selected credential and grant
    specifications, [RFC9700], and [RFC8725] apply.
 
-   *Concurrent redemption.* A client can sign two fresh proofs with the
-   same key and present the same grant to two RAS replicas.  Both proofs
-   can be valid.  The single-use rule in step 3 of Section 7.2 prevents
-   both requests from succeeding.  Section 5.6 sets the replay
-   protection window.
-
 13.1.  Unbound Grant Theft
 
    Governed agent access without grant binding adds agent authorization
@@ -3889,6 +3885,13 @@ Table of Contents
    resulting authorization; at the IdP, external approval follows this
    section, Section 4.6.3, and Section 6.4.  Other asynchronous approval
    composition is deferred.
+
+13.11.  Concurrent Redemption
+
+   A client can sign two fresh proofs with the same key and present the
+   same grant to two RAS replicas.  Both proofs can be valid.  The
+   single-use rule in step 3 of Section 7.2 prevents both requests from
+   succeeding.  Section 5.6 sets the replay protection window.
 
 14.  Privacy Considerations
 

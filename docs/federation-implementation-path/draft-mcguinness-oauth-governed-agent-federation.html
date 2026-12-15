@@ -1518,6 +1518,9 @@ agent as subject. The profile defines no new workload credential format.<a href=
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.10">
                 <p id="section-toc.1-1.13.2.10.1"><a href="#section-13.10" class="auto internal xref">13.10</a>. <a href="#name-external-approval" class="internal xref">External Approval</a></p>
 </li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.11">
+                <p id="section-toc.1-1.13.2.11.1"><a href="#section-13.11" class="auto internal xref">13.11</a>. <a href="#name-concurrent-redemption" class="internal xref">Concurrent Redemption</a></p>
+</li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
@@ -1655,7 +1658,7 @@ their bindings at the IdP (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">
 <p id="section-1.2-5">Disabling an agent or withdrawing a delegation at the IdP stops new
 grants for that agent or delegation. Existing tokens can remain usable
 until revocation or expiry (<a href="#status-changes" class="auto internal xref">Section 13.9</a>). <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>
-describes how to propagate changes.<a href="#section-1.2-5" class="pilcrow">¶</a></p>
+profiles one way to propagate those changes.<a href="#section-1.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1915,9 +1918,10 @@ requires independently validated workload identity.<a href="#section-3.2-1.8.1" 
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-3.2-2">For Alice's request, the IdP uses three separate mappings. One
-identifies <code>agent-42</code>, one permits <code>analysis-client</code> to use that
-identity, and one supplies the client's RAS identifier, <code>analysis-api</code>.<a href="#section-3.2-2" class="pilcrow">¶</a></p>
+<p id="section-3.2-2">For Alice's request, an Identity Binding identifies <code>agent-42</code>.
+A Client Association permits <code>analysis-client</code> to use that identity.
+A client registration association supplies the client's identifier
+at the RAS, <code>analysis-api</code>.<a href="#section-3.2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.2-3">
           <dt id="section-3.2-3.1">Identity Binding:</dt>
           <dd style="margin-left: 1.5em" id="section-3.2-3.2">
@@ -3268,9 +3272,9 @@ An enabled Identity Binding maps that client to <code>agent-42</code>. A
 separate Client Association permits this client to use the binding
 for delegated access.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
 <p id="section-6.3-2">If the binding is disabled, resolution fails with <code>invalid_grant</code>.
-If the binding works but the association is missing, the IdP knows
-which agent this is and denies the delegated request with
-<code>actor_unauthorized</code> (<a href="#issuance-errors" class="auto internal xref">Section 6.8</a>).<a href="#section-6.3-2" class="pilcrow">¶</a></p>
+If the binding is enabled but the Client Association is missing,
+the IdP identifies the agent and denies the delegated request
+with <code>actor_unauthorized</code> (<a href="#issuance-errors" class="auto internal xref">Section 6.8</a>).<a href="#section-6.3-2" class="pilcrow">¶</a></p>
 <div id="evidence">
 <section id="section-6.3.1">
           <h4 id="name-agent-resolution-inputs">
@@ -4920,9 +4924,9 @@ application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_
       <h2 id="name-continuing-access-and-autho">
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-continuing-access-and-autho" class="section-name selfRef">Continuing Access and Authorization Changes</a>
       </h2>
-<p id="section-9-1">The RAS checks locally applied restrictions even on the first
-redemption (<a href="#applied-changes" class="auto internal xref">Section 9.2</a>). A client reusing a cached grant
-or token checks its authorized context (<a href="#client-token-reuse" class="auto internal xref">Section 9.1</a>).<a href="#section-9-1" class="pilcrow">¶</a></p>
+<p id="section-9-1">The RAS checks locally applied restrictions at every redemption and
+refresh (<a href="#applied-changes" class="auto internal xref">Section 9.2</a>). A client reusing a cached grant or
+token checks its authorized context (<a href="#client-token-reuse" class="auto internal xref">Section 9.1</a>).<a href="#section-9-1" class="pilcrow">¶</a></p>
 <p id="section-9-2">For unattended work, choose how to renew access:<a href="#section-9-2" class="pilcrow">¶</a></p>
 <span id="name-renewal-mechanisms"></span><table class="center" id="table-21">
         <caption>
@@ -5956,11 +5960,6 @@ itself.<a href="#section-12.1-1.7.1" class="pilcrow">¶</a></p>
       </h2>
 <p id="section-13-1">The security requirements of the selected credential and grant
 specifications, <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>, and <span>[<a href="#RFC8725" class="cite xref">RFC8725</a>]</span> apply.<a href="#section-13-1" class="pilcrow">¶</a></p>
-<p id="section-13-2"><strong>Concurrent redemption.</strong> A client can sign two fresh proofs with
-the same key and present the same grant to two RAS replicas. Both
-proofs can be valid. The single-use rule in step 3 of
-<a href="#redemption-common" class="auto internal xref">Section 7.2</a> prevents both requests from succeeding.
-<a href="#time-validation" class="auto internal xref">Section 5.6</a> sets the replay protection window.<a href="#section-13-2" class="pilcrow">¶</a></p>
 <div id="unbound-grants">
 <section id="section-13.1">
         <h3 id="name-unbound-grant-theft">
@@ -6315,6 +6314,18 @@ redemption in <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span
 authorization; at the IdP, external approval follows this section,
 <a href="#authorization-lifetime" class="auto internal xref">Section 4.6.3</a>, and <a href="#issuance-authorization" class="auto internal xref">Section 6.4</a>. Other
 asynchronous approval composition is deferred.<a href="#section-13.10-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="security-concurrent-redemption">
+<section id="section-13.11">
+        <h3 id="name-concurrent-redemption">
+<a href="#section-13.11" class="section-number selfRef">13.11. </a><a href="#name-concurrent-redemption" class="section-name selfRef">Concurrent Redemption</a>
+        </h3>
+<p id="section-13.11-1">A client can sign two fresh proofs with the same key and present the
+same grant to two RAS replicas. Both proofs can be valid. The
+single-use rule in step 3 of <a href="#redemption-common" class="auto internal xref">Section 7.2</a> prevents both
+requests from succeeding. <a href="#time-validation" class="auto internal xref">Section 5.6</a> sets the replay
+protection window.<a href="#section-13.11-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
