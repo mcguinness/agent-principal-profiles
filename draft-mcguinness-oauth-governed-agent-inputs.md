@@ -76,8 +76,8 @@ distinguish them.
 Agent Principal Federation {{FEDERATION}} lets the IdP use either
 a dedicated client identity or a platform JWT for this decision.
 This document adds optional inputs for deployments that already use
-SPIFFE credentials or OAuth Client Attestation. Each input supplies
-an identity that the IdP can map to an Agent Principal.
+SPIFFE credentials or OAuth Client Attestation. The IdP can map the
+identity from client authentication to an Agent Principal.
 
 ## Motivating Example {#motivation}
 
@@ -88,11 +88,11 @@ right agent? {{overview}} shows the mapping.
 
 ## Scope
 
-This document covers inputs that the IdP validates during client
-authentication. An implementation that uses only the inputs in
-{{FEDERATION}} needs no additional profile here. The rules for
-grant issuance, redemption, and API access in {{FEDERATION}} still
-apply.
+This profile covers agent resolution during client authentication.
+Deployments using only {{FEDERATION}} inputs need no additional
+profile. For each input they claim, the client, IdP, and resource
+authorization server (RAS) apply the corresponding rules alongside
+{{FEDERATION}} ({{conformance}}).
 
 # Agent Resolution Overview {#overview}
 

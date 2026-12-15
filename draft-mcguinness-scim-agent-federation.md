@@ -95,9 +95,10 @@ access that another service already issued.
 
 Agent Principal Federation {{FEDERATION}} assumes that the identity
 provider (IdP) knows which credentials identify each agent and
-which OAuth clients may use that identity. This profile lets a
-platform manage those relationships at the IdP through SCIM.
-{{OAUTH-CLIENT}} covers the client registration itself.
+which OAuth clients may use that identity. The platform's SCIM
+connector (Provisioning Client) manages these relationships at the
+IdP's SCIM service (Service Provider) under {{trust}}.
+{{OAUTH-CLIENT}} separately defines client registration.
 
 An Identity Binding maps a validated client or workload identity
 to an Agent Principal. A Client Association determines whether a client
@@ -126,19 +127,17 @@ before it enables the agent.
 
 ## Scope
 
-This profile defines explicit bindings and associations for delegated
-ID-JAG issuance, and registration of platform-hosted agents for
-governance without issuance ({{platform-hosted}}). It supports the
-federation draft's dedicated-client, SPIFFE, Client Attestation, and
-existing platform JWT resolution inputs of {{FEDERATION}} and
-{{INPUTS}}. Implementations need only support the credential classes
-they accept under {{FEDERATION}}.
+This profile covers bindings and associations for delegated ID-JAG
+issuance and registration of platform-hosted agents without issuance
+({{platform-hosted}}). It supports dedicated clients, platform JWTs,
+SPIFFE and Client Attestation ({{FEDERATION}}, {{INPUTS}}).
+Implementations need only support the credential classes they accept
+under {{FEDERATION}}.
 
 The following remain outside this profile:
 
 * Establishing trust in a new credential authority. Trust remains a
-  prerequisite, not an effect of a binding write. OAuth client
-  registration is defined separately by {{OAUTH-CLIENT}}.
+  prerequisite, not an effect of a binding write.
 * User delegation, resource permissions, and cross-domain user linking.
 * Runtime enrollment, credential issuance, key custody, and instance
   continuity.

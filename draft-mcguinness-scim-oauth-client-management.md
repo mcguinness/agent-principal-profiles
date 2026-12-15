@@ -75,7 +75,8 @@ an authorization principal from a client registration.
 An enterprise provisioning service can use SCIM to create, find,
 update, and decommission OAuth client registrations. Each
 OAuthClient resource represents one registration at one
-authorization server.
+authorization server. This profile works independently of agent
+management.
 
 OAuth Dynamic Client Registration {{RFC7591}} and Client Registration
 Management {{RFC7592}} define the registration model and their own
@@ -105,9 +106,9 @@ to existing access when the service disables the client.
 
 ## Scope
 
-This profile supports authenticated administrative provisioning. A
-client may manage its own registration when explicitly authorized, or a
-connector may manage a bounded collection of registrations.
+An authenticated connector can manage a bounded collection of
+registrations. An authenticated client can manage its own
+registration with explicit authorization ({{trust}}).
 
 The representation covers locally managed registration metadata and
 public key configuration by `jwks_uri`, or a reference to CIMD metadata
