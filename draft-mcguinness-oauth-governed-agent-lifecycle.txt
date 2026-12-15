@@ -87,7 +87,9 @@ Table of Contents
      2.1.  Which Decisions Change?
    3.  Conventions and Terminology
    4.  Conformance and Configuration
-     4.1.  Delivering Administrative Status
+     4.1.  Token Status Capabilities
+     4.2.  Provisioning Configuration
+     4.3.  Delivering Administrative Status
    5.  Identity and Local Correlation
      5.1.  Just-in-Time Correlation
    6.  SCIM Provisioning
@@ -99,8 +101,12 @@ Table of Contents
      8.1.  Resource Enforcement and Delay
    9.  Token Status Lists
      9.1.  Common Rules
+       9.1.1.  Unavailable or Stale Status
+       9.1.2.  Revocation Delay
      9.2.  Access-Token Status
      9.3.  Grant Status
+       9.3.1.  At Redemption
+       9.3.2.  At the Governing IdP
    10. Revocation Boundaries
      10.1.  Self-Acting Access
    11. Platform-Hosted Agents
@@ -217,7 +223,7 @@ Table of Contents
    *What if the service missed both changes?* At 12:03, a check of
    current state would show an active agent.  The IdP delivers the
    disablement first so that the service revokes the old sessions before
-   it applies the activation (Section 4.1).
+   it applies the activation (Section 4.3).
 
    *What if the client still holds an unused grant?* Suppose the client
    first presents a grant from 12:01 after reactivation.  The
@@ -322,17 +328,42 @@ Table of Contents
 
    *  *Provisioning.* A resource domain implements SCIM provisioning
       (Section 6 and Section 7) and the OAuth Receiver behavior in this
-      document, including Section 5 and Section 8.
+      document, including Section 5 and Section 8.  A platform applying
+      state to agents it hosts follows Section 11 in place of the OAuth
+      Receiver behavior.
 
-   *  *Token status.* Access-token status (Section 9.2) and grant status
-      (Section 9.3) share the rules in Section 9.1.  Neither requires
-      SCIM provisioning.
-
-   A platform applying state to agents it hosts follows Section 11 in
-   place of the OAuth Receiver behavior.
+   *  *Token status.* A deployment can claim grant status, access-token
+      status, or both (Section 4.1), independently of provisioning.
 
    Events are optional.  A deployment using them MUST apply Appendix A.
    Support for events alone does not establish conformance.
+
+   If grant-derived revocation (Appendix A.4) is enabled, the IdP MUST
+   retain the identifiers of the ID-JAGs it issued under each
+   delegation, Identity Binding, and Client Association.  This lets the
+   IdP propagate the withdrawal of a relationship to the authorization
+   derived from those ID-JAGs.  Grant status has its own retention rules
+   (Section 9.3.2).
+
+4.1.  Token Status Capabilities
+
+   The two capabilities are optional and claimed separately.  Both use
+   Token Status Lists (Section 9) and share the configuration and
+   validation rules in Section 9.1.
+
+   +=====================+===============+============+===============+
+   | Capability          | Status Issuer | Tokens     | Relying party |
+   +=====================+===============+============+===============+
+   | Access-token status | RAS           | JWT access | API, on each  |
+   | (Section 9.2)       |               | tokens     | request       |
+   +---------------------+---------------+------------+---------------+
+   | Grant status        | Governing IdP | ID-JAGs    | RAS, at       |
+   | (Section 9.3)       |               | and WAGs   | redemption    |
+   +---------------------+---------------+------------+---------------+
+
+                    Table 2: Token status capabilities
+
+4.2.  Provisioning Configuration
 
    *Before provisioning.* The parties MUST establish the following.
 
@@ -354,7 +385,7 @@ Table of Contents
    NOT modify another context's principal or correlation.  Multiple
    writers MAY represent the same Governing IdP.  They MUST reconcile
    against its current decisions and deliver any pending invalidation
-   first (Section 4.1).  A newer disablement supersedes a queued
+   first (Section 4.3).  A newer disablement supersedes a queued
    activation.  SCIM conditional updates protect Receiver resource
    versions but cannot order independent source decisions.
 
@@ -367,15 +398,9 @@ Table of Contents
    apply each change in an Agent Principal's administrative status to
    every resource domain where it has provisioned that principal, using
    a SCIM write or a subscribed event that triggers reconciliation as
-   Section 4.1 requires.  It SHOULD do so promptly after the decision.
+   Section 4.3 requires.  It SHOULD do so promptly after the decision.
 
-   If grant-derived revocation (Appendix A.4) is enabled, the IdP MUST
-   retain the identifiers of the ID-JAGs it issued under each
-   delegation, Identity Binding, and Client Association.  This lets the
-   IdP propagate the withdrawal of a relationship to the authorization
-   derived from those ID-JAGs.
-
-4.1.  Delivering Administrative Status
+4.3.  Delivering Administrative Status
 
    *When provisioning becomes due.* A Receiver that permits just-in-time
    correlation can authorize an agent before the Governing IdP
@@ -443,7 +468,7 @@ Table of Contents
    | disable again    |                                               |
    +------------------+-----------------------------------------------+
 
-                    Table 2: Delivery after an outage
+                    Table 3: Delivery after an outage
 
    *If the success response is lost.* The IdP still has a pending
    invalidation and retries the disablement write.  In the meantime, the
@@ -522,7 +547,7 @@ Table of Contents
 
    A conforming Receiver that permits just-in-time correlation MUST NOT
    expose a record it created that way through SCIM before the Governing
-   IdP provisions its pair (Section 4.1).  Until then the record has no
+   IdP provisions its pair (Section 4.3).  Until then the record has no
    SCIM active.  Its eligibility, which local policy sets, is one of the
    local restrictions that Federation requires the RAS to apply, as is
    Local Suspension.
@@ -618,7 +643,7 @@ Table of Contents
    |                      |                       | authority          |
    +----------------------+-----------------------+--------------------+
 
-                                  Table 3
+                                  Table 4
 
    The durable restriction rule of [OAUTH-CLIENT] applies to disablement
    and deletion with the RAS decision point as the decision point; an
@@ -736,7 +761,7 @@ Table of Contents
      | status (Section 9.2)   | token's changed status               |
      +------------------------+--------------------------------------+
 
-                                  Table 4
+                                  Table 5
 
    *When does a cached answer expire?* Caching follows Federation and
    Section 4 of [RFC7662].  A cached active response expires no later
@@ -769,31 +794,16 @@ Table of Contents
 
 9.  Token Status Lists
 
-   A Token Status List [STATUS-LIST] is a signed, compressed list in
-   which an issuer publishes the status of the tokens it issued, and
-   which a relying party retrieves and caches instead of asking about
-   each token.  This profile defines two capabilities that use it.  Each
-   is optional and claimed separately:
+   An issuer publishes token status in a signed, compressed Token Status
+   List [STATUS-LIST].  A relying party retrieves and caches the list
+   instead of querying the issuer about each token.
 
-   +=====================+===============+============+===============+
-   | Capability          | Status Issuer | Tokens     | Relying party |
-   +=====================+===============+============+===============+
-   | Access-token status | RAS           | JWT access | API, on each  |
-   | (Section 9.2)       |               | tokens     | request       |
-   +---------------------+---------------+------------+---------------+
-   | Grant status        | Governing IdP | ID-JAGs    | RAS, at       |
-   | (Section 9.3)       |               | and WAGs   | redemption    |
-   +---------------------+---------------+------------+---------------+
-
-                    Table 5: Token status capabilities
-
-   Access-token status lets an API that validates JWT access tokens
-   offline reject one once the RAS has revoked its authorization, before
-   it expires.  Grant status lets a RAS reject a grant whose authority
-   the IdP withdrew after issuing it, including a grant issued before a
-   disablement and first redeemed after a reactivation (Section 13.3).
-   Neither capability requires SCIM provisioning or Appendix A, and
-   neither changes an Agent Principal's administrative state.
+   This profile defines two optional capabilities that use it, each
+   claimed separately (Section 4.1).  At redemption the RAS can reject a
+   withdrawn grant (Section 9.3).  An API validating a JWT offline can
+   reject a revoked access token before expiry (Section 9.2).  Neither
+   check requires SCIM or Shared Signals (Appendix A) or changes the
+   agent's administrative state.
 
 9.1.  Common Rules
 
@@ -852,11 +862,15 @@ Table of Contents
 
    4.  MUST accept the token only if its status is VALID.
 
+9.1.1.  Unavailable or Stale Status
+
    A relying party that cannot obtain or validate a Status List Token it
    may rely on has a check that cannot complete.  The RAS and the API
    follow the rules of [FEDERATION] for that case, in "Redemption
    Checks" and "Error Responses" respectively: neither accepts the
    token, and neither reports it revoked.
+
+9.1.2.  Revocation Delay
 
    The Status Issuer's publication interval and the relying party's
    maximum status age bound how long after a change a token can still be
@@ -892,8 +906,32 @@ Table of Contents
    issues to a RAS configured for this capability, and that RAS is the
    relying party.
 
-   The IdP MUST set to INVALID each grant whose acceptance period
-   (Section 9.1) has not ended when it:
+9.3.1.  At Redemption
+
+   The RAS applies Section 9.1 at each redemption of a grant from a
+   configured issuer, as part of the grant's validation, step 2 of
+   "Redemption Checks" in [FEDERATION], and before it records the grant
+   as accepted.  A grant that fails it is rejected with invalid_grant.
+   The RAS checks grant status once, when it accepts the grant.  A
+   status change after that acceptance does not by itself cancel a
+   pending redemption; an applied disablement (Section 6.2) or grant-
+   derived revocation (Appendix A.4) can.  Nor does the RAS check grant
+   status at refresh: authorization derived from a grant follows
+   Section 6.2 and Appendix A.4, and an issuer can stop serving the
+   status of expired tokens (Section 13.1 of [STATUS-LIST]).
+
+   Grant status rejects a grant whose authority the IdP withdrew before
+   the grant's acceptance period ended (Section 9.3.2), including across
+   a disablement and reactivation that the Receiver never observed
+   (Section 13.3), within the IdP's publication interval and the RAS's
+   maximum status age (Section 9.1.2).  It does not revoke authorization
+   already derived from the grant.
+
+9.3.2.  At the Governing IdP
+
+   The IdP MUST set to INVALID each grant it issued under this
+   capability whose acceptance period (Section 9.1) has not ended when
+   it:
 
    *  disables or deletes the grant's Agent Principal;
 
@@ -929,25 +967,6 @@ Table of Contents
    the chain is anchored to, is another withdrawal for the chain's
    onward grants: the IdP is permitted, but not required, to set them to
    INVALID, as for the same change to a root grant.
-
-   The RAS applies Section 9.1 at each redemption of a grant from a
-   configured issuer, as part of the grant's validation, step 2 of
-   "Redemption Checks" in [FEDERATION], and before it records the grant
-   as accepted.  A grant that fails it is rejected with invalid_grant.
-   The RAS checks grant status once, when it accepts the grant.  A
-   status change after that acceptance does not by itself cancel a
-   pending redemption; an applied disablement (Section 6.2) or grant-
-   derived revocation (Appendix A.4) can.  Nor does the RAS check grant
-   status at refresh: authorization derived from a grant follows
-   Section 6.2 and Appendix A.4, and an issuer can stop serving the
-   status of expired tokens (Section 13.1 of [STATUS-LIST]).
-
-   Grant status rejects a grant whose authority the IdP withdrew before
-   the grant's acceptance period ended, including across a disablement
-   and reactivation that the Receiver never observed (Section 13.3),
-   within the IdP's publication interval and the RAS's maximum status
-   age.  It does not revoke authorization already derived from the
-   grant.
 
 10.  Revocation Boundaries
 
@@ -1164,7 +1183,7 @@ Table of Contents
    An active Agent does not reveal whether the IdP disabled it and
    reactivated it between reads.  A changed ETag can also result from a
    descriptive edit.  The IdP therefore delivers a pending invalidation
-   even after reactivation (Section 4.1).
+   even after reactivation (Section 4.3).
 
    *What happens to an existing session?* Until the Receiver applies the
    disablement, the RAS can still accept the earlier authorization.
@@ -1688,13 +1707,13 @@ B.3.  Disable and Re-enable
    authoritative GET returns active: false, the Receiver applies the
    disablement as it would for the write.  The IdP still needs a
    successful disablement write to clear its pending invalidation
-   (Section 4.1).  Appendix C shows that notice and a CAEP revocation
+   (Section 4.3).  Appendix C shows that notice and a CAEP revocation
    targeting one ID-JAG.  Revoking a grant can leave the principal
    active.
 
    At 12:03, reactivation permits new decisions.  The sessions revoked
    at 12:02 stay revoked.  Even if the Receiver missed both changes, the
-   connector delivers the disablement first (Section 4.1).  The
+   connector delivers the disablement first (Section 4.3).  The
    disablement alone does not guarantee rejection of a grant issued
    before 12:02 and first presented after reactivation (Section 13.3).
 
