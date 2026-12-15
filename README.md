@@ -2,79 +2,81 @@
 
 # Agent Principal Profiles
 
-This repository contains proposed OAuth and SCIM profiles for managing
-agent identities across platforms. They let an enterprise give an
-agent a stable identity. Each application can then decide what the agent
-may do and audit its actions.
+Alice asks a coding agent to investigate a production incident. It
+reads the logs and finds the bug. Alice asks it to open a pull request
+with a fix. **What gives the same agent permission to do more?**
 
-A company runs several agents on one platform. They all use the same
-OAuth client to call a file service. The client ID tells the service
-which app made a request. How can the service tell **which agent** read
-a report for Alice? How can it recognize the same agent after a move to
-another platform?
+Access to the logs gives the agent no rights at the code repository.
+To propose a fix, it needs authority to open a pull request there.
+Alice can delegate that work and keep deployment to herself.
 
-The enterprise identity provider (IdP) assigns the agent an identity
-called an **Agent Principal**. The file service knows the agent by the
-pair of IdP issuer and agent identifier, for example
-(`https://idp.example/`, `agent-44`). The enterprise can link a new
-platform credential to that same principal. The file service can keep
-its policy and audit history for the agent across the move.
+These proposed OAuth and SCIM profiles let applications recognize
+the same agent and enforce different limits on its work. The
+enterprise identity provider (IdP) checks what Alice has delegated.
+If the delegation permits the request, the IdP can issue a signed
+**grant** for the repository. The repository trusts the IdP and
+decides how much of that authority to accept.
 
-The [core OAuth profile][core] defines how that identity travels from
-the enterprise to an application. The [companion drafts](#the-drafts)
-cover how to register agents, propagate changes, involve a human
-approver, and carry the agent's identity through a gateway.
+[Run the first exchange](conformance/README.md#first-exchange) ·
+[Follow the messages](EXAMPLES.md#first-delegated-transaction) ·
+[Find a profile](#the-drafts)
 
 ## How it works
 
-Alice asks an agent to read `report-7`. The platform's OAuth client
-makes three requests. First it obtains a signed **grant** from the IdP
-that says what the enterprise approved. It exchanges that grant at the
-file service for an **access token**, which it presents to the API.
+The runnable example uses one file service. Alice asks an agent to
+read `report-7`. The agent has its own OAuth client, which makes three
+requests.
 
 ```mermaid
 sequenceDiagram
-    participant C as Platform client
+    participant C as Agent's client
     participant I as Enterprise IdP
     participant R as Authorization server
     participant A as Files API
-    C->>I: Present user and workload credentials
-    I-->>C: Signed grant naming Alice and the agent
+    C->>I: Authenticate and present Alice's ID token
+    I-->>C: Signed grant for files.read naming Alice and the agent
     C->>R: Redeem the grant
-    R-->>C: Access token for the files API
+    R-->>C: Access token for files.read
     C->>A: Read report-7 with the access token
     A-->>C: Report or denial
 ```
 
-1. **The IdP identifies the agent and checks its authority.** The
-   client authenticates and presents Alice's ID token. Because this
-   client serves several agents, it also presents a token signed by
-   the platform that identifies the workload running the agent. The IdP
-   verifies the credentials and uses a configured mapping (an *Identity
-   Binding*) to find the Agent Principal. It checks whether the client
-   may use that identity and whether the agent may read files for Alice.
+1. **The IdP checks the delegation.** The client authenticates and
+   presents Alice's ID token. A configured mapping (an *Identity
+   Binding*) identifies the agent from the client's credential. The
+   IdP checks that the client may use that identity and that the
+   agent may read files for Alice.
 2. **The file service decides what access to issue.** Its resource
    authorization server (RAS) validates the grant from an IdP it trusts,
    matches Alice and the agent to local accounts, and applies local
-   policy. It can issue less access than the grant allows or refuse
-   the request. Only the IdP needs to understand the platform's credential.
+   policy. It can issue an **access token** with less access than
+   the grant allows or refuse the request.
 3. **The API decides whether to return the report.** It validates the
    access token and the client's proof of key possession. It checks
    that the token covers the read, that Alice may read this report,
    and that this agent may act for Alice here.
 
-With [one client per agent](EXAMPLES.md#first-delegated-transaction),
-the IdP can identify the agent from the client's own authentication.
-The client can omit the platform token. The file service handles the
-grant the same way. [Run the first exchange](conformance/README.md#first-exchange)
-to see the file service replace Alice's identifier with its own
-account ID and keep the agent's identity intact.
+### Can the agent update the report?
+
+Alice now asks the agent to update the report.
+The [write fails](EXAMPLES.md#a-write-the-token-does-not-cover)
+because the token covers only `files.read`. Asking for a new grant for
+`files.write` also fails while Alice's delegation permits only reads.
+
+In the [approval example](EXAMPLES.md#approval-at-issuance), the
+delegation permits writes **with Alice's approval**. Once she approves,
+the client can obtain a new grant and redeem it for a write token.
+The original read token stays read-only.
 
 ## What the API sees
 
-Here are selected fields from the access token for a successful read.
+Now suppose two agents share a platform's OAuth client. The client
+also presents a platform-signed token to the IdP to identify the
+workload. Only the IdP needs to understand that credential.
+
 The file service uses its own account ID for Alice and preserves the
-agent identity from the enterprise grant.
+agent identity from the grant. Here are selected fields from a
+successful read through the shared client.
 
 ```json
 {
@@ -88,6 +90,11 @@ agent identity from the enterprise grant.
 `sub` identifies **whose permissions** apply. `client_id` identifies
 **which application** obtained the token. `act` identifies **which
 agent** is acting for Alice.
+
+The IdP gives each agent a stable identity called an **Agent Principal**.
+The file service recognizes it by the IdP issuer and agent ID in `act`.
+If the enterprise links a new platform credential to the same principal,
+the service can keep the agent's policy and audit history across the move.
 
 In the [local demo](conformance/demo.py), two agents obtain tokens for
 the same user, client, and scope. Of the two, only `agent-44` may act for
@@ -155,6 +162,16 @@ without checking their status may still accept an existing token
 until it expires. The [lifecycle profile][lifecycle] defines how to
 check the status of grants and access tokens.
 
+## Can the agent delegate part of the fix?
+
+Suppose the coding agent asks a second agent on another platform to
+write tests. If the [second agent](ARCHITECTURE.md#sub-agents-and-orchestrators)
+has its own identity and permissions, it needs its own authorization.
+[Continuation][continuation] lets a gateway act for the same agent.
+These profiles define no automatic transfer of Alice's delegation
+or task-wide revocation when the incident closes.
+See [how task authorization fits](ARCHITECTURE.md#beyond-these-drafts).
+
 ## Where to start
 
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
@@ -176,7 +193,8 @@ Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]
 ([source](draft-mcguinness-oauth-governed-agent-federation.md)). The
 core covers delegated and self-acting access, including dedicated
 clients and shared clients that present a platform-signed JWT. You can
-implement the file example with the core alone.
+implement the first read with the core alone. The write that waits
+for Alice's approval adds [Human Oversight][oversight].
 
 | When you need to… | Companion profile | Working group | Source |
 |---|---|---|---|
