@@ -3,7 +3,8 @@
 This non-normative walkthrough follows `agent-42` from a delegated
 read to self-acting access, an incident and recovery. The optional
 [shared-client example](#two-agents-share-one-client) follows the
-README's two other agents. The drafts define all requirements.
+README's two other agents. The drafts define all requirements and
+govern wherever this walkthrough differs.
 The [architecture overview](ARCHITECTURE.md) explains why each
 step holds, and the [playbook](PLAYBOOK.md) turns the same example into
 operating steps and tests.
@@ -420,8 +421,8 @@ They are alternatives, not a sequence:
 
 | Variation | Starts from | Leads to |
 |---|---|---|
-| [Two agents share one client](#two-agents-share-one-client) | Alice signed in to the platform, demo clock | Two tokens and different API decisions |
-| [Move an agent to another platform](#move-an-agent-to-another-platform) | After the shared-client read | A new credential for the same agent |
+| [Two agents share one client](#two-agents-share-one-client) | Alice signed in to the platform, 12:01:03 | Two tokens and different API decisions |
+| [Move an agent to another platform](#move-an-agent-to-another-platform) | After the shared-client read, 12:15 | A new client and credential for the same agent |
 | [Approval at issuance](#approval-at-issuance) | The refused write, 12:05 | A grant for `files.write`, then the write |
 | [Approval at redemption](#approval-at-redemption) | `grant-1` before its redemption, 12:01:04 | Access here, and refresh where permitted; no continuation |
 | [Gateway continuation](#gateway-continuation) | Alice signed in; a second root grant, 12:01:03 | An onward grant, and the read at the file service |
@@ -435,11 +436,14 @@ start from a root grant redeemed without deferral.
 
 ### Two agents share one client
 
-The [README demo](README.md#try-it-locally) starts with Alice signed
-in to `platform-client`. Run it at any time. It uses the same file
-service as the [first read](#first-delegated-transaction), but its IdP
-serves multiple tenants. Both grants therefore carry `tenant` set to
-`acme`. The service knows this client as `platform-api`.
+* **Starts from** Alice signed in to `platform-client` at 12:01:03,
+  in place of the [first read](#first-delegated-transaction).
+* **Adds** two workloads behind that client and an API rule that
+  distinguishes them. The file service knows the client as `platform-api`.
+
+The [README demo](README.md#try-it-locally) runs this variation
+using the current time. Its IdP serves multiple tenants, so both
+grants carry `tenant` set to `acme`.
 
 **1. Exchange Alice's ID Token twice.** The client authenticates
 separately from the workload. It presents the same ID Token for Alice
@@ -496,8 +500,11 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-dpop
 &resource=https%3A%2F%2Fapi.example%2Ftenants%2Facme-data%2F
 ```
 
-The RAS permits both agents and issues two access tokens. Compare
-these selected fields. In all four tokens, `act.iss` is
+At redemption, the RAS checks whether each agent may act for Alice
+in `acme-data`. Its policy admits both agents, so it issues both
+access tokens. The API applies a narrower rule on every read.
+
+In all four tokens, `act.iss` is
 `https://idp.example/`, `client_id` is `platform-api`, and `scope`
 is `files.read`.
 
@@ -506,9 +513,9 @@ is `files.read`.
 | `workload-43` | `alice-ras` | `user-108` | `agent-43` |
 | `workload-44` | `alice-ras` | `user-108` | `agent-44` |
 
-**3. Read the same report.** This API checks the agent's permission
-on every read. Of these two agents, its policy allows only `agent-44`
-to act for Alice in `acme-data`. Here is the first read *(new)*.
+**3. Read the same report.** Of these two agents, the API allows
+only `agent-44` to act for Alice in `acme-data`. Here is the first
+read *(new)*.
 
 <!-- new: draft-mcguinness-oauth-governed-agent-federation.md#walkthrough -->
 ```http
@@ -533,24 +540,37 @@ binding][guide-aws].
 
 ### Move an agent to another platform
 
-Suppose the enterprise moves `agent-44` after the successful read.
-This is a configuration example beyond the demo. The shared client
-stays registered and the governing authority chooses to preserve
-[the same principal][core-identity].
+* **Starts from** the successful read by `agent-44`. At 12:15 the
+  enterprise moves that agent to another platform.
+* **Adds** a new workload credential and the new platform's OAuth
+  client. The governing authority preserves [the same principal][core-identity].
+
+This configuration example goes beyond the demo. The file service
+can keep the agent's policy and audit history even as `client_id`
+changes.
 
 | What to check | Before the move | After the move |
 |---|---|---|
 | Platform JWT (`iss`, `sub`) | `https://platform.example/`, `workload-44` | `https://new-platform.example/`, `job-9` |
+| Client at the IdP | `platform-client` | `new-platform-client` |
+| Grant and access token `client_id` | `platform-api` | `new-platform-api` |
 | Grant and access token (`act.iss`, `act.sub`) | `https://idp.example/`, `agent-44` | `https://idp.example/`, `agent-44` |
 | File service account | `service-principal-44` | `service-principal-44` |
 
-Configure trust for the new issuer and credential class at the IdP.
-Bind the new workload to `agent-44`, authorize `platform-client` to
-use that binding and retire the old binding. Repeat the exchange with
-the new platform JWT. With Alice's delegation and local policy still
-in force, the read succeeds. The old workload can no longer get a new
-grant through its retired binding. Check [existing access](docs/architects/adoption.md#test-a-change-of-access)
-separately.
+1. Register the new client at the IdP and the RAS. At the IdP,
+   associate the two registrations and configure trust for the new
+   platform's issuer and credential class for `new-platform-client`.
+2. Bind `job-9` to `agent-44`. Authorize the new client to use that
+   binding. Check that Alice's delegation covers the new client and
+   that the file service accepts its registration for delegated access.
+   Keeping the agent's identity alone grants neither permission.
+3. Retire the old binding. The old workload can no longer obtain a new
+   grant through it. Check [existing access](docs/architects/adoption.md#test-a-change-of-access)
+   separately.
+4. Repeat the exchange with Alice's ID Token for `new-platform-client`
+   and the new platform JWT. Redeem as `new-platform-api`. With the
+   permissions above and unchanged policy for `agent-44`, the API
+   returns the report.
 
 A transfer to another Governance Tenant under a different authority
 requires a new agent identifier. The old delegation does not carry over
