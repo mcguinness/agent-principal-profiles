@@ -177,7 +177,7 @@ single-tenant issuer omits.
 | N17 | API | An access token used in another tenant, with a fresh proof, fails with 401 `invalid_token` | core: Renewal and Negative Tests, another tenant | None; needs a second tenant |
 | N18 | API | A delegated-population token without `act` fails with 401 `invalid_token` | core: Renewal and Negative Tests, missing act; Profile Applicability | Mint an access token |
 | N19 | API | A request proven with another key fails with 401 `invalid_token` | core: Token Validation; RFC 9449 Section 7.1 | None |
-| N20 | API | The first read returns 200. With the actor gate closed, the same token and a fresh proof get 403 `actor_unauthorized` | core: Error Responses; Delegated Actor Authorization | Close the actor gate at the API between reads |
+| N20 | API | The first read returns 200. With the actor gate closed, the same token and a fresh proof get 403 `actor_unauthorized` instead of `insufficient_scope` | core: Error Responses; Delegated Actor Authorization | Close the actor gate at the API between reads |
 | N21 | IdP | An ID Token whose `iat` is an hour ahead fails with `invalid_request` | core: Time, Replay, and Key Validation | ID Token with chosen claims |
 | N22 | IdP | A client assertion whose `nbf` is an hour ahead fails with `invalid_client` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | None |
 | N23 | RAS | A grant whose `nbf` is an hour ahead fails with `invalid_grant` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | Mint a grant |

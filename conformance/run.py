@@ -139,7 +139,8 @@ def main():
     parser.add_argument("--vacuity", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--first-exchange", action="store_true",
-                        help="run ten delegated checks, with a walkthrough unless --ras-only")
+                        help="run the walkthrough and ten checks "
+                             "(with --ras-only, run six checks and skip the walkthrough)")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
     args = parser.parse_args()

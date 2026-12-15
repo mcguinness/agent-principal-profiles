@@ -1640,7 +1640,8 @@ def n19(ctx):
     expect_challenge(ctx, resp, 401, "invalid_token")
 
 
-@case("N20", "API", "Reads once, then denies the same token with actor_unauthorized",
+@case("N20", "API", "Reads once, then denies the same token with actor_unauthorized "
+      "instead of insufficient_scope",
       "core: Error Responses; Delegated Actor Authorization",
       needs=("set:api.actor_gate",), defeats=("api.actor_gate",))
 def n20(ctx):
