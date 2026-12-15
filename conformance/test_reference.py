@@ -42,6 +42,16 @@ class FirstExchange(unittest.TestCase):
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
 
+    @mock.patch.object(sys, "argv", ["run.py", "--first-exchange"])
+    @mock.patch.object(run, "walkthrough", side_effect=AssertionError("forced failure"))
+    def test_walkthrough_failure_survives_passing_checks(self, _walkthrough):
+        output, errors = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            result = run.main()
+        self.assertIn("Walkthrough failed. forced failure", errors.getvalue())
+        self.assertIn("10 of 10 cases passed", output.getvalue())
+        self.assertEqual(result, 1)
+
     def test_same_token_with_fresh_proofs(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:
