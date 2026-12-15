@@ -208,6 +208,8 @@ Table of Contents
    identity, the binding identifies the agent and a separate Client
    Association permits client use (Appendix A).
 
+   The connector manages these four SCIM resources:
+
     +========================+========================================+
     | Resource               | Question it answers                    |
     +========================+========================================+
@@ -359,7 +361,7 @@ Table of Contents
 
 5.  Effect on Grant Issuance
 
-   The IdP issues a new grant only if all of these conditions hold.
+   New issuance requires all of the following:
 
    *  An active OAuthClient whose issuer-qualified clientId matches the
       authenticated client.
@@ -448,11 +450,11 @@ Table of Contents
 
    The platform applies the IdP's administrative state under
    [LIFECYCLE].  For later access beyond the platform, an authorized
-   administrator adds a binding and the required client-use permission
-   to the same Agent (Section 5, Section 7.4).  [FEDERATION] then
-   applies.  The Agent Principal identifier and governance history stay
-   the same.  This profile manages no client-use permission for self-
-   acting issuance.
+   administrator adds a binding to the same Agent and grants the client-
+   use permission that Section 5 requires (Section 7.4).  [FEDERATION]
+   then applies.  The Agent Principal identifier and governance history
+   stay the same.  This profile manages no client-use permission for
+   self-acting issuance.
 
    IdP discovery through a platform inventory is outside this profile.
    [GUIDE] follows a hosted agent from registration to retirement.
@@ -1308,9 +1310,9 @@ A.1.  Obtain the OAuthClient Reference
    create one with separate permission, or admit a CIMD client.  That
    profile governs client authentication and token-exchange metadata.
 
-   This example starts with an active token-exchange client.  The two
-   drafts use independent examples.  Here oc7 identifies the
-   registration for platform-sso.
+   This example starts with an active token-exchange client.  Here oc7
+   identifies the registration for platform-sso.  The example in
+   [OAUTH-CLIENT] uses oc7 for a different registration.
 
         +=================================+======================+
         | Attribute                       | Value used here      |

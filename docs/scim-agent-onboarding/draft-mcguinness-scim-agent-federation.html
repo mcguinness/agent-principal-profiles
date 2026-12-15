@@ -1449,6 +1449,7 @@ OAuthClient. A dedicated-client binding both identifies the agent
 and permits client use (<a href="#dedicated-example" class="auto internal xref">Appendix B</a>). With an external
 workload identity, the binding identifies the agent and a separate
 Client Association permits client use (<a href="#example" class="auto internal xref">Appendix A</a>).<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-3">The connector manages these four SCIM resources:<a href="#section-2-3" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
         <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
@@ -1476,11 +1477,11 @@ Client Association permits client use (<a href="#example" class="auto internal x
           </tr>
         </tbody>
       </table>
-<p id="section-2-4">One Agent can have several bindings. One OAuthClient can participate
-in several associations. The OAuthClient represents a local registration or
-local admission of a Client ID Metadata Document (CIMD) client.
-The relationships reference it without copying metadata, keys,
-or CIMD documents.<a href="#section-2-4" class="pilcrow">¶</a></p>
+<p id="section-2-5">One Agent can have several bindings. One OAuthClient can participate
+in several associations. The OAuthClient represents a local
+registration or local admission of a Client ID Metadata Document
+(CIMD) client. The relationships reference it without copying
+metadata, keys, or CIMD documents.<a href="#section-2-5" class="pilcrow">¶</a></p>
 <div id="onboarding-an-agent-with-a-shared-client">
 <section id="section-2.1">
         <h3 id="name-onboarding-an-agent-with-a-">
@@ -1643,7 +1644,7 @@ SCIM errors rather than a new approval state.<a href="#section-4-7" class="pilcr
       <h2 id="name-effect-on-grant-issuance">
 <a href="#section-5" class="section-number selfRef">5. </a><a href="#name-effect-on-grant-issuance" class="section-name selfRef">Effect on Grant Issuance</a>
       </h2>
-<p id="section-5-1">The IdP issues a new grant only if all of these conditions hold.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-1">New issuance requires all of the following:<a href="#section-5-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5-2.1">
           <p id="section-5-2.1.1">An active OAuthClient whose issuer-qualified <code>clientId</code> matches the
@@ -1749,8 +1750,9 @@ approval state.<a href="#section-6-3.4.1" class="pilcrow">¶</a></p>
       </ul>
 <p id="section-6-4">The platform applies the IdP's administrative state under
 <span>[<a href="#LIFECYCLE" class="cite xref">LIFECYCLE</a>]</span>. For later access beyond the platform, an authorized
-administrator adds a binding and the required client-use permission
-to the same Agent (<a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#association-schema" class="auto internal xref">Section 7.4</a>).
+administrator adds a binding to the same Agent and grants the
+client-use permission that <a href="#issuance" class="auto internal xref">Section 5</a> requires
+(<a href="#association-schema" class="auto internal xref">Section 7.4</a>).
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> then applies. The Agent Principal identifier and
 governance history stay the same. This profile manages no client-use
 permission for self-acting issuance.<a href="#section-6-4" class="pilcrow">¶</a></p>
@@ -2864,9 +2866,9 @@ SCIM requests.<a href="#appendix-A-2" class="pilcrow">¶</a></p>
 <p id="appendix-A.1-1">Under <span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span>, the connector can reference a registration,
 create one with separate permission, or admit a CIMD client.
 That profile governs client authentication and token-exchange metadata.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
-<p id="appendix-A.1-2">This example starts with an active token-exchange client.
-The two drafts use independent examples. Here <code>oc7</code> identifies
-the registration for <code>platform-sso</code>.<a href="#appendix-A.1-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.1-2">This example starts with an active token-exchange client. Here
+<code>oc7</code> identifies the registration for <code>platform-sso</code>. The example in
+<span>[<a href="#OAUTH-CLIENT" class="cite xref">OAUTH-CLIENT</a>]</span> uses <code>oc7</code> for a different registration.<a href="#appendix-A.1-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-11">
           <caption><a href="#table-11" class="selfRef">Table 11</a></caption>
 <thead>
