@@ -26,7 +26,7 @@ import suite  # noqa: E402
 
 
 class FirstExchange(unittest.TestCase):
-    """One continuous walkthrough, then the ten independent checks."""
+    """Each walkthrough follows one exchange before running independent checks."""
 
     def test_first_exchange(self):
         result = subprocess.run([sys.executable, run.__file__, "--first-exchange"],
@@ -42,6 +42,18 @@ class FirstExchange(unittest.TestCase):
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
 
+    def test_self_acting(self):
+        result = subprocess.run([sys.executable, run.__file__, "--self-acting"],
+                                stdout=subprocess.PIPE, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"sub +agent-42 +service-principal-42")
+        self.assertRegex(result.stdout, r"act +absent +absent")
+        self.assertLess(result.stdout.index("200 report returned"),
+                        result.stdout.index("401 invalid_token"))
+        passed = [line.split()[1] for line in result.stdout.splitlines()
+                  if line.startswith("PASS ")]
+        self.assertEqual(passed, ["P14", "P15", "N44", "N45", "N46", "N86", "N18"])
+
     @mock.patch.object(sys, "argv", ["run.py", "--first-exchange"])
     @mock.patch.object(run, "walkthrough", side_effect=AssertionError("forced failure"))
     def test_walkthrough_failure_survives_passing_checks(self, _walkthrough):
@@ -52,36 +64,59 @@ class FirstExchange(unittest.TestCase):
         self.assertIn("10 of 10 cases passed", output.getvalue())
         self.assertEqual(result, 1)
 
-    def test_same_token_with_fresh_proofs(self):
+    def observe_walkthrough(self, demonstrate):
         cfg, adapter, servers = run.reference_config()
         for server in servers:
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
         suite.wait_ready(cfg)
-        requests = []
+        exchanges = []
         send = suite.http
 
         def record(method, url, form=None, headers=None):
-            requests.append((method, url, form, headers))
-            return send(method, url, form, headers)
+            response = send(method, url, form, headers)
+            exchanges.append((method, url, form, headers, response))
+            return response
 
         output = io.StringIO()
         with mock.patch.object(suite, "http", record), contextlib.redirect_stdout(output):
-            run.walkthrough(cfg, adapter)
+            demonstrate(cfg, adapter)
 
         # Observe the actual requests independently of the printed explanation.
-        methods, urls, forms, headers = zip(*requests)
+        methods, urls, forms, headers, responses = zip(*exchanges)
         self.assertEqual(methods, ("POST", "POST", "GET", "GET"))
         self.assertEqual(urls[2:], (cfg.api_transport + cfg.read_path,) * 2)
-        self.assertEqual(headers[2]["Authorization"], headers[3]["Authorization"])
+        self.assertEqual(forms[1]["assertion"], responses[0].json()["access_token"])
+        tokens = [h["Authorization"].split()[1] for h in headers[2:]]
+        self.assertEqual(tokens[0], responses[1].json()["access_token"])
         proofs = [jws.decode(h["DPoP"])[1] for h in headers]
         self.assertEqual(len({proof["jti"] for proof in proofs}), 4)
         for h in headers:
             self.assertNotIn(h["DPoP"], output.getvalue())
         for secret in (forms[0]["subject_token"], forms[0]["client_assertion"],
                        forms[1]["assertion"], forms[1]["client_assertion"],
-                       headers[2]["Authorization"].split()[1]):
+                       *tokens):
             self.assertNotIn(secret, output.getvalue())
+        return cfg, forms, tokens
+
+    def test_same_token_with_fresh_proofs(self):
+        _, _, tokens = self.observe_walkthrough(run.walkthrough)
+        self.assertEqual(tokens[0], tokens[1])
+
+    def test_self_acting_and_delegated_tokens_without_act(self):
+        cfg, forms, tokens = self.observe_walkthrough(run.self_acting_walkthrough)
+        self.assertEqual(forms[0]["requested_token_type"], suite.WAG_TYPE)
+        self.assertEqual(forms[0]["subject_token"], forms[0]["client_assertion"])
+        self.assertNotIn("actor_token", forms[0])
+        self.assertNotIn("actor_token_type", forms[0])
+        own, delegated = [jws.decode(token)[1] for token in tokens]
+        self.assertNotIn("act", own)
+        self.assertNotIn("act", delegated)
+        self.assertEqual(own["client_id"], cfg.self_acting_client_id)
+        self.assertEqual(own["sub"], cfg.self_acting_sub)
+        self.assertEqual(delegated["client_id"], cfg.ras_client_id)
+        self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
+        self.assertEqual(own["aud"], delegated["aud"])
 
     def test_n20_requires_a_successful_read_before_denial(self):
         ctx = mock.Mock()

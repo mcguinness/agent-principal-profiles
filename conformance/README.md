@@ -1,31 +1,35 @@
 # Conformance suite
 
-Start with [Alice's first delegated
-transaction](../EXAMPLES.md#first-delegated-transaction). The suite
-plays the client and tests the reference IdP, RAS and API on localhost.
-It exercises the [mandatory interoperability path][core-interop] for
-delegated access under the bound profile. The dedicated client
-authenticates with `private_key_jwt` at both servers and presents
-Alice's ID Token at the IdP. The grant and the JWT access token
-are both bound to the client's DPoP key.
+Follow an agent [acting for Alice](#first-exchange) or
+[acting on its own](#self-acting-access). Either walkthrough runs
+independently. The suite plays the client and tests the reference
+IdP, RAS and API on localhost.
 
-## First exchange
+## Setup
 
-Follow one request from Alice, then run ten independent checks. From
-the repository root, use Python 3 to install `cryptography` and run
-the walkthrough.
+From the repository root, use Python 3 to install `cryptography`.
 
 ```sh
 python3 -m venv .venv-conformance
 .venv-conformance/bin/pip install -r conformance/requirements.txt
-.venv-conformance/bin/python conformance/run.py --first-exchange
 ```
 
-The runner generates test keys and starts three servers on localhost.
-The `.example` URLs identify the endpoints in the protocol. The
-client uses `private_key_jwt` at both token endpoints and a separate
+Both walkthroughs follow the [mandatory interoperability path][core-interop]
+with a dedicated client. The runner generates test keys. The `.example`
+URLs identify the endpoints in the protocol. The client uses
+`private_key_jwt` at both token endpoints and a separate
 DPoP key for the [bound grant][grant-protection]. This API also
 requires a [DPoP-bound access token][access-protection].
+
+## First exchange
+
+After [setup](#setup), follow [Alice's first delegated
+transaction](../EXAMPLES.md#first-delegated-transaction), then run
+ten independent checks.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --first-exchange
+```
 
 | Request | What the server decides |
 |---|---|
@@ -66,9 +70,64 @@ client's discovery, downgrade prevention or retry behavior.
 
 To see two agents share a client, run the [demo](../README.md#try-it-locally).
 
+## Self-acting access
+
+After [setup](#setup), follow a [data-quality job](../EXAMPLES.md#self-acting-transaction).
+The agent reads the report on its own authority. No user signs in.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --self-acting
+```
+
+The Workload Authorization Grant (WAG) names `agent-42` as its
+subject. The RAS maps that identity to `service-principal-42`, the
+subject of the access token. Neither token carries `act`.
+
+**Why do two tokens without `act` get different results?** For this
+audience, the API knows which token form to expect from the client
+registration. The runner makes the second read with a separate
+test token it mints for the delegated registration.
+
+| Registration at the RAS | What the API expects | Result without `act` |
+|---|---|---|
+| `analysis-agent-client` | The local agent acts on its own | `200` because the agent can read the report |
+| `analysis-api` | A user and an agent authorized to act for that user | `401 invalid_token` because the actor is missing |
+
+### If you implement only WAG
+
+Start with [your role][core-interop], [self-acting access][wag-flow]
+and the [common rules][common-rules]. For this dedicated client with
+a RAS registration, follow these sections.
+
+| Role | What to implement |
+|---|---|
+| Client | Send the [exchange request][issuance-request]. For this [WAG request][wag-request], repeat the client assertion byte for byte as `subject_token` and omit both actor-token parameters. [Redeem the WAG][redemption-request] as `analysis-agent-client`. |
+| IdP | [Reject a `subject_token` that differs by even one byte from the client assertion][wag-request]. [Resolve the agent][identity]. Check [client permission][association] and [the agent's own authorization][agent-authorization]. [Issue the WAG][wag-issuance] with the [required claims][wag-claims]. |
+| RAS | Apply the [redemption checks][redemption]. [Match the issuer and agent ID][agent-correlation] to a local account. [Issue an access token][access-token-response] for that account without a refresh token. [Ensure the API can distinguish self-acting tokens from other tokens][api-applicability]. |
+| API | Determine [which token form to expect][api-applicability]. [Validate the token and proof][validation], enforce [the agent's own permissions][wag-api] and apply the [error rules][api-errors]. |
+
+For subsequent requests, see [token reuse and authorization changes][continuing-access].
+Use [Conformance Claims][scope] and [metadata][metadata] to describe
+what you support. A WAG-only implementation can skip user delegation.
+
+### Checks in this run
+
+| Server | What the seven checks cover |
+|---|---|
+| IdP | Issue a WAG (P14). Reject a client without permission (N44) or a disallowed tenant pair (N45). |
+| RAS | Redeem the WAG and read the report (P15). Reject a WAG from this multi-tenant issuer if the tenant is missing or untrusted for the target (N46). |
+| API | Reject a self-acting token carrying `act` (N86). This API also supports delegated access, so N18 checks the delegated token missing `act`. |
+
+P14 uses the same JWT for `client_assertion` and `subject_token` in
+one request. It does not test whether the IdP rejects a mismatch.
+
+Use `--self-acting --list` to see the sources. With
+`--self-acting --ras-only`, the suite skips the walkthrough and IdP
+cases and runs P15, N46, N86 and N18.
+
 ## Full suite
 
-The full suite also tests self-acting issuance and redemption (P14,
+The full suite tests self-acting issuance and redemption (P14,
 P15, N44 to N49, N51, N52, N54), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
@@ -100,7 +159,7 @@ suite results offered as evidence.
 
 ## Run
 
-After the [installation above](#first-exchange), run all cases and
+After [setup](#setup), run all cases and
 check that each cited reference check affects the result.
 
 ```sh
@@ -1226,3 +1285,19 @@ that settled it.
 [gate]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
 [api-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes
+[scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope
+[common-rules]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#common-rules
+[wag-flow]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-flow
+[agent-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-authorization
+[issuance-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-request
+[wag-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-request
+[redemption-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-request
+[identity]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity
+[wag-issuance]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-issuance
+[wag-claims]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-claims
+[agent-correlation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-correlation
+[access-token-response]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#access-token-response
+[api-applicability]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-applicability
+[wag-api]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-api
+[continuing-access]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#continuing-access
+[metadata]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#metadata

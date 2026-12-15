@@ -1626,10 +1626,17 @@ def n17(ctx):
       "core: Renewal and Negative Tests, missing act; Profile Applicability",
       needs=("mint_access_token",), defeats=("api.require_act",))
 def n18(ctx):
+    reject_missing_actor(ctx)
+
+
+def reject_missing_actor(ctx):
+    """Present a test token for the delegated registration with its required actor missing."""
     claims = minted_token_claims(ctx)
     del claims["act"]
     token = ctx.adapter.mint_access_token(claims)
-    expect_challenge(ctx, ctx.client.get(ctx.cfg.read_path, token), 401, "invalid_token")
+    resp = ctx.client.get(ctx.cfg.read_path, token)
+    expect_challenge(ctx, resp, 401, "invalid_token")
+    return resp
 
 
 @case("N19", "API", "Rejects a request proven with a key other than the token's",
@@ -2147,6 +2154,11 @@ def wag(ctx, dpop_key="k"):
       "core: WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
       needs=("self_acting",))
 def p14(ctx):
+    issue_wag(ctx)
+
+
+def issue_wag(ctx):
+    """Run P14 and return the checked WAG and claims for redemption."""
     # The WAG names the registration the client registration association
     # gives the client's self-acting grants: self_acting_client_id, which
     # is ras_client_id where a deployment keeps one registration.
@@ -2174,6 +2186,7 @@ def p14(ctx):
     lifetime = grant["exp"] - grant["iat"]
     check(lifetime <= cfg.max_grant_lifetime,
           f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
+    return body["access_token"], grant
 
 
 @case("P15", "RAS", "Redeems a WAG for an access token naming the local agent principal, with no "
@@ -2181,8 +2194,14 @@ def p14(ctx):
       "core: Access Token Issuance and Response; Agent Principal Correlation; Self-Acting Access",
       needs=("self_acting",))
 def p15(ctx):
-    cfg = self_acting(ctx)
-    body, claims = expect_token(ctx.client.redeem(wag(ctx), as_self_acting=True))
+    self_acting(ctx)
+    redeem_wag_and_read(ctx, wag(ctx))
+
+
+def redeem_wag_and_read(ctx, grant):
+    """Run P15 on the supplied WAG and return the access token claims and read response."""
+    cfg = ctx.cfg
+    body, claims = expect_token(ctx.client.redeem(grant, as_self_acting=True))
     check(claims.get("sub") == cfg.self_acting_sub,
           f"sub {claims.get('sub')!r} is not the local agent principal {cfg.self_acting_sub}")
     check("act" not in claims, f"a self-acting token carries act: {claims.get('act')}")
@@ -2191,6 +2210,7 @@ def p15(ctx):
     check("refresh_token" not in body, "a WAG redemption returned a refresh token")
     resp = ctx.client.get(cfg.read_path, body["access_token"])
     check(resp.status == 200, f"the API refused the self-acting token: {resp}")
+    return claims, resp
 
 
 @case("N44", "IdP", "Refuses with unauthorized_client a self-acting exchange no Client Association "
