@@ -10,6 +10,7 @@ covers configuration and implementation. The [playbook](PLAYBOOK.md)
 covers deployment and operations.
 
 * [The system in one page](#the-system-in-one-page)
+* [Design review for IAM architects](#design-review-for-iam-architects)
 * [Identity, authority, and responsibility](#identity-authority-and-responsibility)
 * [Trust between parties](#trust-between-parties)
 * [Access flows and deployment variants](#access-flows-and-deployment-variants)
@@ -147,6 +148,56 @@ as needed. A [shared client](#shared-platform-clients) needs evidence
 that distinguishes its agents. The generic shared-client claim
 requires support for the platform JWT input. A deployment can also
 use inputs the client and IdP agree on.
+
+## Design review for IAM architects
+
+Suppose your enterprise already uses single sign-on and provisions
+Alice's account at the file service. Her sign-in identifies Alice.
+Her account lets the service look up her permissions. Neither tells
+the service whether `agent-42` may use those permissions for her.
+
+Start with one application. Here is one way to [assign owners](PLAYBOOK.md#2-assign-owners-and-record-the-decisions)
+and test their decisions.
+
+| Decision | Who makes it | Evidence to ask for |
+|---|---|---|
+| Who can use the agent's identity? | The platform team identifies the workload. IAM records an agent owner and authorizes specific clients. | Show the credential binding and the clients allowed to use it. |
+| Which grants will the application accept? | IAM and the application owner [agree on trust](#trust-between-parties) for the issuer, agent namespace, tenants, clients and proof requirements. | Show that the RAS rejects a grant from an untrusted issuer. |
+| What can the agent do for Alice? | IAM sets delegation policy at the IdP. The application owner sets local permissions. | Show the delegation, then demonstrate a permitted read and a refused write. |
+| What can it do independently? | IAM and the application owner review the agent's own access. | List the permissions that remain if Alice leaves. |
+
+SCIM can provision the agent and its status. These profiles leave
+the administration of delegations and the agent's own authorizations
+to the deployment. Use the [authority inventory exercise](exercises/authority-inventory/README.md)
+to find out which records your products can export and withdraw.
+
+### Test a change of access
+
+Alice changes teams. She keeps her account, but the agent should lose
+access to the old team's reports on her behalf. Agree on the longest
+acceptable delay with the application owner, then measure it.
+
+1. [Trace a successful read](PLAYBOOK.md#a-worked-trace) back to the
+   grant and the delegation that allowed it. Set aside unused grants
+   for the same delegation.
+2. Withdraw that delegation at the IdP. Verify that a request for a
+   new grant under it fails once the IdP applies the change.
+3. Check whether the application still accepts a grant issued before
+   withdrawal. Use a separate grant for each trial because successful
+   redemption consumes it. Test refresh separately if enabled.
+4. Repeat the read with the original access token and any tokens
+   obtained after withdrawal. Use a fresh proof for each request.
+   Record the last successful read and the first refusal. An API
+   validating a JWT locally without a status check can accept the
+   token until expiry.
+
+Compare those times with the configured token lifetimes, propagation
+delays and cache limits. Review [revocation and token status](#changes-failures-and-recovery)
+if access can outlast the agreed limit.
+
+For a departure, follow [Offboard a user](PLAYBOOK.md#offboard-a-user).
+Withdrawing Alice's delegation leaves the agent's own authorization
+intact.
 
 ## Identity, authority, and responsibility
 

@@ -17,6 +17,11 @@ If the delegation permits the request, the IdP can issue a signed
 **grant** for the repository. The repository trusts the IdP and
 decides how much of that authority to accept.
 
+**For IAM architects.** You may already trust the IdP for single
+sign-on. Who can authorize the agent to act for Alice? If Alice
+changes teams, how long can it still act for her?
+[Review the trust and access decisions](ARCHITECTURE.md#design-review-for-iam-architects).
+
 [Run the first exchange](conformance/README.md#first-exchange) ·
 [Follow the messages](EXAMPLES.md#first-delegated-transaction) ·
 [Find a profile](#the-drafts)
@@ -174,6 +179,8 @@ See [how task authorization fits](ARCHITECTURE.md#beyond-these-drafts).
 
 ## Where to start
 
+* **Reviewing enterprise access?** [Identify who owns each decision](PLAYBOOK.md#the-decisions-an-identity-team-owns)
+  and [check what your products can report and revoke](exercises/authority-inventory/README.md).
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
   or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
 * **Building an agent platform?** [See how shared clients identify agents](ARCHITECTURE.md#shared-platform-clients)
