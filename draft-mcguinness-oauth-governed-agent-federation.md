@@ -1309,9 +1309,9 @@ separate Client Association permits this client to use the binding
 for delegated access.
 
 If the binding is disabled, resolution fails with `invalid_grant`.
-If the binding works but the association is missing, the IdP knows
-which agent this is and denies the delegated request with
-`actor_unauthorized` ({{issuance-errors}}).
+If the binding is enabled but the Client Association is missing,
+the IdP identifies the agent and denies the delegated request
+with `actor_unauthorized` ({{issuance-errors}}).
 
 ### Agent Resolution Inputs {#evidence}
 
