@@ -160,7 +160,7 @@ one token without `act` and rejects another.
 | A platform registers its agents at the IdP | SCIM lets the platform register each agent and its relationships. A small deployment can configure them locally. | [Management][management] |
 | Alice changes teams | Withdrawing her delegation stops new grants once the IdP applies the change. An unused grant or an existing token may still work. | [Test withdrawal](docs/architects/adoption.md#test-a-change-of-access) |
 | The enterprise disables the agent | Once the IdP applies the change, it stops issuing new grants. Applications can learn of the change through SCIM provisioning. Shared Signals can prompt them to fetch the new state. An API that validates tokens offline without checking their status may still accept an existing token until it expires. | [Lifecycle][lifecycle] |
-| The agent calls a tool through a gateway | The gateway obtains a new grant for the tool. It still names the same agent and, for delegated access, Alice. | [Continuation][continuation] |
+| The agent calls a tool through a gateway | The gateway needs permission to continue for this agent. The new grant keeps the same agent and, for delegated access, Alice. | [Run the gateway example](conformance/README.md#gateway-continuation), [Continuation][continuation] |
 | The agent hands part of the work to another agent | A separately governed agent needs its own authorization. Alice's delegation does not transfer to it. | [Sub-agents](docs/architecture/identity.md#sub-agents-and-orchestrators) |
 | The task ends while a token is still valid | Nothing happens automatically. Binding authority to a task is outside these profiles. | [Beyond these drafts](docs/architecture/integrations.md#beyond-these-drafts) |
 

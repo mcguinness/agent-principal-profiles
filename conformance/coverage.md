@@ -73,8 +73,12 @@ The server suite leaves the following areas untested or partly tested.
   DPoP binding (Optional RAS Refresh Tokens) and has no worked example
   in the core; bearer access tokens only as P5 to P7, P22, D31 to D33,
   N35, S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
-* continuation, including the CAI's refusal to attest an access token
-  from a deferred redemption or one refreshed from it;
+* continuation in the server suite. The separate [gateway exercise](README.md#gateway-continuation)
+  tests one delegated hop against the local reference only. It checks
+  that the CAI refuses a bearer token without explicit permission.
+  It omits continuation from an eligible bearer token, self-acting and
+  multi-hop chains, continuation by the root client, optional restrictions,
+  deferred redemption, refresh, retries and downstream token reuse;
 * in deferred issuance, everything beyond the [dedicated client's
   delegated ID-JAG cases](README.md#approval-at-issuance). I01, I02
   and I10 test refusal before approval. I03 to I09 simulate decisions

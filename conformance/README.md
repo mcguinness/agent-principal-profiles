@@ -6,6 +6,7 @@ Follow an agent [reading for Alice](#first-exchange),
 independently. The suite plays the client and tests the reference
 IdP, RAS and API on localhost.
 
+[Read through a gateway](#gateway-continuation) ·
 [Choose tests by claim](#test-a-claim) · [Test a client](clients.md) ·
 [Withdraw a delegation](../docs/architects/adoption.md#test-a-change-of-access) ·
 [Case index](#test-reference)
@@ -19,7 +20,7 @@ python3 -m venv .venv-conformance
 .venv-conformance/bin/pip install -r conformance/requirements.txt
 ```
 
-All three walkthroughs start with a [dedicated client][core-interop].
+The walkthroughs start with a [dedicated client][core-interop].
 The approval walkthrough adds optional oversight at the IdP.
 The runner generates test keys. The `.example`
 URLs identify the endpoints in the protocol. The client uses
@@ -117,6 +118,47 @@ cases. [Approval at redemption](deferred.md) is a separate RAS decision.
 [issue-defer]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#deferring
 [issue-resolve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#resolution
 [issue-approve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#approval
+
+## Gateway continuation
+
+Alice lets the agent call a gateway and read a report. Can the gateway
+read it for her? Try the [wire example](../EXAMPLES.md#gateway-continuation)
+after [setup](#setup).
+
+```sh
+.venv-conformance/bin/python conformance/gateway.py
+```
+
+The first three calls use the same gateway token, with a fresh proof
+each time. This gateway asks for a new grant on every call.
+This exercise uses its own error, `tool_refused`, when the gateway
+lacks permission to continue.
+
+| What changes | What the agent sees | Why |
+|---|---|---|
+| The gateway can authenticate, but lacks permission to continue for this agent | 403 `tool_refused` | The IdP returns `unauthorized_client`. The gateway makes no request to the file service. |
+| Add a [Continuation Association][gw-association] for `tool-gateway` and `agent-42` for delegated access | 200, report returned | The IdP also checks Alice's current delegation for `files.read`. |
+| At the IdP, withdraw Alice's delegation for the gateway, then restore it | 401 `invalid_token` | The IdP returns `invalid_continuation`. Restoring permission cannot reopen the old chain. |
+| Obtain a new root grant and gateway token | 200, report returned | The new chain has its own handle. |
+
+**Who is acting for Alice?** The gateway's authorization server signs
+an assertion naming `tool-gateway` as the client continuing the request.
+The IdP gets `agent-42` from the chain and keeps it in `act` in the new
+grant. At the file service, the gateway authenticates as `gateway-files`
+and proves its own key. The API still checks `agent-42` acting for Alice.
+
+This local exercise uses a single-tenant IdP and one fixed `read_file`
+call with DPoP. It skips MCP negotiation and token caching.
+[Reference tests](test_gateway.py) compare the five signed messages
+with the example. They also check [refusals][gw-negative] when the
+wrong client requests an assertion, a root permission or session ends,
+the file service denies access, or a time, depth or fan-out limit
+applies. Run them with
+`.venv-conformance/bin/python conformance/test_gateway.py`.
+They run separately from the [server suite](#run) and its claim selections.
+
+[gw-association]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-association
+[gw-negative]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#negative-tests
 
 ## Self-acting access
 
