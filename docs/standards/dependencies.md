@@ -134,12 +134,6 @@ Token Status List-21, which the lifecycle profile now references
 normatively, was assessed in Sections 1.1, 5.1, 6.1, 6.2, 7.1, 8.3,
 8.4, 11.3, 11.5, 12.1 to 12.3, 13.1 to 13.3, and 13.7 (2026-11-12).
 
-The [Mission comparison](continuation.md#mission) and
-[deadline assessment](deferred.md#portable-authorization-deadlines)
-cover only the linked sections of the Mission editor's drafts at
-[`f1f24ba`](https://github.com/mcguinness/mission-bound-authorization/tree/f1f24baf2b18bd78478900cf97b76c9578609171).
-This review leaves the drafts' references unchanged.
-
 The drafts pin every Internet-Draft they cite: to its assessed revision,
 or, for a draft cited without section numbers, to the revision current
 on 2026-11-06 (Identity Chaining-17, Entity Profiles-02, Oversight
@@ -170,3 +164,26 @@ stays with applied disablement and grant-derived revocation. A deferred
 redemption (oversight companion) is checked once, when the RAS accepts
 the grant; resolution can follow the grant's expiration, so a later
 status change alone does not end it.
+
+### Mission revisions
+
+The [Mission comparison](continuation.md#mission) and
+[deadline assessment](deferred.md#portable-authorization-deadlines)
+use the linked sections of the editor's drafts at
+[`f1f24ba`](https://github.com/mcguinness/mission-bound-authorization/tree/f1f24baf2b18bd78478900cf97b76c9578609171),
+including Mission Continuation and Child Delegation. Compare these
+sections in the published Internet-Drafts.
+
+* [`draft-mcguinness-oauth-mission-02`, Section 7.6][mission-expiry]
+  caps the lifetime of credentials the Mission Issuer derives.
+  [Section 7.7.4][mission-request] rejects a requested resource scope
+  for a target that consumes authorization details. The editor's draft
+  allows that target to enforce some entries through scope and others
+  through details, provided the requested scope is safe.
+* [`draft-mcguinness-oauth-mission-resource-access-00`, Section 10][mission-projection]
+  requires the mapping to preserve any resource contract. The issuer
+  omits scope for an entry the target enforces through details alone.
+
+[mission-expiry]: https://www.ietf.org/archive/id/draft-mcguinness-oauth-mission-02.html#section-7.6
+[mission-request]: https://www.ietf.org/archive/id/draft-mcguinness-oauth-mission-02.html#section-7.7.4
+[mission-projection]: https://www.ietf.org/archive/id/draft-mcguinness-oauth-mission-resource-access-00.html#section-10

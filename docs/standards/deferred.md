@@ -31,15 +31,22 @@ so it names no principal.
 
 ## Portable Authorization Deadlines
 
-A grant's `exp` limits redemption. If approval depends on a downstream
-deadline the deployment cannot enforce, the IdP rejects issuance
-(`authorization-lifetime`, `issuance-authorization`). Shortening the
-grant cannot enforce a deadline on an access token or refresh authorization.
+Federation defines no portable deadline that the IdP can impose on
+downstream access. A grant's `exp` limits redemption. If approval
+depends on a downstream deadline the deployment cannot enforce,
+the IdP rejects issuance (`authorization-lifetime`, `issuance-authorization`).
+
+A portable deadline needs an authenticated claim or reference tied
+to the delegation. Each resource authorization server would need to
+enforce it on access tokens and refresh authorization. None of the
+drafts assessed here defines that complete mechanism for governed access.
 
 [Mission Continuation](continuation.md#what-ends-the-work) carries a
 deadline across the gateway in `mission.expires_at`. A joint profile
-would need each resource authorization server to recognize the trusted
-Mission issuer and cap downstream tokens and refresh authorization.
+would need to establish which Mission Issuer each server trusts to
+set that deadline for the delegation. See the [published lifetime
+rule](dependencies.md#mission-revisions).
+
 [Early termination][lifetime] is a separate problem. Ask when the API
 will learn of it in the [incident review](authority.md#what-happens-when-the-incident-closes).
 

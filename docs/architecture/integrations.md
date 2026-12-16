@@ -96,12 +96,13 @@ record proposed changes to the AuthZEN profiles.
 
 Suppose Alice asks an agent to propose a fix for an outage. Closing
 the incident has no automatic effect on a grant or token in these
-profiles. [Walk through the incident](../standards/authority.md#mission-composition-decision)
+profiles. Review [how teams administer the delegation](../standards/authority.md#administration-decision),
+then [walk through the incident](../standards/authority.md#mission-composition-decision)
 to test who limits the agent to one branch and who stops access.
 
 [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
-binds authority to approved work. A joint profile would need to
-[reconcile the actor and scope rules](../standards/continuation.md#mission)
+proposes a way to bind authority to approved work. A joint profile
+would need to [reconcile the actor and scope rules](../standards/continuation.md#mission)
 and say how the repository learns that the work has ended.
 
 [Continuation through a gateway](flows.md#continuation-through-gateways)

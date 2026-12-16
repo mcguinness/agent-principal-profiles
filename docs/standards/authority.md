@@ -39,6 +39,9 @@ only one of them, the repository needs evidence of which work the
 request serves. [Mission-Bound Authorization][mission] proposes to
 bind credentials to approved work. These drafts define no joint protocol.
 
+The Agent Principal profiles do not enforce task completion, revoke
+access when an ancestor task ends or delegate authority between agents.
+
 ### Can the agent open this pull request?
 
 Suppose Alice asks `agent-42` to investigate an outage. Later she asks

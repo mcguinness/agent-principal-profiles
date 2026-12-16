@@ -182,10 +182,15 @@ governed actor and specify how the target can verify and audit the
 delegates. [Mission's audience rules][audience] require a Mission-aware
 recipient that processes the actor chain for a delegated token.
 
-A [Child Mission][child] identifies its own OAuth client. A separately
-governed agent doing part of the fix needs its own principal, binding,
-client permission, authorization and grants. The gateway cannot change
-the agent on an existing chain (`scope-boundaries`).
+A gateway cannot change the agent on an existing chain
+(`scope-boundaries`). A separately governed sub-agent needs its own
+principal, binding, client permission, authorization and grants.
+Acting for its parent is multi-agent delegation, which Federation
+excludes.
+
+A [Child Mission][child] identifies its own OAuth client and records
+task lineage through the [parent reference][parent] in its Mission
+record. The governed ID-JAG keeps one actor in `act` and forbids nesting.
 
 ### Can the target enforce the limit?
 
@@ -202,12 +207,13 @@ an entry through details alone. If that is the only entry and no safe
 scope exists, the governed exchange cannot represent it. Under a
 trusted mapping, [explicitly requesting an unsafe scope][requested]
 gives `invalid_scope` in Mission. Do not drop the branch limit to
-complete the exchange.
+complete the exchange. See how the [published scope rule differs](dependencies.md#mission-revisions).
 
 ### What ends the work?
 
-Mission's ICA transport requires a [`mission` claim][claim] with
-`id`, `issuer` and `expires_at` in the root and onward ID-JAGs. The RAS
+The [base `mission` claim][claim] makes `expires_at` optional.
+[Mission's gateway rules][transport] require `id`, `issuer` and
+`expires_at` in that claim on the root and onward ID-JAGs. The RAS
 rejects a missing deadline with `invalid_grant` and preserves the
 Mission reference in its access token. The reference alone grants
 nothing. A joint profile still needs to bind the work to the governed
@@ -225,7 +231,7 @@ ended chain (`chain-ending`).
 
 Mission's ICA transport uses `invalid_continuation` for a terminal
 Mission and `unauthorized_client` for suspension. Test a suspended
-Mission on an already ended governed chain. Our proposed ordering
+Mission on an already ended governed chain. The suggested ordering
 keeps the chain failure (`invalid_continuation`, step 5 of
 `continuation-validation`). The profiles have no combined error order
 or retry contract. A restart still needs authorized work. Never retry
@@ -236,6 +242,7 @@ by discarding the task limit or switching to the gateway's authority.
 [audience]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3850-L3875
 [claim]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3219-L3252
 [child]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-child-delegation.md?plain=1#L572-L598
+[parent]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-child-delegation.md?plain=1#L1100-L1137
 [projection]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-resource-access.md?plain=1#L1215-L1286
 [requested]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3132-L3181
 
