@@ -134,6 +134,12 @@ Token Status List-21, which the lifecycle profile now references
 normatively, was assessed in Sections 1.1, 5.1, 6.1, 6.2, 7.1, 8.3,
 8.4, 11.3, 11.5, 12.1 to 12.3, 13.1 to 13.3, and 13.7 (2026-11-12).
 
+The [Mission comparison](continuation.md#mission) and
+[deadline assessment](deferred.md#portable-authorization-deadlines)
+cover only the linked sections of the Mission editor's drafts at
+[`f1f24ba`](https://github.com/mcguinness/mission-bound-authorization/tree/f1f24baf2b18bd78478900cf97b76c9578609171).
+This review leaves the drafts' references unchanged.
+
 The drafts pin every Internet-Draft they cite: to its assessed revision,
 or, for a draft cited without section numbers, to the revision current
 on 2026-11-06 (Identity Chaining-17, Entity Profiles-02, Oversight
