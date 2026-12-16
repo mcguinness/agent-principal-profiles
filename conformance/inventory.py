@@ -96,6 +96,11 @@ def expect(response, status=200, error=None):
     return body
 
 
+def check_self_acting(claims, subject):
+    suite.check("act" not in claims and claims.get("sub") == subject,
+                "expected the agent's own account")
+
+
 def read(client, token):
     response = client.get(client.cfg.read_path, token)
     expect(response)
@@ -165,9 +170,7 @@ def exercise(demo):
 
     wag = expect(client.wag_exchange())["access_token"]
     own = expect(client.redeem(wag, as_self_acting=True))["access_token"]
-    claims = jws.decode(own)[1]
-    suite.check("act" not in claims and claims["sub"] == client.cfg.self_acting_sub,
-                "expected the agent's own account")
+    check_self_acting(jws.decode(own)[1], client.cfg.self_acting_sub)
     read(client, own)
     print("New self-acting read             200 under the agent's own authority")
 
