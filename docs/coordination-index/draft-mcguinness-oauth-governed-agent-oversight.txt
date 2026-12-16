@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        16 November 2026
-Expires: 20 May 2027
+Intended status: Standards Track                        16 December 2026
+Expires: 19 June 2027
 
 
          Human Oversight Profile for Agent Principal Federation
@@ -13,28 +13,23 @@ Expires: 20 May 2027
 
 Abstract
 
-   The OAuth 2.0 Profile for Agent Principal Federation decides which
-   enterprise-governed agent acts, for whom, and under what
-   authorization, and an identity provider issues the resulting grant
-   without a person present.  It bounds what an external approval can do
-   but leaves asynchronous approval undefined.
+   An enterprise can require a person to approve an agent's request
+   before an identity provider issues a grant, before a resource
+   authorization server issues an access token, or before an API
+   performs an action.  Each approval covers one request at one of these
+   points.
 
-   This document defines three oversight modes for governed agent
-   access.  With a human in the loop, an authenticated person decides on
-   the exact governed request before a grant issues or an action
-   executes.  With a human on the loop, grants issue at once, but each
-   can be observed and ended with a defined effect within a documented
-   bound.  With the human out of the loop, standing authorization
-   applies with no per-request decision.  The document profiles OAuth
-   Deferred Token Response so that an identity provider can hold a
-   governed grant until a person decides, binds that decision to the
-   resolved agent, user, client, target, authority, and proof key, and
-   requires the grant that follows to be the one the request would have
-   produced.  A resource authorization server can likewise hold the
-   redemption of a governed grant, binding the approval to that one
-   redemption and bounding what it issues by the approval's expiry.  The
-   document also describes how Model Context Protocol servers hold tool
-   calls under these modes.
+   This document extends the OAuth 2.0 Profile for Agent Principal
+   Federation.  It profiles OAuth Deferred Token Response for grant
+   issuance and redemption.  It defines what an approval covers, how the
+   server checks the request again, and how the approval limits the
+   authority the server can issue.
+
+   Under supervised issuance, grants issue immediately and a person can
+   observe and end them within a documented intervention bound.  Where
+   standing authorization suffices, no person needs to decide on each
+   request.  The document also describes oversight of Model Context
+   Protocol tool calls.
 
 About This Document
 
@@ -69,7 +64,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 20 May 2027.
+   This Internet-Draft will expire on 19 June 2027.
 
 Copyright Notice
 
@@ -88,42 +83,45 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Protocol Overview
+     1.1.  Motivating Example
      1.2.  Scope
-   2.  Conventions and Terminology
-   3.  Oversight Modes
-   4.  Deferred Governed Issuance
-     4.1.  Client Opt-In
-     4.2.  Deferring
-     4.3.  Approval
-     4.4.  Resolution
-     4.5.  Continuation
-   5.  Deferred Redemption
-     5.1.  Redemption Opt-In
-     5.2.  Deferring a Redemption
-     5.3.  Approval Binding
-     5.4.  Recovery
-     5.5.  Redemption Resolution
-     5.6.  Refresh and Continuation
-   6.  Supervised Issuance
-   7.  Per-Action Oversight
-   8.  Model Context Protocol
-   9.  Conformance
-   10. Security Considerations
-     10.1.  Approval Fatigue
-     10.2.  Misleading Requests
-     10.3.  Self-Approval
-     10.4.  Stale Approvals
-     10.5.  Deferral Codes
-     10.6.  Approval Binding at the RAS
-     10.7.  Recovery
-     10.8.  Downgrade
-     10.9.  Supervised Exposure
-   11. Privacy Considerations
-   12. IANA Considerations
-   13. References
-     13.1.  Normative References
-     13.2.  Informative References
+   2.  Protocol Overview
+     2.1.  Approval Before Grant Issuance
+     2.2.  Waiting for Issuance or Redemption
+   3.  Conventions and Terminology
+   4.  Oversight Modes
+   5.  Conformance
+   6.  Deferred Governed Issuance
+     6.1.  Client Opt-In
+     6.2.  Deferring
+     6.3.  Approval
+     6.4.  Resolution
+     6.5.  Continuation
+   7.  Deferred Redemption
+     7.1.  Redemption Opt-In
+     7.2.  Deferring a Redemption
+     7.3.  Approval Binding
+     7.4.  Recovery
+     7.5.  Redemption Resolution
+     7.6.  Refresh and Continuation
+   8.  Supervised Issuance
+   9.  Per-Action Oversight
+   10. Model Context Protocol
+   11. Security Considerations
+     11.1.  Approval Fatigue
+     11.2.  Misleading Requests
+     11.3.  Self-Approval
+     11.4.  Stale Approvals
+     11.5.  Deferral Codes
+     11.6.  Approval Binding at the RAS
+     11.7.  Recovery
+     11.8.  Downgrade
+     11.9.  Supervised Exposure
+   12. Privacy Considerations
+   13. IANA Considerations
+   14. References
+     14.1.  Normative References
+     14.2.  Informative References
    Appendix A.  Walkthrough: Approval Before Issuance
      A.1.  Deferred Request
      A.2.  Approval
@@ -138,57 +136,86 @@ Table of Contents
 
 1.  Introduction
 
-   Under [FEDERATION], an identity provider (IdP) issues a governed
-   grant when a Delegation Authorization or an Agent Authorization
-   permits the request.  The basis of those authorizations is a
-   deployment choice: administrator assignment, organizational policy,
-   task authorization, or user consent ("Authorization Relationships" in
-   [FEDERATION]).  Each is decided before the request arrives.  Many
-   deployments also need a person to decide at the moment an agent asks
-   for something sensitive, or at least to see each grant as it issues
-   and be able to stop it.
+   Agent Principal Federation [FEDERATION] lets an enterprise authorize
+   an agent to act for a user or on its own behalf.  For some
+   operations, the enterprise also needs a person to decide whether to
+   allow a particular request.
 
-   The pieces for that exist separately.  OAuth Deferred Token Response
-   [DTR] lets a token endpoint answer later.  OpenID Client-Initiated
-   Backchannel Authentication [CIBA] reaches a person out of band.
-   AuthZEN's access request profiles route an approval and complete it
-   as a token ([ARAP], [AROP]).  Model Context Protocol [MCP] servers
-   can hold a tool call while they wait.  None of them says which agent,
-   user, and authority an approval covers when the requester is a
-   governed agent, or what grant follows it.  [DTR] does not say that
-   the token it eventually returns keeps the original subject, actor, or
-   client.
+   The decision can precede grant issuance at the identity provider
+   (IdP), redemption at the resource authorization server (RAS), or a
+   single action at an API.  Each party applies its own policy.
+   Approval at one point gives no approval at another.  A person can
+   narrow the requested authority but cannot expand it.
 
-   [FEDERATION] answers who acts, for whom, and under what
-   authorization.  [DTR] answers how a token endpoint waits.  This
-   document answers when a person must decide, what the decision binds
-   to, and what grant follows it.  It defines:
+   OAuth Deferred Token Response [DTR] lets a token endpoint answer
+   later.  OpenID Client-Initiated Backchannel Authentication [CIBA] can
+   reach a person out of band.  AuthZEN's access request profiles route
+   an approval and complete it as a token ([ARAP], [AROP]).  Model
+   Context Protocol [MCP] servers can hold a tool call while they wait.
 
-   *  three oversight modes, and how policy selects them (Section 3);
+   These mechanisms leave open which agent, user, and authority an
+   approval covers.  [DTR] alone does not say whether the token keeps
+   the original subject, actor, or client.  This profile binds the
+   decision to one request and defines what each server can issue after
+   approval (Section 6, Section 7).  Appendix B compares the
+   specifications.  Section 10 illustrates oversight at a Model Context
+   Protocol server.
 
-   *  deferred governed issuance: the pending request, who may approve
-      it, what an approval can change, and the checks and grant at
-      resolution (Section 4);
+   Section 4 also covers access under standing authorization and
+   supervised issuance (Section 8), where a person can observe and end a
+   grant after issuance.
 
-   *  deferred redemption: holding the redemption of a governed grant at
-      the RAS until an approver decides, the approval's binding to that
-      redemption, recovery, and the tokens that follow (Section 5);
+1.1.  Motivating Example
 
-   *  supervised issuance: what an IdP and a deployment must provide
-      before claiming that a person can observe and end each grant
-      (Section 6);
+   An agent can read files for Alice.  Now it asks to write a file, and
+   policy requires Alice's approval.  A second agent uses the same OAuth
+   client.  Even if it requests the same access, Alice's decision covers
+   only the first request.
 
-   *  per-action oversight at a resource, within the authority of the
-      access token (Section 7).
+   Section 2 shows how the IdP keeps that decision tied to the request
+   while the client waits.
 
-   Section 8 describes how Model Context Protocol servers realize these
-   modes; that section is informative.
+1.2.  Scope
 
-1.1.  Protocol Overview
+   This profile covers oversight of grant issuance at the IdP,
+   redemption at the RAS, and individual actions at the API (Section 2).
+   Issuance includes continuation requests ([CONTINUATION]).  The
+   optional claims for clients, IdPs, RASs, and APIs in Section 5 build
+   on [FEDERATION].
 
-   An agent acting for Alice asks for authority that policy says Alice
-   must approve.  The client opts in to deferral, and the IdP holds the
-   request until Alice decides.
+   Approval covers one request or action.  Mission-Bound Authorization
+   addresses approval of a task ([MISSION-APPROVAL]).  This profile
+   leaves multi-party approval, the source of an approver's authority,
+   the approval channel, and its user interface to the deployment.  It
+   also leaves the format and delivery of notices to overseers
+   unspecified.
+
+   This document defines no new token format, claim, error code, grant
+   type, or request parameter.
+
+2.  Protocol Overview
+
+   The operation that waits determines what the person approves.
+
+   *  *At the IdP,* Alice approves the agent's request for a grant to
+      write files at the target service (Appendix A).
+
+   *  *At the RAS,* the client already has a grant.  The approver
+      decides whether the client may redeem that grant for access.  In a
+      separate example (Appendix A.5), the tenant's data steward must
+      approve even a request to read files.
+
+   *  *At the API,* the client already has an access token.  A person
+      might approve one proposed edit to report-7 within the authority
+      of that token (Section 9).
+
+2.1.  Approval Before Grant Issuance
+
+   The client requests files.write and opts in to deferral.  The IdP
+   holds the request until Alice decides.  In this example, the client
+   uses Demonstrating Proof of Possession (DPoP) key K.  If Alice
+   approves and the checks pass, the IdP issues an Identity Assertion
+   JWT Authorization Grant (ID-JAG) bound to K.
 
    Client          IdP              Alice            RAS
      |              |                 |                |
@@ -210,50 +237,38 @@ Table of Contents
                     Figure 1: Deferred governed issuance
 
    1.  The client sends a governed token exchange request with
-       completion_mode=deferred and a DPoP proof (Section 4.1).
+       completion_mode=deferred and a DPoP proof (Section 6.1).
 
    2.  The IdP completes every issuance check except Alice's decision,
        records the pending request, and returns a deferred response
-       (Section 4.2).
+       (Section 6.2).
 
    3.  Alice authenticates and approves the request, or a narrower one,
-       through a channel this document does not define (Section 4.3).
+       through a channel this document does not define (Section 6.3).
 
    4.  The client polls with the deferral code, proving the same key.
 
    5.  The IdP re-checks the request and issues the governed grant the
        request would have produced, for the approved authority and bound
-       to the same key (Section 4.4).
+       to the same key (Section 6.4).
 
    6.  The RAS processes the grant as any governed grant under
        [FEDERATION].
 
-1.2.  Scope
+2.2.  Waiting for Issuance or Redemption
 
-   This document covers governed grant issuance at the IdP, including
-   continuation ([CONTINUATION]), governed grant redemption at the RAS,
-   and oversight of individual actions at an API.  It does not cover:
+   When the IdP defers issuance, the client waits for a grant
+   (Section 6).  When the RAS defers redemption, it has already accepted
+   the grant.  The client waits for an access token (Section 7).
+   Approval alone delivers neither.
 
-   *  approval of a task, which Mission-Bound Authorization addresses
-      ([MISSION-APPROVAL]);
+   At either endpoint the initial deferred response carries
+   authorization_pending or interaction_required with an interaction_uri
+   (Section 6.4 of [DTR]).  A pending poll can also return
+   interaction_pending.  Section 6.6 of [DTR] specifies the poll
+   responses, including slow_down.
 
-   *  multi-party approval or the provenance of an approver's authority;
-
-   *  the approval channel or its user interface;
-
-   *  the format or transport of notices to overseers;
-
-   *  completion of an approved access request as a token under [AROP]
-      at the IdP (Appendix C); or
-
-   *  continuation from an authorization whose redemption was deferred,
-      beyond making that authorization ineligible for it (Section 5.6,
-      Appendix C).
-
-   This document defines no new token format, claim, error code, grant
-   type, or request parameter.
-
-2.  Conventions and Terminology
+3.  Conventions and Terminology
 
    The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
    "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
@@ -264,11 +279,11 @@ Table of Contents
    Agent Principal, Identity Binding, Client Association, acting
    relationship, Delegation Authorization, Agent Authorization,
    Governance Tenant, Target Tenant, actor gate, and resource
-   authorization server (RAS) follow [FEDERATION].  ID-JAG and WAG [WAG]
-   refer to the grants as [FEDERATION] profiles them.  Deferral code,
-   deferred response, completion mode, and originating grant follow
-   [DTR].  Local Suspension and grant-derived revocation follow
-   [AGENT-LIFECYCLE].
+   authorization server (RAS) follow [FEDERATION].  ID-JAG and Workload
+   Authorization Grant (WAG) [WAG] refer to the grants as [FEDERATION]
+   profiles them.  Deferral code, deferred response, completion mode,
+   and originating grant follow [DTR].  Local Suspension and grant-
+   derived revocation follow [AGENT-LIFECYCLE].
 
    This document defines these terms:
 
@@ -276,7 +291,7 @@ Table of Contents
       on a governed request before a grant issues or an action executes
       (human in the loop), may observe and end what was issued (human on
       the loop), or is not involved per request (human out of the loop)
-      (Section 3).
+      (Section 4).
 
    Approver:  A person who decides on a pending governed request, a
       pending governed redemption, or a held action, acting within
@@ -285,7 +300,7 @@ Table of Contents
       not an approver.
 
    Overseer:  A person who can observe grants issued under supervised
-      issuance and can intervene (Section 6).
+      issuance and can intervene (Section 8).
 
    Governed request context:  For a governed token exchange request, the
       resolved Agent Principal; for delegated access, the resolved user;
@@ -305,7 +320,7 @@ Table of Contents
    Pending governed redemption:  RAS state for the redemption of a
       governed grant that passed every check of [FEDERATION] except an
       approver's decision.  It holds the values those checks established
-      (Section 5.2) and is not a credential.
+      (Section 7.2) and is not a credential.
 
    Intervention:  An action that ends or narrows authority already
       issued: grant-derived revocation, withdrawing or narrowing a
@@ -317,7 +332,7 @@ Table of Contents
       including propagation, caching, and the lifetime of tokens
       accepted without a check.
 
-3.  Oversight Modes
+4.  Oversight Modes
 
    +=======+===============================+============+==============+
    | Mode  | Who decides, and when         | Issuance   | Defined in   |
@@ -325,13 +340,13 @@ Table of Contents
    |       |                               | execution  |              |
    |       |                               | waits for  |              |
    +=======+===============================+============+==============+
-   | Human | An approver, before the       | The        | Section 4,   |
-   | in    | grant issues or the           | approver's | Section 5,   |
-   | the   | action executes, on its       | decision   | Section 7    |
+   | Human | An approver, before the       | The        | Section 6,   |
+   | in    | grant issues or the           | approver's | Section 7,   |
+   | the   | action executes, on its       | decision   | Section 9    |
    | loop  | governed request              |            |              |
    |       | context or the action         |            |              |
    +-------+-------------------------------+------------+--------------+
-   | Human | No one before issuance;       | Nothing    | Section 6    |
+   | Human | No one before issuance;       | Nothing    | Section 8    |
    | on    | an overseer can observe       |            |              |
    | the   | each grant and                |            |              |
    | loop  | intervene                     |            |              |
@@ -362,7 +377,7 @@ Table of Contents
       each apply the mode their policy requires.  Oversight at one point
       does not satisfy another: a resource domain that requires a person
       to decide on an action applies its own human-in-the-loop decision
-      at the action (Section 7), as the RAS decides anew under
+      at the action (Section 9), as the RAS decides anew under
       [FEDERATION].
 
    *  *Only a person approves.* A decision by a supervising agent, a
@@ -385,417 +400,505 @@ Table of Contents
    issuance supports an observation, and an intervention is a decision.
    This document does not define how such acts are recorded.
 
-4.  Deferred Governed Issuance
+5.  Conformance
 
-   This section profiles [DTR] for governed token exchange requests at
-   the IdP: ID-JAG and WAG requests under [FEDERATION], and continuation
-   requests under [CONTINUATION].  A pending governed request moves
-   through these steps, which the subsections define:
+   Each claim below is optional and names the role that makes it:
 
-    +============+========================+==========================+
-    | Event      | IdP action             | Result                   |
-    +============+========================+==========================+
-    | Request    | Completes every check  | Pending; a deferred      |
-    | with the   | except the approver's  | response of Section 6.4  |
-    | opt-in     | decision; for a        | of [DTR]:                |
-    |            | continuation, reserves | authorization_pending,   |
-    |            | the assertion          | or interaction_required  |
-    |            | (Section 4.2,          | with an interaction_uri  |
-    |            | Section 4.5)           |                          |
-    +------------+------------------------+--------------------------+
-    | Poll       | Verifies the client    | A pending code of        |
-    | before a   | and its key            | Section 6.6 of [DTR]:    |
-    | decision   |                        | authorization_pending,   |
-    |            |                        | interaction_pending, or  |
-    |            |                        | interaction_required     |
-    |            |                        | with an interaction_uri; |
-    |            |                        | or slow_down             |
-    +------------+------------------------+--------------------------+
-    | Approver   | Records the decision   | Pending until the next   |
-    | decides    | for this request only  | poll                     |
-    |            | (Section 4.3)          |                          |
-    +------------+------------------------+--------------------------+
-    | Poll after | Re-checks the request; | Grant; reservation       |
-    | approval   | for a continuation,    | ISSUED                   |
-    |            | counts the grant       |                          |
-    |            | against the limits as  |                          |
-    |            | it issues              |                          |
-    |            | (Section 4.4)          |                          |
-    +------------+------------------------+--------------------------+
-    | Poll after | Issues nothing         | access_denied;           |
-    | denial, or |                        | reservation FAILED       |
-    | a re-check |                        |                          |
-    | fails      |                        |                          |
-    +------------+------------------------+--------------------------+
-    | Client     | Ends the request       | access_denied;           |
-    | revokes    |                        | reservation FAILED       |
-    | the        |                        |                          |
-    | deferral   |                        |                          |
-    | code       |                        |                          |
-    | (Section 8 |                        |                          |
-    | of [DTR])  |                        |                          |
-    +------------+------------------------+--------------------------+
-    | expires_in | Issues nothing         | expired_token;           |
-    | elapses    |                        | reservation FAILED       |
-    +------------+------------------------+--------------------------+
+      +========+===================+================================+
+      | Role   | Claim             | Requirements                   |
+      +========+===================+================================+
+      | IdP    | Deferred governed | Section 6, except Section 6.5  |
+      |        | issuance          |                                |
+      +--------+-------------------+--------------------------------+
+      | IdP    | Deferred          | Section 6.5, with an IdP       |
+      |        | continuation      | continuation claim under       |
+      |        |                   | [CONTINUATION]                 |
+      +--------+-------------------+--------------------------------+
+      | IdP    | Supervised        | Section 8                      |
+      |        | issuance, per     |                                |
+      |        | target            |                                |
+      +--------+-------------------+--------------------------------+
+      | RAS    | Deferred          | Section 7                      |
+      |        | redemption        |                                |
+      +--------+-------------------+--------------------------------+
+      | Client | Deferred governed | Section 6.1; polling with the  |
+      |        | issuance          | same key under [DTR]; the no-  |
+      |        |                   | retry rule of Section 6.4      |
+      +--------+-------------------+--------------------------------+
+      | Client | Deferred          | Section 7.1; polling with the  |
+      |        | redemption        | same key under [DTR]; recovery |
+      |        |                   | only as Section 7.4 defines    |
+      +--------+-------------------+--------------------------------+
+      | API    | Per-action        | Section 9                      |
+      |        | oversight         |                                |
+      +--------+-------------------+--------------------------------+
 
-               Table 2: Steps of a pending governed request
+                        Table 2: Conformance claims
 
-   Reservation states apply to a deferred continuation at an IdP that
-   offers idempotent retry (Section 4.5).  A pending request holds no
-   limit capacity and no grant, so its end releases nothing else.
+   A claim of deferred governed issuance or deferred redemption requires
+   the polling mode of [DTR]; callback notification (Section 7 of [DTR])
+   is optional.  Each claim requires the realization of [FEDERATION] it
+   applies to.
 
-4.1.  Client Opt-In
+6.  Deferred Governed Issuance
+
+   This section profiles [DTR] for ID-JAG and WAG requests under
+   [FEDERATION] and continuation requests under [CONTINUATION].
+
+   *When does the client receive a grant?* At the next poll after
+   approval, the IdP checks the request again.  If the checks pass, it
+   issues the grant with the approved authority.
+
+    +====================+===========================================+
+    | Event              | What the IdP does                         |
+    +====================+===========================================+
+    | Client opts in and | Complete every check except the decision. |
+    | the IdP defers     | Record the pending request and return a   |
+    |                    | deferral code (Section 6.2).              |
+    +--------------------+-------------------------------------------+
+    | Client polls       | Verify the client and its key.  Return a  |
+    | before a decision  | pending response or slow_down.            |
+    +--------------------+-------------------------------------------+
+    | Approver decides   | Record the decision for this request only |
+    |                    | (Section 6.3).  Wait for the next poll.   |
+    +--------------------+-------------------------------------------+
+    | Client polls after | Check the request again (Section 6.4).    |
+    | approval           | On success, issue the grant.              |
+    +--------------------+-------------------------------------------+
+
+               Table 3: Steps of a pending governed request
+
+   For pending responses, see Section 2.2.
+
+   *When the IdP issues no grant.* After a denial, cancellation, or
+   failed check at resolution, the poll returns access_denied.  If the
+   request expires, the poll returns expired_token.  If the IdP cannot
+   finish a check, that alone leaves the request pending (Section 6.4).
+
+   *For a continuation,* the IdP reserves the assertion when it defers.
+   It counts the continuation against the limits only when it issues the
+   grant (Section 6.5).
+
+6.1.  Client Opt-In
 
    A client that can wait for an approver includes deferred in the
    completion_mode parameter of its token exchange request (Section 5.1
    of [DTR]).  It MUST present a DPoP proof [RFC9449] on that request,
-   whatever its client authentication method.  This narrows Section 11.1
-   of [DTR], which lets a confidential client using private_key_jwt omit
-   DPoP: under this document the deferral code and the grant it yields
-   are bound to one key.
+   whatever its client authentication method.
 
-   When policy requires human in the loop and the request does not
-   include deferred, the IdP MUST NOT return a deferred response
-   (Section 5.3 of [DTR]) and MUST NOT issue the grant.  It rejects the
-   request (Section 5.2 of [RFC6749]) with actor_unauthorized for
-   delegated root issuance, and with invalid_target for self-acting root
-   issuance and for any continuation.  These are the errors [FEDERATION]
-   assigns when approval requires a condition the selected composition
-   cannot enforce ("Issuance Authorization" in [FEDERATION]), and, for a
-   continuation, the code [CONTINUATION] uses for a target the chain's
-   authorization does not permit, since a continuation uses the error
-   codes of [ICA] ("Errors" in [CONTINUATION]); this document reuses
-   them for an approval that the request did not let the IdP obtain.
-   This document defines no discovery of a target's oversight mode; a
-   client learns to opt in from configuration.  A client that can wait
-   for an approver and handle a deferred response can include deferred
-   on every request that policy might hold, since the IdP answers
-   synchronously when it does not defer.  A refusal of such a request is
-   not a missing opt-in, and the client does not retry it unchanged.
+   This narrows Section 11.1 of [DTR], which lets a confidential client
+   using private_key_jwt omit DPoP.  Here the same key binds the
+   deferral code and the grant.  The client redeems the grant with jwt-
+   dpop ("Grant Protection" in [FEDERATION]).
 
-4.2.  Deferring
+   *When to opt in.* This document defines no discovery of a target's
+   oversight mode.  The client learns when to opt in from configuration.
+   A client that can wait and handle a deferred response can include
+   deferred on every request that policy might hold.  The IdP answers
+   synchronously when it does not defer.  If the IdP refuses a request
+   that already includes deferred, the client does not retry it
+   unchanged.
 
-   Before returning a deferred response, the IdP MUST complete every
-   check that [FEDERATION] requires for the request except the
-   approver's decision: client authentication, agent resolution, the
-   Client Association, subject validation and resolution, the Delegation
-   or Agent Authorization, target and tenant resolution, and the client
-   registration association.  A request that fails a check is rejected
-   as [FEDERATION] specifies and is not deferred.  An approver therefore
-   never decides on a request the IdP would refuse.
+   *Registration-free WAGs.* For deferred issuance, the IdP records the
+   client's registration at the target RAS.  A registration-free WAG
+   names no client at that RAS.  If policy requires approval for such a
+   WAG, the IdP rejects the request without deferring it ("Optional
+   Registration-Free Redemption" in [FEDERATION]).
 
-   The IdP then records a pending governed request holding the request's
-   governed request context, and returns the deferred response of
-   Section 6.4 of [DTR].  The deferral code represents that pending
-   governed request and nothing else.  The IdP MUST bind it to the
-   authenticated client and to the key of the request's DPoP proof, and
-   MUST reject a poll or cancellation that does not prove that key
-   (Section 11.1 of [DTR]).  The IdP MUST set expires_in no greater than
-   a configured maximum pending lifetime for the applicable policy.
+   *Missing opt-in or proof.* When policy requires human approval and
+   the request omits deferred or lacks a DPoP proof, the IdP MUST NOT
+   return a deferred response (Section 5.3 of [DTR]) and MUST NOT issue
+   the grant.
 
-   The client does not present the subject token or the agent-resolution
-   input again; the IdP validates them when it receives the request.
-   The lifetime limits of [FEDERATION] still bound the grant issued at
-   resolution: an ID-JAG does not outlive its subject credential ("Grant
-   Issuance" in [FEDERATION]), and no grant outlives an agent-resolution
-   input that bounds it, such as a platform JWT ("Common Grant Claims,
-   Lifetime, and Response" in [FEDERATION]).  For root issuance, the IdP
-   MUST set expires_in so that the pending governed request ends no
-   later than the earliest of those expirations.  An approval late in
-   the window therefore yields a shorter grant.  A deployment that needs
-   a longer window uses a subject credential that expires later, such as
-   a refresh token.
+   If the request fails a check required by [FEDERATION] or, for a
+   continuation, [CONTINUATION], the IdP returns the error that document
+   specifies.  For example, under bound governed agent access, a request
+   without a DPoP proof fails with invalid_request ("Grant Protection"
+   in [FEDERATION]).
 
-4.3.  Approval
+   If the request passes those checks, the IdP rejects it for the
+   missing opt-in or proof under Section 5.2 of [RFC6749], with the
+   error for the request type.
 
-   The IdP MUST present a pending governed request only to approvers
-   that policy designates for it, and MUST authenticate an approver at
-   the strength that policy requires.  For delegated access, an approver
-   is the user or a person whom policy authorizes to decide for that
-   user and target.  For self-acting access, an approver is a person
-   policy designates, such as the agent's accountable owner.  The IdP
-   MUST NOT accept a decision from the requesting client, the agent, or
-   another agent.
+   *  *Delegated root issuance* uses actor_unauthorized.
 
-   The IdP MUST show the approver the governed request context: the
-   agent, the user for delegated access, the client, the target RAS and
-   resource, the requested authority, and, for a continuation, the
-   continuing client.  For a continuation, it MUST also show any
-   restrictions of the chain authorization and the Continuation
-   Association that apply to the requested target ("Restrictions" in
-   [CONTINUATION]); an approval does not change them.  Text that the
-   client or agent supplies, such as a stated reason, MUST be shown as
-   supplied by the requester and MUST NOT replace or restate the
-   governed request context.
+   *  *Self-acting root issuance* uses invalid_target.
 
-   An approver can approve the request as shown, approve a narrower
-   authority, or deny it.  An approval MUST NOT widen the governed
-   request context: a different agent, user, client, target, resource,
-   or acting relationship, or broader authority, needs a new request.
-   An approval of narrower authority yields a grant with that authority,
-   as [RFC8693] and "Issuance Authorization" in [FEDERATION] permit, and
-   the token response's scope reports it.
+   *  *Any continuation* uses invalid_target, even on a delegated chain.
+
+   For root issuance, "Issuance Errors" in [FEDERATION] assigns these
+   codes when the selected composition cannot enforce an approval
+   condition ("Issuance Authorization" in [FEDERATION]).  For
+   continuation, the IdP uses the [ICA] error for a target the chain
+   authorization does not permit ("Validation" and "Errors" in
+   [CONTINUATION]).  This document reuses these codes for an approval
+   that the request did not let the IdP obtain.
+
+6.2.  Deferring
+
+   *Check the request.* Before returning a deferred response, the IdP
+   MUST complete every check that [FEDERATION] requires for the request
+   except the approver's decision.
+
+   *  For root issuance, the IdP authenticates the client, resolves the
+      agent, and checks the Client Association.  For delegated access,
+      it also validates the subject token and resolves the user.  In
+      both cases, it resolves the target and tenant, checks the client
+      registration association, and checks the Delegation or Agent
+      Authorization.
+
+   *  For continuation, the IdP applies the validation and reservation
+      rules in Section 6.5.
+
+   If a check fails, the IdP rejects the request as [FEDERATION] or, for
+   a continuation, [CONTINUATION] specifies.  The approver sees only
+   requests that pass.
+
+   *Bind the deferral code.* The IdP records the governed request
+   context in a pending governed request and returns the deferred
+   response of Section 6.4 of [DTR].  The code represents that request
+   alone.  The IdP MUST bind it to the authenticated client and to the
+   key of the request's DPoP proof.  It MUST reject a poll or
+   cancellation that does not prove that key (Section 11.1 of [DTR]).
+
+   *Set the deadline.* The IdP MUST set expires_in no greater than the
+   configured maximum pending lifetime for the applicable policy.
+
+   The IdP validates the subject token and any agent-resolution input
+   when it receives the request.  The client does not present them
+   again.  For root issuance, the following credential lifetime limits
+   from [FEDERATION] apply.
+
+   *  An ID-JAG cannot outlive its subject credential ("Grant Issuance"
+      in [FEDERATION]).
+
+   *  No grant can outlive an agent-resolution input that bounds it,
+      such as a platform JWT ("Common Grant Claims, Lifetime, and
+      Response" in [FEDERATION]).
+
+   For root issuance, the IdP MUST set expires_in so the pending request
+   ends no later than the earliest of those expirations.  Approval late
+   in that window yields a shorter grant.  A deployment that needs a
+   longer window can use a subject credential that expires later, such
+   as a refresh token.
+
+6.3.  Approval
+
+   *Who can decide?* The IdP MUST present a pending governed request
+   only to approvers that policy designates for it.  It MUST
+   authenticate the approver at the strength that policy requires.  The
+   IdP MUST NOT accept a decision from the requesting client, the agent,
+   or another agent.
+
+   *  For delegated access, the approver is the user or a person whom
+      policy authorizes to decide for that user and target.
+
+   *  For self-acting access, policy designates a person, such as the
+      agent's accountable owner.
+
+   *What does the approver see?* The IdP MUST show the approver the
+   governed request context.  This includes the agent, the user for
+   delegated access, the client, the target RAS and resource, and the
+   requested authority.
+
+   For a continuation, the context also includes the continuing client.
+   The IdP MUST also show any restrictions of the chain authorization
+   and the Continuation Association that apply to the requested target
+   ("Restrictions" in [CONTINUATION]).  Approval leaves those
+   restrictions in force.
+
+   Text that the client or agent supplies, such as a stated reason, MUST
+   be shown as supplied by the requester and MUST NOT replace or restate
+   the governed request context.
+
+   *What can the approver change?* The approver can approve the request
+   as shown, approve narrower authority, or deny it.  An approval MUST
+   NOT widen the governed request context.  A different agent, user,
+   client, target, resource, or acting relationship requires a new
+   request.  Broader authority also requires a new request.
+
+   If the approver narrows the authority, the grant carries the approved
+   authority.  The token response's scope reports the granted scope
+   ([RFC8693] and "Issuance Authorization" in [FEDERATION]).
 
    An approval covers only the pending governed request it was made on.
-   The IdP MUST NOT apply it to another request, including a later
-   request with the same governed request context.
+   The IdP MUST NOT apply it to another request, even one with the same
+   governed request context.
 
-   An approver can condition an approval on time.  The IdP enforces such
-   a condition only on the grant it issues.  It MUST NOT treat a
-   condition on downstream access as enforced, since [FEDERATION]
-   defines no portable deadline on authorization a RAS issues and
-   rejects issuance whose approval requires a downstream condition the
-   composition cannot enforce.
+   *Time conditions.* The IdP enforces an approver's time condition only
+   on the grant it issues.  It MUST NOT treat a condition on downstream
+   access as enforced.  [FEDERATION] defines no portable deadline on
+   authorization a RAS issues.  Under [FEDERATION], the IdP rejects
+   issuance if approval requires a downstream condition the composition
+   cannot enforce.
 
-   This document does not define the approval channel.  [CIBA], with a
-   binding_message that describes the request, is one way to reach the
-   user; an access request service under [ARAP] is another.  A third is
-   the interaction_uri that a deferred or polling response can carry
-   (Section 6.4 of [DTR]), as in the agent example of Appendix A.6 of
-   [DTR].  The page it identifies shows the governed request context,
-   and the approver authenticates there, after the request was created,
-   at the strength policy requires.  Reaching the URI is not that
-   authentication, and neither is a session in a browser the agent
-   operates, through which the agent could approve its own request
-   (Section 10.3).  Because the requesting client receives the URI, the
-   IdP MUST NOT accept a decision made through it unless the approver
-   authenticated there after the pending request was created; an
-   existing session does not satisfy this.  Where another server
-   authenticates the approver, the IdP requests fresh authentication and
-   checks that the reported authentication time is later than the
-   request's creation.  The channel rarely fits self-acting access,
-   whose approver is seldom the client's user.  A client that can
-   present the URI to the user includes deferred_interactive with
-   deferred (Section 5.1 of [DTR]).
+   *How does the IdP reach the approver?* This document leaves the
+   channel to the deployment.  Options include [CIBA] with a
+   binding_message describing the request, an access request service
+   under [ARAP], and an interaction_uri in a deferred or polling
+   response (Section 6.4 of [DTR], Appendix A.6 of [DTR]).
 
-4.4.  Resolution
+   *Using an interaction URI.* A client that can present the URI to the
+   user includes deferred_interactive with deferred (Section 5.1 of
+   [DTR]).  This channel rarely fits self-acting access, since the
+   approver is seldom the client's user.
 
-   Before issuing a grant in response to a poll, the IdP MUST re-
-   evaluate the request under Section 11.7 of [DTR] and, in addition,
-   MUST confirm that:
+   The page at the URI shows the governed request context.  Because the
+   requesting client receives the URI, reaching the page does not
+   authenticate the approver.  Relying on an existing session could let
+   an agent that controls the browser approve its own request
+   (Section 11.3).
 
-   *  the Agent Principal is active;
+   The IdP MUST NOT accept a decision through the URI unless the
+   approver authenticated there after the pending request was created.
+   An existing session does not suffice.  If another server
+   authenticates the approver, the IdP requests fresh authentication.
+   It checks that the reported authentication time is later than the
+   request's creation.
 
-   *  for root issuance, the Identity Binding and Client Association
-      used still permit the request;
+6.4.  Resolution
 
-   *  the Delegation or Agent Authorization still permits the target and
-      the approved authority;
+   *Checks after approval.* Before issuing a grant in response to a
+   poll, the IdP MUST re-evaluate the request under Section 11.7 of
+   [DTR].  The IdP MUST also confirm all applicable conditions below.
 
-   *  for delegated access, the user is active and resolves as before;
+   *  *Every request.* The Agent Principal is active.  The Delegation or
+      Agent Authorization still permits the target and the approved
+      authority.
 
-   *  for a continuation, neither the presented hop nor an ancestor is
-      revoked, the chain has not ended, a Continuation Association still
+   *  *Delegated access.* The user is active and resolves as before.
+
+   *  *Root issuance.* The Identity Binding and Client Association used
+      for the request still permit it.
+
+   *  *Continuation.* The chain has not ended.  Neither the presented
+      hop nor an ancestor is revoked.  A Continuation Association still
       permits the continuing client, the target, and the approved
-      authority, and the continuation is within the limits of
-      Section 6.3 of [ICA] (Section 4.5); and
+      authority.  The continuation is within the limits of Section 6.3
+      of [ICA] (Section 6.5).
 
-   *  no change applied within the IdP's freshness limit ("Issuance
-      Authorization" in [FEDERATION]) withdraws any of these.
+   *  *Freshness.* No change applied within the IdP's freshness limit
+      withdraws any of these conditions ("Issuance Authorization" in
+      [FEDERATION]).
 
-   If any check fails, the IdP returns access_denied and issues no
-   grant, as Section 11.7 of [DTR] requires.  A check that cannot be
-   completed, because state it depends on is unavailable, has not
-   failed: the IdP MUST NOT resolve the request on that basis, and
-   answers the poll with a pending response (Section 6.6 of [DTR]) until
-   it can complete the check or the request expires, as [CONTINUATION]
-   answers a continuation exchange it cannot confirm with HTTP 503
-   rather than ending the chain.  A denial resolves to access_denied,
-   and a pending request that outlives expires_in resolves to
-   expired_token (Section 6.6 of [DTR]).  A client cancels a pending
-   request by revoking its deferral code (Section 8 of [DTR],
-   [RFC7009]).
+   *When the IdP cannot issue the grant.*
 
-   On success, the IdP MUST issue the governed grant that the request
-   would have produced without deferral, with the approved authority:
+   *  *Failed check.* If any check fails, the IdP returns access_denied
+      and issues no grant (Section 11.7 of [DTR]).
 
-   *  the same Agent Principal, acting relationship, and, for delegated
-      access, user;
+   *  *Unavailable state.* If the IdP cannot complete a check because
+      required state is unavailable, it MUST NOT resolve the request on
+      that basis.  It returns a pending response until it can complete
+      the check or the request expires (Section 6.6 of [DTR]).
 
-   *  the same client registration at the RAS as client_id, target, and
-      resource;
+   *  *Denial or cancellation.* The poll returns access_denied.  A
+      client cancels a pending request by revoking its deferral code
+      (Section 8 of [DTR], [RFC7009]).
 
-   *  cnf.jkt equal to the thumbprint of the request's proof key; and
+   *  *Expiry.* A pending request that outlives expires_in resolves to
+      expired_token (Section 6.6 of [DTR]).
 
-   *  iat and exp set when the grant issues, so that the grant's
-      redemption window begins at resolution, within the lifetime limits
-      of [FEDERATION] (Section 4.2).
+   *On success.* The IdP MUST issue the governed grant that the request
+   would have produced without deferral, with the approved authority and
+   all of the following properties.
+
+   *  The grant keeps the same Agent Principal, acting relationship,
+      and, for delegated access, user.
+
+   *  It keeps the same target and resource.  Its client_id identifies
+      the same client registration at the RAS.
+
+   *  Its cnf.jkt equals the thumbprint of the request's proof key.
+
+   *  The IdP sets iat and exp when it issues the grant.  The redemption
+      window starts at resolution.  Root grants follow the lifetime
+      limits of [FEDERATION] (Section 6.2).  Onward grants follow the
+      lifetime limits in "Onward Grants" in [CONTINUATION].
 
    The successful polling response carries the issued_token_type of the
    originating request (Section 6.5.2 of [DTR]).  No claim in the grant
    indicates that an approval occurred.  The IdP MAY include the txn
    claim [RFC8417] with an identifier of the approval, for audit
-   correlation; a RAS or API MUST NOT treat txn as evidence of approval
+   correlation.  A RAS or API MUST NOT treat txn as evidence of approval
    or as authority.
 
-   A client whose pending request is denied or expires MUST NOT retry it
-   as self-acting access, under another client, or under a lower
-   adoption profile.  A later request for the same authority is a new
-   request, and a new approval if policy requires one.
+   *After denial or expiry.* If a pending request is denied or expires,
+   the client MUST NOT retry it as self-acting access, under another
+   client, or under a lower adoption profile.  A later request for the
+   same authority is a new request.  It needs a new approval if policy
+   requires one.
 
-4.5.  Continuation
+   This profile covers token issuance under [AROP] at the RAS
+   (Section 7.3).  It leaves the use of that mechanism at the IdP open
+   (Appendix C).
 
-   A continuation exchange ([CONTINUATION]) can be deferred under this
-   section, with the continuing client as the client.  Before deferring,
-   the IdP performs every validation step of the continuation exchange,
-   including the Continuation Association and the limits of [ICA], and
-   reserves the assertion as Section 5.5.7 of [ICA] requires.  The
-   pending governed request holds that reservation:
+6.5.  Continuation
+
+   For a deferred continuation ([CONTINUATION]), the continuing client
+   opts in and polls.  A pending request holds no grant and reserves no
+   capacity under the continuation limits.
+
+   *When the request arrives.* Before deferring, the IdP performs every
+   validation step of the continuation exchange, including the
+   Continuation Association check and the limits of [ICA].  It reserves
+   the assertion as Section 5.5.7 of [ICA] requires.
+
+   The IdP checks the continuation window when it receives the request.
+   The maximum pending lifetime limits how long after receipt the onward
+   grant can issue.  A timely request can therefore succeed even if
+   approval comes after the hop's continuation deadline.
+
+   *While the request is pending.* The continuing client reports the
+   wait to its caller through its own interface, such as an MCP task
+   (Section 10).  The pending governed request holds the assertion's
+   reservation.
 
    *  *Retention.* The IdP MUST retain the reservation until the later
       of the request's end and the time Section 5.5.7 of [ICA] requires.
 
-   *  *States.* Where the IdP offers idempotent retry, this document
-      replaces one transition of Section 5.5.7.1 of [ICA] for a deferred
-      continuation: the reservation stays RESERVED while the request is
-      pending, rather than becoming FAILED at the assertion's exp plus
-      the permitted clock skew.  It becomes ISSUED when the onward grant
-      issues and FAILED when the request ends otherwise, on denial,
+   *  *States.* If the IdP offers idempotent retry, the reservation
+      stays RESERVED while the request is pending, even past the
+      assertion's exp plus the permitted clock skew.  This replaces the
+      transition to FAILED at that time in Section 5.5.7.1 of [ICA].
+      The reservation becomes ISSUED when the onward grant issues.  It
+      becomes FAILED if the request ends without a grant through denial,
       cancellation, expiry, or a failed re-check.
 
    *  *Retries.* The IdP MUST reject a second presentation of the
       assertion, both while the request is pending and after it ends.
       Recovery (Section 5.5.7.1 of [ICA]) does not apply to an onward
-      grant issued at resolution, which only the polling response
-      delivers (Section 6.5.2 of [DTR]).
+      grant issued at resolution.  Only the polling response delivers it
+      (Section 6.5.2 of [DTR]).
 
-   A continuation exchange performs no agent resolution, so at
-   resolution the IdP re-checks the chain and the continuing client's
-   Continuation Association rather than an Identity Binding
-   (Section 4.4).  The continuation window is evaluated when the request
-   is received: it bounds when a continuation can be requested, and the
-   maximum pending lifetime bounds how long after that the onward grant
-   can issue.  A chain that ended while the request was pending resolves
-   to access_denied; the continuing client learns of the ending from its
-   next continuation, which fails with invalid_continuation.  While the
-   request is pending, the continuing client reports the wait to its own
-   caller through its own interface, such as an MCP task (Section 8).
+   *At resolution.* The IdP re-checks the chain and the continuing
+   client's Continuation Association (Section 6.4).  The agent comes
+   from the chain record, so the IdP does not resolve the agent again
+   through an Identity Binding.  If the chain ended while the request
+   was pending, the poll returns access_denied.  The next continuation
+   on that chain fails with invalid_continuation.
 
-   The limits of Section 6.3 of [ICA] count continuations that have
-   issued, not requests, so passing them at deferral reserves no
-   capacity.  At resolution, the IdP MUST evaluate them again against
-   the continuations issued by then, and MUST count the onward grant
-   against them atomically with issuing it, so that continuations
-   pending together cannot exceed a limit.  A request that would exceed
-   a limit resolves to access_denied.
+   The limits of Section 6.3 of [ICA] count issued continuations.  The
+   IdP MUST evaluate those limits again against the continuations issued
+   by the time of resolution.  A request that would exceed a limit
+   resolves to access_denied.  The IdP MUST count the onward grant
+   against the limits atomically with issuing it.  This prevents
+   requests pending together from exceeding a limit.
 
-5.  Deferred Redemption
+7.  Deferred Redemption
 
-   This section profiles [DTR] for the redemption of a governed grant at
-   the RAS: an ID-JAG or a WAG under "Grant Redemption at the RAS" in
-   [FEDERATION], whether a root grant or an onward grant under
-   [CONTINUATION].  The RAS holds the redemption until an approver
-   decides, then issues what the redemption would have produced.  This
-   section covers deferral for an approver's decision only; deferral for
-   another reason, such as a fraud review, is outside this document.
+   A RAS can require approval even when the IdP already obtained it
+   (Section 4).  The decision limits what this RAS can issue and gives
+   no authority at another server (Section 7.6).
 
-   The approval is the RAS's own.  It bounds only what the RAS issues,
-   an approval at the IdP does not satisfy it (Section 3), and it
-   authorizes nothing at another server (Section 5.6).  A pending
-   governed redemption moves through these steps, which the subsections
-   define:
+   The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
+   RAS" in [FEDERATION].  This includes root and onward grants under
+   [CONTINUATION].  If the RAS defers redemption, the resulting
+   authorization cannot support a further continuation (Section 7.6).
 
-     +============+=======================+==========================+
-     | Event      | RAS action            | Result                   |
-     +============+=======================+==========================+
-     | Redemption | Completes every check | Pending; a deferred      |
-     | with the   | except the approver's | response of Section 6.4  |
-     | opt-in     | decision, accepts the | of [DTR]:                |
-     |            | grant, and opens one  | authorization_pending,   |
-     |            | approval request      | or interaction_required  |
-     |            | (Section 5.2)         | with an interaction_uri  |
-     +------------+-----------------------+--------------------------+
-     | The same   | Matches the accepted  | The same deferral code   |
-     | redemption | grant (Section 5.4)   |                          |
-     | again      |                       |                          |
-     +------------+-----------------------+--------------------------+
-     | Poll       | Verifies the client   | A pending code of        |
-     | before a   | and its key           | Section 6.6 of [DTR]:    |
-     | decision   |                       | authorization_pending,   |
-     |            |                       | interaction_pending, or  |
-     |            |                       | interaction_required     |
-     |            |                       | with an interaction_uri; |
-     |            |                       | or slow_down             |
-     +------------+-----------------------+--------------------------+
-     | Approver   | Records the decision  | Pending until the next   |
-     | decides    | for this pending      | poll                     |
-     |            | redemption only       |                          |
-     |            | (Section 5.3)         |                          |
-     +------------+-----------------------+--------------------------+
-     | Poll after | Re-checks the         | Access token, and any    |
-     | approval   | redemption with the   | refresh token            |
-     |            | approval              |                          |
-     |            | (Section 5.5)         |                          |
-     +------------+-----------------------+--------------------------+
-     | Poll after | Issues nothing        | access_denied            |
-     | denial, or |                       |                          |
-     | a re-check |                       |                          |
-     | fails      |                       |                          |
-     +------------+-----------------------+--------------------------+
-     | Client     | Ends the pending      | access_denied            |
-     | revokes    | redemption            |                          |
-     | the        |                       |                          |
-     | deferral   |                       |                          |
-     | code       |                       |                          |
-     | (Section 8 |                       |                          |
-     | of [DTR])  |                       |                          |
-     +------------+-----------------------+--------------------------+
-     | expires_in | Issues nothing        | expired_token            |
-     | elapses    |                       |                          |
-     +------------+-----------------------+--------------------------+
+   This section profiles [DTR] for an approver's decision.  It excludes
+   delays for other reasons, such as fraud review.
 
-              Table 3: Steps of a pending governed redemption
+   *When does the client receive a token?* At the next poll after
+   approval, the RAS checks the redemption again.  If the checks pass,
+   it issues the tokens for the approved authority.
 
-5.1.  Redemption Opt-In
+     +====================+=========================================+
+     | Event              | What the RAS does                       |
+     +====================+=========================================+
+     | Client opts in and | Check everything except the decision.   |
+     | the RAS defers     | Accept the grant and open one approval  |
+     |                    | request (Section 7.2).                  |
+     +--------------------+-----------------------------------------+
+     | Client retries a   | If the retry meets Section 7.4, return  |
+     | pending redemption | the same deferral code.                 |
+     +--------------------+-----------------------------------------+
+     | Client polls       | Verify the client and its key.  Return  |
+     | before a decision  | a pending response or slow_down.        |
+     +--------------------+-----------------------------------------+
+     | Approver decides   | Record the decision for this redemption |
+     |                    | only (Section 7.3).  Wait for the next  |
+     |                    | poll.                                   |
+     +--------------------+-----------------------------------------+
+     | Client polls after | Check the redemption and approval again |
+     | approval           | (Section 7.5).  On success, issue the   |
+     |                    | access token and any refresh token.     |
+     +--------------------+-----------------------------------------+
+
+             Table 4: Steps of a pending governed redemption
+
+   For pending responses, see Section 2.2.  For recovery after a lost
+   deferred response, see Section 7.4.
+
+   *When the RAS issues no token.*
+
+   *  After a denial or a failed check at resolution, the poll returns
+      access_denied.  If the RAS cannot finish a check, that alone
+      leaves the request pending (Section 7.5).
+
+   *  If the client revokes the deferral code (Section 8 of [DTR]), the
+      RAS ends the pending redemption.  A poll returns access_denied.
+
+   *  If the pending request outlives expires_in, the poll returns
+      expired_token.
+
+7.1.  Redemption Opt-In
 
    A client that can wait for an approver includes deferred in the
    completion_mode parameter of its redemption request (Section 5.1 of
    [DTR]).  It MUST present a DPoP proof [RFC9449] on that request,
    whatever its client authentication method, as for deferred issuance
-   (Section 4.1).  For a grant that contains cnf.jkt, that proof is the
+   (Section 6.1).  For a grant that contains cnf.jkt, that proof is the
    grant proof.
+
+   The RAS binds the deferral code to the authenticated client.
+   Redemption of a registration-free WAG omits client authentication.
+   If policy requires approval for such a WAG, the RAS rejects the
+   redemption without deferring it ("Optional Registration-Free
+   Redemption" in [FEDERATION]).
 
    The RAS MUST NOT return a deferred response to a redemption request
    that does not include deferred or does not present a DPoP proof.  It
-   MUST NOT defer a redemption for a resource whose configuration
-   selects mutual-TLS access tokens ("Access-Token Protection" in
-   [FEDERATION]): Section 11.1 of [DTR] requires the token issued after
-   a request with a DPoP proof to be bound to that proof's key, and that
-   configuration applies mutual TLS regardless of any DPoP proof.
+   MUST NOT defer a redemption for a resource whose configuration cannot
+   yield a DPoP-bound access token: one that selects mutual-TLS access
+   tokens, or permits only bearer tokens ("Access-Token Protection" in
+   [FEDERATION]).  Section 11.1 of [DTR] requires the token issued after
+   a request with a DPoP proof to be bound to that proof's key; mutual
+   TLS applies regardless of any DPoP proof, and a bearer-only
+   configuration issues a bearer token whatever proof is presented.
 
    When RAS policy requires approval and the RAS does not defer, it MUST
    NOT issue a token.  It rejects the redemption with the error it
-   returns when its own policy refuses a redemption ("Redemption Errors"
-   in [FEDERATION]): access_denied for an ID-JAG and invalid_target for
-   a WAG.  The response therefore does not reveal that an approval could
-   be obtained.  A client that can wait and handle a deferred response
-   can include deferred on every redemption that RAS policy might hold,
-   as at the IdP (Section 4.1).  A RAS that defers redemptions
-   advertises deferred_token_response_supported in its own metadata
-   (Section 5.1 of [DTR]); the IdP's metadata says nothing about the
-   RAS.
+   returns when its own policy refuses a redemption (step 6 of
+   "Redemption Checks" in [FEDERATION]): access_denied for an ID-JAG and
+   invalid_target for a WAG.  The response therefore does not reveal
+   that an approval could be obtained.  A client that can wait and
+   handle a deferred response can include deferred on every redemption
+   that RAS policy might hold, as at the IdP (Section 6.1).  A RAS that
+   defers redemptions advertises deferred_token_response_supported in
+   its own metadata (Section 5.1 of [DTR]); the IdP's metadata says
+   nothing about the RAS.
 
-5.2.  Deferring a Redemption
+7.2.  Deferring a Redemption
 
    Before returning a deferred response, the RAS MUST complete every
    check that [FEDERATION] requires for the redemption except the
    approver's decision:
 
    *  *Both grants:* the proof and client, replay, and authority checks
-      of "Common Grant Validation" in [FEDERATION]; the effective
-      eligibility of the agent and, for an ID-JAG, the user, including
-      any Local Suspension ([AGENT-LIFECYCLE]); and, for a grant from an
-      issuer configured for grant status, the grant's status
-      ([AGENT-LIFECYCLE]).
+      (steps 1 to 4 of "Redemption Checks" in [FEDERATION]); the
+      effective eligibility of the agent and, for an ID-JAG, the user,
+      including any Local Suspension ([AGENT-LIFECYCLE]); and, for a
+      grant from an issuer configured for grant status, the grant's
+      status ([AGENT-LIFECYCLE]).
 
    *  *ID-JAG:* ID-JAG validation, including the grant's time claims;
       the actor; user resolution; correlation of the act agent; and the
-      actor gate ("Grant Validation" in [FEDERATION]).
+      actor gate (steps 2, 5, and 6 of "Redemption Checks" in
+      [FEDERATION]).
 
    *  *WAG:* validation of the grant, including its time claims and typ;
       correlation of (iss, sub) to one local agent principal; and RAS
-      policy for the agent ("Self-Acting Redemption: WAG" in
+      policy for the agent (steps 2, 5, and 6 of "Redemption Checks" in
       [FEDERATION]).
 
    A redemption that fails a check is rejected as [FEDERATION] specifies
@@ -807,7 +910,7 @@ Table of Contents
    the grant's own expiration (Appendix C).  Approval can therefore come
    after the grant's exp.  The access token then issued has iat set at
    resolution, and both RAS lifetime policy ("Authorization Lifetime" in
-   [FEDERATION]) and the deadlines of Section 5.5 apply to its
+   [FEDERATION]) and the deadlines of Section 7.5 apply to its
    expiration: the approval expiry, any enforcement deadline, and the
    absolute authorization expiration.  This departs from the
    recommendation of Section 4.1 of [RFC7521], which Section 5 of [WAG]
@@ -819,13 +922,13 @@ Table of Contents
 
    The RAS then accepts the grant.  It MUST record the grant's (iss,
    jti) as accepted, whether or not the grant is bound, and MUST NOT
-   accept the grant again for another redemption.  This narrows the re-
-   acceptance of a bound grant that "Common Grant Validation" in
-   [FEDERATION] permits and the parallel request of Section 9.3 of
-   [DTR]: one grant yields one outcome, and a denial cannot be bypassed
-   by presenting the grant again.  The RAS retains the record until the
-   later of the pending redemption's end and the retention of "Time,
-   Replay, and Key Validation" in [FEDERATION].
+   accept the grant again for another redemption.  Step 3 of "Redemption
+   Checks" in [FEDERATION] accepts every grant once; this also narrows
+   the parallel request of Section 9.3 of [DTR]: one grant yields one
+   outcome, and a denial cannot be bypassed by presenting the grant
+   again.  The RAS retains the record until the later of the pending
+   redemption's end and the retention of "Time, Replay, and Key
+   Validation" in [FEDERATION].
 
    On acceptance, the RAS MUST set the absolute authorization expiration
    of "Optional RAS Refresh Tokens" in [FEDERATION], whether or not it
@@ -833,10 +936,6 @@ Table of Contents
    redemption that outlives it.  That section sets the expiration at
    issuance.  Without deferral the two coincide; with deferral, a later
    start would extend reliance on one IdP decision by the pending time.
-   Where the RAS already set an absolute authorization expiration for
-   the grant, that expiration applies, and deferral does not extend it.
-   If it has passed, the RAS does not defer: access beyond it requires a
-   new grant, and the RAS rejects the redemption with invalid_grant.
 
    The RAS records a pending governed redemption bound to the values
    that the checks established:
@@ -855,7 +954,7 @@ Table of Contents
    *  for a WAG, the local agent principal correlated from (iss, sub);
       and
 
-   *  the grant as received, or a digest of it (Section 5.4).
+   *  the grant as received, or a digest of it (Section 7.4).
 
    The RAS MUST construct any authorization evaluation for the pending
    governed redemption only from these values, keeping the user, the
@@ -873,10 +972,10 @@ Table of Contents
    absolute authorization expiration.  An approval after that expiration
    therefore finds an expired request.
 
-5.3.  Approval Binding
+7.3.  Approval Binding
 
-   The rules of Section 4.3 apply with the RAS in place of the IdP and
-   the values of Section 5.2 as the governed request context: approvers
+   The rules of Section 6.3 apply with the RAS in place of the IdP and
+   the values of Section 7.2 as the governed request context: approvers
    designated by RAS policy and authenticated at the strength it
    requires, never the client or an agent; the resolved values shown,
    with requester text shown as the requester's; approval of the request
@@ -915,9 +1014,9 @@ Table of Contents
    ARAP carries unchanged into re-evaluation, the approval expiry is its
    approved_until, and completion is AROP's token issuance completion.
    AROP's idempotent submission compares the client and the requested
-   authority but not the agent or the user; Section 5.4 replaces it.
+   authority but not the agent or the user; Section 7.4 replaces it.
 
-5.4.  Recovery
+7.4.  Recovery
 
    A pending governed redemption is recoverable until a successful token
    response redeems its deferral code (Section 6.5.2 of [DTR]), or until
@@ -948,23 +1047,24 @@ Table of Contents
    approval request, and changes neither the maximum pending lifetime,
    the absolute authorization expiration, nor the approval expiry.  The
    RAS MUST record an acceptance and its pending governed redemption
-   atomically, so that identical requests received together create one
-   pending governed redemption and one approval request.  Recovery
-   issues no token, so it cannot yield a second token while a poll
-   succeeds.
+   atomically, so that requests received together that present the same
+   grant and parameters, each with its own fresh client authentication
+   and proof, create one pending governed redemption and one approval
+   request.  Recovery issues no token, so it cannot yield a second token
+   while a poll succeeds.
 
    The RAS rejects any other presentation of an accepted grant under the
-   replay rule of Section 5.2, with invalid_grant.  This includes a
+   replay rule of Section 7.2, with invalid_grant.  This includes a
    presentation without deferred or with another grant type, and any
    presentation after the pending governed redemption ends.
 
-5.5.  Redemption Resolution
+7.5.  Redemption Resolution
 
-   Only an approval accepted under Section 5.3 starts resolution; an
+   Only an approval accepted under Section 7.3 starts resolution; an
    approval for another approval request leaves the pending governed
    redemption pending.  Before issuing a token in response to a poll,
    the RAS MUST re-evaluate the redemption under Section 11.7 of [DTR],
-   with the approval kept under Section 5.3, and MUST confirm that:
+   with the approval kept under Section 7.3, and MUST confirm that:
 
    *  neither the approval's expiry nor any enforcement deadline has
       passed;
@@ -987,22 +1087,26 @@ Table of Contents
       [FEDERATION]);
 
    *  for a WAG, (iss, sub) correlates to the same local agent
-      principal; and
+      principal;
 
-   *  current RAS policy permits the approved authority for the client,
-      Target Tenant, and resource.
+   *  the resource's configuration still yields a DPoP-bound access
+      token, as Section 7.1 requires at admission ("Access-Token
+      Protection" in [FEDERATION]); and
+
+   *  current RAS policy permits the approved authority for the agent,
+      client, Target Tenant, and resource.
 
    If any check fails, the RAS returns access_denied and issues no
    token, as Section 11.7 of [DTR] requires.  As at the IdP
-   (Section 4.4), a check that cannot be completed has not failed: the
+   (Section 6.4), a check that cannot be completed has not failed: the
    RAS MUST NOT resolve the redemption on that basis, and answers the
    poll with a pending response until it can complete the check or the
    pending governed redemption expires.  A denial resolves to
    access_denied, and a pending governed redemption that outlives
    expires_in resolves to expired_token (Section 6.6 of [DTR]).  Grant-
-   derived revocation of the grant reaches "all redemptions" of it
-   ([AGENT-LIFECYCLE]), so a participating RAS ends the pending governed
-   redemption when the event arrives, and the next poll gets
+   derived revocation of the grant reaches its redemption, pending or
+   complete ([AGENT-LIFECYCLE]), so a participating RAS ends the pending
+   governed redemption when the event arrives, and the next poll gets
    access_denied.  Other changes made at the IdP after receipt reach the
    RAS only through such signals or provisioning.  The RAS does not
    check grant status ([AGENT-LIFECYCLE]) again at resolution: a status
@@ -1010,7 +1114,7 @@ Table of Contents
    redemption, and the IdP need not serve the grant's status after the
    grant's acceptance period, which an approval can follow.  The maximum
    pending lifetime bounds the rest, and an intervention bound
-   (Section 6) counts it.
+   (Section 8) counts it.
 
    On success, the RAS MUST issue what the redemption would have
    produced without deferral, for the approved authority:
@@ -1031,16 +1135,16 @@ Table of Contents
    redemption would have returned (Section 6.5.2 of [DTR]); neither JWT
    grant type, jwt-bearer or jwt-dpop, defines an issued_token_type.
    The access token MAY carry txn for audit correlation, as a grant may
-   (Section 4.4); an API MUST NOT treat it as evidence of approval or as
+   (Section 6.4); an API MUST NOT treat it as evidence of approval or as
    authority.
 
-5.6.  Refresh and Continuation
+7.6.  Refresh and Continuation
 
-   A WAG redemption yields no refresh token ("Self-Acting Redemption:
-   WAG" in [FEDERATION]), and an approval of a single use SHOULD NOT
-   yield one.  Otherwise, a refresh token for a deferred redemption
+   A WAG redemption yields no refresh token ("Access Token Issuance and
+   Response" in [FEDERATION]), and an approval of a single use SHOULD
+   NOT yield one.  Otherwise, a refresh token for a deferred redemption
    follows "Optional RAS Refresh Tokens" in [FEDERATION], with the
-   absolute authorization expiration set on acceptance (Section 5.2).
+   absolute authorization expiration set on acceptance (Section 7.2).
    The RAS MUST keep the approval with the refresh authorization.  On
    every refresh, in addition to that section's processing, the RAS MUST
    evaluate the request again with the kept approval.  It MUST reject
@@ -1051,12 +1155,14 @@ Table of Contents
    token and for the refresh authorization.  An access token issued on
    refresh expires no later than the approval expiry, any enforcement
    deadline, and the absolute authorization expiration.  When the RAS
-   rejects a refresh after authenticating the client and its proof,
+   rejects a refresh for an established failure of authorization state,
    under this paragraph or under "Optional RAS Refresh Tokens" in
    [FEDERATION], it MUST end the refresh authorization, so that a later
    change in policy or approval does not revive it.  A request that
-   fails client authentication or proof does not end it.  Access after
-   an ended refresh authorization needs a new grant, since this one is
+   fails client authentication or proof, one whose resource does not
+   match the retained resource (invalid_target), and one that a required
+   check could not complete (HTTP 503) do not end it.  Access after an
+   ended refresh authorization needs a new grant, since this one is
    consumed.
 
    The RAS MUST NOT record an authorization from a deferred redemption
@@ -1070,7 +1176,7 @@ Table of Contents
    assertion at the IdP, which issues an onward grant this document
    cannot bound (Appendix C).
 
-6.  Supervised Issuance
+8.  Supervised Issuance
 
    Under supervised issuance, the IdP issues governed grants without
    waiting, and a person can observe and end each one.  An IdP claims
@@ -1102,8 +1208,11 @@ Table of Contents
 
       -  disabling the agent, once the target applies it.
 
-   Revoking one WAG is deployment-specific ([AGENT-LIFECYCLE]), so
-   supervised self-acting issuance rests on the other interventions.
+   Revoking authorization already derived from one WAG is deployment-
+   specific ([AGENT-LIFECYCLE]): grant-derived revocation names ID-JAGs
+   only, and grant status, where configured, stops a WAG only before its
+   redemption.  Supervised self-acting issuance therefore rests on the
+   other interventions.
 
    The intervention bound includes what an intervention leaves usable:
    grants issued and not yet redeemed, the tokens a later redemption
@@ -1115,7 +1224,7 @@ Table of Contents
    performed.  A deployment that cannot document an intervention bound
    for a target does not claim supervised issuance for it.
 
-7.  Per-Action Oversight
+9.  Per-Action Oversight
 
    Resource policy can require a person to decide on an action, such as
    a tool call, before it executes.  The API holds the action, or
@@ -1133,22 +1242,22 @@ Table of Contents
 
    *  *Policy selects the mode.* A tool's declared hint, such as an MCP
       tool annotation, MUST NOT select or lower the mode that resource
-      policy requires for an action (Section 8).
+      policy requires for an action (Section 10).
 
    *  *The approver is a person.* Resource policy designates approvers
-      as in Section 4.3, and the API MUST NOT accept a decision from the
+      as in Section 6.3, and the API MUST NOT accept a decision from the
       client, the agent, or another agent as an approval.  Where the API
       reaches the approver through a URI that the client receives, such
-      as an MCP URL-mode elicitation (Section 8), the API MUST NOT
+      as an MCP URL-mode elicitation (Section 10), the API MUST NOT
       accept a decision made through it unless the approver
       authenticated there after the action was held; an existing session
-      does not satisfy this, as at the IdP (Section 4.3).
+      does not satisfy this, as at the IdP (Section 6.3).
 
    *  *The approval does not add authority.* It satisfies an additional
       condition within the token's authority and cannot expand it
       ("External Approval" in [FEDERATION]).  An action outside that
       authority needs a new governed grant, which the client requests by
-      token exchange and the IdP can defer under Section 4.
+      token exchange and the IdP can defer under Section 6.
 
    *  *A confirmation is not an approval unless it is bound.* A
       confirmation the client shows in its own interface is not an
@@ -1156,7 +1265,7 @@ Table of Contents
       authenticates the person, binds the decision as above, and makes
       the decision itself, consistent with Section 10.8 of [AIMS].
 
-8.  Model Context Protocol
+10.  Model Context Protocol
 
    This section is informative.  An MCP server is the enforcement point
    for each tool call it serves.  It realizes the modes as follows.
@@ -1175,69 +1284,29 @@ Table of Contents
       authorization and states that the elicitation response does not
       authorize.  Under this document, the decision is made on the
       approval page by an authenticated approver and feeds the server's
-      decision (Section 7).  A self-acting token has no user to elicit
+      decision (Section 9).  A self-acting token has no user to elicit
       from.
 
    *  *Asking for more authority.* A call outside the token's authority
       can be refused with an insufficient_scope challenge.  The client
       then requests a new governed grant by token exchange, which the
-      IdP can defer (Section 4).  [MCP-SEP-2643] proposes structured
+      IdP can defer (Section 6).  [MCP-SEP-2643] proposes structured
       denials that can describe this remediation.
 
    *  *Tool annotations.* [MCP] defines tool annotations, such as
       destructiveHint, as hints that clients treat as untrusted unless
       the server is trusted.  They do not select or lower a mode
-      (Section 3); a deployment can use its own classification of tools
+      (Section 4); a deployment can use its own classification of tools
       to require a stricter one.
 
    *  *Client confirmations.* [MCP] recommends that a person be able to
       deny tool calls and sampling requests in the client.  Such a
       confirmation is client behavior, not an approval under this
-      document (Section 7).
+      document (Section 9).
 
-9.  Conformance
+11.  Security Considerations
 
-   Each claim below is optional and names the role that makes it:
-
-      +========+===================+================================+
-      | Role   | Claim             | Requirements                   |
-      +========+===================+================================+
-      | IdP    | Deferred governed | Section 4, except Section 4.5  |
-      |        | issuance          |                                |
-      +--------+-------------------+--------------------------------+
-      | IdP    | Deferred          | Section 4.5, with an IdP       |
-      |        | continuation      | continuation claim under       |
-      |        |                   | [CONTINUATION]                 |
-      +--------+-------------------+--------------------------------+
-      | IdP    | Supervised        | Section 6                      |
-      |        | issuance, per     |                                |
-      |        | target            |                                |
-      +--------+-------------------+--------------------------------+
-      | RAS    | Deferred          | Section 5                      |
-      |        | redemption        |                                |
-      +--------+-------------------+--------------------------------+
-      | Client | Deferred governed | Section 4.1; polling with the  |
-      |        | issuance          | same key under [DTR]; the no-  |
-      |        |                   | retry rule of Section 4.4      |
-      +--------+-------------------+--------------------------------+
-      | Client | Deferred          | Section 5.1; polling with the  |
-      |        | redemption        | same key under [DTR]; recovery |
-      |        |                   | only as Section 5.4 defines    |
-      +--------+-------------------+--------------------------------+
-      | API    | Per-action        | Section 7                      |
-      |        | oversight         |                                |
-      +--------+-------------------+--------------------------------+
-
-                        Table 4: Conformance claims
-
-   A claim of deferred governed issuance or deferred redemption requires
-   the polling mode of [DTR]; callback notification (Section 7 of [DTR])
-   is optional.  Each claim requires the realization of [FEDERATION] it
-   applies to.
-
-10.  Security Considerations
-
-10.1.  Approval Fatigue
+11.1.  Approval Fatigue
 
    An approver asked too often approves without reading.  Policy that
    places routine requests under human in the loop trains approvers to
@@ -1245,12 +1314,12 @@ Table of Contents
    authority warrants it, grant routine authority as standing
    authorization that a person reviews periodically, and limit how many
    pending requests one agent can hold.  Converting an approval into
-   standing authority is an authorization change (Section 3), not a side
+   standing authority is an authorization change (Section 4), not a side
    effect of approving.
 
    A limit on pending requests does not stop sequential prompting.
    After a denial, a later request for the same authority is a new
-   request (Section 4.4), so an agent, or content that misleads it, can
+   request (Section 6.4), so an agent, or content that misleads it, can
    prompt an approver again as soon as the previous request ends, until
    the approver accepts.  This document does not define suppression of a
    request that matches one recently denied: doing so needs a definition
@@ -1259,46 +1328,46 @@ Table of Contents
    refusal it returns.  Approval channels and policy can rate-limit
    prompts per agent and approver in the meantime.
 
-10.2.  Misleading Requests
+11.2.  Misleading Requests
 
    An agent can phrase a request to mislead an approver.  The governed
    request context comes from the IdP's resolution, not from the
    request, and the requester's own text is shown as the requester's
-   (Section 4.3).  An approver can still be misled about why the
+   (Section 6.3).  An approver can still be misled about why the
    authority is needed; this document makes the request accurate, not
    the reason.
 
-10.3.  Self-Approval
+11.3.  Self-Approval
 
    An agent that could approve its own requests would remove the person
    the mode requires.  An approver is a person designated by policy, and
    neither the requesting agent, its client, nor another agent can
-   approve (Section 4.3, Section 7).  How an IdP or API tells a person's
+   approve (Section 6.3, Section 9).  How an IdP or API tells a person's
    decision from an automated one depends on the approval channel, which
    this document does not define; the channel's authentication of the
    approver is what makes the rule enforceable.  An interaction_uri
    opened in a browser the agent operates is the plainest case: the page
    must authenticate the approver itself, after the request was created,
    so that a session already in that browser cannot decide
-   (Section 4.3).  A deployment that routes decisions to an automated
-   approver is human out of the loop and records it as such (Section 3).
+   (Section 6.3).  A deployment that routes decisions to an automated
+   approver is human out of the loop and records it as such (Section 4).
 
-10.4.  Stale Approvals
+11.4.  Stale Approvals
 
    A decision can come long after the request.  The IdP re-checks the
    agent, its bindings and associations, its authorization, the user,
-   and the chain at resolution (Section 4.4), and the grant's lifetime
+   and the chain at resolution (Section 6.4), and the grant's lifetime
    starts then.  The maximum pending lifetime, and for root issuance the
-   expiration of the credentials the request presented (Section 4.2),
+   expiration of the credentials the request presented (Section 6.2),
    bound how old a request can be when it is approved.  At the RAS, the
-   re-checks of Section 5.5 and an absolute authorization expiration set
-   when the grant is accepted (Section 5.2) do the same.
+   re-checks of Section 7.5 and an absolute authorization expiration set
+   when the grant is accepted (Section 7.2) do the same.
 
-10.5.  Deferral Codes
+11.5.  Deferral Codes
 
    A stolen deferral code could otherwise yield the grant after
    approval.  The code is bound to the client and to a DPoP key
-   (Section 4.2, Section 5.2), as Section 11.1 of [DTR] requires for
+   (Section 6.2, Section 7.2), as Section 11.1 of [DTR] requires for
    clients whose profile mandates DPoP.  A grant issued after a deferred
    issuance carries the same key, and so does a bound grant whose
    redemption is deferred.
@@ -1310,42 +1379,42 @@ Table of Contents
    therefore does not protect an unbound grant against its first
    redemption ("Unbound Grant Theft" in [FEDERATION]).
 
-10.6.  Approval Binding at the RAS
+11.6.  Approval Binding at the RAS
 
    An approval matched to a request by its attributes can complete
    another agent's request.  [ARAP]'s comparison excludes the actor, and
    [AROP]'s idempotent submission compares only the client and the
    requested authority.  The RAS opens one approval request for each
    pending governed redemption and accepts only that request's approval
-   (Section 5.3), so no comparison decides which redemption an approval
+   (Section 7.3), so no comparison decides which redemption an approval
    completes.
 
-10.7.  Recovery
+11.7.  Recovery
 
    Recovery returns a deferral code only to the client that
    authenticates afresh and proves the deferral's key, for the grant it
-   presented (Section 5.4).  A party that holds the grant but not the
+   presented (Section 7.4).  A party that holds the grant but not the
    key gets invalid_grant, as for any consumed grant.  Recovery cannot
    extend a pending governed redemption or the authority that follows
    it.
 
-10.8.  Downgrade
+11.8.  Downgrade
 
    A client that omits the opt-in, or retries a denied request another
    way, must not obtain the grant without the approval policy requires.
    Policy selects the mode, a request without the opt-in is refused
-   rather than issued (Section 4.1, Section 5.1), and a denied or
+   rather than issued (Section 6.1, Section 7.1), and a denied or
    expired request is not retried as self-acting access, under another
-   client, or under a lower profile (Section 4.4).
+   client, or under a lower profile (Section 6.4).
 
-10.9.  Supervised Exposure
+11.9.  Supervised Exposure
 
    Under supervised issuance, an agent acts before anyone reviews the
    grant.  What it does before an overseer intervenes, and before the
    intervention takes effect, cannot be undone.  The intervention bound
-   (Section 6) states that window; it does not shorten it.
+   (Section 8) states that window; it does not shorten it.
 
-11.  Privacy Considerations
+12.  Privacy Considerations
 
    An approver sees the agent, the user, the client, the target, and the
    requested authority, and an overseer sees the same for each grant.
@@ -1355,13 +1424,13 @@ Table of Contents
    designated for, and follow Section 9.4 of [DTR]: progress information
    in a polling response carries no personal data.
 
-12.  IANA Considerations
+13.  IANA Considerations
 
    This document has no IANA actions.
 
-13.  References
+14.  References
 
-13.1.  Normative References
+14.1.  Normative References
 
    [FEDERATION]
               McGuinness, K., "OAuth 2.0 Profile for Agent Principal
@@ -1413,7 +1482,7 @@ Table of Contents
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
 
-13.2.  Informative References
+14.2.  Informative References
 
    [AGENT-LIFECYCLE]
               McGuinness, K., "Agent Principal Lifecycle Profile", Work
@@ -1578,6 +1647,17 @@ A.4.  Negative Tests
    | completion_mode=deferred  |       | no grant and no deferred      |
    |                           |       | response                      |
    +---------------------------+-------+-------------------------------+
+   | The request includes      |IdP    | HTTP 400, actor_unauthorized; |
+   | completion_mode=deferred  |       | no grant and no deferred      |
+   | but no DPoP proof, under  |       | response                      |
+   | governed agent access     |       |                               |
+   +---------------------------+-------+-------------------------------+
+   | The request includes      |IdP    | HTTP 400, invalid_request     |
+   | completion_mode=deferred  |       | ("Grant Protection" in        |
+   | but no DPoP proof, under  |       | [FEDERATION]); no grant and   |
+   | bound governed agent      |       | no deferred response          |
+   | access                    |       |                               |
+   +---------------------------+-------+-------------------------------+
    | The poll proves a key     |IdP    | HTTP 400, invalid_dpop_proof  |
    | other than K              |       |                               |
    +---------------------------+-------+-------------------------------+
@@ -1601,7 +1681,7 @@ A.4.  Negative Tests
    | A continuation            |IdP    | The onward grant issues at    |
    | ([CONTINUATION]) is       |       | the next poll; the deadline   |
    | deferred for Alice's      |       | applies when the request is   |
-   | approval; the request is  |       | received (Section 4.5)        |
+   | approval; the request is  |       | received (Section 6.5)        |
    | received before the       |       |                               |
    | source hop's              |       |                               |
    | continuation deadline,    |       |                               |
@@ -1637,10 +1717,10 @@ A.5.  Deferred Redemption
    walkthrough, adds completion_mode=deferred, and proves the key in the
    grant's cnf.jkt.
 
-   The RAS completes the checks of "Grant Validation" in [FEDERATION]:
-   it resolves alice-ras to user-108, correlates agent-42, and finds
-   that the actor gate permits it.  It accepts the grant, sets the
-   absolute authorization expiration eight hours ahead, records the
+   The RAS completes steps 1 to 6 of "Redemption Checks" in
+   [FEDERATION]: it resolves alice-ras to user-108, correlates agent-42,
+   and finds that the actor gate permits it.  It accepts the grant, sets
+   the absolute authorization expiration eight hours ahead, records the
    pending governed redemption, opens one approval request, and returns
    the deferred response with expires_in 3600.  The steward approves
    through the RAS's access request service, with an approval expiry two
@@ -1665,8 +1745,13 @@ A.5.  Deferred Redemption
    |                                  |         | deferred response    |
    +----------------------------------+---------+----------------------+
    | The resource is configured for   | RAS     | HTTP 400,            |
-   | mutual-TLS access tokens         |         | access_denied; no    |
-   |                                  |         | deferral             |
+   | mutual-TLS access tokens, or     |         | access_denied; no    |
+   | permits only bearer tokens       |         | deferral             |
+   +----------------------------------+---------+----------------------+
+   | The resource is reconfigured to  | RAS     | HTTP 400,            |
+   | permit only bearer tokens while  |         | access_denied at     |
+   | the redemption is pending, and   |         | the next poll; no    |
+   | the steward then approves        |         | token                |
    +----------------------------------+---------+----------------------+
    | A poll proves another key        | RAS     | HTTP 400,            |
    |                                  |         | invalid_dpop_proof   |
@@ -1799,15 +1884,15 @@ Appendix B.  Relationship to Other Specifications
    |                    | a deferred grant is accepted once, the      |
    |                    | absolute authorization expiration starts on |
    |                    | acceptance, and no deferral where mutual-   |
-   |                    | TLS access tokens are configured.  Meets    |
-   |                    | the profile obligations of Section 4.2 of   |
-   |                    | [DTR]: an approval of narrower authority is |
-   |                    | the narrowing-only update, and recovery re- |
-   |                    | delivers the deferral code without          |
-   |                    | advancing the request                       |
+   |                    | TLS or bearer-only access tokens are        |
+   |                    | configured.  Meets the profile obligations  |
+   |                    | of Section 4.2 of [DTR]: an approval of     |
+   |                    | narrower authority is the narrowing-only    |
+   |                    | update, and recovery re-delivers the        |
+   |                    | deferral code without advancing the request |
    +--------------------+---------------------------------------------+
    | [AROP]             | Token issuance completion profiled at the   |
-   |                    | RAS (Section 5): the approval expiry bounds |
+   |                    | RAS (Section 7): the approval expiry bounds |
    |                    | what the RAS issues, every refresh is       |
    |                    | evaluated again with the approval, recovery |
    |                    | replaces idempotent submission, and the     |
@@ -1818,14 +1903,14 @@ Appendix B.  Relationship to Other Specifications
    +--------------------+---------------------------------------------+
    | [ARAP]             | One way to route an approval; at the RAS,   |
    |                    | its approval object is the approval kept    |
-   |                    | unchanged (Section 5.3)                     |
+   |                    | unchanged (Section 7.3)                     |
    +--------------------+---------------------------------------------+
    | [ICA]              | A deferred continuation holds the           |
    |                    | assertion's replay reservation while        |
    |                    | pending, replacing one transition of        |
    |                    | Section 5.5.7.1 of [ICA], and counts the    |
    |                    | limits of Section 6.3 of [ICA] when the     |
-   |                    | onward grant issues (Section 4.5)           |
+   |                    | onward grant issues (Section 6.5)           |
    +--------------------+---------------------------------------------+
    | [RFC7521], [WAG]   | Departed from for a deferred redemption:    |
    |                    | the access token can outlive the assertion. |
@@ -1833,13 +1918,13 @@ Appendix B.  Relationship to Other Specifications
    |                    | deadline, and the absolute authorization    |
    |                    | expiration bound its expiration; the        |
    |                    | maximum pending lifetime bounds only when   |
-   |                    | it can issue (Section 5.2)                  |
+   |                    | it can issue (Section 7.2)                  |
    +--------------------+---------------------------------------------+
    | [CIBA]             | One way to reach a user for a decision; not |
    |                    | profiled                                    |
    +--------------------+---------------------------------------------+
    | [MCP]              | Informative realization of per-action       |
-   |                    | oversight (Section 8)                       |
+   |                    | oversight (Section 10)                      |
    +--------------------+---------------------------------------------+
    | [MISSION-APPROVAL] | Approves a task, where this document        |
    |                    | approves a governed request.  A Mission     |
@@ -1853,7 +1938,7 @@ Appendix B.  Relationship to Other Specifications
    |                    | after the decision                          |
    +--------------------+---------------------------------------------+
    | [OVERSIGHT-ACTS]   | Vocabulary for the kinds of human act       |
-   |                    | (Section 3)                                 |
+   |                    | (Section 4)                                 |
    +--------------------+---------------------------------------------+
 
               Table 7: Relationship to other specifications
@@ -1882,22 +1967,22 @@ Appendix C.  Open Items
    4.  *Duplicate pending requests at the IdP.* Whether the IdP should
        return the existing pending request when the same governed
        request context is requested again while one is pending.  At the
-       RAS, recovery settles this (Section 5.4).
+       RAS, recovery settles this (Section 7.4).
 
    5.  *Originating-grant preconditions.* Whether the preconditions of
        the originating grant that Section 11.7 of [DTR] re-evaluates
        include the grant's own expiration when the client does not
-       present the grant again.  Section 5.2 reads them as checked on
+       present the grant again.  Section 7.2 reads them as checked on
        receipt.
 
    6.  *Continuation mode floor.* Mode policy takes the chain's root
-       client as a continuation's client (Section 3), so a continuation
+       client as a continuation's client (Section 4), so a continuation
        meets the mode of the same request made directly.  Whether policy
        may also lower the mode on account of the continuing client is
        open.  A negative test comes before the choice between a rule and
        guidance: approval required for a direct request, and the
        gateway's continuation without the opt-in, which fails with
-       invalid_target (Section 4.1).
+       invalid_target (Section 6.1).
 
 Document History
 
