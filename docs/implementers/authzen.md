@@ -108,7 +108,7 @@ COAZ-MCP fixes the JSON-RPC error in the body (Section 10 of COAZ-MCP)
 but names no HTTP status. This section proposes a deployment
 interpretation of how the two combine. Whether a JSON-RPC error body on
 a non-2xx response satisfies COAZ-MCP awaits clarification from its
-authors ([coordination notes](../../COORDINATION.md#authzen-and-coaz-mcp)).
+authors ([coordination notes](../standards/authzen.md#authzen-and-coaz-mcp)).
 For every failure in the core's table, the core's order decides the
 response.
 
@@ -230,16 +230,16 @@ Four differences matter for governed deployments:
 
 An enforcement point can map each profile's request into this model
 today; the issuance and approval protocols cannot be composed by
-mapping fields. [COORDINATION.md](../../COORDINATION.md) records what the
-governed profiles need from each.
+mapping fields. The [coordination notes](../standards/authzen.md#convergence-across-authzen-profiles)
+record what the governed profiles need from each.
 
 ## Illustrative requests
 
 The requests below illustrate those rules. Subject types and context
 member names are illustrations, not a convention; the profiles leave a
 reusable convention to the OAuth mapping profile the AuthZEN working
-group plans ([coordination notes](../../COORDINATION.md)). In each request,
-the enforcement point supplies the subject and every `context` member
+group plans ([coordination notes](../standards/authzen.md#convergence-across-authzen-profiles)).
+In each request, the enforcement point supplies the subject and every `context` member
 from the validated token and trusted configuration, with the token's
 `scope` and audience grouped as `constraints`; the tool's declared
 mapping supplies only `action` and `resource` from the call. The

@@ -89,8 +89,8 @@ The implementer's guide has the [integration points and illustrative
 requests](../implementers/authzen.md#authorization-decisions-with-authzen),
 and proposes [how an MCP enforcement point reports
 failures](../implementers/authzen.md#failures-at-an-mcp-enforcement-point).
-[COORDINATION.md](../../COORDINATION.md) has the changes proposed to the
-AuthZEN profiles.
+The [standards notes](../standards/authzen.md#convergence-across-authzen-profiles)
+record proposed changes to the AuthZEN profiles.
 
 ## Beyond these drafts
 
@@ -105,7 +105,7 @@ effect on a grant or token in these profiles.
 
 [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
 proposes a way to bind authority to approved work. How to combine it
-with these profiles [remains open](../../COORDINATION.md#mission), including
+with these profiles [remains open](../standards/continuation.md#mission), including
 how to narrow authority at each service and enforce a task deadline.
 
 [Continuation through a gateway](flows.md#continuation-through-gateways)

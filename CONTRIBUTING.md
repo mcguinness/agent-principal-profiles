@@ -68,6 +68,11 @@ application bars an agent. Follow the same decision through the repo.
 | Who implements the decision? | [API guide](docs/implementers/api.md) and [implementation index](IMPLEMENTERS-GUIDE.md) | Read how this API checks the gate on every read, and what to document if an API relies on the authorization server instead. |
 | How can I verify it? | [Case catalog](conformance/cases.md), [suite](conformance/suite.py) and [reference servers](conformance/reference.py) | Find `N20` in the catalog and suite. Its helper `read_then_deny` checks for a successful read followed by `403 actor_unauthorized`. Search the reference server for `api.actor_gate`. |
 
+For a change to a referenced specification, use the
+[coordination index](COORDINATION.md) to find the affected rule and the
+[revisions assessed](docs/standards/dependencies.md#revisions-assessed).
+Record the comparison in the relevant note.
+
 When changing a case, keep its ID and role in sync with the catalog.
 Check [claim selection](conformance/claims.py) separately. Some cases
 need capabilities outside a given claim. Record untested behavior in

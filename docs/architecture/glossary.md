@@ -71,8 +71,8 @@ flowchart LR
 | Provision, disable, revoke, publish token status | Agent Principal Lifecycle Profile |
 | Continuation exchange, onward grant | Identity Continuation Profile for Agent Principal Federation |
 
-What each draft needs from the specifications it depends on is in
-[COORDINATION.md](../../COORDINATION.md).
+The [dependency table](../standards/dependencies.md#upstream-dependencies)
+shows what each profile needs from other specifications.
 
 ## Glossary
 

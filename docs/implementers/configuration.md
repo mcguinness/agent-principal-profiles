@@ -61,7 +61,7 @@ configuration object types are prescribed.
   Metadata][client-metadata]). Until CIMD's `response_types` rule is
   fixed, a server without an authorization endpoint rejects every CIMD
   client ([coordination
-  notes](../../COORDINATION.md#client-authentication-drafts)).
+  notes](../standards/identity.md#client-authentication-drafts)).
   Several clients can map to one
   registration, such as the dedicated clients of one platform's agents;
   the RAS then cannot tell them apart, and only a bound grant stays with

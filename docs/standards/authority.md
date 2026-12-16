@@ -41,7 +41,7 @@ the governed actor stable when a gateway continues the same work.
 A separately governed child needs its own identity, client permission
 and authorization. A child task identifier provides none of them.
 
-For the [candidate scope projection](../../COORDINATION.md#mission),
+For the [candidate scope projection](continuation.md#mission),
 check the intersection of current task limits, governed authority,
 chain restrictions and target policy at each boundary. A scope such as
 `repo.write` may authorize more than proposing a change to one branch.

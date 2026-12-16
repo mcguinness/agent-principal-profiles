@@ -16,8 +16,8 @@ RAS issues the access token. A gateway that would otherwise inject a
 shared credential continues the agent's grant instead ([Continuation
 through gateways](continuation.md#continuation-through-gateways)). This chapter covers
 the identity a broker must present, two deployment patterns, and the
-limits. The [coordination notes](../../COORDINATION.md) compare CB4A element
-by element.
+limits. The [coordination notes](../standards/related.md#credential-broker-for-agents-cb4a)
+compare CB4A element by element.
 
 ## Stable identity
 
