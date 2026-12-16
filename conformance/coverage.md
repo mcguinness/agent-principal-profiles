@@ -74,8 +74,10 @@ The server suite leaves the following areas untested or partly tested.
   in the core; bearer access tokens only as P5 to P7, P22, D31 to D33,
   N35, S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
 * continuation in the server suite. The separate [gateway exercise](README.md#gateway-continuation)
-  tests one delegated hop against the local reference only. It omits
-  self-acting and multi-hop chains, optional restrictions, bearer tokens,
+  tests one delegated hop against the local reference only. It checks
+  that the CAI refuses a bearer token without explicit permission.
+  It omits continuation from an eligible bearer token, self-acting and
+  multi-hop chains, continuation by the root client, optional restrictions,
   deferred redemption, refresh, retries and downstream token reuse;
 * in deferred issuance, everything beyond the [dedicated client's
   delegated ID-JAG cases](README.md#approval-at-issuance). I01, I02

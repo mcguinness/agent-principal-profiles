@@ -1,4 +1,5 @@
 """Reference checks for EXAMPLES.md and Continuation's Negative Tests."""
+from dataclasses import replace
 import json
 from pathlib import Path
 import re
@@ -9,7 +10,7 @@ import gateway
 import jws
 import reference as ref
 import suite
-from continuation import HANDLE, TYPE, ASSOCIATION
+from continuation import ACCESS, ASSERTION, ASSOCIATION, GATEWAY, HANDLE, TYPE
 
 
 class GatewayTest(unittest.TestCase):
@@ -89,6 +90,41 @@ class GatewayTest(unittest.TestCase):
             self.refused(self.demo.call(other), "actor_unauthorized", 403)
             attest.assert_not_called()
 
+    def test_cai_requires_the_gateway_client_and_proof(self):
+        form = {"grant_type": ref.TOKEN_EXCHANGE, "requested_token_type": ASSERTION,
+                "subject_token": self.token, "subject_token_type": ACCESS}
+        self.refused(self.demo.agent.ras_token(form), "unauthorized_client")
+        # Authenticate as the gateway at the same endpoint, without a proof.
+        cfg = self.gateway.client.cfg
+        client = suite.Client(replace(cfg, ras=self.gateway.cai, ras_client_id=cfg.idp_client_id,
+                                      ras_client_key=cfg.idp_client_key))
+        self.refused(client.ras_token(form, dpop_key=None), "invalid_dpop_proof")
+        self.assertEqual(client.ras_token(form).status, 200)
+
+    def test_cai_parameters(self):
+        def request(**params):
+            return self.gateway.exchange(self.gateway.cai, self.token, ACCESS, ASSERTION, **params)
+
+        for name in ("audience", "resource", "scope", "actor_token", "actor_token_type"):
+            with self.subTest(name=name):
+                self.refused(request(**{name: "unexpected"}), "invalid_request")
+        self.assertEqual(request(ui_locales="en").status, 200)
+
+    def test_assertion_expires_with_its_evidence(self):
+        expiry = jws.decode(self.token)[1]["exp"]
+        with patch("time.time", return_value=expiry - 15):
+            body = self.gateway.attest(self.token).json()
+            self.assertEqual(body["expires_in"], 15)
+            self.assertEqual(jws.decode(body["access_token"])[1]["exp"], expiry)
+        with patch("time.time", return_value=expiry):
+            self.refused(self.gateway.attest(self.token), "invalid_request")
+
+    def test_bearer_token_has_no_continuation_permission(self):
+        self.cai.resources[GATEWAY]["protection"] = "bearer"
+        bearer = self.demo.start()
+        self.assertNotIn("cnf", jws.decode(bearer)[1])
+        self.refused(self.gateway.attest(bearer), "invalid_request")
+
     def test_cai_requires_accepted_token_and_gateway_never_falls_back(self):
         # Keep the token, signature, handle and proof valid at the gateway.
         self.cai.eligible.clear()
@@ -138,6 +174,20 @@ class GatewayTest(unittest.TestCase):
         self.refused(self.gateway.onward(assertion, proof_key="k2"), "invalid_dpop_proof")
         self.refused(self.gateway.onward(assertion, requested=ref.WAG_TYPE), "invalid_continuation")
 
+    def test_restoring_root_binding_or_client_permission_needs_a_new_chain(self):
+        for setting in ("binding_enabled", "client_association"):
+            with self.subTest(setting=setting):
+                self.token = self.demo.start()
+                assertion = self.assertion()
+                for enabled in (False, True):
+                    self.idp.control_op("set", {"what": setting, "value": enabled})
+                self.refused(self.gateway.onward(assertion), "invalid_continuation")
+
+    def test_end_of_alice_session_ends_chain(self):
+        assertion = self.assertion()
+        self.idp.session_end = int(self.idp.now())
+        self.refused(self.gateway.onward(assertion), "invalid_continuation")
+
     def test_no_conversion_or_replacement_actor(self):
         assertion = self.assertion()
         for params, error in [
@@ -161,23 +211,87 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(self.gateway.onward(assertion).status, 200)
         self.refused(self.gateway.onward(assertion), "invalid_request")
 
+    def test_current_tenant_scope_and_authorization_details(self):
+        assertion = self.assertion()
+        pair = ("acme", "acme-data")
+        self.idp.tenant_pairs.remove(pair)
+        self.refused(self.gateway.onward(assertion), "invalid_target")
+        self.idp.tenant_pairs.add(pair)
+        self.idp.control_op("set", {"what": "prohibited_scope", "value": ["files.read"]})
+        self.refused(self.gateway.onward(assertion), "invalid_scope")
+        self.idp.control_op("set", {"what": "prohibited_scope", "value": []})
+        details = json.dumps([{"type": "file_access", "actions": ["read"]}])
+        self.refused(self.gateway.onward(assertion, authorization_details=details),
+                     "invalid_authorization_details")
+        self.assertEqual(self.gateway.onward(assertion).status, 200)
+
+    def test_assertion_extensions_and_time_bounds(self):
+        claims = jws.decode(self.assertion())[1]
+        now = claims["iat"]
+
+        def exchange(**edits):
+            token = jws.sign({"typ": TYPE}, {**claims, **edits}, self.cai.key)
+            return self.gateway.onward(token)
+
+        with patch("time.time", return_value=now):
+            self.refused(exchange(nbf=now + 1), "invalid_request")
+            self.refused(exchange(nbf=str(now)), "invalid_request")
+            self.refused(exchange(exp=now + 301), "invalid_request")
+            actor = {**claims["act"], "label": "example"}
+            response = exchange(nbf=now, exp=now + 300, act=actor, extension=True)
+        self.assertEqual(response.status, 200)
+        grant = jws.decode(response.json()["access_token"])[1]
+        self.assertEqual(grant["continuation_via"], [claims["act"]])
+        self.assertNotIn("extension", grant)
+
+    def test_forbidden_assertion_claims_and_actor_members(self):
+        claims = jws.decode(self.assertion())[1]
+        for name in ("sub", "auth_time", "acr", "amr", "sid", "audience", "resource",
+                     "scope", "authorization_details", "requested_token_type"):
+            with self.subTest(claim=name):
+                token = jws.sign({"typ": TYPE}, {**claims, name: "unexpected"}, self.cai.key)
+                self.refused(self.gateway.onward(token), "invalid_request")
+        for name in ("exp", "nbf", "aud", "scope", "cnf", "act"):
+            with self.subTest(member=name):
+                actor = {**claims["act"], name: "unexpected"}
+                token = jws.sign({"typ": TYPE}, {**claims, "act": actor}, self.cai.key)
+                self.refused(self.gateway.onward(token), "invalid_request")
+
     def test_untrusted_or_expired_assertion(self):
         claims = jws.decode(self.assertion())[1]
         for key, typ, edits in [
                 (self.idp.key, TYPE, {}), (self.cai.key, "at+jwt", {}),
                 (self.cai.key, TYPE, {"aud": ref.RAS_ISSUER}),
+                (self.cai.key, TYPE, {"iss": ref.RAS_ISSUER}),
                 (self.cai.key, TYPE, {"iat": claims["iat"] - 120, "exp": claims["iat"]}),
                 (self.cai.key, TYPE, {HANDLE: "unknown"})]:
             assertion = jws.sign({"typ": typ}, {**claims, **edits}, key)
             self.refused(self.gateway.onward(assertion), "invalid_request")
 
-    def test_deadline_does_not_invalidate_incoming_token(self):
-        chain = self.idp.chains[jws.decode(self.token)[1][HANDLE]]
-        chain.deadline = int(self.idp.now()) - 1
+    def test_eight_continuations_per_root(self):
+        for _ in range(8):
+            self.assertEqual(self.gateway.onward(self.assertion()).status, 200)
+        self.refused(self.gateway.onward(self.assertion()), "invalid_grant")
+        self.assertEqual(self.demo.call(self.demo.start()).status, 200)
+
+    def test_lengthening_window_applies_only_to_new_roots(self):
+        self.idp.continuation_window = 30
+        short = self.demo.start()
+        self.idp.continuation_window = 900
+        fresh = self.demo.start()
+        with patch("time.time", return_value=int(self.idp.now()) + 60):
+            self.refused(self.demo.call(short), "tool_refused", 403)
+            self.assertEqual(self.gateway.failure, ("IdP", "invalid_grant"))
+            self.assertEqual(self.demo.call(fresh).status, 200)
+
+    def test_depth_limit_does_not_invalidate_incoming_token(self):
+        self.idp.max_depth = 1
         response = self.demo.call(self.token)
         self.refused(response, "tool_refused", 403)
         self.assertEqual(response.headers.get("WWW-Authenticate"), ref.API.challenge("DPoP"))
         self.assertEqual(self.gateway.failure, ("IdP", "invalid_grant"))
+        self.idp.max_depth = 2
+        self.assertEqual(self.demo.call(self.token).status, 200)
 
     def test_file_api_can_still_deny_the_agent(self):
         with patch.object(self.demo.api, "actor_gate", set()):

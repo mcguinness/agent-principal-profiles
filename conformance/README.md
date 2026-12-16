@@ -131,12 +131,14 @@ after [setup](#setup).
 
 The first three calls use the same gateway token, with a fresh proof
 each time. This gateway asks for a new grant on every call.
+This exercise uses its own error, `tool_refused`, when the gateway
+lacks permission to continue.
 
 | What changes | What the agent sees | Why |
 |---|---|---|
 | The gateway can authenticate, but lacks permission to continue for this agent | 403 `tool_refused` | The IdP returns `unauthorized_client`. The gateway makes no request to the file service. |
 | Add a [Continuation Association][gw-association] for `tool-gateway` and `agent-42` for delegated access | 200, report returned | The IdP also checks Alice's current delegation for `files.read`. |
-| Withdraw Alice's delegation at the gateway resource, then restore it at the IdP | 401 `invalid_token` | The IdP returns `invalid_continuation`. Restoring permission cannot reopen the old chain. |
+| At the IdP, withdraw Alice's delegation for the gateway, then restore it | 401 `invalid_token` | The IdP returns `invalid_continuation`. Restoring permission cannot reopen the old chain. |
 | Obtain a new root grant and gateway token | 200, report returned | The new chain has its own handle. |
 
 **Who is acting for Alice?** The gateway's authorization server signs
@@ -147,8 +149,11 @@ and proves its own key. The API still checks `agent-42` acting for Alice.
 
 This local exercise uses a single-tenant IdP and one fixed `read_file`
 call with DPoP. It skips MCP negotiation and token caching.
-[Reference tests](test_gateway.py) check the five signed messages and
-[refusals][gw-negative]. Run them with
+[Reference tests](test_gateway.py) compare the five signed messages
+with the example. They also check [refusals][gw-negative] when the
+wrong client requests an assertion, a root permission or session ends,
+the file service denies access, or a time, depth or fan-out limit
+applies. Run them with
 `.venv-conformance/bin/python conformance/test_gateway.py`.
 They run separately from the [server suite](#run) and its claim selections.
 

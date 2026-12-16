@@ -52,9 +52,9 @@ class GatewayRAS(ref.RAS):
             raise OAuthError("invalid_dpop_proof")
         if client != ACTOR["sub"]:
             raise OAuthError("unauthorized_client")
-        allowed = {"grant_type", "requested_token_type", "subject_token", "subject_token_type",
-                   "client_id", "client_assertion_type", "client_assertion"}
-        if set(form) - allowed or _one(form, "requested_token_type") != ASSERTION or \
+        # ICA 5.4.1 forbids these parameters. Ignore unknown extensions.
+        forbidden = {"audience", "resource", "scope", "actor_token", "actor_token_type"}
+        if forbidden.intersection(form) or _one(form, "requested_token_type") != ASSERTION or \
                 _one(form, "subject_token_type") != ACCESS:
             raise OAuthError("invalid_request")
         # The exact token must identify a still-active acceptance record.
@@ -66,11 +66,13 @@ class GatewayRAS(ref.RAS):
         now = int(self.now())
         if not record or now >= record[1]:
             raise OAuthError("invalid_request")
-        claims = {"iss": self.issuer, "aud": IDP_ISSUER, HANDLE: record[0],
-                  "act": ACTOR, "cnf": {"jkt": jkt}, "iat": now, "exp": now + 120,
+        handle, token_exp = record
+        expires = min(now + 120, token_exp)
+        claims = {"iss": self.issuer, "aud": IDP_ISSUER, HANDLE: handle,
+                  "act": ACTOR, "cnf": {"jkt": jkt}, "iat": now, "exp": expires,
                   "jti": secrets.token_urlsafe(16)}
         return {"access_token": jws.sign({"typ": TYPE, "kid": self.kid}, claims, self.key),
-                "issued_token_type": ASSERTION, "token_type": "N_A", "expires_in": 120,
+                "issued_token_type": ASSERTION, "token_type": "N_A", "expires_in": expires - now,
                 "identity_continuation_authorization_server": IDP_ISSUER}
 
 
@@ -96,6 +98,8 @@ class IdP(ref.IdP):
         self.delegations[ROOT] = {"tools.invoke"}
         self.associations = {ASSOCIATION}
         self.chains, self.reserved = {}, set()
+        self.continuation_window = 900
+        self.max_depth = 2
         self.session = {"sid": secrets.token_urlsafe(16), "auth_time": int(self.now()) - 63}
         self.session_end = self.session["auth_time"] + 3600
 
@@ -131,26 +135,35 @@ class IdP(ref.IdP):
             return super().issue_id_jag(start_response, terms, jkt, id_token_exp, now,
                                         evidence_deadline)
         handle = secrets.token_urlsafe(16)
-        chain = Chain(terms, self.session["auth_time"], now + 900)
+        chain = Chain(terms, self.session["auth_time"], now + self.continuation_window)
         self.chains[handle] = chain
         return super().issue_id_jag(start_response, terms, jkt, id_token_exp, now,
                                     continuation={HANDLE: handle, "auth_time": chain.auth_time})
 
     def assertion(self, token, jkt):
-        # Only the gateway's configured RAS can attest these roots. This
-        # fixture accepts the exact assertion format of its paired CAI.
+        # Only the gateway's configured RAS can attest these roots.
         try:
             header, claims = jws.verify(token, self.cai_key, "RS256")
         except ValueError:
             raise OAuthError("invalid_request")
-        if (header.get("typ") != TYPE or "cty" in header or
-                set(claims) != {"iss", "aud", HANDLE, "jti", "iat", "exp", "act", "cnf"} or
-                claims["iss"] != GATEWAY_RAS or claims["aud"] != self.issuer or
-                any(not isinstance(claims[k], str) or not claims[k] for k in (HANDLE, "jti")) or
-                any(not ref._numeric_date(claims[k]) for k in ("iat", "exp")) or
-                claims["act"] != ACTOR):
+        # ICA 3.2. Only iss and sub identify the actor. Ignore extensions
+        # and never copy them into the onward grant.
+        forbidden = {"sub", "auth_time", "acr", "amr", "sid", "audience", "resource",
+                     "scope", "authorization_details", "requested_token_type"}
+        if (header.get("typ") != TYPE or "cty" in header or forbidden.intersection(claims) or
+                claims.get("iss") != GATEWAY_RAS or claims.get("aud") != self.issuer):
             raise OAuthError("invalid_request")
-        if not isinstance(claims["cnf"], dict) or set(claims["cnf"]) != {"jkt"}:
+        if any(not isinstance(claims.get(k), str) or not claims[k] for k in (HANDLE, "jti")):
+            raise OAuthError("invalid_request")
+        if (any(not ref._numeric_date(claims.get(k)) for k in ("iat", "exp")) or
+                ("nbf" in claims and not ref._numeric_date(claims["nbf"]))):
+            raise OAuthError("invalid_request")
+        actor = claims.get("act")
+        if (not isinstance(actor, dict) or
+                {"exp", "nbf", "aud", "scope", "cnf", "act"}.intersection(actor) or
+                any(actor.get(k) != v for k, v in ACTOR.items())):
+            raise OAuthError("invalid_request")
+        if not isinstance(claims.get("cnf"), dict) or set(claims["cnf"]) != {"jkt"}:
             raise OAuthError("invalid_request")
         if claims["cnf"] != {"jkt": jkt}:
             raise OAuthError("invalid_dpop_proof")
@@ -183,7 +196,9 @@ class IdP(ref.IdP):
             raise OAuthError("invalid_continuation")
         if kind != ref.ID_JAG_TYPE:
             raise OAuthError("invalid_request")
-        if now >= chain.deadline or len(chain.children) >= 8:
+        # The only path here has two distinct clients, analysis-client
+        # and tool-gateway. Each child is terminal.
+        if self.max_depth < 2 or now >= chain.deadline or len(chain.children) >= 8:
             raise OAuthError("invalid_grant")
         root = chain.root
         if (root.tenant, root.agent, "delegated", client_id) not in self.associations:
@@ -200,7 +215,8 @@ class IdP(ref.IdP):
         # current delegation in the root client's context, never the gateway's.
         replay = (assertion["iss"], assertion["jti"])
         if (not assertion["iat"] <= now < assertion["exp"] or
-                assertion["exp"] - assertion["iat"] > 120 or replay in self.reserved):
+                assertion.get("nbf", now) > now or
+                assertion["exp"] - assertion["iat"] > 300 or replay in self.reserved):
             raise OAuthError("invalid_request")
         scopes = self.delegations.get((root.agent, root.user, root.client, resource))
         if scopes is None:
