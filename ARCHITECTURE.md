@@ -42,9 +42,10 @@ Alice and `agent-42` keep the same identities throughout.
 | In a [variation](EXAMPLES.md#approval-at-issuance), the delegation permits writes with Alice's approval | IdP, then the file service | After approval the IdP can issue a new grant. The RAS and API still apply local policy. |
 
 The same separation applies when Alice asks a coding agent to
-investigate a production incident and propose a fix. The log service
-and code repository each decide what access to accept. Each needs
-[a trust agreement](docs/architecture/trust.md#trust-between-parties) with the issuer.
+investigate a production incident and [propose a fix](docs/standards/authority.md#mission-composition-decision).
+The log service and code repository each decide what access to accept.
+Each needs [a trust agreement](docs/architecture/trust.md#trust-between-parties)
+with the issuer.
 Discovering a new endpoint creates no such agreement.
 
 ### Four identities

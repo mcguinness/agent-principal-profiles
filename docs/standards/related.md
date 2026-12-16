@@ -208,6 +208,5 @@ gateways in `continuation_via`. None is cited.
   Profile, sign each actor hop. Here the IdP is the only issuer that
   adds an actor, and the continuation companion's IdP hop records remain
   authoritative, so neither is used.
-* `draft-mcguinness-oauth-mission-02` and
-  `draft-mcguinness-oauth-mission-resource-access-00`: see [Mission](continuation.md#mission)
-  under the continuation companion, and [Portable Authorization Deadlines](deferred.md#portable-authorization-deadlines).
+* For Mission-Bound Authorization, see the [gateway and scope comparison](continuation.md#mission)
+  and [portable authorization deadlines](deferred.md#portable-authorization-deadlines).

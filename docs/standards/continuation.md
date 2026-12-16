@@ -160,46 +160,91 @@ conveys a session's expiration to the gateway (open item 3).
 
 ## Mission
 
-The [composition assessment](authority.md#mission-composition-decision)
-keeps task authorization external and records proposed acceptance tests.
+**Keep Mission optional.** [Mission Continuation][transport] also
+uses Identity Continuation Assertions (ICA), but the drafts disagree
+on who acts at the next hop. This comparison follows a delegated
+ID-JAG through one gateway. It makes no interoperability claim and
+does not cover WAG. For the policy question, see the
+[incident review](authority.md#mission-composition-decision).
 
-How Mission-Bound Authorization composes with governed continuation is
-unresolved. Mission stays optional, as the candidate layer for task
-authorization. The "Identity Continuation Transport" of
-`draft-mcguinness-oauth-mission-continuation` uses ICA and bounds each
-onward ID-JAG's authorization details by the Mission's Authority Set,
-but "the actor is rebound per hop", where the companion keeps the Agent
-Principal as the actor and lists continuing clients in
-`continuation_via` (`identity-preservation`). Aligning that sentence
-alone would not complete the composition. Also open:
+### Which identity reaches the application?
 
-* how a Mission is authoritatively associated with a governed chain;
-* how Mission authority maps to each target's scopes and authorization
-  details (`restrictions`);
-* whether narrowing a Mission narrows a chain whose chain authorization
-  recorded a wider ceiling;
-* how Mission state, expiry, and ancestor checks sit beside the governed
-  chain-ending events (`chain-ending`); and
-* which error takes precedence, and how a client retries, when a Mission
-  denial and a governed failure such as `invalid_continuation` both
-  apply.
+In the [gateway example](../../EXAMPLES.md#gateway-continuation),
+`tool-gateway` authenticates to the IdP. Its registration at the
+file service is `gateway-files`. The onward grant names that
+registration in `client_id`, lists the gateway in `continuation_via`
+and keeps `agent-42` as the sole actor in `act` (`identity-preservation`).
 
-`draft-mcguinness-oauth-mission-resource-access-00` proposes, in its
-Section 10, a scope projection: one candidate answer to the second
-item, not yet assessed against `restrictions`.
+Mission rebinds the actor at each hop. It counts delegation depth from
+the approved client through the hop history, even when the token
+discloses less history. A joint profile would need to preserve the
+governed actor and specify how the target can verify and audit the
+delegates. [Mission's audience rules][audience] require a Mission-aware
+recipient that processes the actor chain for a delegated token.
 
-A deadline for a whole task, which the per-hop continuation window does
-not provide, belongs to this composition.
+A gateway cannot change the agent on an existing chain
+(`scope-boundaries`). A separately governed sub-agent needs its own
+principal, binding, client permission, authorization and grants.
+Acting for its parent is multi-agent delegation, which Federation
+excludes.
 
-`draft-mcguinness-oauth-mission-child-delegation` makes a child an
-OAuth client of the Child Mission ("Child Client Identity"), not an
-Agent Principal with an Identity Binding, a Client Association, or a
-governed authorization. The companion's "One agent" condition
-(`scope-boundaries`) stands without Mission: a child agent that needs
-its own governance is an Agent Principal of its own and obtains its own
-governed grants and chains, and its acting for the parent agent remains
-multi-agent delegation, which the core excludes. A Child Mission can
-optionally supply its task lineage.
+A [Child Mission][child] identifies its own OAuth client and records
+task lineage through the [parent reference][parent] in its Mission
+record. The governed ID-JAG keeps one actor in `act` and forbids nesting.
+
+### Can the target enforce the limit?
+
+The governed request and grant both need a non-empty `scope`
+(`continuation-request` and Federation's `grant-common`). If a matching
+entry requires details, the request also needs non-empty
+`authorization_details` within every matching entry. Omitting them
+gives `invalid_authorization_details` when the other checks pass
+(`restrictions`, `continuation-validation`).
+
+[Mission's scope mapping][projection] checks the resource, actions,
+constraints and any required resource contract. A target may consume
+an entry through details alone. If that is the only entry and no safe
+scope exists, the governed exchange cannot represent it. Under a
+trusted mapping, [explicitly requesting an unsafe scope][requested]
+gives `invalid_scope` in Mission. Do not drop the branch limit to
+complete the exchange. See how the [published scope rule differs](dependencies.md#mission-revisions).
+
+### What ends the work?
+
+The [base `mission` claim][claim] makes `expires_at` optional.
+[Mission's gateway rules][transport] require `id`, `issuer` and
+`expires_at` in that claim on the root and onward ID-JAGs. The RAS
+rejects a missing deadline with `invalid_grant` and preserves the
+Mission reference in its access token. The reference alone grants
+nothing. A joint profile still needs to bind the work to the governed
+agent, acting relationship, user, client and target.
+
+For each new onward grant, [Mission Continuation][state] requires
+the issuer to check current authority, verify that the Mission and
+every ancestor are active at issuance, and cap expiry at the Mission
+deadline. A request that met the governed hop deadline can still
+miss the Mission deadline while awaiting approval
+(`governed-chain-authorization`). The chain restrictions, Continuation
+Association and current governed authorization each limit the grant
+independently (`restrictions`). New task approval cannot revive an
+ended chain (`chain-ending`).
+
+Mission's ICA transport uses `invalid_continuation` for a terminal
+Mission and `unauthorized_client` for suspension. Test a suspended
+Mission on an already ended governed chain. The suggested ordering
+keeps the chain failure (`invalid_continuation`, step 5 of
+`continuation-validation`). The profiles have no combined error order
+or retry contract. A restart still needs authorized work. Never retry
+by discarding the task limit or switching to the gateway's authority.
+
+[transport]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-continuation.md?plain=1#L357-L457
+[state]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-continuation.md?plain=1#L250-L290
+[audience]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3850-L3875
+[claim]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3219-L3252
+[child]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-child-delegation.md?plain=1#L572-L598
+[parent]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-child-delegation.md?plain=1#L1100-L1137
+[projection]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission-resource-access.md?plain=1#L1215-L1286
+[requested]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L3132-L3181
 
 ## References
 

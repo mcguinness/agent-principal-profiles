@@ -57,8 +57,12 @@ the application.
 If a scheduled job also needs to read on its own, give it a separate
 authorization and a registration the API can distinguish. A second
 application needs its own trust and local policy. A second agent
-needs its own authorization. Closing a ticket changes neither unless
-a deployment connects that event to policy.
+needs its own authorization.
+
+If permission should last only for an incident, [test the task
+limit](../standards/authority.md#mission-composition-decision).
+Can the agent open a pull request but never merge it? Try again
+with the same token after the incident closes.
 
 ## Test a change of access
 

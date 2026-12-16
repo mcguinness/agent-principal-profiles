@@ -31,21 +31,32 @@ so it names no principal.
 
 ## Portable Authorization Deadlines
 
-A portable IdP-imposed deadline on downstream access needs an
-authenticated claim or reference, its association with the delegation,
-and enforcement rules for access tokens and refresh authorization.
-That composition is outside the scope of Federation. ID-JAG `exp`
-remains the redemption limit; it cannot communicate a deadline for
-subsequent access (`authorization-lifetime`).
+Federation defines no portable deadline that the IdP can impose on
+downstream access. A grant's `exp` limits redemption. If approval
+depends on a downstream deadline the deployment cannot enforce,
+the IdP rejects issuance (`authorization-lifetime`, `issuance-authorization`).
 
-No current draft supplies it.
+A portable deadline needs an authenticated claim or reference tied
+to the delegation. Each resource authorization server would need to
+enforce it on access tokens and refresh authorization. None of the
+drafts assessed here defines that complete mechanism for governed access.
+
+[Mission Continuation](continuation.md#what-ends-the-work) carries a
+deadline across the gateway in `mission.expires_at`. A joint profile
+would need to establish which Mission Issuer each server trusts to
+set that deadline for the delegation. See the [published lifetime
+rule](dependencies.md#mission-revisions).
+
+[Early termination][lifetime] is a separate problem. Ask when the API
+will learn of it in the [incident review](authority.md#what-happens-when-the-incident-closes).
+
 `draft-ietf-oauth-refresh-token-expiration-03` reports deadlines to the
-client only ([Refresh Token Expiration](grants.md#refresh-token-expiration)). The `validTo` attribute
-of `draft-kushwaha-scim-agent-governance-00` is applied by the SCIM
-service provider and reaches no token. Within one domain,
-`draft-mcguinness-oauth-mission-02` caps what a Mission Issuer derives:
-a credential "MUST have an exp that does not exceed the Mission's
-expires_at" (Section 7.6).
+client only ([Refresh Token Expiration](grants.md#refresh-token-expiration)).
+The SCIM service provider applies `validTo` from
+`draft-kushwaha-scim-agent-governance-00` locally. Neither carries the
+IdP's deadline to the application in a governed grant.
+
+[lifetime]: https://github.com/mcguinness/mission-bound-authorization/blob/f1f24baf2b18bd78478900cf97b76c9578609171/draft-mcguinness-oauth-mission.md?plain=1#L2774-L2786
 
 ## User Access Tokens as Subjects
 
