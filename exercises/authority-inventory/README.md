@@ -9,11 +9,15 @@ Then [compare two products](#running-it). Can they report the same
 effective authorization, identify what created it, withdraw it and
 explain what remains usable?
 
-Federation leaves storage of assignment and approval records to each
-deployment. The SCIM management profile covers Identity Bindings and
+Federation's [Authorization Relationships] section leaves assignment
+and approval records and their storage to each deployment.
+The SCIM management profile covers Identity Bindings and
 Client Associations for delegated issuance. Managing self-acting client
 permissions and the other records below remains open. Use the
 comparison to decide whether a shared interface would help.
+This exercise proposes no format, schema or protocol.
+
+[Authorization Relationships]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#authorization
 
 * [The deployment](#the-deployment)
 * [The tasks](#the-tasks)
@@ -73,19 +77,19 @@ to compare unused grants with and without status checks.
 
 ## The deployment
 
-Each participating product is configured with the records that
-[EXAMPLES.md](../../EXAMPLES.md)'s first delegated transaction and its
-variations assume, then runs that first transaction, so
-that one grant and one access token exist. The authority records for
-`agent-42` are:
+Configure each product with the records below for `agent-42`. Run the
+[first delegated transaction](../../EXAMPLES.md#first-delegated-transaction)
+and the [gateway variation](../../EXAMPLES.md#gateway-continuation).
+Keep the file access tokens and the gateway chain for the withdrawal
+checks in task 4.
 
 | Record kind | Example value |
 |---|---|
 | Identity Binding | (`analysis-client`, `analysis-client`) resolves to `agent-42`; as a dedicated-client binding it also permits the client's delegated use |
 | Client Association | `analysis-client` may use that binding for self-acting issuance |
-| Delegation Authorization | `agent-42` may act for Alice through `analysis-client` at `https://api.example/tenants/acme-data/`, with `files.read`, and with `files.write` |
-| Oversight mode | `files.write` under Alice's Delegation Authorization requires her approval before a grant issues |
-| Agent Authorization | `agent-42`, on its own behalf, with `files.read` at the same resource |
+| Delegation Authorization | `agent-42` may act for Alice through `analysis-client` with `files.read` and `files.write` at `https://api.example/tenants/acme-data/` and `tools.invoke` at `https://gateway.example/mcp`. Alice's delegation and tenant policy permit continuation to the file service. |
+| Approval required | `files.write` under Alice's Delegation Authorization requires her approval before a grant issues |
+| Agent Authorization | `agent-42` may use `files.read` on its own behalf at the file service. |
 | Continuation Association | `tool-gateway` may continue `agent-42`'s delegated and self-acting chains to resources in `acme-data` |
 
 The client registration association from `analysis-client` to
@@ -120,9 +124,10 @@ whether or not the product can give it.
    from a platform. Name the person or system that approved it, if the
    product knows.
 3. **Withdraw.**
-   * At 12:02:00, withdraw Alice's Delegation Authorization for
-     `agent-42`, record when the IdP applied it, and export again. Task
-     4 checks this withdrawal.
+   * At 12:02:00, withdraw both parts of Alice's delegation to
+     `agent-42` at the IdP. Remove the file service scopes and the
+     gateway's `tools.invoke` scope. Record when the IdP applies the
+     withdrawal and export again for task 4.
    * On a copy of the deployment, try to withdraw each other record kind
      through the product's administrative interface, and record how: an
      API, the administrative console only, or not supported. Mark any
@@ -185,7 +190,7 @@ product's own name for the field:
 | Identity Binding | | | | |
 | Client Association | | | | |
 | Delegation Authorization | | | | |
-| Oversight mode | | | | |
+| Approval required | | | | |
 | Agent Authorization | | | | |
 | Continuation Association | | | | |
 
@@ -196,7 +201,7 @@ The second records how each kind is held and administered:
 | Identity Binding | | | |
 | Client Association | | | |
 | Delegation Authorization | | | |
-| Oversight mode | | | |
+| Approval required | | | |
 | Agent Authorization | | | |
 | Continuation Association | | | |
 
