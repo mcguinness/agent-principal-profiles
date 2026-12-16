@@ -94,19 +94,15 @@ record proposed changes to the AuthZEN profiles.
 
 ## Beyond these drafts
 
-See the [authority assessment](../standards/authority.md) for the
-administration gaps and proposed tests for task limits.
-
-Suppose Alice asks a coding agent to fix a production incident, and
-the incident closes while the agent still holds a valid token. Who
-connects that incident to a specific pull request? Which systems
-learn that the work has ended? Closing the incident has no automatic
-effect on a grant or token in these profiles.
+Suppose Alice asks an agent to propose a fix for an outage. Closing
+the incident has no automatic effect on a grant or token in these
+profiles. [Walk through the incident](../standards/authority.md#mission-composition-decision)
+to test who limits the agent to one branch and who stops access.
 
 [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization)
-proposes a way to bind authority to approved work. How to combine it
-with these profiles [remains open](../standards/continuation.md#mission), including
-how to narrow authority at each service and enforce a task deadline.
+binds authority to approved work. A joint profile would need to
+[reconcile the actor and scope rules](../standards/continuation.md#mission)
+and say how the repository learns that the work has ended.
 
 [Continuation through a gateway](flows.md#continuation-through-gateways)
 preserves the same agent. A [separately governed agent](identity.md#sub-agents-and-orchestrators)
@@ -120,7 +116,7 @@ Each concern has its own decision and an owner responsible for it.
 |---|---|---|---|
 | Identity | Which governed agent is acting? | The IdP resolves the Agent Principal; the resource domain correlates it locally | These drafts |
 | Authority | What may it do, and for whom? | The IdP authorizes the grant; the resource domain decides within its limits | These drafts; AuthZEN and COAZ for per-action decisions ([above](#policy-decision-services)); ARAP and AROP for access requests after a denial ([above](#human-oversight)) |
-| Work | Does approved work still justify this action? | A mission control point supplies and evaluates work context; ending a Mission denies actions at every boundary that checks work state | [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization) |
+| Work | Does approved work still justify this action? | The Mission Issuer records approved work. A service that checks current state can refuse an action after termination. | [Mission-Bound Authorization](https://github.com/mcguinness/mission-bound-authorization) |
 
 Also outside these drafts: identity continuity across a chain of IdPs,
 multi-agent delegation chains, authorization of individual client
