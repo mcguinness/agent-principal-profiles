@@ -4,7 +4,7 @@ and of suite assertions whose leniency the suite's own runs cannot show.
 
 Usage: .venv-conformance/bin/python conformance/test_reference.py
 
-As a script this also runs the selection and client tests used by CI.
+As a script this also runs the selection, client and inventory tests used by CI.
 
 The suite plays the client and reads only what test control returns. These
 tests start the reference servers as run.py does and inspect a server's
@@ -427,9 +427,10 @@ class Withdrawal(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # Include the standalone contract tests in this reference test run.
+    # Include the standalone contract and inventory tests in this reference test run.
     # Discovery already finds these modules when run from the directory.
     from test_claims import Selection
     from test_client import ClientTests, ExampleClientTests
+    from test_inventory import ExerciseTest, InventoryTest
 
     unittest.main()

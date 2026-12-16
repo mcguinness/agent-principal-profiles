@@ -1,28 +1,75 @@
 # Authority inventory exercise
 
-This exercise finds out what independent products can already report
-about the records that decide what an agent may do, before anyone
-chooses a protocol for managing those records. It asks one question:
+Alice changes teams. IAM withdraws the agent's permission to work
+for her. The agent can still read the report. Is it using an old token
+or acting under its own authority?
 
-> Can two products export the same effective authorization, identify
-> what created it, withdraw it, and explain what remains usable?
+[Run the local inventory](#run-the-local-inventory) to see both cases.
+Then [compare two products](#running-it). Can they report the same
+effective authorization, identify what created it, withdraw it and
+explain what remains usable?
 
-The drafts do not answer it. The core profile leaves assignment and
-approval records, and their storage, outside the profile ("Authorization
-Relationships" in the core), and the SCIM management profile
-administers Identity Bindings and Client Associations for delegated
-issuance, but not self-acting Client Associations or the other records
-below. Only the answers products give will show what an
-interoperable contract needs. This kit proposes no format, schema, or
-protocol; it defines the tasks, the record to keep, and how the results
-decide what comes next.
+Federation leaves storage of assignment and approval records to each
+deployment. The SCIM management profile covers Identity Bindings and
+Client Associations for delegated issuance. Managing self-acting client
+permissions and the other records below remains open. Use the
+comparison to decide whether a shared interface would help.
 
 * [The deployment](#the-deployment)
 * [The tasks](#the-tasks)
 * [Answer key for task 4](#answer-key-for-task-4)
 * [Recording the results](#recording-the-results)
 * [What the results decide](#what-the-results-decide)
-* [Running it](#running-it)
+* [Compare two products](#running-it)
+
+## Run the local inventory
+
+After [setup](../../conformance/README.md#setup), run from the repository root.
+
+```sh
+.venv-conformance/bin/python conformance/inventory.py
+```
+
+Read the two parts of the report separately.
+
+1. **IdP configuration.** Compare six kinds of records before and after
+   withdrawal. Alice's delegation occupies two rows because it covers
+   both the gateway and the file service. IAM removes both parts of
+   Alice's delegation at the IdP. The approval rule and the gateway's
+   permission to continue for this agent stay in place. Neither can
+   replace the missing delegation.
+2. **Observed access.** The runner sends the requests to local servers.
+   The application owner leaves the file API's policy unchanged. It
+   validates signed access tokens locally with no revocation signal.
+
+| What can the agent still do? | What the run verifies |
+|---|---|
+| Get a new grant for Alice? | Both the direct request and the request for a new gateway grant fail with `actor_unauthorized`. |
+| Collect a write grant Alice approved just before withdrawal? | The IdP checks her delegation again at collection and returns `access_denied`. |
+| Continue the existing gateway chain? | The IdP returns `invalid_continuation`. The gateway asks for a fresh start with 401 `invalid_token`. |
+| Redeem the original file grant again? | The client already redeemed it. Another redemption fails with `invalid_grant` even before expiry. |
+| Read with either existing token? | The original client and the gateway each read the file with their own token. Both reads fail after the runner advances the clocks past expiration and the 60-second tolerance. |
+| Start a new read on its own behalf? | A new WAG succeeds under the agent's separate authorization. The API accepts the agent's own account. |
+
+The [local runner](../../conformance/inventory.py) uses the
+[gateway deployment](../../conformance/README.md#gateway-continuation)
+with direct file access added. It simulates Alice's decision, uses live
+UTC times and tests access after the IdP applies both changes. Only
+delegated chains can continue here. The product comparison below also
+asks about self-acting continuation.
+
+The Client Association row lists the client's delegated and self-acting
+permissions. The reference stores both separately from the binding.
+In [SCIM](../../docs/architects/adoption.md#who-decides-what-the-agent-can-do),
+the dedicated binding itself carries the delegated permission.
+
+The test setup supplies desired state in memory. It has no assignment
+history, approver of record or assignment expiry to export. The
+runner records only the requests it makes. Assignment expiry and
+access token expiry are separate questions.
+See the [IAM decision table](../../docs/architects/adoption.md#who-decides-what-the-agent-can-do)
+for suggested owners and [test a change of access](../../docs/architects/adoption.md#test-a-change-of-access)
+to compare unused grants with and without status checks.
 
 ## The deployment
 
@@ -197,13 +244,13 @@ records, whatever the outcome for the kind.
 
 ## Running it
 
-The exercise needs at least two independent products: two IdPs, or an
-IdP and an identity-governance tool that reads it. It also needs people
-who can configure the examples' records on each. This repository has neither.
+Use two independent products, either two IdPs or an IdP and an
+identity-governance tool that reads it. Configure [the deployment](#the-deployment)
+in each, run [the tasks](#the-tasks) and [record the results](#recording-the-results).
+Compare each product's explanation with the [answer key](#answer-key-for-task-4)
+using its own freshness and revocation settings.
 
-Until then, the table can be tried against the
-[reference implementation](../../conformance/README.md) as a dry run.
-The reference holds desired state only, in memory, with no provenance,
-expiry, or usage, so the dry run exercises the table, not the question.
-Its test control can withdraw the delegation, and conformance case N09
-shows that the next exchange fails with `actor_unauthorized`.
+The [local inventory](#run-the-local-inventory) is a rehearsal.
+It cannot show what two independent products can export or who needs
+a portable administration interface. Until there are results from both
+products, the decision for each record kind remains inconclusive.

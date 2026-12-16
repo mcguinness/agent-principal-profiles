@@ -8,6 +8,7 @@ IdP, RAS and API on localhost.
 
 [Read through a gateway](#gateway-continuation) ·
 [Choose tests by claim](#test-a-claim) · [Test a client](clients.md) ·
+[Inventory authority](../exercises/authority-inventory/README.md#run-the-local-inventory) ·
 [Withdraw a delegation](../docs/architects/adoption.md#test-a-change-of-access) ·
 [Case index](#test-reference)
 

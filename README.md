@@ -167,8 +167,8 @@ one token without `act` and rejects another.
 ## Where to start
 
 * **Reviewing enterprise access?** [Identify who makes each access decision](docs/architects/adoption.md#who-decides-what-the-agent-can-do),
-  [test a withdrawal](docs/architects/adoption.md#test-a-change-of-access)
-  and [check what your products can report and revoke](exercises/authority-inventory/README.md).
+  [run an authority inventory](exercises/authority-inventory/README.md#run-the-local-inventory)
+  and [test withdrawal in your deployment](docs/architects/adoption.md#verify-your-deployment).
 * **Evaluating the design?** [Explore the architecture](ARCHITECTURE.md)
   or [follow the messages on the wire](EXAMPLES.md#first-delegated-transaction).
 * **Building an agent platform?** [See how shared clients identify agents](docs/architecture/flows.md#shared-platform-clients)

@@ -40,9 +40,9 @@ The application still controls its client registrations and local access.
 
 The profiles define the authorization checks. Each deployment chooses
 how to administer delegations and the agent's independent authority.
-Use the [authority inventory](../../exercises/authority-inventory/README.md)
-to separate the source of a permission from evidence that someone
-used it.
+[Run the authority inventory](../../exercises/authority-inventory/README.md#run-the-local-inventory)
+to compare the IdP's records with what still works after withdrawal.
+Then [check what your products can report](../../exercises/authority-inventory/README.md#running-it).
 
 ## Choose the first integration
 
