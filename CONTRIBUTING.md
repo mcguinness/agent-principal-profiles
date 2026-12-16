@@ -103,6 +103,7 @@ modes. Both runs use `--vacuity` to check that each case fails when a
 reference check it cites is switched off. The workflow also runs the
 [reference tests](conformance/test_reference.py), [claim selection](conformance/test_claims.py),
 [client tests](conformance/clients.md), [withdrawal exercise](docs/architects/adoption.md#test-a-change-of-access),
+the [authority inventory tests](conformance/test_inventory.py),
 the [gateway exercise and tests](conformance/README.md#gateway-continuation),
 the [shared-issuer experiment](experiments/shared-issuer/README.md), the
 documentation checks below and the [README demo](conformance/demo.py).
