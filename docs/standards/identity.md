@@ -2,6 +2,9 @@
 
 # Client identity, provisioning and disablement
 
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
 Review [client authentication](#client-authentication-drafts) and
 [agent resolution](#resolution-from-authentication-context) separately.
 [Client instance identifiers](#client-instance-identifiers) identify

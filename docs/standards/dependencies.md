@@ -2,10 +2,15 @@
 
 # Publication and upstream dependencies
 
-Federation depends on [identifiers from WAG](#normative-reference-to-wag)
-and [Client Instance Identifiers](identity.md#client-instance-identifiers).
-[Federation and Inputs cite each other normatively](#publication-cluster-with-the-input-profiles-companion),
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
+Federation cites [WAG](#normative-reference-to-wag) normatively even
+though WAG is Informational. [Federation and Inputs cite each other
+normatively](#publication-cluster-with-the-input-profiles-companion),
 so the two drafts must be published together under the current design.
+Other normative references include individual drafts such as
+[Client Instance Identifiers](#client-instance-identifiers).
 
 For a protocol review, see the [upstream questions](#upstream-dependencies)
 and [other base specifications](#narrowings-of-other-base-specifications).
@@ -46,8 +51,10 @@ The cluster can be broken with a small behavior change:
   mandatory to implement.
 * `INPUTS` becomes an informative reference.
 
+<a id="client-instance-identifiers"></a>
+
 Breaking the cluster alone does not let the core advance ahead of early
-dependencies. The core also references Client Instance Identifiers
+dependencies. The core also references [Client Instance Identifiers](identity.md#client-instance-identifiers)
 (`INSTANCE`) normatively, for the client instance rule in
 `identity-binding` and the instance context of `access-token-response`
 and `api-validation`.
@@ -91,7 +98,7 @@ Standards Track, the downref goes away.
 | [AuthZEN OAuth mapping profile](authzen.md#convergence-across-authzen-profiles) (planned; openid/authzen issue 788) | Governed-profile requirements for the represented subject, the issuer-qualified agent, the client, and the path, all taken from the validated token; COAZ-MCP, the token issuance and exchange profiles, and ARAP are to build on it | Governed enforcement points supply these themselves (`policy-services`); this profile defines no AuthZEN mapping |
 | [COAZ-MCP error transport](authzen.md#authzen-and-coaz-mcp) | Which HTTP status accompanies each JSON-RPC error on Streamable HTTP, whether a JSON-RPC error body on a non-2xx response satisfies Section 10, when the enforcement point decides, and how an actor denial is identified | The implementer's guide gives a proposed interpretation: the core's status, with COAZ-MCP's error in the body. How the core's denial responses compose with COAZ-MCP is open |
 | [Deferred Token Response](oversight.md#deferred-token-response) | A statement that the token returned after a deferral carries the identities the authorization server resolved from the originating request | The oversight profile requires this for governed issuance and for deferred redemption at the RAS |
-| [AuthZEN profiles](authzen.md#convergence-across-authzen-profiles) (ARAP and its Actor Delegation Profile, AROP, Token Issuance, Token Exchange) | The mapping profile's identity model; the resolved agent as a mandatory issuance-decision input; an approval bound to the governed request and its resolved identities; an approval deadline that bounds only what the approving server issues | Each enforcement point maps each profile into the governed model; the oversight profile applies AROP at the RAS, without continuation, and AROP at the IdP stays an excluded composition |
+| [AuthZEN profiles](authzen.md#convergence-across-authzen-profiles) (ARAP and its Actor Delegation Profile, AROP, Token Issuance, Token Exchange) | The mapping profile's identity model; the resolved agent as a mandatory issuance-decision input; an approval bound to the governed request and its resolved identities; an approval deadline that bounds only what the approving server issues | Each enforcement point maps each profile into the governed model. [Oversight profiles AROP](oversight.md#arop) at the RAS without continuation. AROP at the IdP remains excluded. |
 
 ## Narrowings of Other Base Specifications
 

@@ -2,6 +2,9 @@
 
 # Deferred compositions
 
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
 Check the [boundaries of Federation](#excluded-compositions) first.
 Some features belong to a companion draft. The open questions here
 concern [changing proof keys](#grant-key-transition),

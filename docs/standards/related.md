@@ -2,6 +2,9 @@
 
 # Related work
 
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
 Compare how other proposals identify an agent and authorize its work.
 The comparisons use the revisions named in each note.
 

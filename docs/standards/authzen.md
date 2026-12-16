@@ -2,6 +2,9 @@
 
 # AuthZEN and MCP interoperability
 
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
 Which identity does the policy service receive, and how does the
 gateway report a refusal? See [the MCP mapping](#authzen-and-coaz-mcp)
 and [the common identity model proposed for AuthZEN](#convergence-across-authzen-profiles).

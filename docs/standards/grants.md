@@ -2,6 +2,9 @@
 
 # Grant issuance and redemption
 
+Unless noted, section IDs and reference labels in backticks refer to
+[Federation](../../draft-mcguinness-oauth-governed-agent-federation.md).
+
 For a delegated request, start with [ID-JAG proof requirements](#id-jag-bound-grants)
 or [error codes](#id-jag-error-codes). For self-acting access, see
 [WAG](#wag) and its [publication dependency](dependencies.md#normative-reference-to-wag).
