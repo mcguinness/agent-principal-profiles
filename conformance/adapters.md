@@ -215,10 +215,22 @@ assertion and D18 a fixed proof. They do not retry and can fail
 against a server that demands a nonce on every request. N01U and
 N22U also use fixed assertions but send no proof.
 
+## DPoP under governed access
+
+For [P27 and P28](README.md#when-dpop-is-optional), set
+`governed_idp_dpop` in `suite.Config` from the IdP's declared support.
+Set it to `True` to require a grant bound to the supplied proof key or
+`False` to require HTTP 400 `invalid_request`. The default `None`
+leaves these two cases **not run**. An unexpected refusal from an
+IdP that supports DPoP fails the case.
+
+Both cases use the same `set:idp.client_profile` control as P25 and P26.
+The first exchange requires permission to issue unbound grants.
+
 ## WAG issuance at the IdP
 
 Use `claims.select("idp", "self-acting", "bound")` or replace `bound`
-with `governed` for [unbound WAGs](README.md#wag-issuance-by-profile).
+with `governed` to test [WAGs with and without a proof](README.md#wag-issuance-by-profile).
 Set `idp_client_key` for authentication and `self_acting_client_id` to
 the registration the IdP names in the grant. Use `ras_client_id` if
 both grants share a registration. An empty `self_acting_client_id`
@@ -227,8 +239,9 @@ registration's private key. For an IdP-only run, pass `None` for
 `ras_client_key` and `other_ras_client_key` and leave
 `self_acting_client_key` unset.
 
-Reset to a permitted exchange before each case. The unbound cases
+Reset to a permitted exchange before each case. P26 and N92 to N94
 set `idp.client_profile` to `governed` and omit the DPoP proof.
+P28 starts the same way and adds a proof on the next exchange.
 N44 and N93 remove the Client Association with
 `set("idp", "self_acting_association", False)`. N45 and N94 use
 `set("idp", "tenant_pair", [governance_tenant, tenant, False])`

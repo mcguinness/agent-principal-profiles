@@ -40,13 +40,13 @@ class Selection(unittest.TestCase):
                 self.assertEqual(len({c.id for c in cases}), len(cases))
                 self.assertFalse({c.id for c in cases} & {"P11", "N46", "N41", "N63", "N68"})
                 if profile == "bound":
-                    self.assertFalse({c.id for c in cases} & {"N50", "N51", "P25", "P26"})
+                    self.assertFalse({c.id for c in cases} & {"N50", "N51", "P25", "P26", "P27", "P28"})
 
     def test_selections(self):
         signed = claims.select("idp", "self-acting", "bound")
         self.assertEqual({c.id for c in signed}, {"P14", "N91", "N44", "N45"})
         governed = claims.select("idp", "self-acting", "governed")
-        self.assertEqual({c.id for c in governed}, {"P26", "N92", "N93", "N94"})
+        self.assertEqual({c.id for c in governed}, {"P26", "P28", "N92", "N93", "N94"})
         own = claims.select("ras", "self-acting", "bound", ["multi-tenant", "jit"])
         self.assertEqual({c.id for c in own},
                          {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63", "N90"})
@@ -62,8 +62,8 @@ class Selection(unittest.TestCase):
         governed = {c.id: c for c in claims.select("idp", "delegated", "governed")}
         # P25 is the unbound counterpart to P1. N03 requires the bound profile.
         paired = bound.keys() - {"P1", "N03"}
-        self.assertEqual(set(governed), {"P25"} | {name + "U" for name in paired})
-        self.assertEqual(len(governed), 17)
+        self.assertEqual(set(governed), {"P25", "P27"} | {name + "U" for name in paired})
+        self.assertEqual(len(governed), 18)
         for name in paired:
             original, unbound = bound[name], governed[name + "U"]
             self.assertEqual(unbound.source, original.source)
@@ -87,7 +87,7 @@ class Selection(unittest.TestCase):
         parser.set_defaults(path=None, ras_only=False)
         claims.configure(parser)
         for role, profile, wording in [
-                ("idp", "governed", "unbound-grant cases only"),
+                ("idp", "governed", "governed issuance with and without a DPoP proof"),
                 ("ras", "governed", "unbound-grant cases only"),
                 ("ras", "bound", "selected bound-grant cases"),
                 ("api", "bound", "access-token cases only"),

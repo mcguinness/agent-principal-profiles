@@ -35,6 +35,7 @@ import urllib.request
 import uuid
 import zlib
 from dataclasses import dataclass, field
+from typing import Optional
 from urllib.parse import urlencode, urlsplit
 
 import jws
@@ -216,6 +217,9 @@ class Config:
     second_grant_authorization_detail: str = ""
     read_permitting_detail: str = ""
     read_denying_detail: str = ""
+    # P27 and P28 need the IdP's declared DPoP support under governed
+    # access. Without it we cannot judge a refusal of a valid proof.
+    governed_idp_dpop: Optional[bool] = None
 
 
 class Response:
@@ -1262,6 +1266,28 @@ def p1(ctx):
 def p25(ctx):
     ctx.adapter.set("idp", "client_profile", "governed")
     issue_id_jag(ctx, dpop_key=None)
+
+
+def governed_dpop(ctx):
+    supported = ctx.cfg.governed_idp_dpop
+    if supported is None:
+        raise NotRun("set Config.governed_idp_dpop to True or False")
+    check(isinstance(supported, bool), "governed_idp_dpop must be a boolean")
+    return supported
+
+
+@case("P27", "IdP", "Binds a governed ID-JAG to a supplied proof or rejects unsupported DPoP",
+      "core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims",
+      needs=("set:idp.client_profile", "governed_idp_dpop"),
+      defeats=("idp.governed_proof_binding",))
+def p27(ctx):
+    supported = governed_dpop(ctx)
+    p25(ctx)  # Establish unbound issuance before adding the proof.
+    if supported:
+        issue_id_jag(ctx, dpop_key="k2")
+    else:
+        resp = ctx.client.exchange(ctx.id_token(), dpop_key="k2")
+        expect_error(resp, 400, "invalid_request")
 
 
 def issue_id_jag(ctx, *, dpop_key="k", assertion=None, id_token=None):
@@ -2478,6 +2504,20 @@ def n49(ctx):
       needs=("self_acting_client_id", "set:idp.client_profile"))
 def p26(ctx):
     issue_wag(ctx, dpop_key=None)
+
+
+@case("P28", "IdP", "Binds a governed WAG to a supplied proof or rejects unsupported DPoP",
+      "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
+      "Grant Claims; Issuance Prerequisites",
+      needs=("self_acting_client_id", "set:idp.client_profile", "governed_idp_dpop"),
+      defeats=("idp.governed_proof_binding",))
+def p28(ctx):
+    supported = governed_dpop(ctx)
+    p26(ctx)  # Keep the same governed registration for both requests.
+    if supported:
+        issue_wag(ctx, dpop_key="k2")
+    else:
+        expect_error(ctx.client.wag_exchange(dpop_key="k2"), 400, "invalid_request")
 
 
 @case("N92", "IdP", "Rejects a different subject JWT with identical claims in an unbound WAG request",

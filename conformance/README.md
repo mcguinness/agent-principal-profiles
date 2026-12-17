@@ -234,8 +234,9 @@ same selection against the reference.
 
 [deployment.json](deployment.json) holds the test selection, with no
 keys or endpoints. Choose `idp`, `ras` or `api`, `delegated` or
-`self-acting`, and `bound` or `governed`. Here `governed` selects
-unbound-grant evidence. Both profiles require the governance checks.
+`self-acting`, and `bound` or `governed`. For `governed`, the IdP selection
+tests issuance with and without a DPoP proof. The RAS selection covers
+unbound grants only. Both profiles require the governance checks.
 [Review coverage](coverage.md) before recording a result.
 
 An API sees only access tokens, so its cases
@@ -265,6 +266,21 @@ uncovered rules in the [claim](CLAIM-TEMPLATE.md). For a client,
 use the [client contract](clients.md). The full suite also covers
 mixed configurations and companion profiles outside these selections.
 
+### When DPoP is optional
+
+Under `governed`, policy can allow an unbound grant. What happens
+if the client supplies a proof anyway?
+
+P27 (ID-JAG) and P28 (WAG) first obtain an unbound grant. Each then
+requests another grant with a valid proof under the same client profile.
+[Grant Protection][grant-protection] requires an IdP that supports DPoP
+to bind the grant to the proof key in `cnf.jkt`. An IdP without DPoP
+support must return HTTP 400 `invalid_request`.
+
+The reference IdP supports DPoP. For another IdP,
+[declare its support](adapters.md#dpop-under-governed-access)
+before running these cases.
+
 ### ID-JAG issuance by profile
 
 Can the agent still get a grant after Alice withdraws her delegation?
@@ -276,7 +292,7 @@ Both expect HTTP 400 `actor_unauthorized`.
 .venv-conformance/bin/python conformance/run.py --role idp --realization delegated --profile governed
 ```
 
-| What the IdP checks | Bound | Unbound |
+| What the IdP checks | `bound` | `governed` |
 |---|---|---|
 | Grant claims and lifetime | P1, P16 | P25, P16U |
 | Client assertion replay, audience and time | N01, N02, N22 | N01U, N02U, N22U |
@@ -284,11 +300,12 @@ Both expect HTTP 400 `actor_unauthorized`.
 | Binding, agent, client permission and delegation | N06 to N09 | N06U to N09U |
 | Scope limits, prohibitions and tenant policy | N25, N28, N33 | N25U, N28U, N33U |
 | Missing DPoP proof | N03 rejects the request | P25 succeeds without a proof |
+| Valid DPoP proof | P1 | P27 |
 
-The 18 bound cases and 17 unbound cases use a dedicated client and
-ID Tokens. The `U` cases omit DPoP throughout. P25 checks that
-the grant omits `cnf`. Each refusal case first checks that the IdP
-can issue a grant under the selected profile.
+Each profile has 18 cases using a dedicated client and ID Tokens.
+Under `governed`, P25 and the `U` cases omit DPoP throughout.
+[P27 adds a proof](#when-dpop-is-optional). Each refusal case first
+checks that the IdP can issue a grant under the selected profile.
 
 ### WAG issuance by profile
 
@@ -299,23 +316,24 @@ Run the same decisions with and without a DPoP proof.
 .venv-conformance/bin/python conformance/run.py --role idp --realization self-acting --profile governed
 ```
 
-| Request | Bound | Unbound | Expected result |
+| Request | `bound` | `governed` | Expected result |
 |---|---|---|---|
-| Valid request | P14 | P26 | A WAG naming the agent as subject, with `cnf.jkt` only for the bound grant |
+| Valid request | P14 with proof | P26 without proof | The WAG names the agent as subject. P14 checks `cnf.jkt` and P26 checks that `cnf` is absent. |
+| Valid proof when DPoP is optional | — | P28 | [Bind the grant or reject unsupported DPoP](#when-dpop-is-optional) |
 | Same claims, different subject JWT | N91 | N92 | `invalid_request` |
 | Client loses permission to use the agent | N44 | N93 | `unauthorized_client` |
 | Policy disallows the tenant pair | N45 | N94 | `invalid_target` |
 
 Each refusal case first obtains a valid WAG under the selected profile.
-It then changes just the condition in its row. All eight cases stop at
+It then changes just the condition in its row. All nine cases stop at
 the IdP. [An independent test](adapters.md#wag-issuance-at-the-idp)
 needs the downstream client identifier but no RAS private key.
 
 ## Full suite
 
 The full suite tests self-acting issuance and redemption (P14,
-P15, P26, N44 to N49, N51, N52, N54, N90 to N94), including registration-free WAGs, which
-name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
+P15, P26, P28, N44 to N49, N51, N52, N54, N90 to N94), including
+registration-free WAGs, which name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
 missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's

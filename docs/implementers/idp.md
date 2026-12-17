@@ -28,12 +28,12 @@ After [setup](../../conformance/README.md#setup), run from the root.
 .venv-conformance/bin/python conformance/run.py --role idp --realization self-acting --profile bound
 ```
 
-For [unbound WAGs](../../conformance/README.md#wag-issuance-by-profile),
-run the second command with `--profile governed`. The same three
-refusals apply without DPoP.
+Run either command with `--profile governed` to test
+[ID-JAGs](../../conformance/README.md#id-jag-issuance-by-profile) or
+[WAGs](../../conformance/README.md#wag-issuance-by-profile) without a
+proof. [P27 and P28](../../conformance/README.md#when-dpop-is-optional)
+then check how the same IdP handles a supplied proof.
 
-Run the first command with `--profile governed` to check
-[unbound ID-JAGs](../../conformance/README.md#id-jag-issuance-by-profile).
 Compare how the IdP handles a disabled binding (N06, N06U), missing
 client permission (N08, N08U) and withdrawal (N09, N09U).
 [Withdraw just the delegation](../architects/adoption.md#test-a-change-of-access)
