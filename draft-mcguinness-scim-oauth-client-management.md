@@ -55,18 +55,22 @@ informative:
   RFC9967:
 --- abstract
 
-This document defines a SCIM 2.0 resource for provisioning and managing
-OAuth client registrations. It develops the approach proposed by Hunt,
-Ansari, and Nadalin in the original OAuth 2.0 SCIM Client Registration
-Profile, using the final SCIM and OAuth registration specifications.
+This document defines a System for Cross-domain Identity Management
+(SCIM) 2.0 resource for managing OAuth client registrations. A
+connector can use SCIM to create, find, update, disable, and delete
+registrations at an authorization server.
 
 The resource maps OAuth registration metadata to SCIM attributes and
-uses SCIM operations, discovery, authorization, and conditional updates.
-It can share a registration with OAuth dynamic registration interfaces.
-It also manages local admission of clients using Client ID Metadata
-Documents, preserving their URL identifiers and document-owned metadata.
-The profile does not define a new client-authentication method or infer
-an authorization principal from a client registration.
+supports discovery, authorization, and conditional updates. The same
+registration can also be available through OAuth dynamic
+registration interfaces. For clients that publish Client ID Metadata
+Documents, SCIM manages local admission while preserving the
+client's URL identifier and the publisher's control of metadata.
+
+The profile builds on the original proposal by Hunt, Ansari, and
+Nadalin and uses the final SCIM and OAuth registration
+specifications. It defines no new client authentication method and
+infers no authorization principal from a registration.
 
 --- middle
 
@@ -93,14 +97,17 @@ metadata. CIMD also works without SCIM.
 
 ## Motivating Example {#motivation}
 
-A client has two identifiers. Which one does a connector use to
-disable the client? What happens to existing access? See {{overview}}.
+A local registration has two identifiers. The authorization server
+assigns the OAuth client identifier. The SCIM service assigns the
+resource identifier. Which one does a connector use to disable the
+registration? What happens to existing access? {{overview}} follows
+one registration.
 
 ## Scope
 
-An authenticated connector can manage a bounded collection of
-registrations. An authenticated client can manage its own
-registration with explicit authorization ({{trust}}).
+An authenticated connector can manage the registrations within its
+administrative scope. With explicit authorization, an authenticated
+client can also manage its own registration ({{trust}}).
 
 The representation covers locally managed registration metadata and
 public key configuration by `jwks_uri`, or a reference to CIMD metadata
@@ -164,12 +171,14 @@ admission ({{disablement}}).
 
 {::boilerplate bcp14-tagged-bcp14}
 
-OAuth terms follow {{RFC6749}}. Registration metadata follows
-{{RFC7591}}; SCIM terms follow {{RFC7643}} and {{RFC7644}}. A
-Provisioning Domain is one connector's authorized management scope
-within a tenant. Provisioning clients for this profile are purpose-built
-OAuthClient connectors; support for SCIM User and Group endpoints alone
-is insufficient.
+OAuth terminology follows {{RFC6749}}, registration metadata follows
+{{RFC7591}}, and SCIM terminology follows {{RFC7643}} and
+{{RFC7644}}.
+
+A Provisioning Domain is the scope of a connector's management
+authority within one tenant. Provisioning clients need specific
+support for OAuthClient resources. Support for SCIM User and Group
+endpoints alone is insufficient.
 
 The SCIM Service Provider manages registrations for a configured
 authorization server. Its authenticated administrative context MUST
@@ -183,11 +192,11 @@ change its keys, redirect URIs, grants, or eligibility. A
 client-authentication credential MUST NOT by itself establish permission
 to manage the registration.
 
-SCIM request authorization uses {{Section 2 of RFC7644}}. This profile
-defines no management scope names and issues no registration access
-token. An RFC 7592 registration access token is not automatically
-accepted by the SCIM interface; such use requires separately configured
-authorization.
+{{Section 2 of RFC7644}} governs SCIM request authorization.
+This profile defines no management scope names and issues no
+registration access token. The SCIM service accepts an RFC 7592
+registration access token only if separately configured to authorize
+that use.
 
 # Common Provisioning Conventions {#conventions}
 
@@ -273,8 +282,8 @@ the identifier already belongs to a locally managed registration, the
 server rejects the conflicting creation with `409` and `uniqueness`; it
 MUST NOT convert that registration to CIMD.
 
-{{trust}} governs authorization of admission and any requested
-activation; {{exposure}} covers `active` on a CIMD POST.
+See {{trust}} for who can authorize admission and activation, and
+{{exposure}} for how the server handles `active` in a CIMD POST.
 
 ### Exposing an Existing Registration {#exposure}
 
@@ -388,10 +397,11 @@ Each interface retains its own protocol:
 | RFC 7591 | OAuth client-registration request and response |
 | RFC 7592 | Client configuration endpoint and registration access token |
 
-SCIM `meta.location` is not RFC 7592's `registration_client_uri`. A
-registration access token and a SCIM management token are not implicitly
-interchangeable. Supporting one interface does not advertise support for
-the other, and this profile defines no additional RFC 8414 metadata.
+The SCIM `meta.location` identifies the SCIM resource. RFC 7592's
+`registration_client_uri` identifies the client configuration
+endpoint. Accepting a token for one interface does not automatically
+authorize its use at the other. Support for one interface does not
+advertise the other. This profile adds no RFC 8414 metadata.
 
 Update omission rules apply to the attributes managed by that interface.
 An RFC 7592 update MUST NOT clear SCIM-only `active`, `externalId`, or
@@ -443,10 +453,11 @@ readmission of the same CIMD client uses a new SCIM `id`; old references
 MUST NOT become effective again. This prevents stale administrative
 references from authorizing a replacement resource.
 
-`externalId` and `active` handling follow {{conventions}}; `externalId`
-remains an administrative correlation value, not an OAuth identifier.
-`active: true` is necessary for use but does not override local
-suspension, metadata validation, or OAuth policy.
+The `externalId` and `active` attributes follow {{conventions}}. A
+connector uses `externalId` to correlate administrative records. The
+OAuth client uses `client_id` at the authorization server. A client
+needs `active: true` for OAuth use and remains subject to local
+suspension, metadata validation, and OAuth policy.
 
 ## Registration Metadata {#metadata}
 
@@ -494,16 +505,19 @@ comparison rules. Responses SHOULD use the spelling in this table.
 
 The optional `client_attesters` attribute carries Client Attester
 Endorsements ({{Section 3 of ATTESTER-ENDORSEMENT}}). It is a
-multi-valued complex attribute whose values are the endorsement objects,
-with the required sub-attributes `issuer` and `jwks_uri` as that section
-defines them. The Service Provider MUST accept a `client_attesters`
-value only from a provisioning client authorized to set endorsements for
-that client ({{Section 2.2 of ATTESTER-ENDORSEMENT}}), including when a
+multi-valued complex attribute whose values are the endorsement
+objects, with the required sub-attributes `issuer` and `jwks_uri` as
+that section defines them. The Service Provider MUST accept a
+`client_attesters` value only from a provisioning client authorized
+to set endorsements for that client
+({{Section 2.2 of ATTESTER-ENDORSEMENT}}), including when a
 request replaces or removes the attribute; authority to manage the
-registration alone does not suffice. An unauthorized change receives
-`403`. A malformed endorsement ({{Section 3 of ATTESTER-ENDORSEMENT}}),
-or one the Service Provider's policy does not accept, receives `400`
-with `invalidValue`. In either case the request fails and the stored
+registration alone does not suffice.
+
+An unauthorized change receives `403`. A malformed endorsement
+({{Section 3 of ATTESTER-ENDORSEMENT}}), or one the Service
+Provider's policy does not accept, receives `400` with
+`invalidValue`. In either case the request fails and the stored
 resource is unchanged ({{errors}}). A CIMD resource carries no
 `client_attesters`; its endorsements come from the document.
 
@@ -554,18 +568,18 @@ This separates two authorities:
 | CIMD document publisher | OAuth metadata, including authentication method, keys, and redirect URIs |
 | Authorization-server administrator through SCIM | Local admission, `active`, `externalId`, and authorized administrative extensions |
 
-CIMD retrieval, validation, caching, and client authentication continue
-to follow {{CIMD}} during OAuth use. SCIM neither freezes a metadata
-snapshot nor supplies an alternative when document validation fails.
-Public `jwks`, `jwks_uri`, and software statements in the document need
-no SCIM mapping because they are not copied into this resource. CIMD's
-prohibition on shared-secret authentication remains applicable.
+During OAuth use, the authorization server follows {{CIMD}} for
+retrieval, validation, caching, and client authentication. SCIM
+cannot freeze a snapshot or supply fallback metadata if validation
+fails. Public `jwks`, `jwks_uri`, and software statements stay in
+the document and need no SCIM mapping. CIMD still prohibits
+shared-secret authentication.
 
-Document metadata remains subject to authorization-server policy;
-`active: true` does not approve every future metadata change or confer
-agent, user, or resource authority. A document update cannot alter local
-SCIM administrative state. The SCIM ETag versions that state, not the
-remote document or its cache entry.
+The SCIM ETag covers local administrative state. Changes to the
+remote document or its cache entry leave that state unchanged. The
+authorization server still evaluates document metadata under its own
+policy. Setting `active: true` neither approves future metadata
+changes nor grants agent, user, or resource authority.
 
 CIMD capability uses `client_id_metadata_document_supported` under
 {{Section 8 of CIMD}}. This profile defines no additional OAuth discovery
@@ -604,11 +618,12 @@ or runtime provenance. Public and confidential client classification
 follows {{Section 2.1 of RFC6749}}; allocating an identifier does not
 change that classification.
 
-Fetching CIMD documents, `jwks_uri`, and other URLs needs SSRF controls,
-trusted transport, and restrictions on redirects and credential
-forwarding. Descriptive URLs are not credential-authority trust. Public
-key replacement affects client authentication but does not necessarily
-revoke previously issued tokens.
+Retrieval of CIMD documents, `jwks_uri` values, and other URLs
+requires trusted transport, protection against server-side request
+forgery (SSRF), and limits on redirects and credential forwarding.
+Descriptive URLs cannot establish trust in a credential authority.
+Replacing a public key affects client authentication but need not
+revoke existing tokens.
 
 CIMD URL or domain ownership can change independently of SCIM state.
 Administrators SHOULD reassess admission and associated permissions when
@@ -734,10 +749,11 @@ Content-Type: application/scim+json
 }
 ~~~
 
-The connector uses `oc7` for management and the assigned
-`platform-client-7` for OAuth. Registration has created neither an Agent
-Principal nor user delegation. An authorized PATCH can enable `active`
-before runtime use.
+The connector uses `oc7` to manage the registration. The OAuth
+client uses `platform-client-7` as `client_id`. The connector can
+set `active` to true with an authorized PATCH before use.
+Registration alone creates neither an Agent Principal nor a user
+delegation.
 
 ## Disable
 
@@ -757,9 +773,10 @@ If-Match: W/"c2"
 }
 ~~~
 
-The server returns success after blocking new client use as specified in
-{{disablement}}. Existing resource access follows the documented token
-revocation policy; it is not inferred from the SCIM response.
+The server returns success after it blocks new client use
+({{disablement}}). Its documented revocation policy determines what
+happens to existing tokens. The SCIM response alone cannot tell the
+connector whether an API will still accept them.
 
 # Example: Admit a CIMD Client
 
@@ -813,11 +830,12 @@ Content-Type: application/scim+json
 }
 ~~~
 
-The connector uses `oc8` in SCIM references. OAuth requests use the URL
-as `client_id`. Keys and redirect URIs come from the CIMD document;
-activation, disablement, and agent associations remain local
-administrative decisions. Another authorization server can admit the
-same URL under its own independent policy and SCIM resource.
+The connector uses `oc8` in SCIM references. The client sends the
+URL as `client_id` in OAuth requests. The publisher supplies keys
+and redirect URIs in the document. Local administrators control
+activation, disablement, and agent associations. Another
+authorization server can admit the same URL under its own policy
+with a separate SCIM resource.
 
 # Relationship to the Original Proposal {#changes}
 
@@ -846,10 +864,11 @@ name.
 
 # Schema and ResourceType Representations {#schema-json}
 
-The following JSON specifies the schemas and ResourceType. Common
-attributes follow RFC 7643. Locally managed registrations require the
-metadata extension; CIMD clients omit it. That conditional rule remains
-applicable even though ResourceType marks the extension optional.
+The JSON below defines the schemas and ResourceType. Common
+attributes follow RFC 7643. ResourceType marks the metadata
+extension optional because the requirement depends on the
+registration. Locally managed registrations require the extension.
+CIMD clients omit it.
 
 ## OAuthClient Schema
 
