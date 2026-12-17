@@ -45,6 +45,8 @@ class Selection(unittest.TestCase):
     def test_selections(self):
         signed = claims.select("idp", "self-acting", "bound")
         self.assertEqual({c.id for c in signed}, {"P14", "N91", "N44", "N45"})
+        governed = claims.select("idp", "self-acting", "governed")
+        self.assertEqual({c.id for c in governed}, {"P26", "N92", "N93", "N94"})
         own = claims.select("ras", "self-acting", "bound", ["multi-tenant", "jit"])
         self.assertEqual({c.id for c in own},
                          {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63", "N90"})

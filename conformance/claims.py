@@ -17,7 +17,7 @@ BOUND = {
         N64 N65 N67 N69 N85 N87""",
     "self-acting": "P14 P15 N91 N44 N45 N90",
 }
-UNBOUND = {"delegated": "P25 N30 N50 N59 N60", "self-acting": "P26 N51 N61"}
+UNBOUND = {"delegated": "P25 N30 N50 N59 N60", "self-acting": "P26 N92 N93 N94 N51 N61"}
 # These test the access token independently of protection of the grant.
 API = {"delegated": "P3 P4 N17 N18 N19 N20 N24 N53", "self-acting": "N86"}
 EXTRAS = {

@@ -146,9 +146,8 @@ class Config:
     tenant: str = "acme-data"
     other_tenant: str = "beta-data"
     self_acting_client_id: str = "analysis-agent-client"
-    # The private key of that registration, for redeeming the WAGs the IdP
-    # issues to the IdP client for self-acting access. Without this key,
-    # cases that call self_acting() are not run.
+    # IdP cases need the registration identifier above. Redeeming a WAG
+    # with that registration also requires its private key.
     self_acting_client_key: object = None
     self_acting_sub: str = "service-principal-42"
     # Requests the API cannot identify (S32 to S35): a path under the API
@@ -2190,19 +2189,23 @@ def wag(ctx, dpop_key="k"):
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
       "self-acting registration",
       "core: WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
-      needs=("self_acting",))
+      needs=("self_acting_client_id",))
 def p14(ctx):
     issue_wag(ctx)
 
 
-def issue_wag(ctx):
-    """Run P14 and return the checked WAG and claims for redemption."""
-    # The WAG names the registration the client registration association
-    # gives the client's self-acting grants: self_acting_client_id, which
-    # is ras_client_id where a deployment keeps one registration.
-    cfg = self_acting(ctx)
-    resp = ctx.client.wag_exchange()
-    check(resp.status == 200, f"exchange failed: {resp}")
+def issue_wag(ctx, *, dpop_key="k"):
+    """Check issuance before testing refusal or redeeming the grant.
+
+    P14 uses the default bound profile. P26 requests an unbound WAG.
+    """
+    cfg = ctx.cfg
+    if not cfg.self_acting_client_id:
+        raise NotRun("no self-acting registration (Config.self_acting_client_id)")
+    if dpop_key is None:
+        ctx.adapter.set("idp", "client_profile", "governed")
+    resp = ctx.client.wag_exchange(dpop_key=dpop_key)
+    check(resp.status == 200, f"WAG issuance failed: {resp}")
     body = resp.json()
     check(body.get("issued_token_type") == WAG_TYPE, "issued_token_type")
     check(str(body.get("token_type", "")).lower() == "n_a", "token_type N_A")
@@ -2219,8 +2222,10 @@ def issue_wag(ctx):
     if cfg.multi_tenant_issuer:
         check(grant.get("tenant") == cfg.governance_tenant,
               f"tenant {grant.get('tenant')!r} is not the agent's {cfg.governance_tenant}")
-    check(jkt(grant) == jws.thumbprint(jws.public_jwk(ctx.client.k)),
-          "cnf.jkt is the grant proof key")
+    if dpop_key is None:
+        check("cnf" not in grant, "unexpected key binding on the WAG")
+    else:
+        check(jkt(grant) == key_jkt(ctx, dpop_key), "wrong WAG proof key")
     lifetime = grant["exp"] - grant["iat"]
     check(lifetime <= cfg.max_grant_lifetime,
           f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
@@ -2238,7 +2243,7 @@ def p15(ctx):
 
 def redeem_wag_and_read(ctx, grant):
     """Run P15 on the supplied WAG and return the access token claims and read response."""
-    cfg = ctx.cfg
+    cfg = self_acting(ctx)
     body, claims = expect_token(ctx.client.redeem(grant, as_self_acting=True))
     check(claims.get("sub") == cfg.self_acting_sub,
           f"sub {claims.get('sub')!r} is not the local agent principal {cfg.self_acting_sub}")
@@ -2253,19 +2258,23 @@ def redeem_wag_and_read(ctx, grant):
 
 @case("N91", "IdP", "Rejects a WAG subject token with the same claims but different bytes",
       "core: WAG Request; Issuance Errors",
-      needs=("self_acting",), defeats=("idp.wag_subject_match",))
+      needs=("self_acting_client_id",), defeats=("idp.wag_subject_match",))
 def n91(ctx):
-    cfg = self_acting(ctx)
+    reject_wag_mismatch(ctx, dpop_key="k")
+
+
+def reject_wag_mismatch(ctx, *, dpop_key):
+    issue_wag(ctx, dpop_key=dpop_key)
 
     def reordered(assertion):
         # Keep the signer, header and every claim (including jti) the same.
         # Re-sign so an invalid signature cannot explain the refusal.
         header, claims, _, _ = jws.decode(assertion)
-        token = jws.sign(header, dict(reversed(claims.items())), cfg.idp_client_key)
+        token = jws.sign(header, dict(reversed(claims.items())), ctx.cfg.idp_client_key)
         check(token != assertion, "setup: reordering claims did not change the JWT")
         return token
 
-    resp = ctx.client.wag_exchange(subject_token=reordered)
+    resp = ctx.client.wag_exchange(dpop_key=dpop_key, subject_token=reordered)
     check(resp.status != 200, "IdP issued a WAG for a different subject token")
     expect_error(resp, 400, "invalid_request")
 
@@ -2273,22 +2282,31 @@ def n91(ctx):
 @case("N44", "IdP", "Refuses with unauthorized_client a self-acting exchange no Client Association "
       "permits",
       "core: Self-Acting Issuance: WAG; Issuance Errors",
-      needs=("self_acting", "set:idp.self_acting_association"),
+      needs=("self_acting_client_id", "set:idp.self_acting_association"),
       defeats=("idp.self_acting_association",))
 def n44(ctx):
-    self_acting(ctx)
+    reject_wag_without_association(ctx, dpop_key="k")
+
+
+def reject_wag_without_association(ctx, *, dpop_key):
+    issue_wag(ctx, dpop_key=dpop_key)
     ctx.adapter.set("idp", "self_acting_association", False)
-    expect_error(ctx.client.wag_exchange(), 400, "unauthorized_client")
+    expect_error(ctx.client.wag_exchange(dpop_key=dpop_key), 400, "unauthorized_client")
 
 
 @case("N45", "IdP", "Refuses with invalid_target a self-acting exchange for an agent whose "
       "Governance Tenant is not authorized for the Target Tenant",
       "core: Issuance Authorization; Issuance Errors (self-acting)",
-      needs=("self_acting", "set:idp.tenant_pair"), defeats=("idp.tenant_pair",))
+      needs=("self_acting_client_id", "set:idp.tenant_pair"), defeats=("idp.tenant_pair",))
 def n45(ctx):
-    cfg = self_acting(ctx)
+    reject_wag_for_tenant_pair(ctx, dpop_key="k")
+
+
+def reject_wag_for_tenant_pair(ctx, *, dpop_key):
+    issue_wag(ctx, dpop_key=dpop_key)
+    cfg = ctx.cfg
     ctx.adapter.set("idp", "tenant_pair", [cfg.governance_tenant, cfg.tenant, False])
-    expect_error(ctx.client.wag_exchange(), 400, "invalid_target")
+    expect_error(ctx.client.wag_exchange(dpop_key=dpop_key), 400, "invalid_target")
 
 
 @case("N46", "RAS", "Rejects with invalid_grant a WAG from a multi-tenant issuer without a tenant "
@@ -2415,14 +2433,34 @@ def p25(ctx):
 
 
 @case("P26", "IdP", "Issues an unbound WAG under governed agent access",
-      "core: Grant Protection; Grant Claims",
-      needs=("self_acting", "set:idp.client_profile"))
+      "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
+      "Grant Claims; Issuance Prerequisites",
+      needs=("self_acting_client_id", "set:idp.client_profile"))
 def p26(ctx):
-    cfg = self_acting(ctx)
-    ctx.adapter.set("idp", "client_profile", "governed")
-    grant = unbound_grant(ctx.client.wag_exchange(dpop_key=None), WAG_TYPE)
-    check("act" not in grant and grant.get("sub") == cfg.expect["agent"],
-          "wrong self-acting identity")
+    issue_wag(ctx, dpop_key=None)
+
+
+@case("N92", "IdP", "Rejects a different subject JWT with identical claims in an unbound WAG request",
+      "core: WAG Request; Issuance Errors",
+      needs=("self_acting_client_id", "set:idp.client_profile"), defeats=("idp.wag_subject_match",))
+def n92(ctx):
+    reject_wag_mismatch(ctx, dpop_key=None)
+
+
+@case("N93", "IdP", "Rejects an unbound WAG request without a self-acting Client Association",
+      "core: Self-Acting Issuance: WAG; Issuance Errors",
+      needs=("self_acting_client_id", "set:idp.client_profile", "set:idp.self_acting_association"),
+      defeats=("idp.self_acting_association",))
+def n93(ctx):
+    reject_wag_without_association(ctx, dpop_key=None)
+
+
+@case("N94", "IdP", "Rejects an unbound WAG request for a disallowed tenant pair",
+      "core: Issuance Authorization; Issuance Errors (self-acting)",
+      needs=("self_acting_client_id", "set:idp.client_profile", "set:idp.tenant_pair"),
+      defeats=("idp.tenant_pair",))
+def n94(ctx):
+    reject_wag_for_tenant_pair(ctx, dpop_key=None)
 
 
 def unbound_grant(response, token_type):

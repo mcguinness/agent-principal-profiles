@@ -10,7 +10,13 @@ another IdP, RAS or API:
    and the identities `expect` names: the agent's issuer and
    identifier, the user's subject in the grant, and the user's subject
    in the access token. Set `max_grant_lifetime` to the IdP's configured
-   grant lifetime limit. N13 needs a second client registered at the RAS;
+   grant lifetime limit.
+
+   **If the IdP does not support WAG**, set `self_acting_client_id=""`.
+   With the default `analysis-agent-client`, the suite attempts
+   [WAG issuance](#wag-issuance-at-the-idp) even without the RAS key.
+
+   N13 needs a second client registered at the RAS;
    N17 needs a second tenant in which the user and the agent also have
    rights. N27 needs `uncorrelated_agent`, an agent the RAS has no
    correlation for; N34 uses it too, with just-in-time correlation
@@ -22,12 +28,13 @@ another IdP, RAS or API:
    `mint_grant`, `other_tenant_sub`, a subject of that tenant, and
    `set:ras.user_link`; N43 also needs `set:ras.tenant_trust`. D25 and
    D26 also run only where `multi_tenant_issuer` is set, and need
-   `set:ras.tenant_trust`. P14, P15, P26, N44 to N49, N90 and N91 need
-   `self_acting_client_key`, the key of the RAS registration the IdP
-   names in the client's WAGs (`self_acting_client_id`, which is
-   `ras_client_id` where a deployment keeps one registration); N44 also
-   needs `set:idp.self_acting_association`, N45 `set:idp.tenant_pair`,
-   and N46 `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
+   `set:ras.tenant_trust`.
+
+   The self-acting registration's private key (`self_acting_client_key`)
+   is required for P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63,
+   N82, N90 and L03. N74 uses it only when available.
+
+   N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
    `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
    `set:ras.jit_eligible` and `set:ras.self_acting_rule`; N49 also needs
    `partner_agent_iss` and `set:ras.trusted_issuer`. N50 and N51 need
@@ -121,13 +128,11 @@ another IdP, RAS or API:
    that the API's semantics for details with scope read as permitting
    and as not permitting the read of `read_path`; without them, S43 is
    not run.
-2. Implement `suite.Adapter` for the deployment. Every case whose grant
-   the IdP issues needs `id_token`; the "Test control" column lists the
-   other capabilities. A case whose capability the deployment cannot
-   provide is skipped by raising `suite.NotRun` from the adapter method
-   it needs; `run_case` then reports it as not run. The base `Adapter`
-   raises it from every capability method, so an adapter defines only
-   what the deployment provides, and `reset`. Any other exception ends
+2. Implement `suite.Adapter` for the deployment. Delegated exchanges
+   use `id_token`. The "Test control" column lists other capabilities.
+   Implement `reset` and the capabilities the deployment provides.
+   The base `Adapter` raises `suite.NotRun` for the others, so
+   `run_case` reports the case as not run. Any other exception ends
    the run. N25 and N28 use `set` on the IdP
    (`delegation_scope`, `prohibited_scope`). I01 to I10 use
    `set("idp", "approval_required", [extra_scope])` and
@@ -188,9 +193,9 @@ for case in claims.select("ras", "delegated", "bound"):
     print(case.id, result, detail, notes)
 ```
 
-P25 and P26 need `set:idp.client_profile` to permit an unbound
-grant. Test controls can change policy and issue credentials. Use
-isolated test tenants and keys.
+P25 needs `set:idp.client_profile` to permit an unbound ID-JAG.
+Test controls can change policy and issue credentials. Use isolated
+test tenants and keys.
 
 `disable_check` exists only for the reference implementation's vacuity
 mode.
@@ -203,6 +208,25 @@ proof and fresh client authentication. N01 and N22 send a fixed client
 assertion and D18 a fixed proof, so they do not retry; against a
 server that demands a nonce on every request, they can fail for that
 reason alone.
+
+## WAG issuance at the IdP
+
+Use `claims.select("idp", "self-acting", "bound")` or replace `bound`
+with `governed` for [unbound WAGs](README.md#wag-issuance-by-profile).
+Set `idp_client_key` for authentication and `self_acting_client_id` to
+the registration the IdP names in the grant. Use `ras_client_id` if
+both grants share a registration. An empty `self_acting_client_id`
+skips these cases. The adapter needs neither a user ID Token nor the
+registration's private key. For an IdP-only run, pass `None` for
+`ras_client_key` and `other_ras_client_key` and leave
+`self_acting_client_key` unset.
+
+Reset to a permitted exchange before each case. The unbound cases
+set `idp.client_profile` to `governed` and omit the DPoP proof.
+N44 and N93 remove the Client Association with
+`set("idp", "self_acting_association", False)`. N45 and N94 use
+`set("idp", "tenant_pair", [governance_tenant, tenant, False])`
+to withdraw permission for the target tenant.
 
 ## RAS-only mode
 
