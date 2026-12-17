@@ -212,8 +212,9 @@ what you support. A WAG-only implementation can skip user delegation.
 In P14 the client sends the same JWT as `client_assertion` and
 `subject_token`. In N91 it reorders the claims and signs the subject
 token again with the same key. Both signatures verify and every claim
-matches, including `jti`. The [WAG request][wag-request] requires the
-exact bytes, so the IdP returns HTTP 400 `invalid_request`.
+matches, including `jti`. [WAG Request][wag-request] requires the client
+to repeat the JWT byte for byte. For a mismatch, the IdP returns
+HTTP 400 `invalid_request` as specified in [Issuance Errors][issuance-errors].
 
 Use `--self-acting --list` to see the sources. With
 `--self-acting --ras-only`, the suite skips the walkthrough and IdP
@@ -349,6 +350,7 @@ with the additional issuer tenant claim `tenant: acme`.
 [agent-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-authorization
 [issuance-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-request
 [wag-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-request
+[issuance-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-errors
 [redemption-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-request
 [identity]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#identity
 [wag-issuance]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-issuance
