@@ -10,7 +10,13 @@ another IdP, RAS or API:
    and the identities `expect` names: the agent's issuer and
    identifier, the user's subject in the grant, and the user's subject
    in the access token. Set `max_grant_lifetime` to the IdP's configured
-   grant lifetime limit. N13 needs a second client registered at the RAS;
+   grant lifetime limit.
+
+   **If the IdP does not support WAG**, set `self_acting_client_id=""`.
+   With the default `analysis-agent-client`, the suite attempts
+   [WAG issuance](#wag-issuance-at-the-idp) even without the RAS key.
+
+   N13 needs a second client registered at the RAS;
    N17 needs a second tenant in which the user and the agent also have
    rights. N27 needs `uncorrelated_agent`, an agent the RAS has no
    correlation for; N34 uses it too, with just-in-time correlation
@@ -22,11 +28,13 @@ another IdP, RAS or API:
    `mint_grant`, `other_tenant_sub`, a subject of that tenant, and
    `set:ras.user_link`; N43 also needs `set:ras.tenant_trust`. D25 and
    D26 also run only where `multi_tenant_issuer` is set, and need
-   `set:ras.tenant_trust`. For [WAG issuance](#wag-issuance-at-the-idp)
-   the IdP names the self-acting registration. To redeem a WAG using
-   that registration, P15, N46 to N49 and N90 need its private key
-   (`self_acting_client_key`). N46 also needs `mint_wag` and
-   `multi_tenant_issuer`. N47 to N49 need
+   `set:ras.tenant_trust`.
+
+   The self-acting registration's private key (`self_acting_client_key`)
+   is required for P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63,
+   N82, N90 and L03. N74 uses it only when available.
+
+   N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
    `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
    `set:ras.jit_eligible` and `set:ras.self_acting_rule`; N49 also needs
    `partner_agent_iss` and `set:ras.trusted_issuer`. N50 and N51 need
@@ -124,7 +132,7 @@ another IdP, RAS or API:
    use `id_token`. The "Test control" column lists other capabilities.
    Implement `reset` and the capabilities the deployment provides.
    The base `Adapter` raises `suite.NotRun` for the others, so
-   `run_case` reports the case as skipped. Any other exception ends
+   `run_case` reports the case as not run. Any other exception ends
    the run. N25 and N28 use `set` on the IdP
    (`delegation_scope`, `prohibited_scope`). I01 to I10 use
    `set("idp", "approval_required", [extra_scope])` and

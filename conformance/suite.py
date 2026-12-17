@@ -2433,7 +2433,8 @@ def p25(ctx):
 
 
 @case("P26", "IdP", "Issues an unbound WAG under governed agent access",
-      "core: Grant Protection; Grant Claims",
+      "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
+      "Grant Claims; Issuance Prerequisites",
       needs=("self_acting_client_id", "set:idp.client_profile"))
 def p26(ctx):
     issue_wag(ctx, dpop_key=None)
