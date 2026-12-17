@@ -215,10 +215,28 @@ assertion and D18 a fixed proof. They do not retry and can fail
 against a server that demands a nonce on every request. N01U and
 N22U also use fixed assertions but send no proof.
 
+## DPoP at the IdP token endpoint
+
+Set `suite.Config.idp_supports_dpop` once for the token endpoint.
+If that endpoint passes a bound IdP selection, set it to `True` even
+when testing a client that can obtain unbound grants.
+
+| Setting | Expected result for a valid proof in [P27 and P28](README.md#when-dpop-is-optional) |
+|---|---|
+| `True` | The IdP binds the grant to the proof key. |
+| `False` | The endpoint lacks DPoP support and returns HTTP 400 `invalid_request`. |
+| `None` (default) | The suite reports both cases as **not run**. |
+
+If the endpoint issues a grant bound to the supplied proof key while
+the setting is `False`, the suite reports a setup error.
+
+Both cases use the same `set:idp.client_profile` control as P25 and P26.
+The first exchange requires permission to issue unbound grants.
+
 ## WAG issuance at the IdP
 
 Use `claims.select("idp", "self-acting", "bound")` or replace `bound`
-with `governed` for [unbound WAGs](README.md#wag-issuance-by-profile).
+with `governed` to test [WAGs with and without a proof](README.md#wag-issuance-by-profile).
 Set `idp_client_key` for authentication and `self_acting_client_id` to
 the registration the IdP names in the grant. Use `ras_client_id` if
 both grants share a registration. An empty `self_acting_client_id`
@@ -227,8 +245,9 @@ registration's private key. For an IdP-only run, pass `None` for
 `ras_client_key` and `other_ras_client_key` and leave
 `self_acting_client_key` unset.
 
-Reset to a permitted exchange before each case. The unbound cases
+Reset to a permitted exchange before each case. P26 and N92 to N94
 set `idp.client_profile` to `governed` and omit the DPoP proof.
+P28 starts the same way and adds a proof on the next exchange.
 N44 and N93 remove the Client Association with
 `set("idp", "self_acting_association", False)`. N45 and N94 use
 `set("idp", "tenant_pair", [governance_tenant, tenant, False])`

@@ -2,8 +2,7 @@
 
 # What the suite does not cover
 
-A passing selection shows which examples worked. The `governed` IdP
-and RAS selections focus on unbound grants. The dedicated client
+A passing selection shows which examples worked. The dedicated client
 tests withdrawal at the IdP with DPoP (N09) and without it (N09U).
 These cases cover new grants only. See the
 [withdrawal exercise](../docs/architects/adoption.md#test-a-change-of-access)
@@ -20,9 +19,10 @@ The [server cases](cases.md) and [client checks](clients.md) cover a
 subset of the profiles. Record these limits when reporting results.
 The server suite leaves the following areas untested or partly tested.
 
-* a DPoP proof supplied at ID-JAG or WAG issuance under `governed`.
-  An IdP that supports DPoP must bind the grant to the valid proof's key.
-  An IdP without DPoP support must return `invalid_request`.
+* malformed or replayed proofs at issuance under `governed`.
+  [P27 and P28](README.md#when-dpop-is-optional) test a valid proof.
+  They require a client permitted to obtain unbound grants and a
+  declaration of IdP DPoP support.
 * governed agent access with unbound grants, except the dedicated client's
   [ID-JAG cases](README.md#id-jag-issuance-by-profile) (P25 and the `U` cases),
   [WAG cases](README.md#wag-issuance-by-profile) (P26 and N92 to N94),
@@ -36,8 +36,9 @@ The server suite leaves the following areas untested or partly tested.
   Pointer selectors, the binding of key-bound platform JWTs (which the
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
-* WAG issuance and redemption beyond P14, P15, P24, P26, N44 to N49, N51, N52,
-  N54, N90 to N94, and the registration-free cases P17 to P20 and N70 to N84:
+* WAG issuance and redemption beyond P14, P15, P24, P26, P28, N44 to N49,
+  N51, N52, N54, N90 to N94, and the registration-free cases P17 to P20
+  and N70 to N84:
   presented evidence, the Agent Authorization's scope ceiling, deferred
   WAG redemption, and the other WAG failures of Redemption Checks.
   N91 and N92 test a subject token mismatch only with `private_key_jwt`

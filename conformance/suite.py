@@ -35,6 +35,7 @@ import urllib.request
 import uuid
 import zlib
 from dataclasses import dataclass, field
+from typing import Optional
 from urllib.parse import urlencode, urlsplit
 
 import jws
@@ -216,6 +217,9 @@ class Config:
     second_grant_authorization_detail: str = ""
     read_permitting_detail: str = ""
     read_denying_detail: str = ""
+    # DPoP support at the IdP token endpoint applies across client profiles.
+    # P27 and P28 need this declaration to judge a refusal of a valid proof.
+    idp_supports_dpop: Optional[bool] = None
 
 
 class Response:
@@ -1264,12 +1268,44 @@ def p25(ctx):
     issue_id_jag(ctx, dpop_key=None)
 
 
+def declared_idp_dpop(ctx):
+    supported = ctx.cfg.idp_supports_dpop
+    if supported is None:
+        raise NotRun("set Config.idp_supports_dpop to True or False")
+    check(isinstance(supported, bool), "idp_supports_dpop must be a boolean")
+    return supported
+
+
+@case("P27", "IdP", "Binds a governed ID-JAG to a supplied proof or rejects unsupported DPoP",
+      "core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims",
+      needs=("set:idp.client_profile", "idp_supports_dpop"),
+      defeats=("idp.governed_proof_binding",))
+def p27(ctx):
+    supported = declared_idp_dpop(ctx)
+    p25(ctx)  # Establish unbound issuance before adding the proof.
+    if supported:
+        issue_id_jag(ctx, dpop_key="k2")
+    else:
+        resp = ctx.client.exchange(ctx.id_token(), dpop_key="k2")
+        expect_error(resp, 400, "invalid_request")
+
+
 def issue_id_jag(ctx, *, dpop_key="k", assertion=None, id_token=None):
     """Check issuance before testing a refusal or redeeming the grant."""
     if id_token is None:
         id_token = ctx.id_token()
     resp = ctx.client.exchange(id_token, dpop_key=dpop_key, assertion=assertion)
     return check_id_jag(ctx, resp, id_token, ctx.cfg.scope, dpop_key=dpop_key)
+
+
+def check_grant_binding(ctx, grant, dpop_key, label):
+    if dpop_key is None:
+        check("cnf" not in grant, f"unexpected key binding on the {label}")
+        return
+    check(jkt(grant) == key_jkt(ctx, dpop_key), f"wrong {label} proof key")
+    check(ctx.cfg.idp_supports_dpop is not False,
+          f"setup: idp_supports_dpop=False but the IdP token endpoint bound the {label} "
+          "to the proof key")
 
 
 def check_id_jag(ctx, resp, id_token, scope, *, dpop_key="k"):
@@ -1295,10 +1331,7 @@ def check_id_jag(ctx, resp, id_token, scope, *, dpop_key="k"):
     check(isinstance(act, dict) and "act" not in act and
           act.get("iss") == cfg.expect["agent_iss"] and act.get("sub") == cfg.expect["agent"],
           f"act names the Agent Principal: {act}")
-    if dpop_key is None:
-        check("cnf" not in grant, "unexpected key binding on the ID-JAG")
-    else:
-        check(jkt(grant) == key_jkt(ctx, dpop_key), "wrong ID-JAG proof key")
+    check_grant_binding(ctx, grant, dpop_key, "ID-JAG")
     check(numeric(grant.get("exp")) and numeric(grant.get("iat")), "invalid grant times")
     check(grant["exp"] <= subject["exp"], "grant outlives the ID Token")
     lifetime = grant["exp"] - grant["iat"]
@@ -2273,10 +2306,7 @@ def issue_wag(ctx, *, dpop_key="k"):
     if cfg.multi_tenant_issuer:
         check(grant.get("tenant") == cfg.governance_tenant,
               f"tenant {grant.get('tenant')!r} is not the agent's {cfg.governance_tenant}")
-    if dpop_key is None:
-        check("cnf" not in grant, "unexpected key binding on the WAG")
-    else:
-        check(jkt(grant) == key_jkt(ctx, dpop_key), "wrong WAG proof key")
+    check_grant_binding(ctx, grant, dpop_key, "WAG")
     lifetime = grant["exp"] - grant["iat"]
     check(lifetime <= cfg.max_grant_lifetime,
           f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
@@ -2478,6 +2508,20 @@ def n49(ctx):
       needs=("self_acting_client_id", "set:idp.client_profile"))
 def p26(ctx):
     issue_wag(ctx, dpop_key=None)
+
+
+@case("P28", "IdP", "Binds a governed WAG to a supplied proof or rejects unsupported DPoP",
+      "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
+      "Grant Claims; Issuance Prerequisites",
+      needs=("self_acting_client_id", "set:idp.client_profile", "idp_supports_dpop"),
+      defeats=("idp.governed_proof_binding",))
+def p28(ctx):
+    supported = declared_idp_dpop(ctx)
+    p26(ctx)  # Keep the same governed registration for both requests.
+    if supported:
+        issue_wag(ctx, dpop_key="k2")
+    else:
+        expect_error(ctx.client.wag_exchange(dpop_key="k2"), 400, "invalid_request")
 
 
 @case("N92", "IdP", "Rejects a different subject JWT with identical claims in an unbound WAG request",

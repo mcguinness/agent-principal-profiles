@@ -165,6 +165,7 @@ CHECKS = {
     "idp.client_assertion_replay": "client assertion jti is not reused",
     "idp.client_assertion_time": "client assertion iat and nbf are not in the future",
     "idp.require_dpop": "bound profile requires a DPoP proof at issuance",
+    "idp.governed_proof_binding": "a supplied proof binds the grant under governed access",
     "idp.nonce_match": "a DPoP proof carries the nonce the IdP provided",
     "idp.single_resource": "exactly one resource parameter",
     "idp.id_token_audience": "ID Token audience is the authenticated client",
@@ -1118,6 +1119,9 @@ class IdP(Server):
         return self.exchange(start_response, form, client_id, jkt)
 
     def exchange(self, start_response, form, client_id, jkt):
+        if (self.clients[client_id]["profile"] == "governed" and
+                not self.on("idp.governed_proof_binding")):
+            jkt = None  # Vacuity: ignore a validated proof only on this profile.
         if form.get("requested_token_type") == [WAG_TYPE]:
             return _respond(start_response, 200, self.issue_wag(form, client_id, jkt))
         # Request parameters (core, Token Exchange Request; ID-JAG Request).

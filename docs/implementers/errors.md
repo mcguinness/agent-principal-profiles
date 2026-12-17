@@ -8,8 +8,8 @@ role returns. This index points to their tables, which govern.
 ## At the IdP
 
 [Token Endpoint Errors][errors] and [Issuance Errors][issuance-errors];
-cases N01 to N09, N21, N22, N25, N28, N31 to N33, N36 to N39, N41,
-N44, N45 and N91 to N94. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-issuance-by-profile)
+cases P27, P28, N01 to N09, N21, N22, N25, N28, N31 to N33, N36 to N39,
+N41, N44, N45 and N91 to N94. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-issuance-by-profile)
 ending in `U` expect the same errors as their bound counterparts.
 
 * The client authentication method's error, such as `invalid_client`:
@@ -18,6 +18,8 @@ ending in `U` expect the same errors as their bound counterparts.
   the bound profile, or an invalid subject credential or
   agent-resolution input. In authentication-context mode, this includes
   a WAG subject token that differs from the authentication JWT (N91 and N92).
+  An IdP without DPoP support also returns this error when the client
+  supplies a proof (P27 and P28).
 * `invalid_grant`: a valid credential that resolves no user, or no
   binding, active Agent Principal, or Governance Tenant.
 * `actor_unauthorized`, with HTTP 400: no Client Association permits

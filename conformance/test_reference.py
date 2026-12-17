@@ -182,11 +182,77 @@ class FirstExchange(unittest.TestCase):
                     self.assertEqual(proof, profile == "bound")
                     grant = jws.decode(first.json()["access_token"])[1]
                     self.assertEqual("cnf" in grant, proof)
+                    if case.id == "P27":
+                        self.assertEqual(len(exchanges), 2)
+                        self.assertTrue(exchanges[1][0])
+                        self.assertEqual(exchanges[1][1].status, 200)
                     if case.id.startswith("N"):
                         self.assertEqual(len(exchanges), 3 if case.id in ("N31", "N31U") else 2)
                         for sent_proof, refused in exchanges[1:]:
                             self.assertEqual(sent_proof, proof and case.id != "N03")
                             self.assertEqual(refused.status, 400)
+
+    def test_idp_dpop_declaration_matches_bound_issuance(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        for case in (c for c in suite.CASES if c.id in ("P1", "P14")):
+            for supported in (False, None, True):
+                with self.subTest(case=case.id, supported=supported):
+                    config = replace(cfg, idp_supports_dpop=supported)
+                    passed, detail, _ = suite.run_case(case, config, adapter)
+                    self.assertIs(passed, supported is not False, detail)
+                    if supported is False:
+                        self.assertIn("idp_supports_dpop=False", detail)
+
+    def test_governed_idp_proof_outcomes(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        idp = servers[0].get_app()
+        send = suite.http
+
+        def respond(method, url, form, headers):
+            self.assertEqual(idp.clients[cfg.idp_client_id]["profile"], "governed")
+            self.assertEqual(form["requested_token_type"], grant_type)
+            requests.append("DPoP" in headers)
+            if "DPoP" in headers and error:
+                return suite.Response(400, json.dumps({"error": error}).encode(), {})
+            return send(method, url, form, headers)
+
+        for name, grant_type in (("P27", suite.ID_JAG_TYPE), ("P28", suite.WAG_TYPE)):
+            case = next(c for c in suite.CASES if c.id == name)
+            for supported, error, expected in (
+                    (True, None, True),
+                    (True, "invalid_request", False),
+                    (False, "invalid_request", True),
+                    (False, "invalid_dpop_proof", False),
+                    (False, None, False),
+                    (None, None, None)):
+                with self.subTest(case=name, supported=supported, error=error):
+                    requests = []
+                    config = replace(cfg, idp_supports_dpop=supported)
+                    with mock.patch.object(suite, "http", respond):
+                        passed, detail, _ = suite.run_case(case, config, adapter)
+                    self.assertIs(passed, expected, detail)
+                    self.assertEqual(requests, [] if supported is None else [False, True])
+
+            # A binding to the wrong key must fail even when cnf.jkt is present.
+            with self.subTest(case=name, wrong_key=True):
+                validate = idp.validate_dpop
+                other = jws.thumbprint(jws.public_jwk(jws.new_ec_key()))
+
+                def wrong_key(*args, **kwargs):
+                    return other if validate(*args, **kwargs) else None
+
+                with mock.patch.object(idp, "validate_dpop", wrong_key):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("proof key", detail)
 
     def test_id_jag_actor_with_sub_profile(self):
         cfg, adapter, servers = run.reference_config()
@@ -230,12 +296,13 @@ class FirstExchange(unittest.TestCase):
                     with mock.patch.object(suite, "http", wraps=suite.http) as send:
                         passed, detail, _ = suite.run_case(case, cfg, adapter)
                     self.assertTrue(passed, detail)
-                    self.assertEqual(send.call_count, 2 if case.id.startswith("N") else 1)
-                    for call in send.call_args_list:
+                    self.assertEqual(send.call_count, 1 if case.id in ("P14", "P26") else 2)
+                    for index, call in enumerate(send.call_args_list):
                         method, url, form, headers = call.args
                         self.assertEqual((method, url), ("POST", cfg.idp.transport + "/token"))
                         self.assertEqual(form["requested_token_type"], suite.WAG_TYPE)
-                        self.assertEqual("DPoP" in headers, profile == "bound")
+                        proof = profile == "bound" or (case.id == "P28" and index == 1)
+                        self.assertEqual("DPoP" in headers, proof)
         with self.assertRaises(suite.NotRun):
             suite.p15(suite.Context(cfg, adapter))
         without_registration = replace(cfg, self_acting_client_id="")
