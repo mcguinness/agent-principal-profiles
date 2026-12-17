@@ -3,19 +3,29 @@
 # What the suite does not cover
 
 A passing selection shows which examples worked. The `governed` IdP
-and RAS selections focus on unbound grants. They omit governance
-cases that require a DPoP-capable setup, even though both profiles
-require the governance rules. For instance, P25 checks issuance and
-N09 checks refusal after withdrawal. API cases test access tokens
+and RAS selections focus on unbound grants. The dedicated client
+tests withdrawal at the IdP with DPoP (N09) and without it (N09U).
+These cases cover new grants only. See the
+[withdrawal exercise](../docs/architects/adoption.md#test-a-change-of-access)
+for grants and tokens already issued. API cases test access tokens
 independently of the grant profile. Record untested requirements in
 the [claim template](CLAIM-TEMPLATE.md).
+
+The delegated RAS selection for `governed` runs N30, N50, N59 and N60.
+It omits checks that the suite exercises only with bound grants,
+including a disabled agent (N15), a failed actor gate (N16) and a
+missing agent correlation (N27). Both profiles require those checks.
 
 The [server cases](cases.md) and [client checks](clients.md) cover a
 subset of the profiles. Record these limits when reporting results.
 The server suite leaves the following areas untested or partly tested.
 
-* governed agent access with unbound grants, except issuance (P25, P26),
-  [three WAG refusals](README.md#wag-issuance-by-profile) (N92 to N94),
+* a DPoP proof supplied at ID-JAG or WAG issuance under `governed`.
+  An IdP that supports DPoP must bind the grant to the valid proof's key.
+  An IdP without DPoP support must return `invalid_request`.
+* governed agent access with unbound grants, except the dedicated client's
+  [ID-JAG cases](README.md#id-jag-issuance-by-profile) (P25 and the `U` cases),
+  [WAG cases](README.md#wag-issuance-by-profile) (P26 and N92 to N94),
   bearer issuance (P5 to P7, P22), single use (N50, N51, N59), the
   proof a DPoP-only resource requires (N60, N61), and as the setup for
   N10, N30, and D08;

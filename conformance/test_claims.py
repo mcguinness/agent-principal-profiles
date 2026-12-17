@@ -57,6 +57,19 @@ class Selection(unittest.TestCase):
                 added = claims.select(role, grant, profile, [name])
                 self.assertGreater(len(added), len(claims.select(role, grant, profile)))
 
+    def test_delegated_idp_profiles(self):
+        bound = {c.id: c for c in claims.select("idp", "delegated", "bound")}
+        governed = {c.id: c for c in claims.select("idp", "delegated", "governed")}
+        # P25 is the unbound counterpart to P1. N03 requires the bound profile.
+        paired = bound.keys() - {"P1", "N03"}
+        self.assertEqual(set(governed), {"P25"} | {name + "U" for name in paired})
+        self.assertEqual(len(governed), 17)
+        for name in paired:
+            original, unbound = bound[name], governed[name + "U"]
+            self.assertEqual(unbound.source, original.source)
+            self.assertEqual(unbound.defeats, original.defeats)
+            self.assertEqual(unbound.needs, ("set:idp.client_profile", *original.needs))
+
     def test_approval_is_selected_by_role(self):
         for role, extra in (("idp", {f"I{i:02}" for i in range(1, 11)}),
                             ("ras", {"N66", "N68", "D01", "D03"})):

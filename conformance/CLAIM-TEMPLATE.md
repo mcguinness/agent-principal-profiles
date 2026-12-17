@@ -29,10 +29,10 @@ Copy it, fill in each line, and delete the guidance in italics.
 
 [Select evidence](README.md#test-a-claim) for a server or
 [test a client](clients.md). Each selection covers only part of a
-claim. In particular, `governed` selects unbound-grant cases at the
-IdP and RAS. Record the governance checks separately. The rows below
-include additional cases
-that depend on optional features or a second configuration.
+claim. For a `governed` RAS, record separate evidence for the
+[governance checks the selection omits](coverage.md). The rows below
+include additional cases that depend on optional features or a
+second configuration.
 
 Passing these cases is evidence for the claim, not the claim itself.
 A claim whose cases were not run says so in Part 5. Cases listed as
@@ -44,12 +44,12 @@ implementation](adapters.md#running-against-another-implementation)).
 
 | Claim | Cases |
 |---|---|
-| IdP: delegated access, dedicated client, ID Token subjects | P1, P16, P25, N01 to N09, N21, N22, N25, N28, N31 to N33, N41 |
+| IdP: delegated access, dedicated client, ID Token subjects | For `bound`, use P1, P16, N01 to N09, N21, N22, N25, N28 and N31 to N33. Add N41 for multi-tenant issuers. For `governed`, use the [unbound ID-JAG cases](README.md#id-jag-issuance-by-profile) listed below. |
 | RAS: delegated access | P2, P5, P7, P23, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85, N87 to N89 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36, S41 to S43 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
 | Self-acting access | P14, P26, N44, N45, N91 to N94 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
-| Governed access with unbound grants | P25 (IdP, delegated), P26 and N92 to N94 (IdP, self-acting), N30, N50, N51, N59 to N61 (RAS) |
+| Governed access with unbound grants | P25, P16U, N01U, N02U, N04U to N09U, N21U, N22U, N25U, N28U and N31U to N33U (IdP, delegated), P26 and N92 to N94 (IdP, self-acting), N30, N50, N51, N59 to N61 (RAS) |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |

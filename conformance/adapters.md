@@ -193,7 +193,13 @@ for case in claims.select("ras", "delegated", "bound"):
     print(case.id, result, detail, notes)
 ```
 
-P25 needs `set:idp.client_profile` to permit an unbound ID-JAG.
+For [unbound ID-JAG issuance](README.md#id-jag-issuance-by-profile),
+P25 and every case ending in `U` call
+`set("idp", "client_profile", "governed")` after reset. They send no
+DPoP proof. Each `U` case uses the other controls of its bound
+counterpart. For example, N09U needs the same `delegation` control
+as N09. Each refusal case first requests a permitted grant.
+
 Test controls can change policy and issue credentials. Use isolated
 test tenants and keys.
 
@@ -205,9 +211,9 @@ in later proofs to that server. When a server demands a nonce (HTTP 400
 `use_dpop_nonce` at a token endpoint, or a 401 challenge with it at the
 API, RFC 9449 Sections 8 and 9), the client retries once with a fresh
 proof and fresh client authentication. N01 and N22 send a fixed client
-assertion and D18 a fixed proof, so they do not retry; against a
-server that demands a nonce on every request, they can fail for that
-reason alone.
+assertion and D18 a fixed proof. They do not retry and can fail
+against a server that demands a nonce on every request. N01U and
+N22U also use fixed assertions but send no proof.
 
 ## WAG issuance at the IdP
 

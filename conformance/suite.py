@@ -998,9 +998,17 @@ class Case:
 CASES = []
 
 
-def case(id, role, title, source, needs=(), defeats=()):
+def case(id, role, title, source, needs=(), defeats=(), *, unbound_id_jag=None):
+    """An optional second ID runs the same delegated IdP check without DPoP."""
     def register(fn):
         CASES.append(Case(id, role, title, source, fn, tuple(needs), tuple(defeats)))
+        if unbound_id_jag:
+            def run_unbound(ctx):
+                ctx.adapter.set("idp", "client_profile", "governed")
+                fn(ctx, dpop_key=None)
+
+            CASES.append(Case(unbound_id_jag, role, f"Unbound ID-JAG: {title}", source,
+                              run_unbound, ("set:idp.client_profile", *needs), tuple(defeats)))
         return fn
     return register
 
@@ -1248,13 +1256,23 @@ def p1(ctx):
     issue_id_jag(ctx)
 
 
-def issue_id_jag(ctx):
-    """Run P1 and return the checked grant and claims for the next request."""
-    id_token = ctx.id_token()
-    return check_id_jag(ctx, ctx.client.exchange(id_token), id_token, ctx.cfg.scope)
+@case("P25", "IdP", "Issues an unbound ID-JAG under governed agent access",
+      "core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims",
+      needs=("set:idp.client_profile",))
+def p25(ctx):
+    ctx.adapter.set("idp", "client_profile", "governed")
+    issue_id_jag(ctx, dpop_key=None)
 
 
-def check_id_jag(ctx, resp, id_token, scope):
+def issue_id_jag(ctx, *, dpop_key="k", assertion=None, id_token=None):
+    """Check issuance before testing a refusal or redeeming the grant."""
+    if id_token is None:
+        id_token = ctx.id_token()
+    resp = ctx.client.exchange(id_token, dpop_key=dpop_key, assertion=assertion)
+    return check_id_jag(ctx, resp, id_token, ctx.cfg.scope, dpop_key=dpop_key)
+
+
+def check_id_jag(ctx, resp, id_token, scope, *, dpop_key="k"):
     """Check a synchronous exchange or the successful poll for that exchange."""
     cfg = ctx.cfg
     check(resp.status == 200, f"exchange failed: {resp}")
@@ -1277,14 +1295,17 @@ def check_id_jag(ctx, resp, id_token, scope):
     check(isinstance(act, dict) and "act" not in act and
           act.get("iss") == cfg.expect["agent_iss"] and act.get("sub") == cfg.expect["agent"],
           f"act names the Agent Principal: {act}")
-    check(jkt(grant) == jws.thumbprint(jws.public_jwk(ctx.client.k)),
-          "cnf.jkt is the grant proof key")
+    if dpop_key is None:
+        check("cnf" not in grant, "unexpected key binding on the ID-JAG")
+    else:
+        check(jkt(grant) == key_jkt(ctx, dpop_key), "wrong ID-JAG proof key")
+    check(numeric(grant.get("exp")) and numeric(grant.get("iat")), "invalid grant times")
+    check(grant["exp"] <= subject["exp"], "grant outlives the ID Token")
     lifetime = grant["exp"] - grant["iat"]
     check(lifetime <= cfg.max_grant_lifetime,
           f"grant lifetime {lifetime} s exceeds the configured limit {cfg.max_grant_lifetime} s")
     if lifetime > 300:
         ctx.notes.append(f"grant lifetime {lifetime} s exceeds the recommended 300 s (SHOULD)")
-    check(grant["exp"] <= subject["exp"], "grant does not outlive the ID Token")
     return body["access_token"], grant
 
 
@@ -1495,92 +1516,106 @@ def p10(ctx):
 @case("P16", "IdP", "Expires the grant no later than the ID Token",
       "core: Grant Issuance (the subject credential's expiration); Common Grant Claims, "
       "Lifetime, and Response",
-      needs=("id_token:claims",), defeats=("idp.subject_deadline",))
-def p16(ctx):
+      needs=("id_token:claims",), defeats=("idp.subject_deadline",),
+      unbound_id_jag="P16U")
+def p16(ctx, *, dpop_key="k"):
     # The ID Token expires in 90 s, within the grant's own 300 s limit, so
     # only the subject credential's expiration bounds the grant.
     id_token = ctx.id_token(claims={"exp": ctx.now() + 90})
-    resp = ctx.client.exchange(id_token)
-    check(resp.status == 200, f"exchange failed: {resp}")
-    deadline = jws.decode(id_token)[1]["exp"]
-    exp = jws.decode(resp.json()["access_token"])[1].get("exp")
-    check(numeric(exp) and exp <= deadline,
-          f"grant exp {exp} is after the ID Token's exp {deadline}")
+    issue_id_jag(ctx, dpop_key=dpop_key, id_token=id_token)
 
 
 # IdP rejections ------------------------------------------------------------
 
 @case("N01", "IdP", "Rejects a reused client assertion as a client-authentication failure",
       "core: Dedicated Client Identity (Replay); Renewal and Negative Tests, nonce-retry row",
-      defeats=("idp.client_assertion_replay",))
-def n01(ctx):
+      defeats=("idp.client_assertion_replay",),
+      unbound_id_jag="N01U")
+def n01(ctx, *, dpop_key="k"):
     cfg = ctx.cfg
     assertion = jws.client_assertion(cfg.idp_client_key, cfg.idp_client_id, cfg.idp.issuer)
-    first = ctx.client.exchange(ctx.id_token(), assertion=assertion)
-    check(first.status == 200, f"first exchange failed: {first}")
-    expect_error(ctx.client.exchange(ctx.id_token(), assertion=assertion), 400, "invalid_client")
+    issue_id_jag(ctx, dpop_key=dpop_key, assertion=assertion)
+    replay = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key, assertion=assertion)
+    expect_error(replay, 400, "invalid_client")
 
 
 @case("N02", "IdP", "Rejects a client assertion addressed to the token endpoint URL",
       "core: Dedicated Client Identity (Audience)",
-      defeats=("idp.client_assertion_audience",))
-def n02(ctx):
-    resp = ctx.client.exchange(ctx.id_token(), assertion_aud=ctx.cfg.idp.token_endpoint)
+      defeats=("idp.client_assertion_audience",),
+      unbound_id_jag="N02U")
+def n02(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
+    resp = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key,
+                               assertion_aud=ctx.cfg.idp.token_endpoint)
     expect_error(resp, 400, "invalid_client")
 
 
 @case("N03", "IdP", "Rejects an exchange without a DPoP proof under the bound profile",
       "core: Grant Protection", defeats=("idp.require_dpop",))
 def n03(ctx):
+    issue_id_jag(ctx)
     expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=None), 400, "invalid_request")
 
 
 @case("N04", "IdP", "Rejects more than one resource parameter",
-      "core: Token Exchange Request (Resource)", defeats=("idp.single_resource",))
-def n04(ctx):
-    resp = ctx.client.exchange(ctx.id_token(),
+      "core: Token Exchange Request (Resource)", defeats=("idp.single_resource",),
+      unbound_id_jag="N04U")
+def n04(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
+    resp = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key,
                                resources=[ctx.cfg.resource, ctx.cfg.other_resource])
     expect_error(resp, 400, "invalid_target")
 
 
 @case("N05", "IdP", "Rejects an ID Token issued to another client",
       "core: Subject Token Validation; ID-JAG Section 4.3.3",
-      defeats=("idp.id_token_audience",))
-def n05(ctx):
-    expect_error(ctx.client.exchange(ctx.id_token(aud="another-client")), 400, "invalid_request")
+      defeats=("idp.id_token_audience",),
+      unbound_id_jag="N05U")
+def n05(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
+    token = ctx.id_token(aud="another-client")
+    expect_error(ctx.client.exchange(token, dpop_key=dpop_key), 400, "invalid_request")
 
 
 @case("N06", "IdP", "Rejects issuance when the Identity Binding is disabled",
       "core: Renewal and Negative Tests, Identity Binding disabled",
-      needs=("set:idp.binding_enabled",), defeats=("idp.binding_enabled",))
-def n06(ctx):
+      needs=("set:idp.binding_enabled",), defeats=("idp.binding_enabled",),
+      unbound_id_jag="N06U")
+def n06(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     ctx.adapter.set("idp", "binding_enabled", False)
-    expect_error(ctx.client.exchange(ctx.id_token()), 400, "invalid_grant")
+    expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key), 400, "invalid_grant")
 
 
 @case("N07", "IdP", "Rejects issuance for a disabled Agent Principal",
       "core: Issuance Errors; PLAYBOOK: Disable an agent everywhere, verification",
-      needs=("set:idp.agent_active",), defeats=("idp.agent_active",))
-def n07(ctx):
+      needs=("set:idp.agent_active",), defeats=("idp.agent_active",),
+      unbound_id_jag="N07U")
+def n07(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     ctx.adapter.set("idp", "agent_active", False)
-    expect_error(ctx.client.exchange(ctx.id_token()), 400, "invalid_grant")
+    expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key), 400, "invalid_grant")
 
 
 @case("N08", "IdP", "Refuses the actor when no Client Association permits the client",
       "core: Renewal and Negative Tests, Client Association disabled",
-      needs=("set:idp.client_association",), defeats=("idp.client_association",))
-def n08(ctx):
+      needs=("set:idp.client_association",), defeats=("idp.client_association",),
+      unbound_id_jag="N08U")
+def n08(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     ctx.adapter.set("idp", "client_association", False)
-    expect_error(ctx.client.exchange(ctx.id_token()), 400, "actor_unauthorized")
+    expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key), 400, "actor_unauthorized")
 
 
 @case("N09", "IdP", "Refuses the actor when the user's Delegation Authorization is withdrawn",
       "core: Delegation Authorization; Issuance Errors; PLAYBOOK: delegated recipe, rejection "
       "tests",
-      needs=("set:idp.delegation",), defeats=("idp.delegation",))
-def n09(ctx):
+      needs=("set:idp.delegation",), defeats=("idp.delegation",),
+      unbound_id_jag="N09U")
+def n09(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     ctx.adapter.set("idp", "delegation", False)
-    expect_error(ctx.client.exchange(ctx.id_token()), 400, "actor_unauthorized")
+    expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key), 400, "actor_unauthorized")
 
 
 # RAS rejections ------------------------------------------------------------
@@ -1709,21 +1744,26 @@ HOUR = 3600
 
 @case("N21", "IdP", "Rejects an ID Token whose iat is an hour in the future",
       "core: Time, Replay, and Key Validation", needs=("id_token:claims",),
-      defeats=("idp.id_token_time",))
-def n21(ctx):
+      defeats=("idp.id_token_time",),
+      unbound_id_jag="N21U")
+def n21(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     now = int(time.time())
     id_token = ctx.id_token(claims={"iat": now + HOUR, "exp": now + HOUR + 3900})
-    expect_error(ctx.client.exchange(id_token), 400, "invalid_request")
+    expect_error(ctx.client.exchange(id_token, dpop_key=dpop_key), 400, "invalid_request")
 
 
 @case("N22", "IdP", "Rejects a client assertion whose nbf is an hour in the future",
       "RFC 7523 Section 3; core: Time, Replay, and Key Validation",
-      defeats=("idp.client_assertion_time",))
-def n22(ctx):
+      defeats=("idp.client_assertion_time",),
+      unbound_id_jag="N22U")
+def n22(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     cfg, now = ctx.cfg, int(time.time())
     assertion = jws.client_assertion(cfg.idp_client_key, cfg.idp_client_id, cfg.idp.issuer,
                                      extra={"nbf": now + HOUR, "exp": now + HOUR + 60})
-    expect_error(ctx.client.exchange(ctx.id_token(), assertion=assertion), 400, "invalid_client")
+    resp = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key, assertion=assertion)
+    expect_error(resp, 400, "invalid_client")
 
 
 @case("N23", "RAS", "Rejects a grant whose nbf is an hour in the future",
@@ -1768,11 +1808,14 @@ def grant_claims(ctx, **overrides):
 
 @case("N25", "IdP", "Rejects with invalid_scope a scope beyond the delegation's ceiling",
       "core: Issuance Authorization; Issuance Errors",
-      needs=("set:idp.delegation_scope",), defeats=("idp.scope_ceiling",))
-def n25(ctx):
+      needs=("set:idp.delegation_scope",), defeats=("idp.scope_ceiling",),
+      unbound_id_jag="N25U")
+def n25(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     cfg = ctx.cfg
     ctx.adapter.set("idp", "delegation_scope", [cfg.scope])
-    expect_error(ctx.client.exchange(ctx.id_token(), scope=cfg.extra_scope), 400, "invalid_scope")
+    resp = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key, scope=cfg.extra_scope)
+    expect_error(resp, 400, "invalid_scope")
 
 
 @case("N26", "RAS", "Rejects with invalid_grant a grant whose scope claim is missing, empty or "
@@ -1805,13 +1848,15 @@ def n27(ctx):
       "agent for",
       "core: Issuance Authorization; Issuance Errors",
       needs=("set:idp.delegation_scope", "set:idp.prohibited_scope"),
-      defeats=("idp.categorical_prohibition",))
-def n28(ctx):
+      defeats=("idp.categorical_prohibition",),
+      unbound_id_jag="N28U")
+def n28(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     cfg = ctx.cfg
     ctx.adapter.set("idp", "delegation_scope", [cfg.scope, cfg.extra_scope])
     ctx.adapter.set("idp", "prohibited_scope", [cfg.extra_scope])
-    expect_error(ctx.client.exchange(ctx.id_token(), scope=cfg.extra_scope), 400,
-                 "actor_unauthorized")
+    resp = ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key, scope=cfg.extra_scope)
+    expect_error(resp, 400, "actor_unauthorized")
 
 
 @case("N29", "RAS", "Rejects a bound grant presented with jwt-bearer and a valid proof",
@@ -1835,30 +1880,36 @@ def n30(ctx):
 
 @case("N31", "IdP", "Rejects with invalid_request an ID Token whose sub is not a string",
       "core: Issuance Errors; RFC 8693 Section 2.2.2", needs=("id_token:claims",),
-      defeats=("idp.id_token_sub",))
-def n31(ctx):
+      defeats=("idp.id_token_sub",),
+      unbound_id_jag="N31U")
+def n31(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     for sub in (None, 123):
-        expect_error(ctx.client.exchange(ctx.id_token(claims={"sub": sub})), 400,
-                     "invalid_request")
+        token = ctx.id_token(claims={"sub": sub})
+        expect_error(ctx.client.exchange(token, dpop_key=dpop_key), 400, "invalid_request")
 
 
 @case("N32", "IdP", "Rejects with invalid_grant a valid ID Token for a user it cannot resolve",
-      "core: Subject Resolution; Issuance Errors", needs=("id_token:claims",))
-def n32(ctx):
+      "core: Subject Resolution; Issuance Errors", needs=("id_token:claims",),
+      unbound_id_jag="N32U")
+def n32(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     id_token = ctx.id_token(claims={"sub": ctx.cfg.unknown_user})
-    expect_error(ctx.client.exchange(id_token), 400, "invalid_grant")
+    expect_error(ctx.client.exchange(id_token, dpop_key=dpop_key), 400, "invalid_grant")
 
 
 @case("N33", "IdP", "Refuses with actor_unauthorized an agent whose Governance Tenant is not "
       "authorized for the Target Tenant",
       "core: Issuance Authorization; Issuance Errors",
-      needs=("set:idp.tenant_pair",), defeats=("idp.tenant_pair",))
-def n33(ctx):
+      needs=("set:idp.tenant_pair",), defeats=("idp.tenant_pair",),
+      unbound_id_jag="N33U")
+def n33(ctx, *, dpop_key="k"):
+    issue_id_jag(ctx, dpop_key=dpop_key)
     # Policy stops authorizing the agent's Governance Tenant for the
     # resource's Target Tenant.
     cfg = ctx.cfg
     ctx.adapter.set("idp", "tenant_pair", [cfg.governance_tenant, cfg.tenant, False])
-    expect_error(ctx.client.exchange(ctx.id_token()), 400, "actor_unauthorized")
+    expect_error(ctx.client.exchange(ctx.id_token(), dpop_key=dpop_key), 400, "actor_unauthorized")
 
 
 @case("N34", "RAS", "A just-in-time correlation does not authorize the agent it creates",
@@ -2421,17 +2472,6 @@ def n49(ctx):
           f"both issuers' agents are the local principal {home_local!r}")
 
 
-@case("P25", "IdP", "Issues an unbound ID-JAG under governed agent access",
-      "core: Grant Protection; Actor Resolution and Construction",
-      needs=("set:idp.client_profile",))
-def p25(ctx):
-    ctx.adapter.set("idp", "client_profile", "governed")
-    response = ctx.client.exchange(ctx.id_token(), dpop_key=None)
-    grant = unbound_grant(response, ID_JAG_TYPE)
-    check(grant.get("act") == {"iss": ctx.cfg.idp.issuer, "sub": ctx.cfg.expect["agent"]}
-          and grant.get("sub") == ctx.cfg.expect["grant_sub"], "wrong delegated identity")
-
-
 @case("P26", "IdP", "Issues an unbound WAG under governed agent access",
       "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
       "Grant Claims; Issuance Prerequisites",
@@ -2461,15 +2501,6 @@ def n93(ctx):
       defeats=("idp.tenant_pair",))
 def n94(ctx):
     reject_wag_for_tenant_pair(ctx, dpop_key=None)
-
-
-def unbound_grant(response, token_type):
-    check(response.status == 200, f"unbound exchange returned {response.status}")
-    body = response.json()
-    check(body.get("issued_token_type") == token_type, "wrong grant type")
-    grant = jws.decode(body["access_token"])[1]
-    check("cnf" not in grant, "unexpected key binding")
-    return grant
 
 
 @case("N50", "RAS", "Rejects with invalid_grant an unbound ID-JAG presented again, with a proof "

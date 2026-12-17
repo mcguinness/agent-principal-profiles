@@ -235,10 +235,8 @@ same selection against the reference.
 [deployment.json](deployment.json) holds the test selection, with no
 keys or endpoints. Choose `idp`, `ras` or `api`, `delegated` or
 `self-acting`, and `bound` or `governed`. Here `governed` selects
-unbound-grant evidence. For example, the delegated IdP selection checks
-issuance without a binding (P25). Both profiles require the governance
-checks. Passing P25 alone says nothing about rejection of a withdrawn
-delegation. [Review coverage](coverage.md) before recording a result.
+unbound-grant evidence. Both profiles require the governance checks.
+[Review coverage](coverage.md) before recording a result.
 
 An API sees only access tokens, so its cases
 are shared between grant profiles. A bound grant and a DPoP access
@@ -266,6 +264,31 @@ in place of `suite.CASES`. Record skips, configuration changes and
 uncovered rules in the [claim](CLAIM-TEMPLATE.md). For a client,
 use the [client contract](clients.md). The full suite also covers
 mixed configurations and companion profiles outside these selections.
+
+### ID-JAG issuance by profile
+
+Can the agent still get a grant after Alice withdraws her delegation?
+N09 and N09U each obtain a grant, withdraw the delegation and ask again.
+Both expect HTTP 400 `actor_unauthorized`.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --role idp --realization delegated --profile bound
+.venv-conformance/bin/python conformance/run.py --role idp --realization delegated --profile governed
+```
+
+| What the IdP checks | Bound | Unbound |
+|---|---|---|
+| Grant claims and lifetime | P1, P16 | P25, P16U |
+| Client assertion replay, audience and time | N01, N02, N22 | N01U, N02U, N22U |
+| Resource count, ID Token and user resolution | N04, N05, N21, N31, N32 | N04U, N05U, N21U, N31U, N32U |
+| Binding, agent, client permission and delegation | N06 to N09 | N06U to N09U |
+| Scope limits, prohibitions and tenant policy | N25, N28, N33 | N25U, N28U, N33U |
+| Missing DPoP proof | N03 rejects the request | P25 succeeds without a proof |
+
+The 18 bound cases and 17 unbound cases use a dedicated client and
+ID Tokens. The `U` cases omit DPoP throughout. P25 checks that
+the grant omits `cnf`. Each refusal case first checks that the IdP
+can issue a grant under the selected profile.
 
 ### WAG issuance by profile
 
