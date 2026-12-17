@@ -192,6 +192,21 @@ class FirstExchange(unittest.TestCase):
                             self.assertEqual(sent_proof, proof and case.id != "N03")
                             self.assertEqual(refused.status, 400)
 
+    def test_idp_dpop_declaration_matches_bound_issuance(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        for case in (c for c in suite.CASES if c.id in ("P1", "P14")):
+            for supported in (False, None, True):
+                with self.subTest(case=case.id, supported=supported):
+                    config = replace(cfg, idp_supports_dpop=supported)
+                    passed, detail, _ = suite.run_case(case, config, adapter)
+                    self.assertIs(passed, supported is not False, detail)
+                    if supported is False:
+                        self.assertIn("idp_supports_dpop=False", detail)
+
     def test_governed_idp_proof_outcomes(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:
@@ -220,7 +235,7 @@ class FirstExchange(unittest.TestCase):
                     (None, None, None)):
                 with self.subTest(case=name, supported=supported, error=error):
                     requests = []
-                    config = replace(cfg, governed_idp_dpop=supported)
+                    config = replace(cfg, idp_supports_dpop=supported)
                     with mock.patch.object(suite, "http", respond):
                         passed, detail, _ = suite.run_case(case, config, adapter)
                     self.assertIs(passed, expected, detail)

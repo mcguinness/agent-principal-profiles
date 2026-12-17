@@ -50,7 +50,7 @@ implementation](adapters.md#running-against-another-implementation)).
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
 | Self-acting access | P14, P26, P28, N44, N45, N91 to N94 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
 | Governed access with unbound grants | P25, P16U, N01U, N02U, N04U to N09U, N21U, N22U, N25U, N28U and N31U to N33U (IdP, delegated), P26 and N92 to N94 (IdP, self-acting), N30, N50, N51, N59 to N61 (RAS) |
-| Governed IdP with a supplied proof | [P27 (ID-JAG) and P28 (WAG)](README.md#when-dpop-is-optional). Record whether the IdP supports DPoP and which grant types you tested. |
+| Governed IdP with a supplied proof | [P27 (ID-JAG) and P28 (WAG)](README.md#when-dpop-is-optional). Record whether the IdP token endpoint supports DPoP and which grant types you tested. |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |
 | Just-in-time correlation | N34, N47 to N49, N52, N54 |

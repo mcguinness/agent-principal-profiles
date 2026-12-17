@@ -278,7 +278,7 @@ to bind the grant to the proof key in `cnf.jkt`. An IdP without DPoP
 support must return HTTP 400 `invalid_request`.
 
 The reference IdP supports DPoP. For another IdP,
-[declare its support](adapters.md#dpop-under-governed-access)
+[declare DPoP support for its token endpoint](adapters.md#dpop-at-the-idp-token-endpoint)
 before running these cases.
 
 ### ID-JAG issuance by profile

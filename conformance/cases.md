@@ -20,8 +20,8 @@ in that selection starts with a successful unbound exchange.
 | P23 | RAS | An ID-JAG carrying `grant_authorization_detail` in `authorization_details` redeems for a token response whose `authorization_details` are that detail, with values omitted at most, and an access token whose `authorization_details` claim is that detail unchanged | core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Mint a grant; `grant_authorization_detail` |
 | P25 | IdP | Check P1's grant claims for an unbound ID-JAG, which omits `cnf` | core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims | `set:idp.client_profile` |
 | P26 | IdP | Check the same WAG claims as P14, except that the request omits DPoP and the grant omits `cnf` | core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites | `self_acting_client_id`, `set:idp.client_profile` |
-| P27 | IdP | After P25 succeeds, a valid proof under the same profile yields an ID-JAG bound to the proof key, or HTTP 400 `invalid_request` if DPoP is unsupported | core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims | As P25 plus `governed_idp_dpop` |
-| P28 | IdP | After P26 succeeds, a valid proof under the same profile yields a WAG bound to the proof key, or HTTP 400 `invalid_request` if DPoP is unsupported | core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites | As P26 plus `governed_idp_dpop` |
+| P27 | IdP | After P25 succeeds, a valid proof under the same profile yields an ID-JAG bound to the proof key, or HTTP 400 `invalid_request` if DPoP is unsupported | core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims | As P25 plus `idp_supports_dpop` |
+| P28 | IdP | After P26 succeeds, a valid proof under the same profile yields a WAG bound to the proof key, or HTTP 400 `invalid_request` if DPoP is unsupported | core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites | As P26 plus `idp_supports_dpop` |
 | P24 | RAS | As P23, for a WAG redeemed with the self-acting registration | core: Access Token Issuance and Response (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Sections 7 and 9.1 | Mint a WAG; the self-acting registration's key; `grant_authorization_detail` |
 | P8 | IdP | With the IdP requiring DPoP nonces, an exchange whose proof carries a nonce the IdP never provided gets `use_dpop_nonce` and a `DPoP-Nonce`, and the retry that carries that nonce gets the grant | RFC 9449 Sections 4.3 and 8; core: Grant Protection | Require nonces at the IdP |
 | P9 | RAS | With the RAS requiring DPoP nonces, a redemption whose proof carries a nonce the RAS never provided gets `use_dpop_nonce`, and the retry with the RAS's nonce gets the access token | RFC 9449 Sections 4.3 and 8; core: Access-Token Protection | Require nonces at the RAS |
@@ -321,7 +321,11 @@ because the access token is then a JWT or its introspection response
 names a client, P19 because the API then serves a request proven with
 another key, P22 because a proof then binds the token at a
 bearer-only resource, and P23 and P24 because the token response and
-the access token then carry no `authorization_details`. N36 fails because the IdP then falls back to the
+the access token then carry no `authorization_details`. P27 and P28
+fail without `idp.governed_proof_binding` because the IdP then omits
+`cnf` from the grant despite receiving a valid proof.
+
+N36 fails because the IdP then falls back to the
 shared client's own authentication, which resolves no agent
 (`invalid_grant`). N11 requires `invalid_grant` or `invalid_dpop_proof`,
 the two codes Grant Protection permits whatever protection the resource

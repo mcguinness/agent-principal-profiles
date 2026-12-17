@@ -87,7 +87,7 @@ def reference_config(ras_only=False):
         grant_authorization_detail=json.dumps({
             "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["read"],
             "locations": [reference.RESOURCE]}),
-        user="alice", scope="files.read", multi_tenant_issuer=True, governed_idp_dpop=True,
+        user="alice", scope="files.read", multi_tenant_issuer=True, idp_supports_dpop=True,
         status_list_locations={
             reference.IDP_STATUS_URI: transports["idp"] + reference.STATUS_PATH,
             reference.RAS_STATUS_URI: transports["ras"] + reference.STATUS_PATH},
