@@ -22,7 +22,7 @@ another IdP, RAS or API:
    `mint_grant`, `other_tenant_sub`, a subject of that tenant, and
    `set:ras.user_link`; N43 also needs `set:ras.tenant_trust`. D25 and
    D26 also run only where `multi_tenant_issuer` is set, and need
-   `set:ras.tenant_trust`. P14, P15, P26, N44 to N49 and N90 need
+   `set:ras.tenant_trust`. P14, P15, P26, N44 to N49, N90 and N91 need
    `self_acting_client_key`, the key of the RAS registration the IdP
    names in the client's WAGs (`self_acting_client_id`, which is
    `ras_client_id` where a deployment keeps one registration); N44 also

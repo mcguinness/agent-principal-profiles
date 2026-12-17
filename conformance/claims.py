@@ -15,7 +15,7 @@ BOUND = {
         P1 P2 P16 N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15
         N16 N21 N22 N23 N25 N26 N27 N28 N29 N31 N32 N33 N40 N57 N58 N62
         N64 N65 N67 N69 N85 N87""",
-    "self-acting": "P14 P15 N44 N45 N90",
+    "self-acting": "P14 P15 N91 N44 N45 N90",
 }
 UNBOUND = {"delegated": "P25 N30 N50 N59 N60", "self-acting": "P26 N51 N61"}
 # These test the access token independently of protection of the grant.

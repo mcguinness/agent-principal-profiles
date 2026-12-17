@@ -185,6 +185,7 @@ CHECKS = {
                              "deadline",
     "idp.subject_deadline": "the grant expires no later than the ID Token it was issued for",
     "idp.client_association": "Client Association permits delegated use of the binding",
+    "idp.wag_subject_match": "the WAG subject token repeats the authentication JWT byte for byte",
     "idp.self_acting_association": "Client Association permits self-acting use of the binding",
     "idp.delegation": "Delegation Authorization permits the agent for the user",
     "idp.categorical_prohibition": "policy's categorical prohibition of the agent for a requested "
@@ -1293,8 +1294,9 @@ class IdP(Server):
                              description="the reference issues WAGs only from client authentication")
         if "actor_token" in form or "actor_token_type" in form:
             raise OAuthError("invalid_request", description="actor token in a self-acting exchange")
-        if form.get("subject_token_type") != [JWT_TOKEN_TYPE] or \
-                form.get("subject_token") != form.get("client_assertion"):
+        mismatch = form.get("subject_token") != form.get("client_assertion")
+        if (form.get("subject_token_type") != [JWT_TOKEN_TYPE] or
+                (mismatch and self.on("idp.wag_subject_match"))):
             raise OAuthError("invalid_request",
                              description="subject token is not the client's assertion")
         audience = _one(form, "audience")

@@ -42,6 +42,7 @@ APPROVAL = ("I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "I09", "I10"
 
 SELF_ACTING = (
     "P14", "P15",     # issue, redeem and read
+    "N91",             # same claims, different assertion bytes
     "N44", "N45",     # client permission, tenant pair
     "N46",            # missing or untrusted issuer tenant at redemption
     "N86", "N18",     # unexpected actor, missing delegated actor
@@ -273,7 +274,7 @@ def main():
                        help="follow a write requiring approval and run ten IdP checks")
     paths.add_argument("--self-acting", dest="path", action="store_const",
                        const=(SELF_ACTING, self_acting_walkthrough, "self-acting-access"),
-                       help="run the WAG walkthrough and seven checks "
+                       help="run the WAG walkthrough and eight checks "
                             "(with --ras-only, run four checks and skip the walkthrough)")
     parser.add_argument("--ras-only", action="store_true",
                         help="sign grants in the suite; run no IdP case")
