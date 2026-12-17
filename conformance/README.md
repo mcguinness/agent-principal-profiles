@@ -267,10 +267,31 @@ uncovered rules in the [claim](CLAIM-TEMPLATE.md). For a client,
 use the [client contract](clients.md). The full suite also covers
 mixed configurations and companion profiles outside these selections.
 
+### WAG issuance by profile
+
+Run the same decisions with and without a DPoP proof.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --role idp --realization self-acting --profile bound
+.venv-conformance/bin/python conformance/run.py --role idp --realization self-acting --profile governed
+```
+
+| Request | Bound | Unbound | Expected result |
+|---|---|---|---|
+| Valid request | P14 | P26 | A WAG naming the agent as subject, with `cnf.jkt` only for the bound grant |
+| Same claims, different subject JWT | N91 | N92 | `invalid_request` |
+| Client loses permission to use the agent | N44 | N93 | `unauthorized_client` |
+| Policy disallows the tenant pair | N45 | N94 | `invalid_target` |
+
+Each refusal case first obtains a valid WAG under the selected profile.
+It then changes just the condition in its row. All eight cases stop at
+the IdP. [An independent test](adapters.md#wag-issuance-at-the-idp)
+needs the downstream client identifier but no RAS private key.
+
 ## Full suite
 
 The full suite tests self-acting issuance and redemption (P14,
-P15, P26, N44 to N49, N51, N52, N54, N90, N91), including registration-free WAGs, which
+P15, P26, N44 to N49, N51, N52, N54, N90 to N94), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,

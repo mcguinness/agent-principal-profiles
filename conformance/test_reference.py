@@ -25,6 +25,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import claims  # noqa: E402
 import jws  # noqa: E402
 import run  # noqa: E402
 import suite  # noqa: E402
@@ -152,7 +153,46 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
         self.assertEqual(own["aud"], delegated["aud"])
 
-    def test_n91_resigns_the_same_claims_on_nonce_retry(self):
+    def test_wag_issuance_without_ras_keys(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        cfg = replace(cfg, self_acting_client_key=None, ras_client_key=None,
+                      other_ras_client_key=None, shared_client=None)
+        adapter.id_token = mock.Mock(side_effect=AssertionError("unexpected user credential"))
+        for profile in ("bound", "governed"):
+            for case in claims.select("idp", "self-acting", profile):
+                with self.subTest(profile=profile, case=case.id):
+                    with mock.patch.object(suite, "http", wraps=suite.http) as send:
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    self.assertEqual(send.call_count, 2 if case.id.startswith("N") else 1)
+                    for call in send.call_args_list:
+                        method, url, form, headers = call.args
+                        self.assertEqual((method, url), ("POST", cfg.idp.transport + "/token"))
+                        self.assertEqual(form["requested_token_type"], suite.WAG_TYPE)
+                        self.assertEqual("DPoP" in headers, profile == "bound")
+        with self.assertRaises(suite.NotRun):
+            suite.p15(suite.Context(cfg, adapter))
+        without_registration = replace(cfg, self_acting_client_id="")
+        with self.assertRaises(suite.NotRun):
+            suite.p26(suite.Context(without_registration, adapter))
+
+    def test_wag_refusals_require_success_first(self):
+        for profile in ("bound", "governed"):
+            for case in claims.select("idp", "self-acting", profile):
+                if case.id.startswith("N"):
+                    with self.subTest(case=case.id):
+                        ctx = mock.Mock()
+                        ctx.client.wag_exchange.return_value = suite.Response(
+                            400, b'{"error":"invalid_request"}', {})
+                        with self.assertRaisesRegex(AssertionError, "WAG issuance failed"):
+                            case.run(ctx)
+
+    @mock.patch.object(suite, "issue_wag")
+    def test_n91_resigns_the_same_claims_on_nonce_retry(self, _issuance):
         cfg = mock.Mock(idp_client_key=jws.new_rsa_key(), idp_client_id="analysis-client",
                         resource="https://api.example/", scope="files.read")
         cfg.idp.issuer = cfg.idp.transport = "https://idp.example/"

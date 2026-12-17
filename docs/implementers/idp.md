@@ -28,7 +28,12 @@ After [setup](../../conformance/README.md#setup), run from the root.
 .venv-conformance/bin/python conformance/run.py --role idp --realization self-acting --profile bound
 ```
 
-Compare N06 (binding), N08 (client permission) and N09 (delegation).
+For [unbound WAGs](../../conformance/README.md#wag-issuance-by-profile),
+run the second command with `--profile governed`. The same three
+refusals apply without DPoP.
+
+For delegated access, compare N06 (binding), N08 (client permission)
+and N09 (delegation).
 [Withdraw just the delegation](../architects/adoption.md#test-a-change-of-access)
 and confirm the job still works.
 

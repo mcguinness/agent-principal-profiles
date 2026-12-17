@@ -14,8 +14,9 @@ The [server cases](cases.md) and [client checks](clients.md) cover a
 subset of the profiles. Record these limits when reporting results.
 The server suite leaves the following areas untested or partly tested.
 
-* governed agent access with unbound grants, except issuance (P25, P26), bearer issuance
-  (P5 to P7, P22), the single use of an unbound grant (N50, N51, N59), the
+* governed agent access with unbound grants, except issuance (P25, P26),
+  [three WAG refusals](README.md#wag-issuance-by-profile) (N92 to N94),
+  bearer issuance (P5 to P7, P22), single use (N50, N51, N59), the
   proof a DPoP-only resource requires (N60, N61), and as the setup for
   N10, N30, and D08;
 * the RAS's error precedence beyond the pairs N62 to N69 test, and
@@ -26,11 +27,11 @@ The server suite leaves the following areas untested or partly tested.
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
 * WAG issuance and redemption beyond P14, P15, P24, P26, N44 to N49, N51, N52,
-  N54, N90, N91, and the registration-free cases P17 to P20 and N70 to N84:
+  N54, N90 to N94, and the registration-free cases P17 to P20 and N70 to N84:
   presented evidence, the Agent Authorization's scope ceiling, deferred
   WAG redemption, and the other WAG failures of Redemption Checks.
-  N91 tests a subject token mismatch only with `private_key_jwt` in
-  authentication-context mode. S08 and S09 use minted self-acting tokens.
+  N91 and N92 test a subject token mismatch only with `private_key_jwt`
+  in authentication-context mode. S08 and S09 use minted self-acting tokens.
 * introspection beyond the API's processing in S10 to S13: the RAS's
   own introspection responses other than for registration-free tokens
   (P18, N79), caching and freshness limits,
