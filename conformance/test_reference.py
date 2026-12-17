@@ -68,7 +68,7 @@ class FirstExchange(unittest.TestCase):
                         result.stdout.index("401 invalid_token"))
         passed = [line.split()[1] for line in result.stdout.splitlines()
                   if line.startswith("PASS ")]
-        self.assertEqual(passed, ["P14", "P15", "N44", "N45", "N46", "N86", "N18"])
+        self.assertEqual(passed, ["P14", "P15", "N91", "N44", "N45", "N46", "N86", "N18"])
 
     @mock.patch.object(sys, "argv", ["run.py", "--first-exchange"])
     @mock.patch.object(run, "walkthrough", side_effect=AssertionError("forced failure"))
@@ -151,6 +151,29 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(delegated["client_id"], cfg.ras_client_id)
         self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
         self.assertEqual(own["aud"], delegated["aud"])
+
+    def test_n91_resigns_the_same_claims_on_nonce_retry(self):
+        cfg = mock.Mock(idp_client_key=jws.new_rsa_key(), idp_client_id="analysis-client",
+                        resource="https://api.example/", scope="files.read")
+        cfg.idp.issuer = cfg.idp.transport = "https://idp.example/"
+        cfg.idp.token_endpoint = "https://idp.example/token"
+        cfg.ras.issuer = "https://ras.example/"
+        nonce = suite.Response(400, b'{"error":"use_dpop_nonce"}', {"DPoP-Nonce": "again"})
+        refusal = suite.Response(400, b'{"error":"invalid_request"}', {})
+        with mock.patch.object(suite, "http", side_effect=[nonce, refusal]) as send:
+            suite.n91(suite.Context(cfg, None))
+
+        key = cfg.idp_client_key.public_key()
+        ids = set()
+        for call in send.call_args_list:
+            form = call.args[2]
+            assertion, subject = form["client_assertion"], form["subject_token"]
+            self.assertEqual(form["subject_token_type"], suite.JWT_TOKEN_TYPE)
+            self.assertNotEqual(assertion, subject)
+            signed = jws.verify(assertion, key, "RS256")
+            self.assertEqual(jws.verify(subject, key, "RS256"), signed)
+            ids.add(signed[1]["jti"])
+        self.assertEqual(len(ids), 2)
 
     @mock.patch.object(suite, "self_acting_token", return_value="valid")
     def test_n86_requires_a_successful_self_acting_read(self, _token):

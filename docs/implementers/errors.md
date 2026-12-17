@@ -9,13 +9,14 @@ role returns. This index points to their tables, which govern.
 
 [Token Endpoint Errors][errors] and [Issuance Errors][issuance-errors];
 cases N01 to N09, N21, N22, N25, N28, N31 to N33, N36 to N39, N41,
-N44, and N45.
+N44, N45 and N91.
 
 * The client authentication method's error, such as `invalid_client`:
   a failed client assertion.
 * `invalid_request`: a malformed request, a missing DPoP proof under
   the bound profile, or an invalid subject credential or
-  agent-resolution input.
+  agent-resolution input. In authentication-context mode, this includes
+  a WAG subject token that differs from the authentication JWT (N91).
 * `invalid_grant`: a valid credential that resolves no user, or no
   binding, active Agent Principal, or Governance Tenant.
 * `actor_unauthorized`, with HTTP 400: no Client Association permits

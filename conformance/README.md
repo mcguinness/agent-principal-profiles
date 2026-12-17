@@ -203,14 +203,17 @@ what you support. A WAG-only implementation can skip user delegation.
 
 ### Checks in this run
 
-| Server | What the seven checks cover |
+| Server | What the eight checks cover |
 |---|---|
-| IdP | Issue a WAG (P14). Reject a client without permission (N44) or a disallowed tenant pair (N45). |
+| IdP | Issue a WAG (P14). Reject a different subject token (N91), a client without permission (N44) or a disallowed tenant pair (N45). |
 | RAS | Redeem the WAG and read the report (P15). Reject a WAG from this multi-tenant issuer if the tenant is missing or untrusted for the target (N46). |
 | API | Serve a self-acting read without `act`, then reject tokens with an actor or a null `act` (N86). This API also supports delegated access, so N18 checks the delegated token missing `act`. |
 
-P14 uses the same JWT for `client_assertion` and `subject_token` in
-one request. It does not test whether the IdP rejects a mismatch.
+In P14 the client sends the same JWT as `client_assertion` and
+`subject_token`. In N91 it reorders the claims and signs the subject
+token again with the same key. Both signatures verify and every claim
+matches, including `jti`. The [WAG request][wag-request] requires the
+exact bytes, so the IdP returns HTTP 400 `invalid_request`.
 
 Use `--self-acting --list` to see the sources. With
 `--self-acting --ras-only`, the suite skips the walkthrough and IdP
@@ -266,7 +269,7 @@ mixed configurations and companion profiles outside these selections.
 ## Full suite
 
 The full suite tests self-acting issuance and redemption (P14,
-P15, P26, N44 to N49, N51, N52, N54, N90), including registration-free WAGs, which
+P15, P26, N44 to N49, N51, N52, N54, N90, N91), including registration-free WAGs, which
 name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
 input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
 correlation (N34, N47 to N49, N54), and the RAS's acceptance point,

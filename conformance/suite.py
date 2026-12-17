@@ -147,8 +147,8 @@ class Config:
     other_tenant: str = "beta-data"
     self_acting_client_id: str = "analysis-agent-client"
     # The private key of that registration, for redeeming the WAGs the IdP
-    # issues to the IdP client for self-acting access (P14, P15, N44 to
-    # N46). Without it, those cases are not run.
+    # issues to the IdP client for self-acting access. Without this key,
+    # cases that call self_acting() are not run.
     self_acting_client_key: object = None
     self_acting_sub: str = "service-principal-42"
     # Requests the API cannot identify (S32 to S35): a path under the API
@@ -315,16 +315,18 @@ class Client:
     def wag_exchange(self, dpop_key="k", subject_token=None, resource=None):
         """A self-acting token exchange: the client's assertion repeated as the subject
         token (core: WAG Request, authentication-context resolution), for
-        `resource` unless another is named."""
+        `resource` unless another is named. A test can supply a subject token
+        or derive one from each fresh assertion, including on nonce retry."""
         cfg = self.cfg
 
         def build():
             assertion = jws.client_assertion(cfg.idp_client_key, cfg.idp_client_id,
                                              cfg.idp.issuer, now=self.now())
+            subject = subject_token(assertion) if callable(subject_token) else subject_token
             form = {"grant_type": TOKEN_EXCHANGE, "requested_token_type": WAG_TYPE,
                     "client_id": cfg.idp_client_id, "client_assertion_type": ASSERTION_TYPE,
                     "client_assertion": assertion,
-                    "subject_token": subject_token or assertion,
+                    "subject_token": subject or assertion,
                     "subject_token_type": JWT_TOKEN_TYPE,
                     "audience": cfg.ras.issuer, "resource": resource or cfg.resource,
                     "scope": cfg.scope}
@@ -2247,6 +2249,25 @@ def redeem_wag_and_read(ctx, grant):
     resp = ctx.client.get(cfg.read_path, body["access_token"])
     check(resp.status == 200, f"the API refused the self-acting token: {resp}")
     return claims, resp
+
+
+@case("N91", "IdP", "Rejects a WAG subject token with the same claims but different bytes",
+      "core: WAG Request; Issuance Errors",
+      needs=("self_acting",), defeats=("idp.wag_subject_match",))
+def n91(ctx):
+    cfg = self_acting(ctx)
+
+    def reordered(assertion):
+        # Keep the signer, header and every claim (including jti) the same.
+        # Re-sign so an invalid signature cannot explain the refusal.
+        header, claims, _, _ = jws.decode(assertion)
+        token = jws.sign(header, dict(reversed(claims.items())), cfg.idp_client_key)
+        check(token != assertion, "setup: reordering claims did not change the JWT")
+        return token
+
+    resp = ctx.client.wag_exchange(subject_token=reordered)
+    check(resp.status != 200, "IdP issued a WAG for a different subject token")
+    expect_error(resp, 400, "invalid_request")
 
 
 @case("N44", "IdP", "Refuses with unauthorized_client a self-acting exchange no Client Association "

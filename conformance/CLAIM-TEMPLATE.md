@@ -48,7 +48,7 @@ implementation](adapters.md#running-against-another-implementation)).
 | RAS: delegated access | P2, P5, P7, P23, N10 to N16, N23, N26, N27, N29, N30, N40, N42, N43, N50, N55, N57 to N60, N62, N64 to N69, N85, N87 to N89 |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36, S41 to S43 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
-| Self-acting access | P14, P26, N44, N45 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Self-acting access | P14, P26, N44, N45, N91 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
 | Governed access with unbound grants | P25 (IdP, delegated), P26 (IdP, self-acting), N30, N50, N51, N59 to N61 (RAS) |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |

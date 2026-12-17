@@ -150,7 +150,7 @@ to identify gaps.
 | Common rules and token exchange | ID-JAG, `delegated-flow`, `profile-additions` and `root-request` | P1 and N05. Continuation still excludes the grant credential rules. |
 | Model and issuance | ID-JAG, `delegation-authorization` and `exchange-request` including its subsections | N09 and N25 distinguish absent delegation from a scope limit. |
 | Model, redemption and API | ID-JAG, `subject-resolution`, `actor-authorization`, `actor-preservation`, `api-delegated` | P2, N18, N20 and N53. Local account mapping preserves the actor. |
-| Common rules, token exchange, model and issuance | WAG, `wag-flow`, `wag-request`, `agent-authorization`, `wag-issuance` and `wag-claims` | P14, N44 and N45. Byte equality is an additional IdP review item. |
+| Common rules, token exchange, model and issuance | WAG, `wag-flow`, `wag-request`, `agent-authorization`, `wag-issuance` and `wag-claims` | P14, N44, N45 and N91. N91 checks that the IdP rejects a re-signed JWT with identical claims. |
 | API | WAG, `wag-api` | P15 and N86. No actor or refresh token on this path. N90 tests replay at the RAS. |
 
 The common credential table stays in Token Exchange Request. Continuation

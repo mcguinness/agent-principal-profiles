@@ -26,11 +26,11 @@ The server suite leaves the following areas untested or partly tested.
   reference refuses, N39), a configured maximum age, and self-acting
   presentation; and the inputs of the inputs draft;
 * WAG issuance and redemption beyond P14, P15, P24, P26, N44 to N49, N51, N52,
-  N54, N90, and the registration-free cases P17 to P20 and N70 to N84:
-  presented evidence, the byte-identical subject token, the Agent
-  Authorization's scope ceiling, deferred WAG redemption, and the other
-  WAG failures of Redemption Checks; S08 and S09 use minted self-acting
-  tokens;
+  N54, N90, N91, and the registration-free cases P17 to P20 and N70 to N84:
+  presented evidence, the Agent Authorization's scope ceiling, deferred
+  WAG redemption, and the other WAG failures of Redemption Checks.
+  N91 tests a subject token mismatch only with `private_key_jwt` in
+  authentication-context mode. S08 and S09 use minted self-acting tokens.
 * introspection beyond the API's processing in S10 to S13: the RAS's
   own introspection responses other than for registration-free tokens
   (P18, N79), caching and freshness limits,
