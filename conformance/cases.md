@@ -88,7 +88,7 @@
 | N56 | RAS | The same for a WAG naming `beta` and one whose `tenant` is null | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | As N55, minting WAGs for the self-acting registration |
 | N57 | RAS | A grant presented with the wrong `resource` fails with `invalid_target`; the same grant with the right `resource` then redeems: a rejected request does not consume it | core: Redemption Checks, step 3 (Grant replay) | None |
 | N58 | RAS | With the actor gate closed, a grant fails with `actor_unauthorized`; once the gate opens, the same grant redeems | core: Redemption Checks, step 3 (Grant replay); Delegated Actor Authorization | Close and reopen the RAS's actor gate |
-| N59 | RAS | With unbound grants, two concurrent redemptions of one ID-JAG yield one token, and the other fails with `invalid_grant` | core: Redemption Checks, step 3 (Grant replay) | As N50 |
+| N59 | RAS | With unbound grants, two [concurrent redemptions](#concurrent-redemption) of one ID-JAG yield one token, and the other fails with `invalid_grant` | core: Redemption Checks, step 3 (Grant replay) | As N50 |
 | N60 | RAS | With unbound grants and a resource that permits only DPoP, an ID-JAG redeemed without a proof fails with `invalid_grant`, also when the request names the wrong `resource`; with a proof, the same grant then redeems for a DPoP-bound token | core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested resource); Redemption Checks, step 3 (Grant replay); ID-JAG Section 9.11.1.2.4 | As N50; permit only DPoP for the resource |
 | N61 | RAS | The same for a WAG | core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested resource); Redemption Checks, step 3 (Grant replay) | As N51; permit only DPoP for the resource |
 | N62 | RAS | An ID-JAG for `agent-99`, which the RAS has not seen, presented with the wrong `resource`, fails with `invalid_target`, not `invalid_grant`: the request's resource comes before correlation | core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent) | Mint an ID-JAG |
@@ -105,7 +105,7 @@
 | N73 | RAS | With registration-free redemption enabled, a WAG naming no client and without `cnf`, presented without client authentication with `jwt-dpop` and with `jwt-bearer`, each with a valid proof, fails with `invalid_grant`, and so does an expired one: these are grant checks, made after the RAS waives client authentication | core: Optional Registration-Free Redemption; Redemption Checks, step 2 (Grant); Redemption Request | Mint WAGs; enable registration-free redemption at the RAS |
 | N74 | RAS | P18's WAG presented with valid client authentication, as `analysis-api` and as `analysis-agent-client`, fails with `invalid_grant`; with an assertion for `analysis-api` signed with another client's key, it fails with `invalid_client`, not a redemption without client authentication; the WAG then redeems without client authentication | core: Optional Registration-Free Redemption; Redemption Request; Redemption Checks, step 1 (Client authentication) | As P19; needs a second RAS client |
 | N75 | RAS | With registration-free redemption enabled, an ID-JAG and a WAG naming `analysis-agent-client`, presented without client authentication, fail with `invalid_client`, and so do a WAG naming a client and an ID-JAG naming none, each for the dedicated audience | core: Optional Registration-Free Redemption; Redemption Checks, step 1 (Client authentication); Redemption Request | Mint an ID-JAG and a WAG; enable registration-free redemption at the RAS |
-| N76 | RAS | Two concurrent redemptions of P18's WAG, each with a fresh proof of its key, yield one token, and the other fails with `invalid_grant`, as does a third presentation | core: Optional Registration-Free Redemption; Redemption Checks, step 3 (Grant replay) | As P19 |
+| N76 | RAS | Two [concurrent redemptions](#concurrent-redemption) of P18's WAG, each with a fresh proof of its key, yield one token, and the other fails with `invalid_grant`, as does a third presentation | core: Optional Registration-Free Redemption; Redemption Checks, step 3 (Grant replay) | As P19 |
 | N77 | RAS | P18's WAG fails with `invalid_dpop_proof` (or `use_dpop_nonce`) without a proof, `invalid_grant` with a proof of another key, and `invalid_target` with the wrong `resource`; with the RAS requiring nonces, it then gets `use_dpop_nonce`, and the retry with the nonce redeems it | core: Optional Registration-Free Redemption; Redemption Checks, step 3 (Grant replay) | As P19; require nonces at the RAS |
 | N78 | RAS | With approval required, P18's WAG presented with `completion_mode=deferred` and a proof fails with `invalid_target` and no deferral code; once approval is no longer required, it redeems | core: Optional Registration-Free Redemption; Redemption Checks, step 7 (Approval); oversight: Redemption Opt-In | As P19; require approval |
 | N79 | RAS | P18's WAG presented with a bare `client_id` of `analysis-agent-client` and no client authentication redeems, and the token's introspection response carries no `client_id` | core: Optional Registration-Free Redemption; RFC 7523 Section 3.1 | As P18 |
@@ -145,7 +145,7 @@
 | D13 | RAS | With an approval expiry 300 s ahead, the access token expires within it, and a refresh after it fails with `invalid_grant` | oversight: Redemption Resolution; Refresh and Continuation | Require approval; permit refresh; approve; advance the clock |
 | D14 | RAS | A refresh after the approval is revoked fails with `invalid_grant` | oversight: Refresh and Continuation | Require approval; permit refresh; approve; revoke; advance the clock |
 | D15 | RAS | A shorter approval expiry returned at one refresh bounds that token and the next | oversight: Approval Binding; Refresh and Continuation | Require approval; permit refresh; approve; shorten |
-| D16 | RAS | Two identical requests sent together, from two threads, get one deferral code, and one access request is opened. The reference serves one request at a time, so against it D16 shows the shared pending redemption but cannot show the absence of a race | oversight: Recovery | Require approval; list tasks |
+| D16 | RAS | Two matching [concurrent requests](#concurrent-redemption) get the same deferral code and open one access request | oversight: Recovery | Require approval; list tasks |
 | D17 | RAS | After the grant's `exp`, a repeated request gets the same deferral code with the remaining `expires_in`, and the approval then issues | oversight: Recovery | Require approval; approve; advance the clock |
 | D18 | RAS | A repeated request that reuses the first request's DPoP proof fails with `invalid_dpop_proof` | oversight: Recovery; RFC 9449 Section 11.1 | Require approval |
 | D19 | RAS | After a token response redeems the code, a repeated request fails with `invalid_grant` | oversight: Recovery | Require approval; approve |
@@ -437,3 +437,13 @@ Without these, they fail on the response the API selects:
   401 `invalid_token`.
 
 S01, S08 and S10 are positive cases and name no check.
+
+## Concurrent redemption
+
+N59, N76 and D16 send two requests from separate threads. The
+[reference RAS](reference.py) processes them one at a time under a
+lock. These runs check the responses and, for D16, the number of
+access requests. They cannot show whether a race is possible when
+two replicas process the same grant in parallel. Use the
+[failover exercise](../docs/operations/onboarding.md#test-grant-redemption-after-failover)
+to test immediate issuance across replicas.
