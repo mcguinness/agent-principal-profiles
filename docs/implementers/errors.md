@@ -9,7 +9,8 @@ role returns. This index points to their tables, which govern.
 
 [Token Endpoint Errors][errors] and [Issuance Errors][issuance-errors];
 cases N01 to N09, N21, N22, N25, N28, N31 to N33, N36 to N39, N41,
-N44, N45 and N91 to N94.
+N44, N45 and N91 to N94. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-issuance-by-profile)
+ending in `U` expect the same errors as their bound counterparts.
 
 * The client authentication method's error, such as `invalid_client`:
   a failed client assertion.

@@ -153,6 +153,41 @@ class FirstExchange(unittest.TestCase):
         self.assertEqual(delegated["sub"], cfg.expect["token_sub"])
         self.assertEqual(own["aud"], delegated["aud"])
 
+    def test_delegated_idp_profiles_on_the_wire(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        cfg = replace(cfg, ras_client_key=None, other_ras_client_key=None,
+                      self_acting_client_key=None, shared_client=None)
+        send = suite.http
+
+        def record(method, url, form, headers):
+            response = send(method, url, form, headers)
+            self.assertEqual((method, url), ("POST", cfg.idp.transport + "/token"))
+            self.assertEqual(form["requested_token_type"], suite.ID_JAG_TYPE)
+            exchanges.append(("DPoP" in headers, response))
+            return response
+
+        for profile in ("bound", "governed"):
+            for case in claims.select("idp", "delegated", profile):
+                with self.subTest(profile=profile, case=case.id):
+                    exchanges = []
+                    with mock.patch.object(suite, "http", record):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    proof, first = exchanges[0]
+                    self.assertEqual(first.status, 200)
+                    self.assertEqual(proof, profile == "bound")
+                    grant = jws.decode(first.json()["access_token"])[1]
+                    self.assertEqual("cnf" in grant, proof)
+                    if case.id.startswith("N"):
+                        self.assertEqual(len(exchanges), 3 if case.id in ("N31", "N31U") else 2)
+                        for sent_proof, refused in exchanges[1:]:
+                            self.assertEqual(sent_proof, proof and case.id != "N03")
+                            self.assertEqual(refused.status, 400)
+
     def test_wag_issuance_without_ras_keys(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:

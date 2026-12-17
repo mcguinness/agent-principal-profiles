@@ -32,8 +32,10 @@ For [unbound WAGs](../../conformance/README.md#wag-issuance-by-profile),
 run the second command with `--profile governed`. The same three
 refusals apply without DPoP.
 
-For delegated access, compare N06 (binding), N08 (client permission)
-and N09 (delegation).
+Run the first command with `--profile governed` to check
+[unbound ID-JAGs](../../conformance/README.md#id-jag-issuance-by-profile).
+Compare how the IdP handles a disabled binding (N06, N06U), missing
+client permission (N08, N08U) and withdrawal (N09, N09U).
 [Withdraw just the delegation](../architects/adoption.md#test-a-change-of-access)
 and confirm the job still works.
 
