@@ -58,8 +58,13 @@ You might also like to familiarize yourself with other
 ## Where to make a change
 
 Start with the [draft that defines the behavior](README.md#the-drafts).
-For example, suppose you are checking why a read fails after the
-application bars an agent. Follow the same decision through the repo.
+For a new rule, [choose its chapter](docs/standards/boundaries.md#where-a-rule-lives).
+The [redemption example](docs/standards/boundaries.md#which-requirements-stay-in-the-protocol)
+shows how to separate requirements from security, implementation
+and operational guidance.
+
+To trace an existing rule, follow a read that fails after the
+application bars an agent.
 
 | Question | Where to look | Example |
 |---|---|---|
