@@ -1261,9 +1261,7 @@ def p1(ctx):
       needs=("set:idp.client_profile",))
 def p25(ctx):
     ctx.adapter.set("idp", "client_profile", "governed")
-    _, grant = issue_id_jag(ctx, dpop_key=None)
-    check(grant["act"] == {"iss": ctx.cfg.idp.issuer, "sub": ctx.cfg.expect["agent"]},
-          "wrong delegated actor")
+    issue_id_jag(ctx, dpop_key=None)
 
 
 def issue_id_jag(ctx, *, dpop_key="k", assertion=None, id_token=None):

@@ -11,10 +11,18 @@ for grants and tokens already issued. API cases test access tokens
 independently of the grant profile. Record untested requirements in
 the [claim template](CLAIM-TEMPLATE.md).
 
+The delegated RAS selection for `governed` runs N30, N50, N59 and N60.
+It omits checks that the suite exercises only with bound grants,
+including a disabled agent (N15), a failed actor gate (N16) and a
+missing agent correlation (N27). Both profiles require those checks.
+
 The [server cases](cases.md) and [client checks](clients.md) cover a
 subset of the profiles. Record these limits when reporting results.
 The server suite leaves the following areas untested or partly tested.
 
+* a DPoP proof supplied at ID-JAG or WAG issuance under `governed`.
+  An IdP that supports DPoP must bind the grant to the valid proof's key.
+  An IdP without DPoP support must return `invalid_request`.
 * governed agent access with unbound grants, except the dedicated client's
   [ID-JAG cases](README.md#id-jag-issuance-by-profile) (P25 and the `U` cases),
   [WAG cases](README.md#wag-issuance-by-profile) (P26 and N92 to N94),

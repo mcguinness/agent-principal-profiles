@@ -188,6 +188,33 @@ class FirstExchange(unittest.TestCase):
                             self.assertEqual(sent_proof, proof and case.id != "N03")
                             self.assertEqual(refused.status, 400)
 
+    def test_id_jag_actor_with_sub_profile(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        sign = jws.sign
+
+        def sign_grant(header, payload, key):
+            if header.get("typ") == "oauth-id-jag+jwt":
+                actor = {**payload["act"], "sub_profile": "ai_agent", **changes}
+                payload = dict(payload, act=actor)
+            return sign(header, payload, key)
+
+        with mock.patch.object(jws, "sign", sign_grant):
+            for changes in ({}, {"iss": "https://other.example/"}, {"sub": "agent-99"},
+                            {"act": {"sub": "agent-99"}}):
+                for issue in (suite.p1, suite.p25):
+                    with self.subTest(case=issue.__name__, changes=changes):
+                        adapter.reset()
+                        ctx = suite.Context(cfg, adapter)
+                        if changes:
+                            with self.assertRaisesRegex(AssertionError, "Agent Principal"):
+                                issue(ctx)
+                        else:
+                            issue(ctx)
+
     def test_wag_issuance_without_ras_keys(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:

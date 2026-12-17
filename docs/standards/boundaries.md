@@ -148,7 +148,7 @@ to identify gaps.
 |---|---|---|
 | Model | Overview, `paths` and `wag-differences` | Choose the relationship independently of protection. |
 | Common rules and token exchange | ID-JAG, `delegated-flow`, `profile-additions` and `root-request` | P1, P25, N05 and N05U. Continuation still excludes the grant credential rules. |
-| Model and issuance | ID-JAG, `delegation-authorization` and `exchange-request` including its subsections | N09 and N09U test withdrawal. N25 and N25U test the scope limit. |
+| Model and issuance | ID-JAG, `delegation-authorization` and `exchange-request` including its subsections | A withdrawn delegation gives `actor_unauthorized` (N09, N09U). A request for only `files.write` under a read-only delegation gives `invalid_scope` (N25, N25U). |
 | Model, redemption and API | ID-JAG, `subject-resolution`, `actor-authorization`, `actor-preservation`, `api-delegated` | P2, N18, N20 and N53. Local account mapping preserves the actor. |
 | Common rules, token exchange, model and issuance | WAG, `wag-flow`, `wag-request`, `agent-authorization`, `wag-issuance` and `wag-claims` | P14, P26, N44, N45 and N91 to N94. [Both profiles](../../conformance/README.md#wag-issuance-by-profile) reject a re-signed JWT with identical claims. |
 | API | WAG, `wag-api` | P15 and N86. No actor or refresh token on this path. N90 tests replay at the RAS. |
