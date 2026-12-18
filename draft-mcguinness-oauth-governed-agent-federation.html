@@ -5822,55 +5822,56 @@ restriction in <a href="#registration-free-ras" class="auto internal xref">Secti
         <h3 id="name-conformance-claims">
 <a href="#section-9.3" class="section-number selfRef">9.3. </a><a href="#name-conformance-claims" class="section-name selfRef">Conformance Claims</a>
         </h3>
-<p id="section-9.3-1">For each realization it supports, each role <span class="bcp14">MUST</span> implement the
-mandatory interoperability path in <a href="#mandatory-role-path" class="auto internal xref">Table 19</a>.<a href="#section-9.3-1" class="pilcrow">¶</a></p>
-<p id="section-9.3-2">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
-agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 4.3</a>.<a href="#section-9.3-2" class="pilcrow">¶</a></p>
-<p id="section-9.3-3">ID-JAG requires support for Identity Assertions
+<p id="section-9.3-1">Conformance claims <span class="bcp14">MUST</span> identify the supported profile by its URI
+(<a href="#metadata" class="auto internal xref">Section 9.4</a>), the realization, the implemented role, supported inputs,
+any claim of generic shared-client interoperability, and any claim of
+registration-free redemption (<a href="#registration-free" class="auto internal xref">Section 6.3</a>).<a href="#section-9.3-1" class="pilcrow">¶</a></p>
+<p id="section-9.3-2"><strong>Mandatory support.</strong> For each realization it supports, each role
+<span class="bcp14">MUST</span> implement the mandatory interoperability path in
+<a href="#mandatory-role-path" class="auto internal xref">Table 19</a>.<a href="#section-9.3-2" class="pilcrow">¶</a></p>
+<p id="section-9.3-3">At redemption, DPoP support and use are <span class="bcp14">REQUIRED</span> for bound governed
+agent access; governed agent access follows <a href="#grant-protection" class="auto internal xref">Section 4.3</a>.<a href="#section-9.3-3" class="pilcrow">¶</a></p>
+<p id="section-9.3-4">ID-JAG requires support for Identity Assertions
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3" class="relref">Section 4.3</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>). Requiring ID Token subjects specifically
 gives independent implementations a common subject-token format. This is
 an implementation baseline, not a requirement to deploy one client per
 agent: deployments <span class="bcp14">MAY</span> use mutually supported optional inputs
-(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-9.3-3" class="pilcrow">¶</a></p>
-<p id="section-9.3-4">Existing platform JWTs, SAML subjects, IdP refresh-token subjects,
-and the inputs of other input profiles, such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, are
-<span class="bcp14">OPTIONAL</span> capabilities. Registration-free redemption is an <span class="bcp14">OPTIONAL</span>
-capability of the IdP, client, RAS, and API; it does not change the
-mandatory interoperability path. Claiming an input requires that
-input's rules, not support for another input.<a href="#section-9.3-4" class="pilcrow">¶</a></p>
-<p id="section-9.3-5">An implementation that claims generic shared-client interoperability
+(<span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span>).<a href="#section-9.3-4" class="pilcrow">¶</a></p>
+<p id="section-9.3-5"><strong>Optional capabilities.</strong> Existing platform JWTs, SAML subjects, IdP
+refresh-token subjects, and the inputs of other input profiles, such
+as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, are <span class="bcp14">OPTIONAL</span> capabilities. Registration-free redemption
+is an <span class="bcp14">OPTIONAL</span> capability of the IdP, client, RAS, and API; it does
+not change the mandatory interoperability path.<a href="#section-9.3-5" class="pilcrow">¶</a></p>
+<p id="section-9.3-6">An implementation follows the rules for each input it claims,
+including rules defined by another profile such as <span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>.
+Claiming one input does not require support for another.<a href="#section-9.3-6" class="pilcrow">¶</a></p>
+<p id="section-9.3-7">An implementation that claims generic shared-client interoperability
 <span class="bcp14">MUST</span> support the existing platform JWT input
 (<a href="#imported-jwt-input" class="auto internal xref">Section 5.2.2.4</a>): an IdP by accepting it, and a client by
 presenting it. Implementations that support only different native
 inputs do not interoperate on a shared client, and their conformance
-claims show this.<a href="#section-9.3-5" class="pilcrow">¶</a></p>
-<p id="section-9.3-6">Unless explicitly limited to bound grants or a named profile, the
-requirements of this document apply to both governed adoption profiles.
-Conformance claims <span class="bcp14">MUST</span> identify the supported profile by its URI
-(<a href="#metadata" class="auto internal xref">Section 9.4</a>), the realization, the implemented role, supported inputs,
-any claim of generic shared-client interoperability, and any claim of
-registration-free redemption (<a href="#registration-free" class="auto internal xref">Section 6.3</a>). An implementation
-supports delegated access, self-acting access, or both.<a href="#section-9.3-6" class="pilcrow">¶</a></p>
-<p id="section-9.3-7">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
-sections that apply to its claimed role:<a href="#section-9.3-7" class="pilcrow">¶</a></p>
+claims show this.<a href="#section-9.3-7" class="pilcrow">¶</a></p>
+<p id="section-9.3-8"><strong>Applicable rules.</strong> Unless explicitly limited to bound grants or a
+named profile, the requirements of this document apply to both
+governed adoption profiles.<a href="#section-9.3-8" class="pilcrow">¶</a></p>
+<p id="section-9.3-9">Each implementation <span class="bcp14">MUST</span> satisfy the requirements in the following
+sections that apply to its claimed role:<a href="#section-9.3-9" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-9.3-8.1">
-            <p id="section-9.3-8.1.1">the parts of <a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.2.2</a>,
+<li class="normal" id="section-9.3-10.1">
+            <p id="section-9.3-10.1.1">the parts of <a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.2.2</a>,
 <a href="#conformance-metadata" class="auto internal xref">Section 9</a>, and <a href="#security" class="auto internal xref">Section 10</a> that apply to each
-supported realization; and<a href="#section-9.3-8.1.1" class="pilcrow">¶</a></p>
+supported realization; and<a href="#section-9.3-10.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-9.3-8.2">
-            <p id="section-9.3-8.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, and
+          <li class="normal" id="section-9.3-10.2">
+            <p id="section-9.3-10.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, and
 <a href="#continuing-access" class="auto internal xref">Section 8</a> that apply to each supported realization,
 including the rules for any optional capabilities used
-(<a href="#optional-capabilities" class="auto internal xref">Section 9.2</a>).<a href="#section-9.3-8.2.1" class="pilcrow">¶</a></p>
+(<a href="#optional-capabilities" class="auto internal xref">Section 9.2</a>).<a href="#section-9.3-10.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-9.3-9">An implementation that claims an input from another profile, such as
-<span>[<a href="#INPUTS" class="cite xref">INPUTS</a>]</span>, also follows that profile's rules for the input.<a href="#section-9.3-9" class="pilcrow">¶</a></p>
-<p id="section-9.3-10">This profile does not establish trust in previously unknown agent
+<p id="section-9.3-11">This profile does not establish trust in previously unknown agent
 issuers or automatically create Identity Bindings from presented
-credentials.<a href="#section-9.3-10" class="pilcrow">¶</a></p>
+credentials.<a href="#section-9.3-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="metadata">
@@ -5878,32 +5879,43 @@ credentials.<a href="#section-9.3-10" class="pilcrow">¶</a></p>
         <h3 id="name-authorization-server-and-cl">
 <a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-authorization-server-and-cl" class="section-name selfRef">Authorization Server and Client Metadata</a>
         </h3>
-<p id="section-9.4-1">The governed profiles have distinct identifiers:<a href="#section-9.4-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-9.4-2.1">
-            <p id="section-9.4-2.1.1"><strong>Governed agent access:</strong>
-              <code>urn:ietf:params:oauth:grant-profile:id-jag-governed-agent</code><a href="#section-9.4-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-9.4-2.2">
-            <p id="section-9.4-2.2.1"><strong>Bound governed agent access:</strong>
-              <code>urn:ietf:params:oauth:grant-profile:id-jag-agent-federation</code><a href="#section-9.4-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-9.4-2.3">
-            <p id="section-9.4-2.3.1"><strong>Self-acting governed agent access:</strong>
-              <code>urn:ietf:params:oauth:grant-profile:wag-governed-agent</code><a href="#section-9.4-2.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-9.4-2.4">
-            <p id="section-9.4-2.4.1"><strong>Self-acting bound governed agent access:</strong>
-              <code>urn:ietf:params:oauth:grant-profile:wag-agent-federation</code><a href="#section-9.4-2.4.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-9.4-3">Enterprise access uses the base
+<p id="section-9.4-1">Each URI identifies an adoption profile (<a href="#adoption-profiles" class="auto internal xref">Section 4.2</a>) for
+ID-JAG or WAG.
+The bound profile requires DPoP at grant issuance and redemption.
+Both profiles enforce any binding present (<a href="#grant-protection" class="auto internal xref">Section 4.3</a>).<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+<p id="section-9.4-2"><strong>Delegated access (ID-JAG)</strong><a href="#section-9.4-2" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlNewline" id="section-9.4-3">
+          <dt id="section-9.4-3.1">Governed agent access</dt>
+          <dd style="margin-left: 1.5em" id="section-9.4-3.2">
+            <p id="section-9.4-3.2.1"><code>urn:ietf:params:oauth:grant-profile:id-jag-governed-agent</code><a href="#section-9.4-3.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-9.4-3.3">Bound governed agent access</dt>
+          <dd style="margin-left: 1.5em" id="section-9.4-3.4">
+            <p id="section-9.4-3.4.1"><code>urn:ietf:params:oauth:grant-profile:id-jag-agent-federation</code><a href="#section-9.4-3.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-9.4-4"><strong>Self-acting access (WAG)</strong><a href="#section-9.4-4" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlNewline" id="section-9.4-5">
+          <dt id="section-9.4-5.1">Governed agent access</dt>
+          <dd style="margin-left: 1.5em" id="section-9.4-5.2">
+            <p id="section-9.4-5.2.1"><code>urn:ietf:params:oauth:grant-profile:wag-governed-agent</code><a href="#section-9.4-5.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-9.4-5.3">Bound governed agent access</dt>
+          <dd style="margin-left: 1.5em" id="section-9.4-5.4">
+            <p id="section-9.4-5.4.1"><code>urn:ietf:params:oauth:grant-profile:wag-agent-federation</code><a href="#section-9.4-5.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-9.4-6">Enterprise access uses the base
 <code>urn:ietf:params:oauth:grant-profile:id-jag</code> identifier under ID-JAG;
-that identifier alone makes no governed-agent conformance claim.<a href="#section-9.4-3" class="pilcrow">¶</a></p>
-<p id="section-9.4-4">These URIs identify the processing rules for the RAS and client.
+that identifier alone makes no governed-agent conformance claim.<a href="#section-9.4-6" class="pilcrow">¶</a></p>
+<p id="section-9.4-7">These URIs identify the processing rules for the RAS and client.
 They convey no information about credential class, continuation
 support, or protection for workload evidence or access tokens. Those
-choices depend on capabilities and configured minimums.<a href="#section-9.4-4" class="pilcrow">¶</a></p>
+choices depend on capabilities and configured minimums.<a href="#section-9.4-7" class="pilcrow">¶</a></p>
 <div id="server-metadata">
 <section id="section-9.4.1">
           <h4 id="name-authorization-server-metada">
