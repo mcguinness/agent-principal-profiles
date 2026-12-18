@@ -3506,9 +3506,9 @@ Table of Contents
 
 9.4.  Authorization Server and Client Metadata
 
-   Choose the URI for the grant and adoption profile (Section 4.2).  The
-   bound profile requires DPoP at grant issuance and redemption.  Both
-   profiles enforce any binding present (Section 4.3).
+   Each URI identifies an adoption profile (Section 4.2) for ID-JAG or
+   WAG.  The bound profile requires DPoP at grant issuance and
+   redemption.  Both profiles enforce any binding present (Section 4.3).
 
    *Delegated access (ID-JAG)*
 
