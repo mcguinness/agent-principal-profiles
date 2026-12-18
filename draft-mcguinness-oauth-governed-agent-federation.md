@@ -3207,8 +3207,8 @@ Before initiating the path, the client MUST verify the following:
   in the RAS's `authorization_grant_profiles_supported` satisfies
   the configured minimum ({{discovery}}).
 * **Grant type.** The RAS supports the grant type the client will
-  use for redemption ({{redemption-request}}). The RAS advertises
-  grant types in `grant_types_supported` ({{server-metadata}}).
+  use for redemption under {{redemption-request}} (see
+  `grant_types_supported` in {{server-metadata}}).
 * **Access-token protection.** The client can use the protection
   specified in trusted configuration for the resource
   ({{access-token-protection}}).
