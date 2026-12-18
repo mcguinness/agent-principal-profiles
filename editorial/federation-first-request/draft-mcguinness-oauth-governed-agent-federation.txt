@@ -326,9 +326,9 @@ Table of Contents
 
         Figure 2: Alice, the agent, and the client in the two tokens
 
-   *Why analysis-api in both tokens?* The client has two registrations.
-   Both tokens use its identifier at the RAS, analysis-api
-   (Section 5.2.1).  The client authenticates there with a fresh
+   *Why do both tokens name analysis-api?* The client has two
+   registrations.  Both tokens use its identifier at the RAS, analysis-
+   api (Section 5.2.1).  The client authenticates there with a fresh
    private_key_jwt assertion.
 
    The client signs a fresh proof for each of the three requests with
