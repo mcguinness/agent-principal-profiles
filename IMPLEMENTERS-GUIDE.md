@@ -121,13 +121,13 @@ explicitly permits bearer tokens.
 | Role | Builds | Start with |
 |---|---|---|
 | Client | `private_key_jwt` authentication at the IdP and the RAS; the token exchange request; grant redemption; DPoP where the profile or resource requires it; a separate grant for each agent and resource | [Token Exchange Request][issuance-request], [Redemption Request][redemption-request] |
-| IdP | Input validation and Identity Binding; Client Association; Delegation or Agent Authorization; ID-JAG or WAG issuance; the client registration association that supplies the grant's `client_id` | [Grant Issuance at the IdP][issuance] |
-| RAS | Grant validation and replay protection; Agent Principal correlation; user resolution and the actor gate for delegated grants; access-token issuance and protection | [Grant Redemption at the RAS][redemption] |
-| API | Access-token validation; tenant checks; user authority and the actor gate for delegated tokens; the agent's own authority for self-acting tokens | [Access at the Resource Server][api-processing] |
+| IdP | Input validation and Identity Binding; Client Association; Delegation or Agent Authorization; ID-JAG or WAG issuance; the client registration association that supplies the grant's `client_id` | [Token Exchange at the IdP][issuance] |
+| RAS | Grant validation and replay protection; Agent Principal correlation; user resolution and the actor gate for delegated grants; access-token issuance and protection | [Access Token Request at the RAS][redemption] |
+| API | Access-token validation; tenant checks; user authority and the actor gate for delegated tokens; the agent's own authority for self-acting tokens | [Protected Resource Access][api-processing] |
 | Agent platform | Its agents' clients, with one of: a dedicated client per agent, or a shared client presenting the platform's JWT, or an input of [INPUTS]; a token cache keyed by the context of [Client Token Reuse][client-token-reuse] (agent and user, tenants, client registrations and target RAS, resource, authority and profile, and proof binding); a SCIM connector that registers agents, binds their identities, and associates clients for delegated access; for agents it hosts, applying the IdP's disablement in its own authorization, and optionally Shared Signals. Registrations at each RAS, their client registration associations, and client use for self-acting access are configured out of band | [Shared platform clients](docs/architecture/flows.md#shared-platform-clients); [AGENT-MANAGEMENT]; [Platform-hosted agents](docs/implementers/hosting.md#platform-hosted-agents) |
 
-The [Federation Model][model] and [Profiles and Common
-Rules][common-rules] hold the definitions and rules every role shares.
+[Agent Principals][model] and [Grants and Shared
+Validation][common-rules] hold the definitions and rules every role shares.
 [Conformance Claims][scope] lists the sections each role implements and
 the mandatory path for each grant, and [Errors and
 recovery](docs/implementers/errors.md#errors-and-recovery) the codes each role returns. The

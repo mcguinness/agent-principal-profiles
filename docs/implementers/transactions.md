@@ -69,7 +69,7 @@ inform decisions:
 |---|---|---|
 | SCIM provisioning and feed events to a resource domain | Trigger retrieval of current state; never activate an agent | [Lifecycle][lc-scim-events] |
 | CAEP `session-revoked` naming an ID-JAG | Revokes what that grant authorized at participating receivers | [Lifecycle][lc-grant-revocation], optional |
-| WISE `credential-revoked`, `credential-compromised`, `trust-anchor-revoked` and `trust-domain-federation-revoked` from a credential authority the IdP trusts, such as a platform that signs its agents' workload JWTs | Stop agent resolution through the credentials, trust material and trust domains they name, within what configuration trusts that authority for; Identity Bindings and the Agent Principal stay enabled unless IdP policy disables them | [Time, Replay, and Key Validation][time-validation] |
+| WISE `credential-revoked`, `credential-compromised`, `trust-anchor-revoked` and `trust-domain-federation-revoked` from a credential authority the IdP trusts, such as a platform that signs its agents' workload JWTs | Stop agent resolution through the credentials, trust material and trust domains they name, within what configuration trusts that authority for; Identity Bindings and the Agent Principal stay enabled unless IdP policy disables them | [Credential Revocation Events][credential-events] |
 | WISE credential and posture events from a platform to the IdP | Inform IdP policy and monitoring; change no administrative state | [Lifecycle][lc-platform-signals] |
 | CAEP `risk-level-change` from the IdP to a platform | Applied under the platform's own policy; not a disablement | [Lifecycle][lc-platform-signals] |
 
@@ -92,7 +92,7 @@ local policy. These profiles define no risk event for federated
 resource domains: `risk-level-change` is profiled only between an IdP
 and a platform that hosts agents.
 
-[time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
+[credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [CONTINUATION]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html
 [lc-grant-revocation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#grant-revocation
 [TXN-TOKENS]: https://www.ietf.org/archive/id/draft-ietf-oauth-transaction-tokens-11.html

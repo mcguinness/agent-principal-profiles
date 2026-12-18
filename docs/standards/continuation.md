@@ -249,6 +249,6 @@ by discarding the task limit or switching to the gateway's authority.
 ## References
 
 The companion references the core and ICA normatively. The core
-references the companion informatively, including where "Continuing
-Access and Authorization Changes" places continuation with ICA,
+references the companion informatively, including where "Authorization
+Changes and Continuing Access" places continuation with ICA,
 because the core does not depend on it. No publication cluster forms.

@@ -97,7 +97,7 @@ by protocol. A platform's events, including its own deactivation of the
 agent, do not change the agent's state at the IdP. Where the IdP
 accepts revocation events from a credential authority it trusts, such an
 event stops it accepting the credential the event names
-([core][core-time-validation]); the agent's other credentials keep
+([core][core-credential-events]); the agent's other credentials keep
 working, and disabling the agent remains a policy decision. Stopping an
 instance or disabling its binding does not itself
 revoke resource-domain tokens; where the IdP's issuance records identify
@@ -183,6 +183,6 @@ never calls the tool with its own authority.
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
 [core-resource-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
-[core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
+[core-credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [coaz-mcp]: https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html
 [lifecycle-token-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#token-status

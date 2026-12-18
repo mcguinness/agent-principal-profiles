@@ -122,7 +122,7 @@ rules in [Redemption Checks][redemption-common].
 If a replica loses confirmation of its own commit, the RAS may
 already have accepted the grant. As with a lost token response,
 presenting the grant again can yield `invalid_grant`. If the client
-finds no error it can correct, it can make [one recovery attempt][errors]
+finds no error it can correct, it can make [one recovery attempt][redemption-errors]
 with a new grant for the same identity and client.
 
 The playbook gives a [failover exercise](../operations/onboarding.md#test-grant-redemption-after-failover).
@@ -263,13 +263,13 @@ applies.
     is established and no unfinished check ranks earlier than it (L05,
     L06, L09).
 
-A client recovers as the core's [recovery list][errors]
-describes: at most one bounded attempt after `invalid_client`, after an
-IdP `invalid_request` for a request that previously succeeded, or after
-a RAS `invalid_grant`; a corrected request after `invalid_scope` or the
-rejection of an invalid argument, a token with more authority after
-`insufficient_scope`, a retry after a 503, and otherwise no automatic
-retry of the unchanged request.
+A client can make one recovery attempt after [`invalid_client`][errors],
+after an [IdP `invalid_request`][issuance-errors] for a request that
+previously succeeded, or after a [RAS `invalid_grant`][redemption-errors].
+Correct the request after `invalid_scope` or an invalid argument.
+At the [API][resource-errors], `insufficient_scope` calls for a token
+with more authority. Retry a 503 after any `Retry-After` interval.
+Otherwise the client does not automatically retry an unchanged request.
 
 For [a failed continuation][cont-gateway-failures], distinguish two
 errors. After `invalid_continuation`, a gateway should answer the
@@ -305,6 +305,7 @@ S30.
 [cont-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-validation
 [cont-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-continuation.html#continuation-errors
 [policy-services]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#policy-services
+[redemption-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-errors
 [errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#errors
 [issuance-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-errors
 [redemption-common]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common

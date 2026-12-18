@@ -137,7 +137,7 @@ exclusion does not prevent the independently supported uses listed here.
 | Instance context carried in an ID-JAG or WAG, or preserved across domains, under `INSTANCE` | The RAS conveys only an instance it validated (`access-token-response`); instances resolve the agent only through a managed-installation binding (`agent-evidence` of `INPUTS`). Preservation would need this profile to define provenance and association under Section 7.4 of `INSTANCE` |
 | Mutual-TLS-bound ID-JAG | Bound grants use DPoP. Mutual TLS remains available for access-token protection under `access-token-protection`, except after a deferred redemption, which the oversight companion requires to be DPoP-bound |
 | Rich Authorization Requests without scope | This profile requires meaningful scope alongside any authorization details; it does not define the scope-free mode permitted by `RFC9396` |
-| Public or unattested native agents | Both grant paths authenticate the client (`grant-protection`); a client that uses `none` and presents no attestation from a configured attester (`INPUTS`) has no governed grant path, and enrolling a key is out of scope (`overview`) |
+| Public or unattested native agents | Both grant paths authenticate the client (`grant-protection`); a client that uses `none` and presents no attestation from a configured attester (`INPUTS`) has no governed grant path, and enrolling a key is out of scope (`scope-of-the-profile`) |
 
 `draft-kavian-agent-enrollment-protocol-05` (individual) enrolls an
 agent's key, as a DID, with one service. It creates no trust that an

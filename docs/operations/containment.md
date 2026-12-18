@@ -38,7 +38,7 @@ WISE events from a credential authority it trusts, such as a platform
 that signs its agents' workload JWTs, stops accepting, for agent
 resolution, a credential that `credential-revoked` or
 `credential-compromised` identifies, within what its configuration
-trusts that authority for ([core][core-time-validation]). Other
+trusts that authority for ([core][core-credential-events]). Other
 credentials that resolve to the same agent keep working.
 
 Stopping an instance or disabling its binding does not itself revoke
@@ -87,5 +87,5 @@ revoked sessions stay revoked, and ended continuation chains stay
 ended.
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
-[core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
+[core-credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [lifecycle-token-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#token-status
