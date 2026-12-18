@@ -262,10 +262,39 @@ all new grants for the agent. In either case, existing access can
 continue until revocation or expiry ({{status-changes}}).
 {{AGENT-LIFECYCLE}} profiles one way to propagate those changes.
 
-**Who does the read token identify?** The grant names Alice as the
-subject (`sub`) and the agent as the actor (`act`). The RAS uses
-Alice's local account in the access token. It preserves the actor's
-identity.
+### Following a Request {#following-a-request}
+
+The client requests an ID-JAG {{ID-JAG}} at
+`https://idp.example/token`. These seven Token Exchange parameters
+({{RFC8693}}, {{issuance-request}}) show the values before form
+encoding. The ID Token is a placeholder. The full request
+({{walkthrough}}) also includes client authentication fields and a
+Demonstrating Proof of Possession (DPoP) header {{RFC9449}}.
+
+~~~
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+requested_token_type=urn:ietf:params:oauth:token-type:id-jag
+subject_token=ALICE_ID_TOKEN_FOR_ANALYSIS_CLIENT
+subject_token_type=urn:ietf:params:oauth:token-type:id_token
+audience=https://ras.example/
+resource=https://api.example/tenants/acme-data/
+scope=files.read
+~~~
+{: #example-exchange-fields title="Token exchange parameters for Alice's read"}
+
+**Where does `agent-42` come from?** This dedicated client
+authenticates as `analysis-client` with `private_key_jwt` and sends
+no `actor_token`. The IdP resolves the agent through the Identity
+Binding. After authorization, it names Alice as subject (`sub`) and
+`agent-42` as actor (`act`) in the grant ({{Section 4.1 of RFC8693}},
+{{actor-construction}}).
+
+**Which token goes where?** The IdP returns the grant in
+`access_token` with `token_type` set to `N_A`. The client sends that
+grant as `assertion` to the RAS named by `audience`
+({{redemption-request}}). The RAS returns the access token for the
+API identified by `resource`. It maps Alice to her local account
+and preserves the agent's identity.
 
 ~~~
 Field        Grant from the IdP      Access token from the RAS
@@ -276,26 +305,18 @@ client_id    analysis-api            analysis-api
 ~~~
 {: #example-identities title="Alice, the agent, and the client in the two tokens"}
 
-Why do both tokens name `analysis-api`? The same client has two
-registrations. It authenticates as `analysis-client` at the IdP. The
-grant and access token identify the client by its registration at
-the RAS, `analysis-api` ({{flow-configuration}}).
+**Why do both tokens name `analysis-api`?** The client has two
+registrations. Both tokens use its identifier at the RAS,
+`analysis-api` ({{flow-configuration}}). The client authenticates
+there with a fresh `private_key_jwt` assertion.
 
-### Following a Request
-
-The messages for Alice's request are in {{walkthrough}}. The client
-uses OAuth Token Exchange {{RFC8693}} to obtain an ID-JAG {{ID-JAG}}.
-The actor claim follows {{Section 4.1 of RFC8693}}.
-
-Here the client uses `private_key_jwt` at both token endpoints and a
-separate key for Demonstrating Proof of Possession (DPoP) {{RFC9449}}.
-It signs each fresh proof with the same DPoP key.
-
-* **Grant.** Bound governed agent access requires the IdP to bind the
-  grant to the DPoP key at issuance and the RAS to verify possession
-  of that key at redemption ({{adoption-profiles}}).
-* **Access token.** The file service independently chooses DPoP-bound
-  JWT access tokens ({{access-token-protection}}).
+The client signs a fresh proof for each of the three requests
+with the same DPoP key, separate from its authentication key.
+For bound governed agent access, the IdP binds the grant to that
+key and the RAS verifies possession at redemption
+({{grant-protection}}).
+The file service independently chooses DPoP-bound JWT access tokens
+({{access-token-protection}}).
 
 ## Grant Paths {#paths}
 

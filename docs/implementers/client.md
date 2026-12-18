@@ -10,7 +10,9 @@ application can reject the request even if the IdP approved it.
    against the configured minimum. For this deployment the RAS supports
    `jwt-dpop`. Decide how to protect the access token separately.
 2. Authenticate as `analysis-client` with `private_key_jwt` and use a
-   separate DPoP key. Request `files.read`. Pick one row.
+   separate DPoP key. Request `files.read`. The [exchange parameters
+   for Alice's read][alice-request] show how the client identifies
+   the RAS and resource. Pick one row.
 
 | Job | Subject at the IdP | Client at the RAS |
 |---|---|---|
@@ -29,5 +31,6 @@ application can reject the request even if the IdP approved it.
 [Test this client](../../conformance/clients.md) and use the
 [error guide](errors.md) for recovery.
 
+[alice-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#following-a-request
 [discovery]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#capability-discovery
 [reuse]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#client-token-reuse
