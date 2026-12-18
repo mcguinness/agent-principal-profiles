@@ -5612,29 +5612,8 @@ authorization; reactivation permits new decisions only.<a href="#section-8.2-2.3
         <h3 id="name-authorization-changes-and-r">
 <a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-authorization-changes-and-r" class="section-name selfRef">Authorization Changes and Revocation</a>
         </h3>
-<p id="section-8.3-1">Alice withdraws her delegation to <code>agent-42</code> (<a href="#overview" class="auto internal xref">Section 1.2</a>).
-Can the agent still read the report for her?<a href="#section-8.3-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-8.3-2.1">
-            <p id="section-8.3-2.1.1"><strong>IdP.</strong> Once the withdrawal takes effect, the IdP issues no
-new ID-JAG under that delegation (<a href="#issuance-authorization" class="auto internal xref">Section 5.2.5</a>).
-The agent's own authorization is unchanged.<a href="#section-8.3-2.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-8.3-2.2">
-            <p id="section-8.3-2.2.1"><strong>RAS.</strong> Without notice of the withdrawal, the RAS can still
-accept an unused, unexpired ID-JAG if all other checks pass.
-With optional grant status ("Grant Status" in <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>),
-the RAS rejects the grant once it sees the invalid status.
-Grant status alone leaves existing RAS authorization intact.<a href="#section-8.3-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-8.3-2.3">
-            <p id="section-8.3-2.3.1"><strong>API.</strong> An API validating JWTs locally without a status check
-can accept tokens issued before or after withdrawal until they
-expire, subject to its other checks (<a href="#propagation-risks" class="auto internal xref">Section 10.9</a>).<a href="#section-8.3-2.3.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-8.3-3">The table shows the effects once each server applies a change.
-One action provides no evidence that another occurred.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.3-1">The table shows the effects once each server applies a change.
+One action provides no evidence that another occurred.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
 <span id="name-effects-of-administrative-c"></span><table class="center" id="table-18">
           <caption>
 <a href="#table-18" class="selfRef">Table 18</a>:
@@ -5669,7 +5648,7 @@ One action provides no evidence that another occurred.<a href="#section-8.3-3" c
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Suspend one client instance (<span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>)</td>
-              <td class="text-left" rowspan="1" colspan="1">That instance fails authentication where suspended. Other instances and bindings continue. Revocation and introspection follow <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6.3" class="relref">Section 6.3</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>.</td>
+              <td class="text-left" rowspan="1" colspan="1">That instance fails authentication where the suspension is enforced. Other instances and bindings continue. Revocation and introspection follow <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6.3" class="relref">Section 6.3</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Terminate an execution</td>
@@ -5677,13 +5656,34 @@ One action provides no evidence that another occurred.<a href="#section-8.3-3" c
             </tr>
           </tbody>
         </table>
-<p id="section-8.3-5">Disabling an Identity Binding or removing a Client Association
+<p id="section-8.3-3">Disabling an Identity Binding or removing a Client Association
 does not itself revoke existing grants or RAS tokens. They can
-remain usable until separately revoked or expired.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
-<p id="section-8.3-6">The table defines no propagation mechanism. Cross-system disablement
-needs a provisioning and signaling contract. <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>
-profiles one such contract. Conformance to this document does not
-require that contract.<a href="#section-8.3-6" class="pilcrow">¶</a></p>
+remain usable until separately revoked or expired.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.3-4"><strong>Example.</strong> Alice withdraws her delegation to <code>agent-42</code>
+(<a href="#overview" class="auto internal xref">Section 1.2</a>). Can the agent still read the report for her?<a href="#section-8.3-4" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-8.3-5.1">
+            <p id="section-8.3-5.1.1"><strong>IdP.</strong> Once the withdrawal takes effect, the IdP issues no
+new ID-JAG under that delegation (<a href="#delegation-authorization" class="auto internal xref">Section 5.2.3.3</a>).
+The agent's own authorization is unchanged.<a href="#section-8.3-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-5.2">
+            <p id="section-8.3-5.2.1"><strong>RAS.</strong> Without notice of the withdrawal, the RAS can still
+accept an unused, unexpired ID-JAG if all other checks pass.
+With optional grant status ("Grant Status" in <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>),
+the RAS rejects the grant once it sees the invalid status.
+Grant status alone leaves existing RAS authorization intact.<a href="#section-8.3-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-5.3">
+            <p id="section-8.3-5.3.1"><strong>API.</strong> An API validating JWTs locally without a status check
+can accept tokens issued before or after withdrawal until they
+expire, subject to its other checks (<a href="#propagation-risks" class="auto internal xref">Section 10.9</a>).<a href="#section-8.3-5.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-8.3-6"><strong>Propagation.</strong> The table defines no propagation mechanism.
+Cross-system disablement needs a provisioning and signaling
+contract. <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one such contract.
+Conformance to this document does not require that contract.<a href="#section-8.3-6" class="pilcrow">¶</a></p>
 <p id="section-8.3-7">To propagate withdrawal to derived authorization, the IdP needs
 the identifiers it retained for the ID-JAGs issued under the
 withdrawn delegation, Identity Binding, or Client Association.
