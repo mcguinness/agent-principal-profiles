@@ -7,20 +7,21 @@
 <title>Human Oversight Profile for Agent Principal Federation</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       An enterprise can require a person to approve an agent's request
-before an identity provider issues a grant, before a resource
-authorization server issues an access token, or before an API performs
-an action. Each approval covers one request at one of these points. 
+       An enterprise can require a person to approve an agent's request at
+three points. An identity provider can require approval before
+issuing a grant, a resource authorization server before issuing an
+access token, and an API before performing an action. Each approval
+covers one request at one point. 
        This document extends the OAuth 2.0 Profile for Agent Principal
 Federation. It profiles OAuth Deferred Token Response for grant
 issuance and redemption. It defines what an approval covers, how the
 server checks the request again, and how the approval limits the
 authority the server can issue. 
-       Under supervised issuance, grants issue immediately and a person can
-observe and end them within a documented intervention bound. Where
-standing authorization suffices, no person needs to decide on each
-request. The document also describes oversight of Model Context
-Protocol tool calls. 
+       With supervised issuance, the identity provider issues the grant
+immediately. A person can inspect the grant and intervene to end
+access within a documented time limit. With standing authorization,
+no person needs to decide on each request. This document also
+describes oversight of Model Context Protocol tool calls. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="OAuth" name="keyword">
@@ -1062,7 +1063,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 June 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1075,12 +1076,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-oversight-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-17" class="published">17 December 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-20">20 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1093,20 +1094,21 @@ svg {
 <h1 id="title">Human Oversight Profile for Agent Principal Federation</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">An enterprise can require a person to approve an agent's request
-before an identity provider issues a grant, before a resource
-authorization server issues an access token, or before an API performs
-an action. Each approval covers one request at one of these points.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">An enterprise can require a person to approve an agent's request at
+three points. An identity provider can require approval before
+issuing a grant, a resource authorization server before issuing an
+access token, and an API before performing an action. Each approval
+covers one request at one point.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-abstract-2">This document extends the OAuth 2.0 Profile for Agent Principal
 Federation. It profiles OAuth Deferred Token Response for grant
 issuance and redemption. It defines what an approval covers, how the
 server checks the request again, and how the approval limits the
 authority the server can issue.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
-<p id="section-abstract-3">Under supervised issuance, grants issue immediately and a person can
-observe and end them within a documented intervention bound. Where
-standing authorization suffices, no person needs to decide on each
-request. The document also describes oversight of Model Context
-Protocol tool calls.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">With supervised issuance, the identity provider issues the grant
+immediately. A person can inspect the grant and intervene to end
+access within a documented time limit. With standing authorization,
+no person needs to decide on each request. This document also
+describes oversight of Model Context Protocol tool calls.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1143,7 +1145,7 @@ Protocol tool calls.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1352,11 +1354,11 @@ Protocol tool calls.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 authorize an agent to act for a user or on its own behalf. For some
 operations, the enterprise also needs a person to decide whether
 to allow a particular request.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">The decision can precede grant issuance at the identity provider
-(IdP), redemption at the resource authorization server (RAS), or
-a single action at an API. Each party applies its own policy.
-Approval at one point gives no approval at another. A person can
-narrow the requested authority but cannot expand it.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-2">The identity provider (IdP) can require approval before issuing a
+grant. The resource authorization server (RAS) can require it at
+redemption. The API can require it for a single action. Each applies
+its own policy. Approval at one point gives no approval at another.
+An approver can narrow the requested authority but cannot expand it.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <p id="section-1-3">OAuth Deferred Token Response <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> lets a token endpoint answer
 later. OpenID Client-Initiated Backchannel Authentication <span>[<a href="#CIBA" class="cite xref">CIBA</a>]</span>
 can reach a person out of band. AuthZEN's access request profiles
@@ -1364,12 +1366,12 @@ route an approval and complete it as a token (<span>[<a href="#ARAP" class="cite
 Model Context Protocol <span>[<a href="#MCP" class="cite xref">MCP</a>]</span> servers can hold a tool call while
 they wait.<a href="#section-1-3" class="pilcrow">¶</a></p>
 <p id="section-1-4">These mechanisms leave open which agent, user, and authority an
-approval covers. <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> alone does not say whether the token keeps
-the original subject, actor, or client. This profile binds the
-decision to one request and defines what each server can issue
-after approval (<a href="#deferred-issuance" class="auto internal xref">Section 6</a>, <a href="#deferred-redemption" class="auto internal xref">Section 7</a>).
-<a href="#relationships" class="auto internal xref">Appendix B</a> compares the specifications. <a href="#mcp" class="auto internal xref">Section 10</a> illustrates
-oversight at a Model Context Protocol server.<a href="#section-1-4" class="pilcrow">¶</a></p>
+approval covers. For example, <span>[<a href="#DTR" class="cite xref">DTR</a>]</span> alone does not say whether the
+token preserves the original subject, actor, or client. This profile
+binds the decision to one request and limits what each server can
+issue after approval (<a href="#deferred-issuance" class="auto internal xref">Section 6</a>,
+<a href="#deferred-redemption" class="auto internal xref">Section 7</a>). See <a href="#relationships" class="auto internal xref">Appendix B</a> for a comparison and
+<a href="#mcp" class="auto internal xref">Section 10</a> for a tool call example.<a href="#section-1-4" class="pilcrow">¶</a></p>
 <p id="section-1-5"><a href="#modes" class="auto internal xref">Section 4</a> also covers access under standing authorization and
 supervised issuance (<a href="#supervised" class="auto internal xref">Section 8</a>), where a person can observe
 and end a grant after issuance.<a href="#section-1-5" class="pilcrow">¶</a></p>
@@ -1501,10 +1503,10 @@ the same key (<a href="#resolution" class="auto internal xref">Section 6.4</a>).
         <h3 id="name-waiting-for-issuance-or-red">
 <a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-waiting-for-issuance-or-red" class="section-name selfRef">Waiting for Issuance or Redemption</a>
         </h3>
-<p id="section-2.2-1">When the IdP defers issuance, the client waits for a grant
-(<a href="#deferred-issuance" class="auto internal xref">Section 6</a>). When the RAS defers redemption, it has
-already accepted the grant. The client waits for an access token
-(<a href="#deferred-redemption" class="auto internal xref">Section 7</a>). Approval alone delivers neither.<a href="#section-2.2-1" class="pilcrow">¶</a></p>
+<p id="section-2.2-1">At the IdP, the client waits for a grant (<a href="#deferred-issuance" class="auto internal xref">Section 6</a>). At
+the RAS, the grant has already been accepted and the client waits
+for an access token (<a href="#deferred-redemption" class="auto internal xref">Section 7</a>). Approval alone
+delivers neither.<a href="#section-2.2-1" class="pilcrow">¶</a></p>
 <p id="section-2.2-2">At either endpoint the initial deferred response carries
 <code>authorization_pending</code> or <code>interaction_required</code> with an
 <code>interaction_uri</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.4" class="relref">Section 6.4</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>). A pending poll can also
@@ -1683,12 +1685,11 @@ authorization are then human out of the loop.<a href="#section-4-3.4.1" class="p
       </ul>
 <p id="section-4-4">Human out of the loop is the behavior of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; this document
 adds no requirement for it.<a href="#section-4-4" class="pilcrow">¶</a></p>
-<p id="section-4-5">In the terms of <span>[<a href="#OVERSIGHT-ACTS" class="cite xref">OVERSIGHT-ACTS</a>]</span>, a human-in-the-loop approval is a
-release: the approver permits a specified request within authority held
-beforehand, and the release establishes that the request was permitted,
-not that it was correct. A notice under supervised issuance supports an
-observation, and an intervention is a decision. This document does not
-define how such acts are recorded.<a href="#section-4-5" class="pilcrow">¶</a></p>
+<p id="section-4-5">In the terminology of <span>[<a href="#OVERSIGHT-ACTS" class="cite xref">OVERSIGHT-ACTS</a>]</span>, approval is a release. It
+permits one request within existing authority. It establishes
+permission, not correctness. Under supervised issuance, a notice
+supports an observation and an intervention is a decision. How to
+record these acts is outside this profile.<a href="#section-4-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="conformance">
@@ -1760,10 +1761,10 @@ define how such acts are recorded.<a href="#section-4-5" class="pilcrow">¶</a><
           </tr>
         </tbody>
       </table>
-<p id="section-5-3">A claim of deferred governed issuance or deferred redemption requires
-the polling mode of
-<span>[<a href="#DTR" class="cite xref">DTR</a>]</span>; callback notification (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-7" class="relref">Section 7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>) is optional. Each
-claim requires the realization of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> it applies to.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-3">Each claim requires support for the corresponding realization in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Deferred governed issuance and deferred redemption
+both require polling under <span>[<a href="#DTR" class="cite xref">DTR</a>]</span>. Callback notification
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-7" class="relref">Section 7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>) is optional.<a href="#section-5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferred-issuance">
@@ -1823,10 +1824,11 @@ grant (<a href="#deferred-continuation" class="auto internal xref">Section 6.5</
 <code>completion_mode</code> parameter of its token exchange request
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.1" class="relref">Section 5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>). It <span class="bcp14">MUST</span> present a DPoP proof <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> on
 that request, whatever its client authentication method.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.1-2">This narrows <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>, which lets a confidential client
-using <code>private_key_jwt</code> omit DPoP. Here the same key binds the deferral
-code and the grant. The client redeems the grant with <code>jwt-dpop</code>
-("Grant Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6.1-2" class="pilcrow">¶</a></p>
+<p id="section-6.1-2"><span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> allows a confidential client using
+<code>private_key_jwt</code> to omit DPoP. This profile requires DPoP even for
+that client. The same key binds the deferral code and the grant. The
+client redeems the grant with <code>jwt-dpop</code> ("Grant Protection" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6.1-2" class="pilcrow">¶</a></p>
 <p id="section-6.1-3"><strong>When to opt in.</strong> This document defines no discovery of a target's
 oversight mode. The client learns when to opt in from configuration.
 A client that can wait and handle a deferred response can include
@@ -1862,13 +1864,11 @@ error for the request type.<a href="#section-6.1-7" class="pilcrow">¶</a></p>
             <p id="section-6.1-8.3.1"><strong>Any continuation</strong> uses <code>invalid_target</code>, even on a delegated chain.<a href="#section-6.1-8.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-6.1-9">For root issuance, "Issuance Errors" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> assigns these
-codes when the selected composition cannot enforce an approval
-condition ("Issuance Authorization" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). For
-continuation, the IdP uses the <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> error for a target the chain
-authorization does not permit ("Validation" and "Errors" in
-<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). This document reuses these codes for an approval
-that the request did not let the IdP obtain.<a href="#section-6.1-9" class="pilcrow">¶</a></p>
+<p id="section-6.1-9">For root issuance, the IdP uses the same errors as when it cannot
+enforce an approval condition at root issuance ("Issuance Errors"
+and "Issuance Authorization" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). For continuation,
+it uses the <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> error for a target that the chain authorization
+excludes ("Validation" and "Errors" in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>).<a href="#section-6.1-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="deferring">
@@ -1910,13 +1910,13 @@ For root issuance, the following credential lifetime limits from
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> apply.<a href="#section-6.2-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.2-7.1">
-            <p id="section-6.2-7.1.1">An ID-JAG cannot outlive its subject credential ("Grant Issuance"
+            <p id="section-6.2-7.1.1">An ID-JAG cannot outlive its subject credential ("ID-JAG Claims"
 in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6.2-7.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.2-7.2">
             <p id="section-6.2-7.2.1">No grant can outlive an agent-resolution input that bounds it,
-such as a platform JWT ("Common Grant Claims, Lifetime, and
-Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6.2-7.2.1" class="pilcrow">¶</a></p>
+such as a platform JWT ("Common Grant Claims and Lifetime" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6.2-7.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-6.2-8">For root issuance, the IdP <span class="bcp14">MUST</span> set <code>expires_in</code> so the pending request
@@ -1984,10 +1984,10 @@ response (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-
 user includes <code>deferred_interactive</code> with <code>deferred</code>
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.1" class="relref">Section 5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>). This channel rarely fits self-acting
 access, since the approver is seldom the client's user.<a href="#section-6.3-11" class="pilcrow">¶</a></p>
-<p id="section-6.3-12">The page at the URI shows the governed request context. Because the
-requesting client receives the URI, reaching the page does not
-authenticate the approver. Relying on an existing session could let an
-agent that controls the browser approve its own request
+<p id="section-6.3-12">The page displays the governed request context. The requesting
+client also receives the URI, so visiting the page cannot
+authenticate the approver. Relying on an existing browser session
+could let an agent that controls the browser approve its own request
 (<a href="#security-self" class="auto internal xref">Section 11.3</a>).<a href="#section-6.3-12" class="pilcrow">¶</a></p>
 <p id="section-6.3-13">The IdP <span class="bcp14">MUST NOT</span> accept a decision through the URI unless the approver
 authenticated there after the pending request was created. An existing
@@ -2103,10 +2103,10 @@ capacity under the continuation limits.<a href="#section-6.5-1" class="pilcrow">
 validation step of the continuation exchange, including the
 Continuation Association check and the limits of <span>[<a href="#ICA" class="cite xref">ICA</a>]</span>. It reserves
 the assertion as <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7" class="relref">Section 5.5.7</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> requires.<a href="#section-6.5-2" class="pilcrow">¶</a></p>
-<p id="section-6.5-3">The IdP checks the continuation window when it receives the request.
-The maximum pending lifetime limits how long after receipt the
-onward grant can issue. A timely request can therefore succeed even
-if approval comes after the hop's continuation deadline.<a href="#section-6.5-3" class="pilcrow">¶</a></p>
+<p id="section-6.5-3">The IdP checks the hop's continuation deadline when it receives the
+request. Approval can arrive after that deadline if the request
+arrived on time. The maximum pending lifetime still limits how long
+the IdP can wait to issue the onward grant.<a href="#section-6.5-3" class="pilcrow">¶</a></p>
 <p id="section-6.5-4"><strong>While the request is pending.</strong> The continuing client reports the
 wait to its caller through its own interface, such as an MCP task
 (<a href="#mcp" class="auto internal xref">Section 10</a>). The pending governed request holds the assertion's
@@ -2157,8 +2157,8 @@ pending together from exceeding a limit.<a href="#section-6.5-7" class="pilcrow"
 <p id="section-7-1">A RAS can require approval even when the IdP already obtained it
 (<a href="#modes" class="auto internal xref">Section 4</a>). The decision limits what this RAS can issue and gives
 no authority at another server (<a href="#redemption-refresh" class="auto internal xref">Section 7.6</a>).<a href="#section-7-1" class="pilcrow">¶</a></p>
-<p id="section-7-2">The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
-RAS" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. This includes root and onward grants under
+<p id="section-7-2">The RAS can hold an ID-JAG or a WAG under "Access Token Request at
+the RAS" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. This includes root and onward grants under
 <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>. If the RAS defers redemption, the resulting
 authorization cannot support a further continuation
 (<a href="#redemption-refresh" class="auto internal xref">Section 7.6</a>).<a href="#section-7-2" class="pilcrow">¶</a></p>
@@ -2236,24 +2236,27 @@ If policy requires approval for such a WAG, the RAS rejects the
 redemption without deferring it ("Optional Registration-Free
 Redemption" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-7.1-2" class="pilcrow">¶</a></p>
 <p id="section-7.1-3">The RAS <span class="bcp14">MUST NOT</span> return a deferred response to a redemption request
-that does not include <code>deferred</code> or does not present a DPoP proof. It
-<span class="bcp14">MUST NOT</span> defer a redemption for a resource whose configuration cannot
-yield a DPoP-bound access token: one that selects mutual-TLS access
-tokens, or permits only bearer tokens ("Access-Token Protection" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires the token issued
-after a request with a DPoP proof to be bound to that proof's key;
-mutual TLS applies regardless of any DPoP proof, and a bearer-only
-configuration issues a bearer token whatever proof is presented.<a href="#section-7.1-3" class="pilcrow">¶</a></p>
-<p id="section-7.1-4">When RAS policy requires approval and the RAS does not defer, it <span class="bcp14">MUST NOT</span> issue a token. It rejects the redemption with the error it returns
-when its own policy refuses a redemption (step 6 of "Redemption
-Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <code>access_denied</code> for an ID-JAG and
-<code>invalid_target</code> for a WAG. The response therefore does not reveal
-that an approval could be obtained. A client that can wait and handle a
-deferred response can include <code>deferred</code> on every redemption that RAS
-policy might hold, as at the IdP (<a href="#opt-in" class="auto internal xref">Section 6.1</a>). A RAS that defers redemptions
-advertises <code>deferred_token_response_supported</code> in its own metadata
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.1" class="relref">Section 5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>); the IdP's metadata says nothing about the
-RAS.<a href="#section-7.1-4" class="pilcrow">¶</a></p>
+that does not include <code>deferred</code> or does not present a DPoP proof.
+It <span class="bcp14">MUST NOT</span> defer a redemption for a resource whose configuration
+cannot yield a DPoP-bound access token: one that selects mutual-TLS
+access tokens, or permits only bearer tokens ("Access-Token
+Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1-4"><span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires the token issued after a
+request with a DPoP proof to be bound to that proof's key; mutual
+TLS applies regardless of any DPoP proof, and a bearer-only
+configuration issues a bearer token whatever proof is presented.<a href="#section-7.1-4" class="pilcrow">¶</a></p>
+<p id="section-7.1-5">When RAS policy requires approval and the RAS does not defer, it
+<span class="bcp14">MUST NOT</span> issue a token. It rejects the redemption with the error it
+returns when its own policy refuses a redemption (step 6 of
+"Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>): <code>access_denied</code> for an
+ID-JAG and <code>invalid_target</code> for a WAG. The response therefore does
+not reveal that an approval could be obtained.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
+<p id="section-7.1-6">A client that can wait and handle a deferred response can include
+<code>deferred</code> on every redemption that RAS policy might hold, as at the
+IdP (<a href="#opt-in" class="auto internal xref">Section 6.1</a>). A RAS that defers redemptions advertises
+<code>deferred_token_response_supported</code> in its own metadata
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-5.1" class="relref">Section 5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>); the IdP's metadata says nothing
+about the RAS.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="redemption-deferring">
@@ -2285,78 +2288,81 @@ RAS policy for the agent (steps 2, 5, and 6 of "Redemption Checks"
 in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-7.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.2-3">A redemption that fails a check is rejected as <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> specifies
-and is not deferred. The client does not present the grant again, so
-its time claims are checked when the request is received; the grant's
-<code>exp</code> limits redemption, not later access ("Authorization Lifetime" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). This document thus reads the originating-grant
-preconditions that <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> re-evaluates as excluding
-the grant's own expiration (<a href="#open-items" class="auto internal xref">Appendix C</a>). Approval can therefore
-come after the grant's <code>exp</code>. The access token then issued has <code>iat</code>
-set at resolution, and both RAS lifetime policy ("Authorization
-Lifetime" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) and the deadlines of
-<a href="#redemption-resolution" class="auto internal xref">Section 7.5</a> apply to its expiration: the approval expiry,
-any enforcement deadline, and the absolute authorization expiration.
-This departs from the recommendation of <span><a href="https://rfc-editor.org/rfc/rfc7521#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC7521" class="cite xref">RFC7521</a>]</span>,
-which <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5" class="relref">Section 5</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span> repeats and <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> keeps for
-direct redemption, that an access token not outlive the assertion's
-validity by a significant period. For a deferred redemption, those
-deadlines bound the access token's expiration instead, and the maximum
-pending lifetime bounds only how long after receipt the token can
-issue.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
-<p id="section-7.2-4">The RAS then accepts the grant. It <span class="bcp14">MUST</span> record the grant's (<code>iss</code>,
-<code>jti</code>) as accepted, whether or not the grant is bound, and <span class="bcp14">MUST NOT</span>
-accept the grant again for another redemption. Step 3 of "Redemption
-Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> accepts every grant once; this also
-narrows the parallel request of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-9.3" class="relref">Section 9.3</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>: one grant
-yields one outcome, and a denial cannot be bypassed by presenting the
-grant again. The RAS retains the
-record until the later of the pending redemption's end and the
-retention of "Time, Replay, and Key Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-7.2-4" class="pilcrow">¶</a></p>
-<p id="section-7.2-5">On acceptance, the RAS <span class="bcp14">MUST</span> set the absolute authorization expiration
+<p id="section-7.2-3">If a check fails, the RAS rejects the request under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
+without deferring it. The following timing rules apply when the RAS
+defers redemption.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
+<p id="section-7.2-4"><strong>Grant expiration.</strong> The RAS checks the grant's time claims on
+receipt. The client does not resubmit the grant when polling. The
+grant's <code>exp</code> limits redemption ("Authorization Lifetime" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). This profile therefore excludes that expiration
+from the preconditions the RAS rechecks under
+<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> (<a href="#open-items" class="auto internal xref">Appendix C</a>). Approval can arrive
+after <code>exp</code>.<a href="#section-7.2-4" class="pilcrow">¶</a></p>
+<p id="section-7.2-5"><strong>Access token lifetime.</strong> The maximum pending lifetime limits how
+long the RAS can wait to issue the token. The RAS sets <code>iat</code> at
+resolution. RAS lifetime policy and the deadlines in
+<a href="#redemption-resolution" class="auto internal xref">Section 7.5</a> limit token expiration. Those deadlines
+are the approval expiry, any enforcement deadline, and the absolute
+authorization expiration.<a href="#section-7.2-5" class="pilcrow">¶</a></p>
+<p id="section-7.2-6">For deferred redemption, these limits replace the recommendation in
+<span><a href="https://rfc-editor.org/rfc/rfc7521#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC7521" class="cite xref">RFC7521</a>]</span> that an access token not
+significantly outlive the assertion. <span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5" class="relref">Section 5</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>
+repeats that recommendation and <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> retains it for direct
+redemption.<a href="#section-7.2-6" class="pilcrow">¶</a></p>
+<p id="section-7.2-7">Once the required checks pass, the RAS accepts the grant for
+deferral. It <span class="bcp14">MUST</span> record the grant's (<code>iss</code>, <code>jti</code>) as accepted,
+whether or not the grant is bound, and <span class="bcp14">MUST NOT</span> accept the grant
+again for another redemption. Step 3 of "Redemption Checks" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> accepts every grant once; this also narrows the
+parallel request of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-9.3" class="relref">Section 9.3</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>: one grant yields
+one outcome, and a denial cannot be bypassed by presenting the grant
+again. The RAS retains the record until the later of the pending
+redemption's end and the retention of "Time, Replay, and Key
+Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-7.2-7" class="pilcrow">¶</a></p>
+<p id="section-7.2-8">On acceptance, the RAS <span class="bcp14">MUST</span> set the absolute authorization expiration
 of "Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, whether or not it
 later issues a refresh token, and <span class="bcp14">MUST NOT</span> issue a token for the
 redemption that outlives it. That section sets the expiration at
 issuance. Without deferral the two coincide; with deferral, a later
-start would extend reliance on one IdP decision by the pending time.<a href="#section-7.2-5" class="pilcrow">¶</a></p>
-<p id="section-7.2-6">The RAS records a pending governed redemption bound to the values that
-the checks established:<a href="#section-7.2-6" class="pilcrow">¶</a></p>
+start would extend reliance on one IdP decision by the pending time.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
+<p id="section-7.2-9">The RAS records a pending governed redemption bound to the values that
+the checks established:<a href="#section-7.2-9" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.2-7.1">
-            <p id="section-7.2-7.1.1">the authenticated client, the Target Tenant, the resource, and the
+<li class="normal" id="section-7.2-10.1">
+            <p id="section-7.2-10.1.1">the authenticated client, the Target Tenant, the resource, and the
 requested authority, including any <code>authorization_details</code> as
-processed;<a href="#section-7.2-7.1.1" class="pilcrow">¶</a></p>
+processed;<a href="#section-7.2-10.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.2-7.2">
-            <p id="section-7.2-7.2.1">the proof key and the absolute authorization expiration;<a href="#section-7.2-7.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-7.2-10.2">
+            <p id="section-7.2-10.2.1">the proof key and the absolute authorization expiration;<a href="#section-7.2-10.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.2-7.3">
-            <p id="section-7.2-7.3.1">for an ID-JAG, the resolved local user, the local agent principal for
+          <li class="normal" id="section-7.2-10.3">
+            <p id="section-7.2-10.3.1">for an ID-JAG, the resolved local user, the local agent principal for
 <code>act</code>, the validated <code>act</code> object, and, where the RAS participates in
-grant-derived revocation (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>), the revocation key;<a href="#section-7.2-7.3.1" class="pilcrow">¶</a></p>
+grant-derived revocation (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>), the revocation key;<a href="#section-7.2-10.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.2-7.4">
-            <p id="section-7.2-7.4.1">for a WAG, the local agent principal correlated from (<code>iss</code>, <code>sub</code>);
-and<a href="#section-7.2-7.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-7.2-10.4">
+            <p id="section-7.2-10.4.1">for a WAG, the local agent principal correlated from (<code>iss</code>, <code>sub</code>);
+and<a href="#section-7.2-10.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.2-7.5">
-            <p id="section-7.2-7.5.1">the grant as received, or a digest of it (<a href="#redemption-recovery" class="auto internal xref">Section 7.4</a>).<a href="#section-7.2-7.5.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-7.2-10.5">
+            <p id="section-7.2-10.5.1">the grant as received, or a digest of it (<a href="#redemption-recovery" class="auto internal xref">Section 7.4</a>).<a href="#section-7.2-10.5.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.2-8">The RAS <span class="bcp14">MUST</span> construct any authorization evaluation for the pending
+<p id="section-7.2-11">The RAS <span class="bcp14">MUST</span> construct any authorization evaluation for the pending
 governed redemption only from these values, keeping the user, the
 agent, and the client distinct, as "Optional Policy Services" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires of an API. For an ID-JAG, the agent is the
 issuer-qualified <code>act</code>; for a WAG, the agent is the subject. The client
-identifier never identifies the agent.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
-<p id="section-7.2-9">The RAS returns the deferred response of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.4" class="relref">Section 6.4</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>. It
+identifier never identifies the agent.<a href="#section-7.2-11" class="pilcrow">¶</a></p>
+<p id="section-7.2-12">The RAS returns the deferred response of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.4" class="relref">Section 6.4</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>. It
 <span class="bcp14">MUST</span> bind the deferral code to the authenticated client and the key of
 the request's DPoP proof, and <span class="bcp14">MUST</span> reject a poll or cancellation that
 does not prove that key (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>). It <span class="bcp14">MUST</span> set
 <code>expires_in</code> no greater than a configured maximum pending lifetime and
 so that the pending governed redemption ends no later than the absolute
 authorization expiration. An approval after that expiration therefore
-finds an expired request.<a href="#section-7.2-9" class="pilcrow">¶</a></p>
+finds an expired request.<a href="#section-7.2-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="redemption-approval">
@@ -2364,48 +2370,49 @@ finds an expired request.<a href="#section-7.2-9" class="pilcrow">¶</a></p>
         <h3 id="name-approval-binding">
 <a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-approval-binding" class="section-name selfRef">Approval Binding</a>
         </h3>
-<p id="section-7.3-1">The rules of <a href="#approval" class="auto internal xref">Section 6.3</a> apply with the RAS in place of the IdP and
-the values of <a href="#redemption-deferring" class="auto internal xref">Section 7.2</a> as the governed request context:
-approvers designated by RAS policy and authenticated at the strength it
-requires, never the client or an agent; the resolved values shown, with
-requester text shown as the requester's; approval of the request as
-shown or of narrower authority, never of a wider one; and time
-conditions enforced only on what the RAS issues.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
-<p id="section-7.3-2">The RAS <span class="bcp14">MUST</span> bind each approval to one pending governed redemption:<a href="#section-7.3-2" class="pilcrow">¶</a></p>
+<p id="section-7.3-1">The RAS applies <a href="#approval" class="auto internal xref">Section 6.3</a> using the values recorded under
+<a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>. Its policy designates the approvers and
+sets the required authentication strength. Neither the client nor an
+agent can approve.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
+<p id="section-7.3-2">The RAS shows the resolved values and identifies any text the
+requester supplied. The approver can authorize the request as shown
+or narrow its authority. Time conditions apply only to what the RAS
+issues.<a href="#section-7.3-2" class="pilcrow">¶</a></p>
+<p id="section-7.3-3">The RAS <span class="bcp14">MUST</span> bind each approval to one pending governed redemption:<a href="#section-7.3-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.3-3.1">
-            <p id="section-7.3-3.1.1"><strong>One approval request.</strong> The RAS opens one approval request for each
+<li class="normal" id="section-7.3-4.1">
+            <p id="section-7.3-4.1.1"><strong>One approval request.</strong> The RAS opens one approval request for each
 pending governed redemption. It <span class="bcp14">MUST NOT</span> use one approval request for
 two pending governed redemptions, including by treating a redemption
 with the same client and requested authority as a duplicate of
-another.<a href="#section-7.3-3.1.1" class="pilcrow">¶</a></p>
+another.<a href="#section-7.3-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.3-3.2">
-            <p id="section-7.3-3.2.1"><strong>Only its own approval.</strong> The RAS <span class="bcp14">MUST</span> accept an approval only for
+          <li class="normal" id="section-7.3-4.2">
+            <p id="section-7.3-4.2.1"><strong>Only its own approval.</strong> The RAS <span class="bcp14">MUST</span> accept an approval only for
 the approval request it opened for that pending governed redemption,
 received over an authenticated channel or verified for integrity,
 issuer, intended recipient, expiry, and binding. An approval for
 another approval request completes nothing: the pending governed
-redemption remains pending until its own approval, denial, or expiry.<a href="#section-7.3-3.2.1" class="pilcrow">¶</a></p>
+redemption remains pending until its own approval, denial, or expiry.<a href="#section-7.3-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.3-3.3">
-            <p id="section-7.3-3.3.1"><strong>Kept unchanged.</strong> The RAS <span class="bcp14">MUST</span> keep the approval as received,
+          <li class="normal" id="section-7.3-4.3">
+            <p id="section-7.3-4.3.1"><strong>Kept unchanged.</strong> The RAS <span class="bcp14">MUST</span> keep the approval as received,
 including its identifier, its time values, and any state that the
 approval channel attaches, or a reference that retrieves it exactly.
 It <span class="bcp14">MUST</span> use that approval unchanged in every later evaluation. A
 shorter deadline that a later evaluation returns is kept separately,
-as an enforcement deadline, and does not modify the approval.<a href="#section-7.3-3.3.1" class="pilcrow">¶</a></p>
+as an enforcement deadline, and does not modify the approval.<a href="#section-7.3-4.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.3-4">The approval expiry is the latest time at which the approval channel
-states the approval remains valid.<a href="#section-7.3-4" class="pilcrow">¶</a></p>
-<p id="section-7.3-5"><span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span> and <span>[<a href="#AROP" class="cite xref">AROP</a>]</span> realize these rules. The approval request is an
-ARAP access request, the approval is ARAP's <code>approval</code> object, which
-ARAP carries unchanged into re-evaluation, the approval expiry is its
-<code>approved_until</code>, and completion is AROP's token issuance completion.
-AROP's idempotent submission compares the client and the requested
-authority but not the agent or the user; <a href="#redemption-recovery" class="auto internal xref">Section 7.4</a>
-replaces it.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
+<p id="section-7.3-5">The approval expiry is the latest time at which the approval channel
+states the approval remains valid.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
+<p id="section-7.3-6">With <span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span>, the approval request is an access request. ARAP
+carries the resulting <code>approval</code> object unchanged into
+re-evaluation. Its <code>approved_until</code> sets the approval expiry.
+<span>[<a href="#AROP" class="cite xref">AROP</a>]</span> completes the request by issuing a token.<a href="#section-7.3-6" class="pilcrow">¶</a></p>
+<p id="section-7.3-7">AROP's idempotent submission compares only the client and requested
+authority. Because that comparison omits the agent and user,
+<a href="#redemption-recovery" class="auto internal xref">Section 7.4</a> replaces it.<a href="#section-7.3-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="redemption-recovery">
@@ -2413,11 +2420,12 @@ replaces it.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
         <h3 id="name-recovery">
 <a href="#section-7.4" class="section-number selfRef">7.4. </a><a href="#name-recovery" class="section-name selfRef">Recovery</a>
         </h3>
-<p id="section-7.4-1">A pending governed redemption is recoverable until a successful token
-response redeems its deferral code (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5.2" class="relref">Section 6.5.2</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>), or until
-it is denied, cancelled, or expires. The RAS cannot know whether a
-token response reached the client; a later poll for a redeemed code
-fails (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5.1" class="relref">Section 6.5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>).<a href="#section-7.4-1" class="pilcrow">¶</a></p>
+<p id="section-7.4-1">The client can recover a pending redemption until the RAS redeems
+its deferral code in a successful token response
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5.2" class="relref">Section 6.5.2</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>) or the redemption ends through
+denial, cancellation, or expiry. The RAS cannot tell whether the
+client received the token response. Once the RAS redeems the code, a
+later poll fails (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5.1" class="relref">Section 6.5.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>).<a href="#section-7.4-1" class="pilcrow">¶</a></p>
 <p id="section-7.4-2">While a pending governed redemption is recoverable, the RAS <span class="bcp14">MUST</span> return
 its deferral code, with the remaining <code>expires_in</code>, to a redemption
 request that presents:<a href="#section-7.4-2" class="pilcrow">¶</a></p>
@@ -2440,20 +2448,21 @@ each fresh under its own replay rules;<a href="#section-7.4-3.2.1" class="pilcro
 <p id="section-7.4-4">Recovery returns the deferred response of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.4" class="relref">Section 6.4</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>. An
 <code>interaction_uri</code> that it carries, or that a later poll returns,
 identifies the same approval request.<a href="#section-7.4-4" class="pilcrow">¶</a></p>
-<p id="section-7.4-5">Recovery matches the stored grant and does not validate it again, so it
-succeeds after the grant's <code>exp</code>. It is not an acceptance, opens no
-approval request, and changes neither the maximum pending lifetime, the
-absolute authorization expiration, nor the approval expiry. The RAS <span class="bcp14">MUST</span>
-record an acceptance and its pending governed redemption atomically, so
-that requests received together that present the same grant and
-parameters, each with its own fresh client authentication and proof,
-create one pending governed redemption and one approval request.
-Recovery issues no token, so it cannot yield a second token while a poll
-succeeds.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
-<p id="section-7.4-6">The RAS rejects any other presentation of an accepted grant under the
+<p id="section-7.4-5">Recovery matches the stored grant and does not validate it again, so
+it succeeds after the grant's <code>exp</code>. It is not an acceptance, opens
+no approval request, and changes neither the maximum pending
+lifetime, the absolute authorization expiration, nor the approval
+expiry.<a href="#section-7.4-5" class="pilcrow">¶</a></p>
+<p id="section-7.4-6">The RAS <span class="bcp14">MUST</span> record an acceptance and its pending governed
+redemption atomically, so that requests received together that
+present the same grant and parameters, each with its own fresh
+client authentication and proof, create one pending governed
+redemption and one approval request. Recovery issues no token, so it
+cannot yield a second token while a poll succeeds.<a href="#section-7.4-6" class="pilcrow">¶</a></p>
+<p id="section-7.4-7">The RAS rejects any other presentation of an accepted grant under the
 replay rule of <a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>, with <code>invalid_grant</code>. This
 includes a presentation without <code>deferred</code> or with another grant type,
-and any presentation after the pending governed redemption ends.<a href="#section-7.4-6" class="pilcrow">¶</a></p>
+and any presentation after the pending governed redemption ends.<a href="#section-7.4-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="redemption-resolution">
@@ -2506,50 +2515,51 @@ client, Target Tenant, and resource.<a href="#section-7.5-2.7.1" class="pilcrow"
 </li>
         </ul>
 <p id="section-7.5-3">If any check fails, the RAS returns <code>access_denied</code> and issues no
-token, as <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires. As at the IdP
-(<a href="#resolution" class="auto internal xref">Section 6.4</a>), a check that cannot be completed has not failed: the
-RAS <span class="bcp14">MUST NOT</span> resolve the redemption on that basis, and answers the poll
-with a pending response until it can complete the check or the pending
-governed redemption expires. A denial resolves to
-<code>access_denied</code>, and a pending governed redemption that outlives
-<code>expires_in</code> resolves to <code>expired_token</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.6" class="relref">Section 6.6</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>).
-Grant-derived revocation of the grant reaches its redemption, pending
-or complete (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>), so a participating RAS ends the pending governed
-redemption when the event arrives, and the next poll gets
-<code>access_denied</code>. Other changes made at the IdP after receipt reach the
-RAS only through such signals or provisioning. The RAS does not check
-grant status (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>) again at resolution: a status change
-after receipt does not by itself end the pending governed redemption,
-and the IdP need not serve the grant's status after the grant's
-acceptance period, which an approval can follow. The maximum pending
-lifetime bounds the rest, and an intervention bound (<a href="#supervised" class="auto internal xref">Section 8</a>)
-counts it.<a href="#section-7.5-3" class="pilcrow">¶</a></p>
-<p id="section-7.5-4">On success, the RAS <span class="bcp14">MUST</span> issue what the redemption would have produced
-without deferral, for the approved authority:<a href="#section-7.5-4" class="pilcrow">¶</a></p>
+token, as <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.7" class="relref">Section 11.7</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires.<a href="#section-7.5-3" class="pilcrow">¶</a></p>
+<p id="section-7.5-4">As at the IdP (<a href="#resolution" class="auto internal xref">Section 6.4</a>), a check that cannot be completed has
+not failed: the RAS <span class="bcp14">MUST NOT</span> resolve the redemption on that basis,
+and answers the poll with a pending response until it can complete
+the check or the pending governed redemption expires.<a href="#section-7.5-4" class="pilcrow">¶</a></p>
+<p id="section-7.5-5">A denial resolves to <code>access_denied</code>, and a pending governed
+redemption that outlives <code>expires_in</code> resolves to <code>expired_token</code>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.6" class="relref">Section 6.6</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>).<a href="#section-7.5-5" class="pilcrow">¶</a></p>
+<p id="section-7.5-6">Grant-derived revocation of the grant reaches its redemption,
+pending or complete (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>), so a participating RAS
+ends the pending governed redemption when the event arrives, and the
+next poll gets <code>access_denied</code>. Other changes made at the IdP after
+receipt reach the RAS only through such signals or provisioning.<a href="#section-7.5-6" class="pilcrow">¶</a></p>
+<p id="section-7.5-7">The RAS checks grant status once, at acceptance
+(<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>). A later status change alone does not end the
+pending redemption. By the time approval arrives, the grant's
+acceptance period can have ended and the IdP need no longer publish
+its status. The maximum pending lifetime limits the remaining
+exposure and counts toward the intervention bound (<a href="#supervised" class="auto internal xref">Section 8</a>).<a href="#section-7.5-7" class="pilcrow">¶</a></p>
+<p id="section-7.5-8">On success, the RAS <span class="bcp14">MUST</span> issue what the redemption would have produced
+without deferral, for the approved authority:<a href="#section-7.5-8" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-7.5-5.1">
-            <p id="section-7.5-5.1.1">the identities bound at receipt: for an ID-JAG, the local user as
+<li class="normal" id="section-7.5-9.1">
+            <p id="section-7.5-9.1.1">the identities bound at receipt: for an ID-JAG, the local user as
 subject and <code>act</code> unchanged ("Actor Preservation" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); for a WAG, the local agent principal as subject and
-no <code>act</code>;<a href="#section-7.5-5.1.1" class="pilcrow">¶</a></p>
+no <code>act</code>;<a href="#section-7.5-9.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.5-5.2">
-            <p id="section-7.5-5.2.1">an access token bound to the proof key (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>),
+          <li class="normal" id="section-7.5-9.2">
+            <p id="section-7.5-9.2.1">an access token bound to the proof key (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>),
 with <code>iat</code> set at resolution and an expiration no later than the
 approval expiry, any enforcement deadline, and the absolute
-authorization expiration; and<a href="#section-7.5-5.2.1" class="pilcrow">¶</a></p>
+authorization expiration; and<a href="#section-7.5-9.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-7.5-5.3">
-            <p id="section-7.5-5.3.1">the approved authority, which a narrower approval reduces; the
-response's <code>scope</code> reports it.<a href="#section-7.5-5.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-7.5-9.3">
+            <p id="section-7.5-9.3.1">the approved authority, which a narrower approval reduces; the
+response's <code>scope</code> reports it.<a href="#section-7.5-9.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-7.5-6">The successful polling response is the token response that the
+<p id="section-7.5-10">The successful polling response is the token response that the
 redemption would have returned (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-6.5.2" class="relref">Section 6.5.2</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span>); neither JWT
 grant type, <code>jwt-bearer</code> or <code>jwt-dpop</code>, defines an <code>issued_token_type</code>.
 The access token <span class="bcp14">MAY</span> carry <code>txn</code> for audit
 correlation, as a grant may (<a href="#resolution" class="auto internal xref">Section 6.4</a>); an API <span class="bcp14">MUST NOT</span> treat it
-as evidence of approval or as authority.<a href="#section-7.5-6" class="pilcrow">¶</a></p>
+as evidence of approval or as authority.<a href="#section-7.5-10" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="redemption-refresh">
@@ -2561,35 +2571,36 @@ as evidence of approval or as authority.<a href="#section-7.5-6" class="pilcrow"
 Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and an approval of a single use <span class="bcp14">SHOULD NOT</span> yield one. Otherwise, a refresh token for a deferred redemption
 follows "Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, with the
 absolute authorization expiration set on acceptance
-(<a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>).
-The RAS <span class="bcp14">MUST</span> keep the approval with the refresh authorization. On every
-refresh, in addition to that section's processing, the RAS <span class="bcp14">MUST</span>
-evaluate the request again with the kept approval. It <span class="bcp14">MUST</span> reject the
-refresh with <code>invalid_grant</code> if the approval has expired or was
-revoked, cancelled, or superseded, if an enforcement deadline has
-passed, or if the evaluation denies. A shorter deadline that an
+(<a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>).<a href="#section-7.6-1" class="pilcrow">¶</a></p>
+<p id="section-7.6-2">The RAS <span class="bcp14">MUST</span> keep the approval with the refresh authorization. On
+every refresh, in addition to that section's processing, the RAS
+<span class="bcp14">MUST</span> evaluate the request again with the kept approval. It <span class="bcp14">MUST</span>
+reject the refresh with <code>invalid_grant</code> if the approval has expired
+or was revoked, cancelled, or superseded, if an enforcement deadline
+has passed, or if the evaluation denies. A shorter deadline that an
 evaluation returns becomes the enforcement deadline for every later
 token and for the refresh authorization. An access token issued on
 refresh expires no later than the approval expiry, any enforcement
 deadline, and the absolute authorization expiration. When the RAS
 rejects a refresh for an established failure of authorization state,
 under this paragraph or under "Optional RAS Refresh Tokens" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, it <span class="bcp14">MUST</span> end the refresh authorization, so that a later
-change in policy or approval does not revive it. A request that fails
-client authentication or proof, one whose <code>resource</code> does not match
-the retained resource (<code>invalid_target</code>), and one that a required check
-could not complete (HTTP 503) do not end it. Access after an ended
-refresh authorization needs a new grant, since this one is consumed.<a href="#section-7.6-1" class="pilcrow">¶</a></p>
-<p id="section-7.6-2">The RAS <span class="bcp14">MUST NOT</span> record an authorization from a deferred redemption as
-eligible for continuation ("Root Redemption at the Gateway's RAS" in
-<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). This covers every access token issued for that
-authorization, including on refresh, and the deferred redemption of an
-onward grant as well as of a root grant. A CAI therefore refuses to
-attest such a token, as for any ineligible hop. Under <span>[<a href="#AROP" class="cite xref">AROP</a>]</span>, the
-approval expiry also bounds tokens obtained by exchange. Continuation
-exchanges the access token at the CAI and the resulting assertion at
-the IdP, which issues an onward grant this document cannot bound
-(<a href="#open-items" class="auto internal xref">Appendix C</a>).<a href="#section-7.6-2" class="pilcrow">¶</a></p>
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, it <span class="bcp14">MUST</span> end the refresh authorization, so that a
+later change in policy or approval does not revive it.<a href="#section-7.6-2" class="pilcrow">¶</a></p>
+<p id="section-7.6-3">A request that fails client authentication or proof, one whose
+<code>resource</code> does not match the retained resource (<code>invalid_target</code>),
+and one that a required check could not complete (HTTP 503) do not
+end the refresh authorization. Once it ends, the client needs a new
+grant because the RAS has already accepted this one.<a href="#section-7.6-3" class="pilcrow">¶</a></p>
+<p id="section-7.6-4">The RAS <span class="bcp14">MUST NOT</span> record an authorization from a deferred redemption
+as eligible for continuation ("Root Redemption at the Gateway's RAS"
+in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>). This covers every access token issued for that
+authorization, including on refresh, and the deferred redemption of
+an onward grant as well as of a root grant. A CAI therefore refuses
+to attest such a token, as for any ineligible hop.<a href="#section-7.6-4" class="pilcrow">¶</a></p>
+<p id="section-7.6-5">Under <span>[<a href="#AROP" class="cite xref">AROP</a>]</span>, the approval expiry also bounds tokens obtained by
+exchange. Continuation exchanges the access token at the CAI and the
+resulting assertion at the IdP, which issues an onward grant this
+document cannot bound (<a href="#open-items" class="auto internal xref">Appendix C</a>).<a href="#section-7.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2638,20 +2649,20 @@ revocation at one target does not reach (<span><a href="https://datatracker.ietf
           </ul>
 </li>
       </ul>
-<p id="section-8-3">Revoking authorization already derived from one WAG is
-deployment-specific (<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>): grant-derived revocation
-names ID-JAGs only, and grant status, where configured, stops a WAG only
-before its redemption. Supervised self-acting issuance therefore rests
-on the other interventions.<a href="#section-8-3" class="pilcrow">¶</a></p>
-<p id="section-8-4">The intervention bound includes what an intervention leaves usable:
-grants issued and not yet redeemed, the tokens a later redemption
-obtains, tokens already accepted, and any refresh authorization a RAS
-issued. Revoking a chain, for example, leaves an ID-JAG already issued
-redeemable for its own lifetime (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). An API that
-validates access tokens without a check accepts them until they expire,
-and no intervention reverses an operation already performed. A
-deployment that cannot document an intervention bound for a target
-does not claim supervised issuance for it.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-8-3">For a WAG, grant status can stop redemption while the grant is
+unused. After redemption, revoking the resulting authorization
+depends on the deployment. Grant-derived revocation in
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> covers only ID-JAGs. Supervised self-acting
+issuance therefore relies on the other interventions.<a href="#section-8-3" class="pilcrow">¶</a></p>
+<p id="section-8-4">The intervention bound accounts for unused grants, tokens obtained
+by redeeming them later, tokens already accepted, and any refresh
+authorization. For example, revoking a chain leaves an existing
+ID-JAG redeemable until it expires (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).
+An API that validates tokens locally without checking status can
+accept them until expiry. No intervention reverses a completed
+operation.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-8-5">A deployment that cannot document an intervention bound for a target
+does not claim supervised issuance for that target.<a href="#section-8-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="per-action">
@@ -2659,11 +2670,11 @@ does not claim supervised issuance for it.<a href="#section-8-4" class="pilcrow"
       <h2 id="name-per-action-oversight">
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-per-action-oversight" class="section-name selfRef">Per-Action Oversight</a>
       </h2>
-<p id="section-9-1">Resource policy can require a person to decide on an action, such as a
-tool call, before it executes. The API holds the action, or refuses it
-in a way that lets the agent request it, until an approver decides; the
-API then executes it only after a new decision on the same action. This
-oversight applies within the access token's authority:<a href="#section-9-1" class="pilcrow">¶</a></p>
+<p id="section-9-1">Resource policy can require a person to approve a single action,
+such as a tool call. The API holds the action or refuses it in a way
+that lets the agent request approval. The API executes the action
+only after a fresh decision on that same action, within the access
+token's authority.<a href="#section-9-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9-2.1">
           <p id="section-9-2.1.1"><strong>The approval binds to the action.</strong> It covers the operation, its
@@ -2765,23 +2776,21 @@ confirmation is client behavior, not an approval under this document
         <h3 id="name-approval-fatigue">
 <a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-approval-fatigue" class="section-name selfRef">Approval Fatigue</a>
         </h3>
-<p id="section-11.1-1">An approver asked too often approves without reading. Policy that
-places routine requests under human in the loop trains approvers to
-approve. Deployments can reserve approval for requests whose authority
-warrants it, grant routine authority as standing authorization that a
-person reviews periodically, and limit how many pending requests one
-agent can hold. Converting an approval into standing authority is an
-authorization change (<a href="#modes" class="auto internal xref">Section 4</a>), not a side effect of approving.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
-<p id="section-11.1-2">A limit on pending requests does not stop sequential prompting. After
-a denial, a later request for the same authority is a new request
-(<a href="#resolution" class="auto internal xref">Section 6.4</a>), so an agent, or content that misleads it, can prompt
-an approver again as soon as the previous request ends, until the
-approver accepts. This document does not define suppression of a
-request that matches one recently denied: doing so needs a definition
-of equivalent requests, a way for a policy change or an authorized
-reconsideration to clear it, a party that owns the limit, and the
-refusal it returns. Approval channels and policy can rate-limit
-prompts per agent and approver in the meantime.<a href="#section-11.1-2" class="pilcrow">¶</a></p>
+<p id="section-11.1-1">Frequent prompts for routine requests can lead people to approve
+without reading. Deployments can reserve approval for sensitive
+requests, review standing authority for routine requests
+periodically, and limit pending requests per agent. Converting a
+single approval into standing authority requires a separate
+authorization change (<a href="#modes" class="auto internal xref">Section 4</a>).<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+<p id="section-11.1-2">A limit on pending requests still permits repeated prompts. After a
+denial, the server treats a later request for the same authority as
+a new request (<a href="#resolution" class="auto internal xref">Section 6.4</a>). An agent, including one misled by
+content, can keep prompting until the person accepts.<a href="#section-11.1-2" class="pilcrow">¶</a></p>
+<p id="section-11.1-3">Approval channels and policy can limit the prompt rate per agent and
+approver. This profile leaves suppression of duplicate requests
+open. Such a rule would need to define equivalent requests, who
+enforces the limit, which error to return, and how policy changes or
+authorized reconsideration clear a denial.<a href="#section-11.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-misleading">
@@ -2789,11 +2798,10 @@ prompts per agent and approver in the meantime.<a href="#section-11.1-2" class="
         <h3 id="name-misleading-requests">
 <a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-misleading-requests" class="section-name selfRef">Misleading Requests</a>
         </h3>
-<p id="section-11.2-1">An agent can phrase a request to mislead an approver. The governed
-request context comes from the IdP's resolution, not from the request,
-and the requester's own text is shown as the requester's
-(<a href="#approval" class="auto internal xref">Section 6.3</a>). An approver can still be misled about why the authority
-is needed; this document makes the request accurate, not the reason.<a href="#section-11.2-1" class="pilcrow">¶</a></p>
+<p id="section-11.2-1">An agent can mislead an approver about why it needs access. The IdP
+resolves the governed request context and marks the requester's text
+as such (<a href="#approval" class="auto internal xref">Section 6.3</a>). The approver can verify what the request
+would authorize but can still be misled about the reason.<a href="#section-11.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-self">
@@ -2801,18 +2809,17 @@ is needed; this document makes the request accurate, not the reason.<a href="#se
         <h3 id="name-self-approval">
 <a href="#section-11.3" class="section-number selfRef">11.3. </a><a href="#name-self-approval" class="section-name selfRef">Self-Approval</a>
         </h3>
-<p id="section-11.3-1">An agent that could approve its own requests would remove the person the
-mode requires. An approver is a person designated by policy, and neither
-the requesting agent, its client, nor another agent can approve
-(<a href="#approval" class="auto internal xref">Section 6.3</a>, <a href="#per-action" class="auto internal xref">Section 9</a>). How an IdP or API tells a person's
-decision from an automated one depends on the approval channel, which
-this document does not define; the channel's authentication of the
-approver is what makes the rule enforceable. An <code>interaction_uri</code> opened
-in a browser the agent operates is the plainest case: the page must
-authenticate the approver itself, after the request was created, so
-that a session already in that browser cannot decide (<a href="#approval" class="auto internal xref">Section 6.3</a>). A deployment that
-routes decisions to an automated approver is human out of the loop and
-records it as such (<a href="#modes" class="auto internal xref">Section 4</a>).<a href="#section-11.3-1" class="pilcrow">¶</a></p>
+<p id="section-11.3-1">Policy designates a person to approve the request. Neither the
+client, the requesting agent, nor another agent can approve
+(<a href="#approval" class="auto internal xref">Section 6.3</a>, <a href="#per-action" class="auto internal xref">Section 9</a>). The IdP or API relies on the
+approval channel to authenticate that person and distinguish a human
+decision from an automated one. This profile leaves the channel
+unspecified.<a href="#section-11.3-1" class="pilcrow">¶</a></p>
+<p id="section-11.3-2">For example, an agent might control the browser that opens an
+<code>interaction_uri</code>. The page must authenticate the approver after the
+request was created (<a href="#approval" class="auto internal xref">Section 6.3</a>). An existing session in that
+browser does not suffice. A deployment that automates approval
+records the mode as human out of the loop (<a href="#modes" class="auto internal xref">Section 4</a>).<a href="#section-11.3-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-stale">
@@ -2820,15 +2827,15 @@ records it as such (<a href="#modes" class="auto internal xref">Section 4</a>).<
         <h3 id="name-stale-approvals">
 <a href="#section-11.4" class="section-number selfRef">11.4. </a><a href="#name-stale-approvals" class="section-name selfRef">Stale Approvals</a>
         </h3>
-<p id="section-11.4-1">A decision can come long after the request. The IdP re-checks the agent,
-its bindings and associations, its authorization, the user, and the
-chain at resolution (<a href="#resolution" class="auto internal xref">Section 6.4</a>), and the grant's lifetime starts
-then. The maximum pending lifetime, and for root issuance the
-expiration of the credentials the request presented (<a href="#deferring" class="auto internal xref">Section 6.2</a>),
-bound how old a request can be when it is approved. At the RAS, the
-re-checks of <a href="#redemption-resolution" class="auto internal xref">Section 7.5</a> and an absolute authorization
-expiration set when the grant is accepted (<a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>)
-do the same.<a href="#section-11.4-1" class="pilcrow">¶</a></p>
+<p id="section-11.4-1">Approval can arrive long after the request. At resolution, the IdP
+rechecks the agent, its bindings and associations, its
+authorization, the user, and the chain (<a href="#resolution" class="auto internal xref">Section 6.4</a>). The grant
+lifetime starts then. The maximum pending lifetime limits the age of
+the request. For root issuance, the credentials presented at the
+start also limit that age (<a href="#deferring" class="auto internal xref">Section 6.2</a>).<a href="#section-11.4-1" class="pilcrow">¶</a></p>
+<p id="section-11.4-2">The RAS rechecks the redemption (<a href="#redemption-resolution" class="auto internal xref">Section 7.5</a>) and
+enforces the absolute authorization expiration it set when it
+accepted the grant (<a href="#redemption-deferring" class="auto internal xref">Section 7.2</a>).<a href="#section-11.4-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-codes">
@@ -2842,12 +2849,12 @@ The code is bound to the client and to a DPoP key (<a href="#deferring" class="a
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-deferred-token-response-01#section-11.1" class="relref">Section 11.1</a> of [<a href="#DTR" class="cite xref">DTR</a>]</span> requires for clients whose profile mandates
 DPoP. A grant issued after a deferred issuance carries the same key,
 and so does a bound grant whose redemption is deferred.<a href="#section-11.5-1" class="pilcrow">¶</a></p>
-<p id="section-11.5-2">An unbound grant does not. Whoever first redeems a stolen unbound
-grant, with credentials for the client it names, chooses the key the
-deferral code is bound to, and the approver sees the same agent, user,
-client, and resource as for the legitimate request. Approval therefore
-does not protect an unbound grant against its first redemption ("Unbound
-Grant Theft" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-11.5-2" class="pilcrow">¶</a></p>
+<p id="section-11.5-2">An unbound grant leaves the choice of key to the first client to
+redeem it. An attacker with the stolen grant and the named client's
+credentials can bind the deferral code to the attacker's key. The
+approver sees the same agent, user, client, and resource as for a
+legitimate request. Approval cannot prevent that first redemption
+("Unbound Grant Theft" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-11.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-binding">
@@ -2855,13 +2862,12 @@ Grant Theft" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</
         <h3 id="name-approval-binding-at-the-ras">
 <a href="#section-11.6" class="section-number selfRef">11.6. </a><a href="#name-approval-binding-at-the-ras" class="section-name selfRef">Approval Binding at the RAS</a>
         </h3>
-<p id="section-11.6-1">An approval matched to a request by its attributes can complete another
-agent's request. <span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span>'s comparison excludes the actor, and
-<span>[<a href="#AROP" class="cite xref">AROP</a>]</span>'s idempotent submission compares only the client and the
-requested authority. The RAS opens one approval request for each pending
-governed redemption and accepts only that request's approval
-(<a href="#redemption-approval" class="auto internal xref">Section 7.3</a>), so no comparison decides which redemption an
-approval completes.<a href="#section-11.6-1" class="pilcrow">¶</a></p>
+<p id="section-11.6-1">Matching requests by their attributes risks applying one agent's
+approval to another agent's request. <span>[<a href="#ARAP" class="cite xref">ARAP</a>]</span> excludes the actor
+from its comparison. <span>[<a href="#AROP" class="cite xref">AROP</a>]</span> compares only the client and requested
+authority for idempotent submission. The RAS instead opens a
+separate approval request for each pending redemption and accepts
+only the corresponding approval (<a href="#redemption-approval" class="auto internal xref">Section 7.3</a>).<a href="#section-11.6-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-recovery">
@@ -2881,13 +2887,11 @@ extend a pending governed redemption or the authority that follows it.<a href="#
         <h3 id="name-downgrade">
 <a href="#section-11.8" class="section-number selfRef">11.8. </a><a href="#name-downgrade" class="section-name selfRef">Downgrade</a>
         </h3>
-<p id="section-11.8-1">A client that omits the opt-in, or retries a denied request another way,
-must not obtain the grant without the approval policy requires. Policy
-selects the mode, a request without the opt-in is refused rather than
-issued (<a href="#opt-in" class="auto internal xref">Section 6.1</a>, <a href="#redemption-opt-in" class="auto internal xref">Section 7.1</a>), and a denied or expired
-request is not retried as
-self-acting access, under another client, or under a lower profile
-(<a href="#resolution" class="auto internal xref">Section 6.4</a>).<a href="#section-11.8-1" class="pilcrow">¶</a></p>
+<p id="section-11.8-1">Policy selects the mode. A client cannot bypass a required approval
+by omitting the opt-in or retrying the request another way
+(<a href="#opt-in" class="auto internal xref">Section 6.1</a>, <a href="#redemption-opt-in" class="auto internal xref">Section 7.1</a>). The client does not retry a
+denied or expired request as self-acting access, under another
+client, or under a lower profile (<a href="#resolution" class="auto internal xref">Section 6.4</a>).<a href="#section-11.8-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-exposure">
@@ -3060,16 +3064,16 @@ them. The client asks for <code>files.write</code>.<a href="#appendix-A-1" class
         <h3 id="name-deferred-request">
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-deferred-request" class="section-name selfRef">Deferred Request</a>
         </h3>
-<p id="appendix-A.1-1">The client sends the token exchange request of the <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
-walkthrough with <code>scope=files.write</code>, <code>completion_mode=deferred</code>, and a
-DPoP proof of key K. The IdP authenticates <code>analysis-client</code>, resolves
-<code>agent-42</code>, checks the Client Association and Alice's Delegation
-Authorization, and finds that policy requires Alice's approval for
-<code>files.write</code>. Alice's ID Token expires in 65 minutes, so a one-hour
-pending lifetime leaves a grant issued at any point in it its full
-300-second lifetime. The IdP records the pending governed request and
-responds:<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
-<div class="lang-http-message sourcecode" id="appendix-A.1-2">
+<p id="appendix-A.1-1">The client sends the token exchange request from <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> with
+<code>scope=files.write</code>, <code>completion_mode=deferred</code>, and a DPoP proof
+for key K. The IdP authenticates <code>analysis-client</code>, resolves
+<code>agent-42</code>, and checks the Client Association and Alice's Delegation
+Authorization. Policy requires Alice's approval for <code>files.write</code>.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
+<p id="appendix-A.1-2">Alice's ID Token expires in 65 minutes. The one-hour pending
+lifetime leaves at least 300 seconds for the grant at any point
+before the request expires. The IdP records the pending governed
+request and returns the following response.<a href="#appendix-A.1-2" class="pilcrow">¶</a></p>
+<div class="lang-http-message sourcecode" id="appendix-A.1-3">
 <pre>
 HTTP/1.1 400 Bad Request
 Content-Type: application/json
@@ -3081,7 +3085,7 @@ Cache-Control: no-store
   "expires_in": 3600,
   "interval": 5
 }
-</pre><a href="#appendix-A.1-2" class="pilcrow">¶</a>
+</pre><a href="#appendix-A.1-3" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -3122,14 +3126,15 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adeferred
 &amp;client_assertion=CLIENT_ASSERTION_2
 </pre><a href="#appendix-A.3-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.3-3">The IdP re-checks that <code>agent-42</code> is active, its binding and
-association still permit the request, Alice's Delegation Authorization
-still permits <code>files.write</code>, and Alice is active. It issues the ID-JAG
-the request would have produced, with <code>scope</code> <code>files.write</code>, <code>sub</code>
-          <code>alice-ras</code>, <code>act</code> naming <code>agent-42</code>, <code>client_id</code> <code>analysis-api</code>,
-<code>cnf.jkt</code> for K, and <code>iat</code> at resolution. The response carries
-<code>issued_token_type</code> <code>urn:ietf:params:oauth:token-type:id-jag</code>. The
-client redeems it at the RAS as in the <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> walkthrough.<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.3-3">The IdP confirms that Alice and <code>agent-42</code> are still active, the
+binding and association still permit the request, and Alice's
+Delegation Authorization still covers <code>files.write</code>.<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.3-4">The ID-JAG carries <code>files.write</code> in <code>scope</code>, <code>alice-ras</code> in <code>sub</code>,
+<code>agent-42</code> as the actor in <code>act</code>, <code>analysis-api</code> in <code>client_id</code>, and
+K's thumbprint in <code>cnf.jkt</code>. The IdP sets <code>iat</code> at resolution and
+returns <code>urn:ietf:params:oauth:token-type:id-jag</code> as
+<code>issued_token_type</code>. The client redeems the grant as in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#appendix-A.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="negative-tests">
@@ -3227,22 +3232,22 @@ the tenant's data steward to approve each agent redemption for
 <code>files.read</code>. The client redeems the grant as in the <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
 walkthrough, adds <code>completion_mode=deferred</code>, and proves the key in the
 grant's <code>cnf.jkt</code>.<a href="#appendix-A.5-1" class="pilcrow">¶</a></p>
-<p id="appendix-A.5-2">The RAS completes steps 1 to 6 of "Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>:
-it resolves <code>alice-ras</code> to <code>user-108</code>, correlates <code>agent-42</code>, and finds
-that the actor gate permits it. It accepts the grant, sets the absolute
-authorization expiration eight hours ahead, records the pending
-governed redemption, opens one approval request, and returns the
-deferred response with <code>expires_in</code> 3600. The steward approves through
-the RAS's access request service, with an approval expiry two hours
-ahead.<a href="#appendix-A.5-2" class="pilcrow">¶</a></p>
-<p id="appendix-A.5-3">The client polls the RAS as it polled the IdP
+<p id="appendix-A.5-2">The RAS completes steps 1 to 6 of "Redemption Checks" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. It resolves <code>alice-ras</code> to <code>user-108</code>, correlates
+<code>agent-42</code>, and verifies that the actor gate permits the request.<a href="#appendix-A.5-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.5-3">At acceptance, the RAS sets the absolute authorization expiration
+eight hours ahead and records the pending redemption. It opens one
+approval request and returns a deferred response with <code>expires_in</code>
+set to 3600. The steward approves through the RAS's access request
+service. The approval expires two hours later.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.5-4">The client polls the RAS as it polled the IdP
 (<a href="#walkthrough-resolution" class="auto internal xref">Appendix A.3</a>), proving the same key. The RAS re-checks
 <code>agent-42</code>, <code>user-108</code>, the actor gate, and the approval, and issues
 the access token of the <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> walkthrough: <code>sub</code> <code>user-108</code>,
 <code>act</code> naming <code>agent-42</code>, <code>cnf.jkt</code> for the key, and an expiration
 within the approval expiry. The RAS does not record the authorization
-as eligible for continuation.<a href="#appendix-A.5-3" class="pilcrow">¶</a></p>
-<p id="appendix-A.5-4">Each case changes this variant as stated; all other checks succeed.<a href="#appendix-A.5-4" class="pilcrow">¶</a></p>
+as eligible for continuation.<a href="#appendix-A.5-4" class="pilcrow">¶</a></p>
+<p id="appendix-A.5-5">Each case changes this variant as stated; all other checks succeed.<a href="#appendix-A.5-5" class="pilcrow">¶</a></p>
 <span id="name-deferred-redemption-negativ"></span><table class="center" id="table-6">
           <caption>
 <a href="#table-6" class="selfRef">Table 6</a>:

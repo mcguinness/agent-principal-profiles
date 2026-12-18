@@ -10,11 +10,12 @@
        When an enterprise disables an agent, a service may still hold an
 active authorization session for it. An API may still accept an access
 token issued before the change. 
-       This companion to Agent Principal Federation defines how a service
-learns of a change, what authorization it invalidates, and when an API
-can enforce that decision. It profiles SCIM for provisioning agents
-and applying administrative changes. Existing events can prompt
-reconciliation or revoke identified sessions. 
+       This companion to Agent Principal Federation describes how a service
+learns of an administrative change, which authorizations it
+invalidates, and when the API can enforce that decision. It profiles
+the System for Cross-domain Identity Management (SCIM) for agent
+provisioning and administrative changes. Existing events can trigger
+reconciliation or revoke specific sessions. 
        Independently of SCIM, Token Status Lists let an authorization server
 check a grant at redemption and an API check an access token at use.
 The profile defines no new SCIM schema, event type, eligibility lease,
@@ -1061,7 +1062,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 June 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1074,12 +1075,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-lifecycle-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-17" class="published">17 December 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-20">20 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1095,11 +1096,12 @@ svg {
 <p id="section-abstract-1">When an enterprise disables an agent, a service may still hold an
 active authorization session for it. An API may still accept an access
 token issued before the change.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">This companion to Agent Principal Federation defines how a service
-learns of a change, what authorization it invalidates, and when an API
-can enforce that decision. It profiles SCIM for provisioning agents
-and applying administrative changes. Existing events can prompt
-reconciliation or revoke identified sessions.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This companion to Agent Principal Federation describes how a service
+learns of an administrative change, which authorizations it
+invalidates, and when the API can enforce that decision. It profiles
+the System for Cross-domain Identity Management (SCIM) for agent
+provisioning and administrative changes. Existing events can trigger
+reconciliation or revoke specific sessions.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <p id="section-abstract-3">Independently of SCIM, Token Status Lists let an authorization server
 check a grant at redemption and an API check an access token at use.
 The profile defines no new SCIM schema, event type, eligibility lease,
@@ -1140,7 +1142,7 @@ or authorization timestamp.<a href="#section-abstract-3" class="pilcrow">¶</a><
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1421,11 +1423,12 @@ those sessions.<a href="#section-1-1" class="pilcrow">¶</a></p>
 across these systems. This profile defines how the resource domain
 learns of administrative changes, which authorizations it revokes,
 and when an API can enforce the decision.<a href="#section-1-2" class="pilcrow">¶</a></p>
-<p id="section-1-3">The IdP can provision an agent and its administrative state through
-SCIM. Shared Signals can prompt the service to check that state or
-revoke specific sessions. Independently of SCIM, a RAS can check
-grant status (<a href="#grant-status" class="auto internal xref">Section 9.3</a>) and an API can check access-token
-status (<a href="#access-token-status" class="auto internal xref">Section 9.2</a>).<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-3">An IdP can use the System for Cross-domain Identity Management
+(SCIM) to provision an agent and update its administrative state.
+Shared Signals can trigger a state check or revoke specific
+sessions. With or without SCIM, the RAS can check grant status
+(<a href="#grant-status" class="auto internal xref">Section 9.3</a>) and the API can check access-token status
+(<a href="#access-token-status" class="auto internal xref">Section 9.2</a>).<a href="#section-1-3" class="pilcrow">¶</a></p>
 <div id="motivation">
 <section id="section-1.1">
         <h3 id="name-motivating-example">
@@ -1453,10 +1456,10 @@ client permissions use a separate interface (<span>[<a href="#AGENT-MANAGEMENT" 
 This profile defines no new lifecycle state machine, signed
 eligibility lease, authorization cutoff, or distributed ordering
 protocol.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
-<p id="section-1.2-3">Disabling an agent limits its access. Stopping running code, tool
-calls, or network traffic requires separate runtime controls.
-<a href="#relationship-changes" class="auto internal xref">Section 10</a> explains which authorizations each change
-affects. <a href="#api-enforcement" class="auto internal xref">Section 8.1</a> explains when the API sees the change.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
+<p id="section-1.2-3">Disabling an agent limits access. Stopping running code, tool calls,
+or network traffic requires separate runtime controls. See
+<a href="#relationship-changes" class="auto internal xref">Section 10</a> for the authorizations each change affects
+and <a href="#api-enforcement" class="auto internal xref">Section 8.1</a> for when the API sees the change.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1540,10 +1543,10 @@ revocation event for an Identity Assertion JWT Authorization Grant
 </li>
         </ul>
 <p id="section-2.1-2">A deployment can use provisioning, token status, or both
-(<a href="#conformance" class="auto internal xref">Section 4</a>). <a href="#lifecycle-model" class="auto internal xref">Figure 1</a> shows provisioning and
-optional Shared Signals (<a href="#signals" class="auto internal xref">Appendix A</a>). A change notice prompts the
-service to retrieve current state. Token status works independently
-of both mechanisms.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+(<a href="#conformance" class="auto internal xref">Section 4</a>). <a href="#lifecycle-model" class="auto internal xref">Figure 1</a> shows how provisioning works
+with optional Shared Signals (<a href="#signals" class="auto internal xref">Appendix A</a>). A change notice prompts
+the service to retrieve current state. Token status works
+independently of both.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
 <span id="name-administrative-state-and-au"></span><div id="lifecycle-model">
 <figure id="figure-1">
           <div class="alignLeft art-text artwork" id="section-2.1-3.1">
@@ -1801,11 +1804,12 @@ It <span class="bcp14">MUST NOT</span> lose a pending invalidation when one writ
 another. A single writer per principal is one way to achieve this.<a href="#section-4.3-9.3.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
-<p id="section-4.3-10">An event can prompt the Receiver to retrieve and apply a disablement
-(<a href="#recovery" class="auto internal xref">Section 7</a>). Neither the event acknowledgment nor that retrieval
-clears the IdP's pending invalidation. After the Receiver confirms
-the disablement write, the IdP delivers current status by SCIM write
-or by a subscribed event that triggers reconciliation.<a href="#section-4.3-10" class="pilcrow">¶</a></p>
+<p id="section-4.3-10">A Receiver can retrieve and apply a disablement in response to an
+event (<a href="#recovery" class="auto internal xref">Section 7</a>). The IdP keeps the invalidation pending even if
+the Receiver acknowledges the event or retrieves the new state. Once
+the Receiver confirms the disablement write, the IdP delivers
+current status through a SCIM write or a subscribed event that
+triggers reconciliation.<a href="#section-4.3-10" class="pilcrow">¶</a></p>
 <span id="name-delivery-after-an-outage"></span><table class="center" id="table-3">
           <caption>
 <a href="#table-3" class="selfRef">Table 3</a>:
@@ -1888,54 +1892,54 @@ principal in the Target Tenant. An existing service principal <span class="bcp14
 that local representation, but attaching it requires explicit local
 authorization. The SCIM Agent is then a management view of that same
 principal, not a second authorization identity.<a href="#section-5-6" class="pilcrow">¶</a></p>
-<p id="section-5-7"><span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> requires the RAS to correlate the agent to exactly one
-eligible local principal before accepting any grant involving it, and
-to reject the grant with <code>invalid_grant</code> when that correlation is
-missing, ambiguous, or ineligible ("Agent Principal Correlation" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). It requires no provisioning protocol, and lets resource
-policy establish the correlation just in time from a validated grant.
-This profile adds a provisioned source for that correlation: the
-Receiver keys the local agent principal by the pair, keeps at most one
-for it, and applies the Governing IdP's administrative status to it
-(<a href="#application" class="auto internal xref">Section 6.2</a>). <a href="#jit" class="auto internal xref">Section 5.1</a> states what a conforming Receiver adds to
-just-in-time correlation.<a href="#section-5-7" class="pilcrow">¶</a></p>
+<p id="section-5-7">Before accepting a grant, the RAS matches the agent to exactly one
+eligible local principal. Missing, ambiguous, or ineligible matches
+result in <code>invalid_grant</code> ("Agent Principal Correlation" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Federation permits just-in-time correlation from a
+validated grant without requiring a provisioning protocol.<a href="#section-5-7" class="pilcrow">¶</a></p>
+<p id="section-5-8">This profile adds provisioning. The Receiver keeps at most one local
+agent principal for the pair and applies the Governing IdP's
+administrative state to that principal (<a href="#application" class="auto internal xref">Section 6.2</a>). See
+<a href="#jit" class="auto internal xref">Section 5.1</a> for how provisioning interacts with just-in-time
+correlation.<a href="#section-5-8" class="pilcrow">¶</a></p>
 <div id="jit">
 <section id="section-5.1">
         <h3 id="name-just-in-time-correlation">
 <a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-just-in-time-correlation" class="section-name selfRef">Just-in-Time Correlation</a>
         </h3>
-<p id="section-5.1-1"><span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines just-in-time correlation: the resource-policy
-gate per governing issuer, or issuer and tenant at a multi-tenant
-issuer, and Target Tenant; exact keying by the pair; and the local
-restrictions and retained revocation state applied before issuance. A Receiver that correlates agents that way without
-supporting this interface uses those rules alone and does not conform
-to this profile.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.1-1"><span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines when resource policy permits just-in-time
+correlation for a governing issuer, its tenant at a multi-tenant
+issuer, and the Target Tenant. It specifies the exact identity pair
+and the local restrictions and retained revocation state to apply
+before issuance. Just-in-time correlation alone does not establish
+conformance to this provisioning interface.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
 <p id="section-5.1-2">A conforming Receiver that permits just-in-time correlation <span class="bcp14">MUST NOT</span>
 expose a record it created that way through SCIM before the Governing
 IdP provisions its pair (<a href="#delivery" class="auto internal xref">Section 4.3</a>). Until then the record has no
 SCIM <code>active</code>. Its eligibility, which local policy sets, is one of the
 local restrictions that Federation requires the RAS to apply, as is
 Local Suspension.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.1-3">An otherwise valid and authorized create of an Agent whose <code>externalId</code>
-is that pair's agent identifier, in the Provisioning Domain of the
-triggering grant's issuer and, at a multi-tenant issuer, its <code>tenant</code>,
-<span class="bcp14">MUST NOT</span> fail solely because the record exists. The Receiver <span class="bcp14">MUST</span> bind
-the new resource to the record's local principal, creating no second
-one, and <span class="bcp14">MUST</span> keep that principal's local restrictions and retained
-revocation state. Ordinary SCIM validation still applies, including
-required attributes and <code>agentUserName</code> uniqueness. The create's
-<code>active</code> value is an administrative status change to that principal
-(<a href="#application" class="auto internal xref">Section 6.2</a>), so an inactive create invalidates the authorization
-issued before it.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.1-4">Once the record is adopted this way, the Agent is provisioned like any
-other. A later create for the same pair fails with <code>uniqueness</code>, and
-the connector finds the resource with the <code>externalId</code> query in <a href="#scim" class="auto internal xref">Section 6</a>. Of
-concurrent creates for the pair, one binds the record and the others
-fail the same way (<a href="#identity" class="auto internal xref">Section 5</a>). A record not yet adopted has never
-been reconciled, so a stale-state interval claimed under <a href="#recovery" class="auto internal xref">Section 7</a>
-runs from its creation. A grant does not carry the IdP's administrative
-status, so just-in-time correlation does not replace provisioning for
-disablement.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">An otherwise valid and authorized create of an Agent whose
+<code>externalId</code> is that pair's agent identifier, in the Provisioning
+Domain of the triggering grant's issuer and, at a multi-tenant
+issuer, its <code>tenant</code>, <span class="bcp14">MUST NOT</span> fail solely because the record
+exists. The Receiver <span class="bcp14">MUST</span> bind the new resource to the record's
+local principal, creating no second one, and <span class="bcp14">MUST</span> keep that
+principal's local restrictions and retained revocation state.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">Ordinary SCIM validation still applies, including required
+attributes and <code>agentUserName</code> uniqueness. The create's <code>active</code>
+value is an administrative status change to that principal
+(<a href="#application" class="auto internal xref">Section 6.2</a>), so an inactive create invalidates the
+authorization issued before it.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-5">After adoption, the same rules apply as for any provisioned Agent. A
+later create for the same pair fails with <code>uniqueness</code>. The
+connector finds the Agent by querying <code>externalId</code> (<a href="#scim" class="auto internal xref">Section 6</a>). If
+creates race, one binds the record and the others fail with
+<code>uniqueness</code> (<a href="#identity" class="auto internal xref">Section 5</a>).<a href="#section-5.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.1-6">Before adoption, the record has never been reconciled. Any
+stale-state interval claimed under <a href="#recovery" class="auto internal xref">Section 7</a> therefore starts at
+creation. The grant carries no administrative state, so just-in-time
+correlation cannot replace provisioning for disablement.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2050,10 +2054,10 @@ remain authority responsibilities under <span>[<a href="#FEDERATION" class="cite
         <h3 id="name-effective-eligibility">
 <a href="#section-6.3" class="section-number selfRef">6.3. </a><a href="#name-effective-eligibility" class="section-name selfRef">Effective Eligibility</a>
         </h3>
-<p id="section-6.3-1">The SCIM <code>active</code> value reports administrative state received through
-this interface. Effective eligibility also requires an authorized
-correlation, no Local Suspension, and applicable resource policy. Local
-Suspension need not be exposed through this SCIM interface.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
+<p id="section-6.3-1">SCIM <code>active</code> reports the administrative state received through this
+interface. An active agent still needs an authorized correlation and
+permission under resource policy. A Local Suspension blocks
+eligibility even if the SCIM interface does not expose it.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
 <p id="section-6.3-2">Owners provide accountability; they are not automatically user
 delegators. Group membership has only the meaning assigned by local
 policy. Neither provisioning nor a successful administrative write opens
@@ -2067,10 +2071,10 @@ the actor gate.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
       <h2 id="name-signals-and-reconciliation">
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-signals-and-reconciliation" class="section-name selfRef">Signals and Reconciliation</a>
       </h2>
-<p id="section-7-1">SCIM events trigger authoritative reconciliation; CAEP events revoke
-identified authorization. <a href="#signals" class="auto internal xref">Appendix A</a> defines their optional
-composition. Neither event delivery nor current SCIM state supplies a
-complete history.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-1">SCIM events trigger reconciliation with the authoritative source.
+CAEP events revoke specific authorizations. <a href="#signals" class="auto internal xref">Appendix A</a> defines how
+to use these optional events. Neither event delivery nor the current
+SCIM state provides a complete history.<a href="#section-7-1" class="pilcrow">¶</a></p>
 <p id="section-7-2">For event-driven reconciliation, the parties <span class="bcp14">MUST</span> configure the source
 SCIM service, retrieval authorization, and mapping from its resource
 identifier to the qualified agent and Target Tenant. The source and
@@ -2103,22 +2107,23 @@ confirms acceptance under the transport, not API denial.<a href="#section-7-6" c
       <h2 id="name-oauth-enforcement">
 <a href="#section-8" class="section-number selfRef">8. </a><a href="#name-oauth-enforcement" class="section-name selfRef">OAuth Enforcement</a>
       </h2>
-<p id="section-8-1">The RAS requirements that apply administrative state to authorization
-are specified in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>: checking current locally applied
-eligibility at redemption and refresh, retaining the association needed
-to invalidate authorization by qualified agent and Target Tenant, and
-not letting refresh bypass a restriction or restore revoked
-authorization. Authorization invalidated under those rules is not active
-for token introspection <span>[<a href="#RFC7662" class="cite xref">RFC7662</a>]</span>. This document supplies the
-provisioning, signals, and token status that feed those decisions. It
-adds no grant issuance-time claim or timestamp comparison; grant status
-(<a href="#grant-status" class="auto internal xref">Section 9.3</a>) adds only the <code>status</code> claim of <span>[<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>. The
-optional capability in <a href="#grant-revocation" class="auto internal xref">Appendix A.4</a> additionally
-retains the ID-JAG issuer and <code>jti</code>. Once reactivated, the principal may
-establish new authorization under ordinary Federation processing,
-subject to <a href="#missed-transitions" class="auto internal xref">Section 13.3</a>. Existing tokens whose agent
-correlation cannot be established <span class="bcp14">MUST NOT</span> be represented as covered by
-this profile.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-1">Under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, the RAS checks local eligibility at redemption
+and refresh. It retains the association needed to invalidate
+authorization by qualified agent and Target Tenant. Refresh cannot
+bypass a restriction or restore revoked authorization. Authorization
+invalidated under those rules is not active for token introspection
+<span>[<a href="#RFC7662" class="cite xref">RFC7662</a>]</span>.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">This document supplies the provisioning, signals, and token status
+that feed those decisions. It adds no grant issuance-time claim or
+timestamp comparison; grant status (<a href="#grant-status" class="auto internal xref">Section 9.3</a>) adds only the
+<code>status</code> claim of <span>[<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>. The optional capability in
+<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a> additionally retains the ID-JAG issuer and
+<code>jti</code>.<a href="#section-8-2" class="pilcrow">¶</a></p>
+<p id="section-8-3">Once reactivated, the principal may establish new authorization
+under ordinary Federation processing, subject to
+<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>. Existing tokens whose agent correlation
+cannot be established <span class="bcp14">MUST NOT</span> be represented as covered by this
+profile.<a href="#section-8-3" class="pilcrow">¶</a></p>
 <div id="api-enforcement">
 <section id="section-8.1">
         <h3 id="name-resource-enforcement-and-de">
@@ -2228,9 +2233,8 @@ relying party retrieves them; and<a href="#section-9.1-2.2.1" class="pilcrow">¶
 maximum status age and permitted clock skew.<a href="#section-9.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-9.1-3">A token's acceptance period is the time during which the relying party
-can accept it: until its expiration plus that clock skew ("Time,
-Replay, and Key Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-9.1-3" class="pilcrow">¶</a></p>
+<p id="section-9.1-3">The acceptance period ends at token expiration plus the allowed
+clock skew ("Time, Replay, and Key Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-9.1-3" class="pilcrow">¶</a></p>
 <p id="section-9.1-4">A Status Issuer:<a href="#section-9.1-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.1-5.1">
@@ -2283,11 +2287,11 @@ than its maximum status age.<a href="#section-9.1-7.3.1" class="pilcrow">¶</a><
           <h4 id="name-unavailable-or-stale-status">
 <a href="#section-9.1.1" class="section-number selfRef">9.1.1. </a><a href="#name-unavailable-or-stale-status" class="section-name selfRef">Unavailable or Stale Status</a>
           </h4>
-<p id="section-9.1.1-1">A relying party that cannot obtain or validate a Status List Token it
-may rely on has a check that cannot complete. The RAS and the API
-follow the rules of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> for that case, in "Redemption
-Checks" and "Error Responses" respectively: neither accepts the token,
-and neither reports it revoked.<a href="#section-9.1.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1.1-1">If the relying party cannot obtain and validate a usable Status List
+Token, the status check is incomplete. Neither the RAS nor the API
+accepts the token or reports it as revoked. The RAS follows
+"Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. The API follows "Error
+Responses" in the same specification.<a href="#section-9.1.1-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="status-delay">
@@ -2308,24 +2312,26 @@ requires deployments to configure.<a href="#section-9.1.2-1" class="pilcrow">¶<
         <h3 id="name-access-token-status">
 <a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-access-token-status" class="section-name selfRef">Access-Token Status</a>
         </h3>
-<p id="section-9.2-1">The RAS is the Status Issuer for the JWT access tokens <span>[<a href="#RFC9068" class="cite xref">RFC9068</a>]</span> it
-issues for a resource configured for this capability, and the API is
-the relying party.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
+<p id="section-9.2-1">For a resource configured for access-token status, the RAS publishes
+status for its JWT access tokens <span>[<a href="#RFC9068" class="cite xref">RFC9068</a>]</span> as the Status Issuer.
+The API is the relying party.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
 <p id="section-9.2-2">When the RAS revokes an authorization session, whether by applying a
-disablement or deletion (<a href="#application" class="auto internal xref">Section 6.2</a>), by grant-derived revocation
-(<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>), by token revocation <span>[<a href="#RFC7009" class="cite xref">RFC7009</a>]</span>, or under its
-own policy, it <span class="bcp14">MUST</span> set to INVALID every access token derived from that
-session whose acceptance period (<a href="#status-common" class="auto internal xref">Section 9.1</a>) has not ended.
-While a Local Suspension applies to an agent, the RAS <span class="bcp14">MUST</span> set to
-SUSPENDED or INVALID that agent's access tokens whose acceptance period
-has not ended, and it <span class="bcp14">MUST NOT</span> return a SUSPENDED token to VALID while
-a restriction or revocation applies to its session.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
-<p id="section-9.2-3">The API applies <a href="#status-common" class="auto internal xref">Section 9.1</a> to each request whose access token is
-for a configured resource, after the token validation of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.
-A token that fails it is an invalid access token, under the first row
-of the resource server error responses in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. An opaque
-access token carries no <code>status</code> claim; the API learns its status by
-introspection <span>[<a href="#RFC7662" class="cite xref">RFC7662</a>]</span>.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
+disablement or deletion (<a href="#application" class="auto internal xref">Section 6.2</a>), by grant-derived
+revocation (<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>), by token revocation <span>[<a href="#RFC7009" class="cite xref">RFC7009</a>]</span>,
+or under its own policy, it <span class="bcp14">MUST</span> set to INVALID every access token
+derived from that session whose acceptance period
+(<a href="#status-common" class="auto internal xref">Section 9.1</a>) has not ended.<a href="#section-9.2-2" class="pilcrow">¶</a></p>
+<p id="section-9.2-3">While a Local Suspension applies to an agent, the RAS <span class="bcp14">MUST</span> set to
+SUSPENDED or INVALID that agent's access tokens whose acceptance
+period has not ended, and it <span class="bcp14">MUST NOT</span> return a SUSPENDED token to
+VALID while a restriction or revocation applies to its session.<a href="#section-9.2-3" class="pilcrow">¶</a></p>
+<p id="section-9.2-4">For each request with a JWT access token for a configured resource,
+the API validates the token under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> and then checks its
+status (<a href="#status-common" class="auto internal xref">Section 9.1</a>). A failed status check makes the access
+token invalid under row 1 of "Error Responses" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.
+For an incomplete check, see <a href="#status-unavailable" class="auto internal xref">Section 9.1.1</a>.<a href="#section-9.2-4" class="pilcrow">¶</a></p>
+<p id="section-9.2-5">Opaque access tokens carry no <code>status</code> claim. The API obtains their
+status through introspection <span>[<a href="#RFC7662" class="cite xref">RFC7662</a>]</span>.<a href="#section-9.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="grant-status">
@@ -2341,24 +2347,25 @@ relying party.<a href="#section-9.3-1" class="pilcrow">¶</a></p>
           <h4 id="name-at-redemption">
 <a href="#section-9.3.1" class="section-number selfRef">9.3.1. </a><a href="#name-at-redemption" class="section-name selfRef">At Redemption</a>
           </h4>
-<p id="section-9.3.1-1">The RAS applies <a href="#status-common" class="auto internal xref">Section 9.1</a> at each redemption of a grant from a
-configured issuer, as part of the grant's validation, step 2 of
-"Redemption Checks" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, and before it
-records the grant as accepted. A grant that fails it is rejected with
-<code>invalid_grant</code>. The RAS checks grant status once, when it accepts the
-grant. A status change after that acceptance does
-not by itself cancel a pending redemption; an applied disablement
-(<a href="#application" class="auto internal xref">Section 6.2</a>) or grant-derived revocation (<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>)
-can. Nor does the RAS check grant status at
-refresh: authorization derived from a grant follows <a href="#application" class="auto internal xref">Section 6.2</a> and
-<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>, and an issuer can stop serving the status of
-expired tokens (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21#section-13.1" class="relref">Section 13.1</a> of [<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>).<a href="#section-9.3.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.3.1-2">Grant status rejects a grant whose authority the IdP withdrew before
-the grant's acceptance period ended (<a href="#status-at-idp" class="auto internal xref">Section 9.3.2</a>), including
-across a disablement and reactivation that the Receiver never observed
-(<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>), within the IdP's publication interval and the
-RAS's maximum status age (<a href="#status-delay" class="auto internal xref">Section 9.1.2</a>). It does not revoke
-authorization already derived from the grant.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-1">For a grant from a configured issuer, the RAS checks status
+(<a href="#status-common" class="auto internal xref">Section 9.1</a>) in step 2 of "Redemption Checks" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, before it records acceptance. A failed check results
+in <code>invalid_grant</code>. For an incomplete check, see
+<a href="#status-unavailable" class="auto internal xref">Section 9.1.1</a>.<a href="#section-9.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-2">The RAS checks status once, including when it accepts a grant for
+deferred redemption. A later status change alone cannot cancel the
+pending redemption. An applied disablement (<a href="#application" class="auto internal xref">Section 6.2</a>) or
+grant-derived revocation (<a href="#grant-revocation" class="auto internal xref">Appendix A.4</a>) can.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-3">The RAS does not check grant status at refresh. The rules in
+<a href="#application" class="auto internal xref">Section 6.2</a> and <a href="#grant-revocation" class="auto internal xref">Appendix A.4</a> govern the resulting
+authorization. An issuer can stop serving status for expired tokens
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21#section-13.1" class="relref">Section 13.1</a> of [<a href="#STATUS-LIST" class="cite xref">STATUS-LIST</a>]</span>).<a href="#section-9.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-4">The RAS can detect a withdrawal during the grant's acceptance period
+(<a href="#status-at-idp" class="auto internal xref">Section 9.3.2</a>) even if the Receiver missed both disablement and
+reactivation (<a href="#missed-transitions" class="auto internal xref">Section 13.3</a>). The IdP's publication
+interval and the RAS's maximum status age bound the delay
+(<a href="#status-delay" class="auto internal xref">Section 9.1.2</a>). Grant status leaves authorization already
+derived from the grant intact.<a href="#section-9.3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="status-at-idp">
@@ -2389,24 +2396,33 @@ which it issued the grant; or<a href="#section-9.3.2-2.3.1" class="pilcrow">¶</
 capability and until the grant's acceptance period ends, its status
 entry and the Agent Principal, Identity Binding, Client Association,
 and Delegation Authorization or Agent Authorization under which it
-issued the grant. The IdP <span class="bcp14">MAY</span> set a grant to INVALID for any other
-withdrawal of its authority. Reactivating the principal or restoring a
-relationship does not return a grant to VALID (<a href="#status-common" class="auto internal xref">Section 9.1</a>). The
-IdP <span class="bcp14">MUST</span> keep each grant's entry in the Status List Tokens it serves
-until the grant's acceptance period ends.<a href="#section-9.3.2-3" class="pilcrow">¶</a></p>
-<p id="section-9.3.2-4">The IdP issues an onward grant (<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>) under the Identity
-Binding, Client Association, and Delegation Authorization or Agent
-Authorization that its chain recorded for the root ("Governed Chain
-Authorization" in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), and also under the Delegation
-Authorization or Agent Authorization that permitted the onward grant
-itself ("Validation" in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>), where that differs from the
-root's. The rules above apply to each of them: withdrawing either
-authorization sets the onward grant to INVALID, and the IdP retains
-both. A Continuation Association is not a Client Association. Ending a
-chain for any other reason, such as the end of the session the chain is
-anchored to, is another withdrawal for the chain's onward grants: the
-IdP is permitted, but not required, to set them to INVALID, as for the
-same change to a root grant.<a href="#section-9.3.2-4" class="pilcrow">¶</a></p>
+issued the grant.<a href="#section-9.3.2-3" class="pilcrow">¶</a></p>
+<p id="section-9.3.2-4">The IdP <span class="bcp14">MAY</span> set a grant to INVALID for any other withdrawal of its
+authority. Reactivating the principal or restoring a relationship
+does not return a grant to VALID (<a href="#status-common" class="auto internal xref">Section 9.1</a>). The IdP <span class="bcp14">MUST</span>
+keep each grant's entry in the Status List Tokens it serves until
+the grant's acceptance period ends.<a href="#section-9.3.2-4" class="pilcrow">¶</a></p>
+<p id="section-9.3.2-5">The IdP applies the retention and invalidation rules in this section
+to the relationships under which it issues an onward grant:<a href="#section-9.3.2-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-9.3.2-6.1">
+              <p id="section-9.3.2-6.1.1">the Identity Binding, Client Association, and Delegation
+Authorization or Agent Authorization recorded for the root
+("Governed Chain Authorization" in <span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>); and<a href="#section-9.3.2-6.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.3.2-6.2">
+              <p id="section-9.3.2-6.2.1">the Delegation Authorization or Agent Authorization that permits
+the onward grant itself, if different ("Validation" in
+<span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span>).<a href="#section-9.3.2-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-9.3.2-7">When the authorizations differ, the IdP retains both. Withdrawing
+either sets the onward grant to INVALID.<a href="#section-9.3.2-7" class="pilcrow">¶</a></p>
+<p id="section-9.3.2-8">A Continuation Association is distinct from a Client Association. If
+the chain ends for another reason, such as termination of the
+session that anchors it, the IdP can choose whether to set the
+onward grants to INVALID. The same discretion applies to a root
+grant for that change.<a href="#section-9.3.2-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2524,13 +2540,11 @@ the agent is a Local Suspension, which upstream activation cannot
 clear. Effective eligibility follows <a href="#eligibility" class="auto internal xref">Section 6.3</a>.<a href="#section-11-3.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-11-4">The IdP is not part of the platform's runtime path. The platform
-authorizes its agents from locally applied state, and an unreachable IdP
-neither disables nor re-enables them; transport failures follow
-<a href="#recovery" class="auto internal xref">Section 7</a>. A deployment that needs to bound how long the platform
-relies on unrefreshed state uses the revalidation policy of
-<a href="#recovery" class="auto internal xref">Section 7</a>, which then denies new authorization when that bound
-expires.<a href="#section-11-4" class="pilcrow">¶</a></p>
+<p id="section-11-4">The platform authorizes requests from the state it has applied
+locally. An IdP outage leaves that state unchanged. Transport
+failures follow <a href="#recovery" class="auto internal xref">Section 7</a>. A deployment can set a revalidation
+bound under <a href="#recovery" class="auto internal xref">Section 7</a> to deny new authorization once the local
+state becomes too old.<a href="#section-11-4" class="pilcrow">¶</a></p>
 <p id="section-11-5">Audit records and telemetry about a registered agent's actions <span class="bcp14">SHOULD</span>
 carry the qualified Agent Principal identifier alongside the platform's
 own identifier for the agent, so that the IdP and other consumers can
@@ -2602,24 +2616,24 @@ interfaces as follows; it does not copy the source Agent unchanged:<a href="#sec
             </tr>
           </tbody>
         </table>
-<p id="section-12.1-3">This mapping applies equally to direct provisioning and event-driven
-reconciliation. It introduces no destination attributes beyond those of
-<span>[<a href="#SCIM-AGENT" class="cite xref">SCIM-AGENT</a>]</span>. A platform's <code>externalId</code> at the IdP remains its own
-provisioning correlation value. The mutability differs for the same
-reason: at the platform-to-IdP interface of <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span> it is
-the connector's record key and stays readWrite; here it carries the
-principal identifier and is immutable once established (<a href="#identity" class="auto internal xref">Section 5</a>).<a href="#section-12.1-3" class="pilcrow">¶</a></p>
-<p id="section-12.1-4">Names follow the destination's uniqueness, not the source's. At the
-IdP, <code>agentUserName</code> is unique within a Provisioning Domain scoped to
-one Provisioning Client (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>), so Agents of two such
-domains can share a name and still reach one destination Provisioning
-Domain, where it must be unique (<a href="#scim" class="auto internal xref">Section 6</a>). A <code>uniqueness</code> error on a
-create whose <code>externalId</code> query finds no Agent is such a collision. The
-connector then assigns a destination-unique <code>agentUserName</code>, and reuses
-the value it assigned when it retries. <code>displayName</code> is copied
-unchanged, and correlation stays on <code>externalId</code>.<a href="#section-12.1-4" class="pilcrow">¶</a></p>
-<p id="section-12.1-5">Connectors for <code>/Agents</code> are purpose-built for this resource; User and
-Group support alone is insufficient.<a href="#section-12.1-5" class="pilcrow">¶</a></p>
+<p id="section-12.1-3">The same mapping applies to direct provisioning and event-driven
+reconciliation. It uses only destination attributes from
+<span>[<a href="#SCIM-AGENT" class="cite xref">SCIM-AGENT</a>]</span>.<a href="#section-12.1-3" class="pilcrow">¶</a></p>
+<p id="section-12.1-4">At the IdP, <code>externalId</code> is the platform connector's record key and
+remains readWrite (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>). At the Receiver,
+<code>externalId</code> carries the Agent Principal identifier and becomes
+immutable once established (<a href="#identity" class="auto internal xref">Section 5</a>).<a href="#section-12.1-4" class="pilcrow">¶</a></p>
+<p id="section-12.1-5">At the IdP, <code>agentUserName</code> is unique within one Provisioning
+Client's domain (<span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>). Two Agents from different
+domains can therefore have the same name. If both reach one
+destination Provisioning Domain, the names collide (<a href="#scim" class="auto internal xref">Section 6</a>).<a href="#section-12.1-5" class="pilcrow">¶</a></p>
+<p id="section-12.1-6">A <code>uniqueness</code> error on a create whose <code>externalId</code> query finds no
+Agent is such a collision. The connector then assigns a
+destination-unique <code>agentUserName</code>, and reuses the value it assigned
+when it retries. <code>displayName</code> is copied unchanged, and correlation
+stays on <code>externalId</code>.<a href="#section-12.1-6" class="pilcrow">¶</a></p>
+<p id="section-12.1-7">Connectors for <code>/Agents</code> are purpose-built for this resource; User and
+Group support alone is insufficient.<a href="#section-12.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="implementation-receiver">
@@ -2627,12 +2641,12 @@ Group support alone is insufficient.<a href="#section-12.1-5" class="pilcrow">¶
         <h3 id="name-receiver">
 <a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-receiver" class="section-name selfRef">Receiver</a>
         </h3>
-<p id="section-12.2-1">A reconciliation worker reads the Receiver's ETag before retrieving
-source state, then uses that ETag for its conditional write. After a
-conflict, it retrieves both again. This prevents an in-flight fetch from
-overwriting a later local restriction; it does not create a cross-domain
-transaction or establish that a remote source replica is current
-(<a href="#recovery" class="auto internal xref">Section 7</a>).<a href="#section-12.2-1" class="pilcrow">¶</a></p>
+<p id="section-12.2-1">The reconciliation worker reads the Receiver's ETag before
+retrieving source state. It uses that ETag for the conditional
+write. After a conflict, it retrieves both again. This protects
+later local restrictions from an older update. It cannot make the
+two domains update atomically or guarantee that the source replica
+is current (<a href="#recovery" class="auto internal xref">Section 7</a>).<a href="#section-12.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2716,18 +2730,19 @@ specified authorization-generation mechanism.<a href="#section-13.3-5" class="pi
         <h3 id="name-offline-tokens">
 <a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-offline-tokens" class="section-name selfRef">Offline Tokens</a>
         </h3>
-<p id="section-13.4-1">A disabled principal may still have tokens accepted by an offline API.
-Once the RAS applies the disablement (<a href="#application" class="auto internal xref">Section 6.2</a>) or otherwise
-revokes the authorization, access-token status (<a href="#access-token-status" class="auto internal xref">Section 9.2</a>)
-limits further acceptance to the RAS's publication interval and the
-API's maximum status age. The delay before the RAS does so, including
-propagation from the Governing IdP, is separate; without a bound on it,
-this profile claims no finite end-to-end bound (<a href="#api-enforcement" class="auto internal xref">Section 8.1</a>).
-Grant status does not shorten that delay, because it does not revoke
-authorization already derived from a grant (<a href="#grant-status" class="auto internal xref">Section 9.3</a>).
-Token expiry and cached responses <span class="bcp14">MUST</span> be included in operational
-claims; stopping issuance alone does not terminate ongoing work or
-retract operations already performed.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-1">A disabled principal may still have tokens accepted by an offline
+API. Once the RAS applies the disablement (<a href="#application" class="auto internal xref">Section 6.2</a>) or
+otherwise revokes the authorization, access-token status
+(<a href="#access-token-status" class="auto internal xref">Section 9.2</a>) limits further acceptance to the RAS's
+publication interval and the API's maximum status age.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-2">The time it takes the RAS to apply the change includes propagation
+from the Governing IdP. Without a limit on that delay, the
+deployment cannot guarantee a maximum time to denial
+(<a href="#api-enforcement" class="auto internal xref">Section 8.1</a>). Grant status does not shorten that delay,
+because it does not revoke authorization already derived from a
+grant (<a href="#grant-status" class="auto internal xref">Section 9.3</a>). Token expiry and cached responses <span class="bcp14">MUST</span> be
+included in operational claims; stopping issuance alone does not
+terminate ongoing work or retract operations already performed.<a href="#section-13.4-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-status">
@@ -2735,15 +2750,15 @@ retract operations already performed.<a href="#section-13.4-1" class="pilcrow">�
         <h3 id="name-token-status">
 <a href="#section-13.5" class="section-number selfRef">13.5. </a><a href="#name-token-status" class="section-name selfRef">Token Status</a>
         </h3>
-<p id="section-13.5-1">A relying party that accepted a token whenever it could not obtain a
-current Status List Token would let an outage of the Status Provider,
-or an attacker who blocks it, extend acceptance of revoked tokens.
-<a href="#status-common" class="auto internal xref">Section 9.1</a> treats that case as a check that cannot complete. A
-replayed older Status List Token is bounded by its <code>exp</code> and the
-relying party's maximum status age. A key that signs Status List
-Tokens can revoke tokens, or present revoked ones as valid, in the
-populations configured for it, so it needs the protection of the keys
-that sign the tokens themselves.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-1">If a relying party accepted tokens during a status outage, an
+attacker could block the Status Provider to keep using revoked
+tokens. Under <a href="#status-common" class="auto internal xref">Section 9.1</a>, the check remains incomplete. The
+Status List Token's <code>exp</code> and the relying party's maximum status age
+limit replay of an older list.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-2">Anyone who controls a status signing key can revoke tokens or
+present revoked tokens as valid for the populations configured for
+that key. The key needs the same protection as the token signing
+keys.<a href="#section-13.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2903,16 +2918,17 @@ retrieve its lists.<a href="#section-14-2" class="pilcrow">¶</a></p>
 <a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-optional-shared-signals-pro" class="section-name selfRef">Optional Shared Signals Profile</a>
       </h2>
 <p id="appendix-A-1">This appendix profiles existing SCIM Events <span>[<a href="#RFC9967" class="cite xref">RFC9967</a>]</span> and CAEP
-session-revocation events <span>[<a href="#CAEP" class="cite xref">CAEP</a>]</span> over Shared Signals <span>[<a href="#SSF" class="cite xref">SSF</a>]</span>. It is
-normative for deployments that enable either capability and defines no
-new event type or subject format. SCIM event reconciliation
-and CAEP revocation are independently optional capabilities. A deployment
-<span class="bcp14">MAY</span> use either or both; it <span class="bcp14">MUST</span> apply the requirements for each enabled
-capability. Direct SCIM provisioning with CAEP revocation does not
-require SCIM event subscription or source-resource retrieval. A
-deployment can use direct SCIM updates, event-driven reconciliation, or
-both, provided that they apply the same authoritative administrative
-decisions.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+session-revocation events <span>[<a href="#CAEP" class="cite xref">CAEP</a>]</span> over Shared Signals <span>[<a href="#SSF" class="cite xref">SSF</a>]</span>. It
+is normative for deployments that enable either capability and
+defines no new event type or subject format. SCIM event
+reconciliation and CAEP revocation are independently optional
+capabilities. A deployment <span class="bcp14">MAY</span> use either or both; it <span class="bcp14">MUST</span> apply the
+requirements for each enabled capability.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<p id="appendix-A-2">Direct SCIM provisioning with CAEP revocation does not require SCIM
+event subscription or source-resource retrieval. A deployment can
+use direct SCIM updates, event-driven reconciliation, or both,
+provided that they apply the same authoritative administrative
+decisions.<a href="#appendix-A-2" class="pilcrow">¶</a></p>
 <div id="signal-trust">
 <section id="appendix-A.1">
         <h3 id="name-trust-and-delivery">
@@ -3077,7 +3093,7 @@ change the Agent's administrative state, which changes only through
 <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>. Where the IdP trusts the platform as the
 authority for a credential, <code>credential-revoked</code> and
 <code>credential-compromised</code> also end that credential's use for agent
-resolution ("Time, Replay, and Key Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
+resolution ("Credential Revocation Events" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="appendix-A.3-3">A platform's own <code>workload-disabled</code>, <code>workload-enabled</code>, or
@@ -3095,13 +3111,13 @@ risk event is not an administrative disablement.<a href="#appendix-A.3-4" class=
         <h3 id="name-grant-derived-session-revoc">
 <a href="#appendix-A.4" class="section-number selfRef">A.4. </a><a href="#name-grant-derived-session-revoc" class="section-name selfRef">Grant-Derived Session Revocation</a>
         </h3>
-<p id="appendix-A.4-1">The optional capability uses CAEP's existing event type
+<p id="appendix-A.4-1">This optional capability uses the CAEP event
 <code>https://schemas.openid.net/secevent/caep/event-type/session-revoked</code>.
-CAEP permits session properties to identify affected sessions; here the
-property is the ID-JAG that established their authorization. This
-composition additionally requires denial before redemption and rejection
-of later redemption. Ordinary CAEP support or advertisement of the
-event URI alone does not establish these receiver semantics.<a href="#appendix-A.4-1" class="pilcrow">¶</a></p>
+The event identifies the affected sessions by the ID-JAG that
+authorized them. A participating Receiver also records a denial if
+the event arrives before redemption and rejects later attempts to
+redeem that grant. CAEP support or advertisement of the event URI
+alone does not establish this behavior.<a href="#appendix-A.4-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A.4-2.1">
             <p id="appendix-A.4-2.1.1">The Transmitter <span class="bcp14">MUST</span> use the <code>jwt_id</code> subject format from
@@ -3221,12 +3237,12 @@ Agent:<a href="#appendix-B.1-1" class="pilcrow">¶</a></p>
 }
 </pre><a href="#appendix-B.1-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-B.1-3">The RAS assigns SCIM <code>id</code> <code>local-108</code> to the management representation
-of local principal <code>service-principal-42</code> and correlates the context's
-<code>(https://idp.example/, agent-42)</code> with that principal. The SCIM <code>id</code>
-is not the principal identifier.
-Alice is separately represented as <code>user-108</code>; the client is
-<code>analysis-api</code>. Neither is the agent's correlation identifier.<a href="#appendix-B.1-3" class="pilcrow">¶</a></p>
+<p id="appendix-B.1-3">The RAS maps (<code>https://idp.example/</code>, <code>agent-42</code>) to
+<code>service-principal-42</code> in <code>acme-data</code>. It assigns SCIM <code>id</code>
+          <code>local-108</code> to the record that represents that principal. Alice's
+account is <code>user-108</code> and the client is <code>analysis-api</code>. The RAS uses
+neither of those identifiers nor the SCIM <code>id</code> to identify the agent
+across domains.<a href="#appendix-B.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="activate-and-exchange">
@@ -3265,12 +3281,12 @@ user, agent, client, tenant, resource, and authority constraints.<a href="#appen
         <h3 id="name-disable-and-re-enable">
 <a href="#appendix-B.3" class="section-number selfRef">B.3. </a><a href="#name-disable-and-re-enable" class="section-name selfRef">Disable and Re-enable</a>
         </h3>
-<p id="appendix-B.3-1">At 12:02, an authorized connector sets <code>active: false</code> using the current
-ETag. Before returning success, the Receiver blocks new RAS
-authorization and makes existing sessions unusable at the RAS.
-Subsequent introspection reports those tokens inactive. An API using a
-previously cached response can continue to accept it only within its
-configured cache policy.<a href="#appendix-B.3-1" class="pilcrow">¶</a></p>
+<p id="appendix-B.3-1">At 12:02, an authorized connector sets <code>active: false</code> using the
+current ETag. Before returning success, the Receiver blocks new
+authorization at the RAS and invalidates existing sessions there.
+Subsequent introspection reports the affected tokens as inactive. An
+API with a cached active response can still accept a token within
+its configured cache limits.<a href="#appendix-B.3-1" class="pilcrow">¶</a></p>
 <p id="appendix-B.3-2">A SCIM change notice can reach the Receiver before the write. If an
 authoritative GET returns <code>active: false</code>, the Receiver applies the
 disablement as it would for the write. The IdP still needs a
@@ -3488,16 +3504,16 @@ involving the same agent.<a href="#appendix-C.2-3" class="pilcrow">¶</a></p>
       <h2 id="name-platform-hosted-agent-examp">
 <a href="#appendix-D" class="section-number selfRef">Appendix D. </a><a href="#name-platform-hosted-agent-examp" class="section-name selfRef">Platform-Hosted Agent Example</a>
       </h2>
-<p id="appendix-D-1">This non-normative example follows one first-party agent on a data
-platform through signals, a risk change, disablement, and re-enablement
-under <a href="#platform-hosted" class="auto internal xref">Section 11</a>. The platform's connector registered the agent
-with the IdP under <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span>, which returned the Agent
-Principal identifier, and streams in both directions are configured as
-<a href="#platform-signals" class="auto internal xref">Appendix A.3</a> describes. This deployment sets no revalidation
-bound (<a href="#recovery" class="auto internal xref">Section 7</a>), so the platform keeps authorizing on locally
-applied state while the IdP is unreachable. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> shows that setup,
-and the agent's later federation and retirement. Signatures,
-credentials, and tokens are omitted or shown as placeholders.<a href="#appendix-D-1" class="pilcrow">¶</a></p>
+<p id="appendix-D-1">This non-normative example follows a first-party agent on a data
+platform (<a href="#platform-hosted" class="auto internal xref">Section 11</a>). The platform's connector registered
+the agent at the IdP under <span>[<a href="#AGENT-MANAGEMENT" class="cite xref">AGENT-MANAGEMENT</a>]</span> and received the
+Agent Principal identifier. The deployment configured streams in
+both directions (<a href="#platform-signals" class="auto internal xref">Appendix A.3</a>).<a href="#appendix-D-1" class="pilcrow">¶</a></p>
+<p id="appendix-D-2">This deployment sets no revalidation bound (<a href="#recovery" class="auto internal xref">Section 7</a>). During an
+IdP outage, the platform continues to authorize requests from local
+state. <span>[<a href="#GUIDE" class="cite xref">GUIDE</a>]</span> covers this setup and the agent's later federation
+and retirement. The example omits signatures, credentials, and
+tokens or uses placeholders.<a href="#appendix-D-2" class="pilcrow">¶</a></p>
 <span id="name-example-identifiers"></span><table class="center" id="table-11">
         <caption>
 <a href="#table-11" class="selfRef">Table 11</a>:

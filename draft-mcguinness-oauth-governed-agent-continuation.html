@@ -7,9 +7,10 @@
 <title>Identity Continuation Profile for Agent Principal Federation</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       An agent calls a gateway. The gateway needs to call a tool at
-another service. The tool cannot accept the token for the gateway.
-How can the tool tell which agent made the original request? 
+       An agent calls a gateway that needs to invoke a tool at another
+service. The access token for the gateway cannot authorize the call
+to the tool. The tool still needs to identify the agent that made
+the original request. 
        This profile lets the gateway obtain a new grant from the same
 identity provider. The gateway presents an Identity Continuation
 Assertion as evidence of the original authorization. The identity
@@ -1060,7 +1061,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 June 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1073,12 +1074,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-continuation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-17" class="published">17 December 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-20">20 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1091,9 +1092,10 @@ svg {
 <h1 id="title">Identity Continuation Profile for Agent Principal Federation</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">An agent calls a gateway. The gateway needs to call a tool at
-another service. The tool cannot accept the token for the gateway.
-How can the tool tell which agent made the original request?<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">An agent calls a gateway that needs to invoke a tool at another
+service. The access token for the gateway cannot authorize the call
+to the tool. The tool still needs to identify the agent that made
+the original request.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-abstract-2">This profile lets the gateway obtain a new grant from the same
 identity provider. The gateway presents an Identity Continuation
 Assertion as evidence of the original authorization. The identity
@@ -1139,7 +1141,7 @@ their own behalf and defines when a chain ends.<a href="#section-abstract-3" cla
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1404,12 +1406,12 @@ their own behalf and defines when a chain ends.<a href="#section-abstract-3" cla
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">An agent can use an access token from Agent Principal Federation
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> to call a gateway. The gateway may need to call a
-tool in another resource domain. The tool's authorization server
-does not accept the gateway's access token. If the gateway calls
-the tool under its own authority, every agent behind it looks the
-same to the tool.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-1">An agent can present an access token issued under Agent Principal
+Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> to a gateway. The gateway may then need to
+call a tool in another resource domain. The tool's authorization
+server does not accept a token issued for the gateway. If the
+gateway uses its own authority, the tool cannot distinguish the
+agents behind it.<a href="#section-1-1" class="pilcrow">¶</a></p>
 <p id="section-1-2">This profile uses an Identity Continuation Assertion <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> to
 obtain a new grant from the same identity provider (IdP). The
 assertion tells the IdP that the gateway's authorization server
@@ -1440,29 +1442,30 @@ makes the call? <a href="#overview" class="auto internal xref">Section 2</a> com
         <h3 id="name-scope">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
-<p id="section-1.2-1">At the end of a chain, the target resource authorization server
-(RAS) needs only <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> with DPoP at its token endpoint
-unless it supports path disclosure (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">A resource authorization server (RAS) at the end of a chain needs
+only <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> and support for Demonstrating Proof of
+Possession (DPoP) at its token endpoint. It needs this profile only
+if it supports path disclosure (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <p id="section-1.2-2">Continuation has three prerequisites.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-1.2-3.1">
-            <p id="section-1.2-3.1.1"><strong>One IdP:</strong> Each RAS trusts the IdP that issued the root grant.
-Chains across IdPs are out of scope.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.1.1"><strong>One IdP.</strong> Each RAS trusts the IdP that issued the root grant.
+Chains across IdPs are outside this profile.<a href="#section-1.2-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-1.2-3.2">
-            <p id="section-1.2-3.2.1"><strong>One agent:</strong> Continuation never changes the Agent Principal. A
-continuing client is governed as a client, through its Continuation
-Associations, its attribution as <code>client_id</code>, and its registrations.
-One that exercises its own authority and needs authorization,
-attribution, or disablement as a principal is an Agent Principal of
-its own ("Governance Boundary and Execution Independence" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and its acting for another agent is multi-agent
-delegation, which <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> excludes.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.2.1"><strong>One agent.</strong> The Agent Principal stays the same. The continuing
+client participates through its registrations, <code>client_id</code>, and
+Continuation Associations. A client that exercises independent
+authority and needs authorization, attribution, or disablement as
+a principal is itself an Agent Principal ("Governance Boundary and
+Execution Independence" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Acting for another
+agent would then be multi-agent delegation, which <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
+excludes.<a href="#section-1.2-3.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-1.2-3.3">
-            <p id="section-1.2-3.3.1"><strong>An accepted grant:</strong> The gateway's access token comes from a RAS
-that redeemed a governed grant. Where the IdP itself issues the
-gateway's access tokens, there is no hop to continue.<a href="#section-1.2-3.3.1" class="pilcrow">¶</a></p>
+            <p id="section-1.2-3.3.1"><strong>An accepted grant.</strong> The gateway's access token comes from a RAS
+that accepted a governed grant. If the IdP issues the gateway's
+access token directly, there is no hop to continue.<a href="#section-1.2-3.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-1.2-4">As in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, whether a call still serves approved work is
@@ -1607,14 +1610,14 @@ Continuation Assertion Issuer (CAI), Identity Continuation Assertion,
 continuation handle, chain, hop, chain authorization, lifecycle anchor,
 canonical actor identity, and continuation-aware RAS follow <span>[<a href="#ICA" class="cite xref">ICA</a>]</span>.
 ID-JAG and WAG refer to the grants as <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> profiles them.<a href="#section-3-2" class="pilcrow">¶</a></p>
-<p id="section-3-3">In brief, for readers new to <span>[<a href="#ICA" class="cite xref">ICA</a>]</span>: a chain is the IdP's record of
-grants continued from one root grant; each grant in it is a hop, named
-by an opaque continuation handle that the grant carries; the RAS that
-accepts a grant binds its handle to the authorization it creates, and a
-carrier conveys the handle within that RAS's domain
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). The actor gate is the check, under
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, that an agent may act for a user at a resource.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4"><span>[<a href="#ICA" class="cite xref">ICA</a>]</span> and <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> use some of the same words differently:<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-3">The IdP records a chain of grants starting with the root grant. Each
+grant represents one hop and carries an opaque continuation handle
+that identifies the hop. When the RAS accepts the grant, it binds
+the handle to the resulting authorization. A carrier conveys the
+handle within that RAS's domain (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-4">The actor gate in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> checks whether the agent may act
+for a user at a resource.<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-5"><span>[<a href="#ICA" class="cite xref">ICA</a>]</span> and <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> use some of the same words differently:<a href="#section-3-5" class="pilcrow">¶</a></p>
 <span id="name-ica-terms-in-this-document"></span><table class="center" id="table-1">
         <caption>
 <a href="#table-1" class="selfRef">Table 1</a>:
@@ -1656,56 +1659,56 @@ carrier conveys the handle within that RAS's domain
           </tr>
         </tbody>
       </table>
-<p id="section-3-6">Unqualified, "actor" means the Agent Principal in an ID-JAG's <code>act</code>,
+<p id="section-3-7">Unqualified, "actor" means the Agent Principal in an ID-JAG's <code>act</code>,
 and "workload" keeps its meaning in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. A continuing client
 has a canonical actor identity under <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> only so that the IdP can
-match the assertion's <code>act</code> to the authenticated client.<a href="#section-3-6" class="pilcrow">¶</a></p>
-<p id="section-3-7">This document defines these terms:<a href="#section-3-7" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3-8">
-        <dt id="section-3-8.1">Gateway:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.2">
-          <p id="section-3-8.2.1">A resource server that receives requests from agents and calls other
-resources for them, choosing the target at request time.<a href="#section-3-8.2.1" class="pilcrow">¶</a></p>
+match the assertion's <code>act</code> to the authenticated client.<a href="#section-3-7" class="pilcrow">¶</a></p>
+<p id="section-3-8">This document defines these terms:<a href="#section-3-8" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3-9">
+        <dt id="section-3-9.1">Gateway:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.2">
+          <p id="section-3-9.2.1">A resource server that receives requests from agents and calls other
+resources for them, choosing the target at request time.<a href="#section-3-9.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.3">Continuing client:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.4">
-          <p id="section-3-8.4.1">The OAuth client, identified at each server by its registration
+<dt id="section-3-9.3">Continuing client:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.4">
+          <p id="section-3-9.4.1">The OAuth client, identified at each server by its registration
 there, that obtains an Identity Continuation Assertion, presents it to
 the IdP, and redeems the onward grant. It is a client in the sense of
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; the chain, not its identity, identifies the agent.<a href="#section-3-8.4.1" class="pilcrow">¶</a></p>
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; the chain, not its identity, identifies the agent.<a href="#section-3-9.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.5">Source hop:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.6">
-          <p id="section-3-8.6.1">The hop whose authorization a continuing client's incoming request
+<dt id="section-3-9.5">Source hop:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.6">
+          <p id="section-3-9.6.1">The hop whose authorization a continuing client's incoming request
 carries. A continuing client that cannot see the handle identifies
-the source hop by the incoming access token or carrier.<a href="#section-3-8.6.1" class="pilcrow">¶</a></p>
+the source hop by the incoming access token or carrier.<a href="#section-3-9.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.7">Governed chain:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.8">
-          <p id="section-3-8.8.1">A chain rooted in a governed ID-JAG (a delegated chain) or WAG (a
-self-acting chain) (<a href="#governed-chain-authorization" class="auto internal xref">Section 5.1</a>).<a href="#section-3-8.8.1" class="pilcrow">¶</a></p>
+<dt id="section-3-9.7">Governed chain:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.8">
+          <p id="section-3-9.8.1">A chain rooted in a governed ID-JAG (a delegated chain) or WAG (a
+self-acting chain) (<a href="#governed-chain-authorization" class="auto internal xref">Section 5.1</a>).<a href="#section-3-9.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.9">Continuation Association:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.10">
-          <p id="section-3-8.10.1">An approved permission for an authenticated OAuth client to continue
+<dt id="section-3-9.9">Continuation Association:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.10">
+          <p id="section-3-9.10.1">An approved permission for an authenticated OAuth client to continue
 an Agent Principal's governed chains in one acting relationship
-(<a href="#continuation-association" class="auto internal xref">Section 8.2</a>).<a href="#section-3-8.10.1" class="pilcrow">¶</a></p>
+(<a href="#continuation-association" class="auto internal xref">Section 8.2</a>).<a href="#section-3-9.10.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.11">Agent session:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.12">
-          <p id="section-3-8.12.1">IdP state recording that an Agent Principal has recently
+<dt id="section-3-9.11">Agent session:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.12">
+          <p id="section-3-9.12.1">IdP state recording that an Agent Principal has recently
 authenticated through one Identity Binding; the lifecycle anchor of
-a self-acting chain (<a href="#self-acting-root" class="auto internal xref">Section 5.3</a>).<a href="#section-3-8.12.1" class="pilcrow">¶</a></p>
+a self-acting chain (<a href="#self-acting-root" class="auto internal xref">Section 5.3</a>).<a href="#section-3-9.12.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-8.13">Onward grant:</dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.14">
-          <p id="section-3-8.14.1">A governed ID-JAG or WAG issued on a continuation exchange.<a href="#section-3-8.14.1" class="pilcrow">¶</a></p>
+<dt id="section-3-9.13">Onward grant:</dt>
+        <dd style="margin-left: 1.5em" id="section-3-9.14">
+          <p id="section-3-9.14.1">A governed ID-JAG or WAG issued on a continuation exchange.<a href="#section-3-9.14.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1723,8 +1726,8 @@ agent's own permissions for self-acting access (<span>[<a href="#FEDERATION" cla
 <p id="section-4-2">To continue a request, a gateway:<a href="#section-4-2" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-4-3">
 <li id="section-4-3.1">
-          <p id="section-4-3.1.1">processes the incoming access token as the API ("Access at the
-Resource Server" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), including the actor gate;<a href="#section-4-3.1.1" class="pilcrow">¶</a></p>
+          <p id="section-4-3.1.1">processes the incoming access token as the API ("Protected
+Resource Access" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), including the actor gate;<a href="#section-4-3.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-4-3.2">
           <p id="section-4-3.2.1">obtains an assertion from the CAI with that request's own token, as
@@ -1764,16 +1767,16 @@ from it, of the request it is continuing.<a href="#section-4.1-1" class="pilcrow
         <h3 id="name-reusing-a-downstream-token">
 <a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-reusing-a-downstream-token" class="section-name selfRef">Reusing a Downstream Token</a>
         </h3>
-<p id="section-4.2-1">"Client Token Reuse" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> applies to every onward grant and
-downstream access token the gateway holds: it reuses one only for a
-request in the same agent, user, tenant, target, authority, and proof
-context. The gateway <span class="bcp14">MUST</span> also reuse one only for a request that
-arrived on the same source hop. Two chains can share all of that
-context yet differ in root binding, credential, anchor, and
-revocation, so serving one chain's request with a token obtained on
-another would let it continue after its own chain had ended
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-8" class="relref">Section 8</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). Each source hop therefore needs its own
-continuation, once for each target.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.2-1">Under "Client Token Reuse" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, a gateway can reuse an
+onward grant or downstream access token only if the agent, user,
+tenant, target, authority, and proof context still match. The
+gateway <span class="bcp14">MUST</span> also reuse one only for a request that arrived on the
+same source hop.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.2-2">Even with the same context, two chains can differ in root binding,
+credential, anchor, and revocation. Using a token from another chain
+could let a request succeed after its own chain ended
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-8" class="relref">Section 8</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). Each source hop therefore needs its
+own continuation, once for each target.<a href="#section-4.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="gateway-failures">
@@ -1793,17 +1796,18 @@ refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) can keep the unusable source hop, so continuation from it
 fails again until the agent's client obtains a new root grant.<a href="#section-4.3-2" class="pilcrow">¶</a></p>
 <p id="section-4.3-3">A limit failure (<code>invalid_grant</code>) does not end the chain, and a new
-access token can lead to a source hop that fails the same way, as when
-an upstream gateway continues again into the same chain and reaches the
-same hop count or depth. The gateway <span class="bcp14">MUST NOT</span> reject the agent's
-request with <code>invalid_token</code> solely because continuation failed with
-<code>invalid_grant</code>; it fails the request with an error of its own API. An
-independent failure to validate the access token still leads to
-<code>invalid_token</code>. Where deployment-specific information identifies a
-rate limit, the gateway can retry under that limit's policy. A
-temporary refusal is not an error response: the gateway retries as
-<a href="#continuation-errors" class="auto internal xref">Section 8.6</a> describes.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
-<p id="section-4.3-4">When a governed continuation for a request fails, because the CAI
+access token can lead to a source hop that fails the same way, as
+when an upstream gateway continues again into the same chain and
+reaches the same hop count or depth. The gateway <span class="bcp14">MUST NOT</span> reject the
+agent's request with <code>invalid_token</code> solely because continuation
+failed with <code>invalid_grant</code>; it fails the request with an error of
+its own API. An independent failure to validate the access token
+still leads to <code>invalid_token</code>.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
+<p id="section-4.3-4">Where deployment-specific information identifies a rate limit, the
+gateway can retry under that limit's policy. A temporary refusal is
+not an error response: the gateway retries as
+<a href="#continuation-errors" class="auto internal xref">Section 8.6</a> describes.<a href="#section-4.3-4" class="pilcrow">¶</a></p>
+<p id="section-4.3-5">When a governed continuation for a request fails, because the CAI
 refuses the assertion, the target lacks a capability the continuation
 needs, or the IdP rejects the exchange, the continuing client <span class="bcp14">MUST NOT</span>
 serve that request with its own authority or through a chain
@@ -1811,7 +1815,7 @@ established without this document. This extends the
 no-fallback rule of "Profile Applicability and Downgrade Prevention" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, which covers retrying as ordinary access or without
 proof. Gateway-side tool filtering narrows what the gateway attempts
-but does not authorize.<a href="#section-4.3-4" class="pilcrow">¶</a></p>
+but does not authorize.<a href="#section-4.3-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1881,27 +1885,28 @@ requires, and treats them as follows at each continuation:<a href="#section-5.1-
             </tr>
           </tbody>
         </table>
-<p id="section-5.1-3">The Continuation Association, the Target Tenant, the user's subject at
-the target, and the continuing client's registration there are
-evaluated for each onward grant. Current policy can narrow the chain
-authorization but cannot exceed it (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). The
-limits of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, including the actor-lineage depth
-bound, apply to the IdP's hop records, whose lineage entries are the
-root client and the continuing clients.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.1-4">The IdP <span class="bcp14">MUST</span> also enforce a finite continuation window, whose length is
-configured: it refuses a continuation request received after the hop's
-deadline, with <code>invalid_grant</code> as for those limits. A hop's deadline is
-the time the IdP issued the hop plus the window configured then.
-Shortening the window can bring existing deadlines forward; lengthening
-it applies only to hops issued afterwards. The deadline limits when a
-continuation can be requested, not when its onward grant issues, so an
-onward grant whose issuance is deferred after a timely request can
-issue after it. The window bounds how long a CAI, including one that a
-compromised gateway operator controls, can obtain continuations from a
-hop it accepted. It does not bound the chain: each continuation creates
-a hop with a deadline of its own, and the hop-count limit of
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> bounds how far a chain extends
-(<a href="#security-gateway" class="auto internal xref">Section 13.1</a>, <a href="#implementation-idp" class="auto internal xref">Section 12.1</a>).<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">For each onward grant, the IdP evaluates the Continuation
+Association, the Target Tenant, the user's subject at the target,
+and the continuing client's registration there. Current policy can
+narrow the chain authorization but cannot exceed it
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">The limits in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> apply to the IdP's hop
+records. For the actor-lineage depth limit, the lineage includes the
+root client and the continuing clients.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-5">The IdP <span class="bcp14">MUST</span> also enforce a finite continuation window, whose length
+is configured: it refuses a continuation request received after the
+hop's deadline, with <code>invalid_grant</code> as for those limits. A hop's
+deadline is the time the IdP issued the hop plus the window
+configured then. Shortening the window can bring existing deadlines
+forward; lengthening it applies only to hops issued afterwards.<a href="#section-5.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.1-6">The deadline applies to the request. If the IdP receives the request
+on time and defers issuance, it can issue the onward grant after the
+deadline.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+<p id="section-5.1-7">The window limits how long a CAI can obtain continuations from an
+accepted hop, even if a compromised gateway operator controls the
+CAI. Each new hop has its own deadline. The hop-count limit in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> bounds the chain's length
+(<a href="#security-gateway" class="auto internal xref">Section 13.1</a>, <a href="#implementation-idp" class="auto internal xref">Section 12.1</a>).<a href="#section-5.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="delegated-root">
@@ -1909,16 +1914,17 @@ a hop with a deadline of its own, and the hop-count limit of
         <h3 id="name-delegated-root">
 <a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-delegated-root" class="section-name selfRef">Delegated Root</a>
         </h3>
-<p id="section-5.2-1">The root ID-JAG follows "Delegated Issuance: ID-JAG" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>,
-and its anchors are those of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. For an ID Token
-subject, the anchor is the user's IdP session that the ID Token's <code>sid</code>
-identifies; <code>sid</code> is optional, so an IdP that establishes
-session-anchored chains includes it in the ID Tokens it issues to
-agents' clients. The root exchange can use either resolution mode of
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, including presented-evidence mode, in which the request
-carries the agent's workload credential as <code>actor_token</code>; <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
-processes it ("Agent Resolution Input Validation"), and
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.1" class="relref">Section 5.1.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> leaves that processing out of scope.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.2-1">The root ID-JAG follows "Delegated Issuance: ID-JAG" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> defines its lifecycle
+anchors. For an ID Token, <code>sid</code> identifies the user's IdP session
+that anchors the chain. Although <code>sid</code> is optional, an IdP that
+anchors chains to sessions includes it in the ID Tokens it issues to
+agents' clients.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.2-2">The root exchange can use either resolution mode in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.
+In presented-evidence mode, the client sends the workload credential
+as <code>actor_token</code>. The IdP validates it under "Agent Resolution Input
+Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.1" class="relref">Section 5.1.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> leaves
+that processing outside its scope.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="self-acting-root">
@@ -1931,48 +1937,48 @@ follows "Self-Acting Issuance: WAG" in <span>[<a href="#FEDERATION" class="cite 
 root handle, which the IdP generates under rules 1 and 2 of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-4" class="relref">Section 4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. A self-acting chain has no authentication
 context, so its onward WAGs carry no <code>auth_time</code>, <code>acr</code>, or <code>amr</code>.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
-<p id="section-5.3-2">The lifecycle anchor of a self-acting chain is an agent session, which
-replaces the user-rooted anchors of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>; the
-prohibition there on rooting a chain from an access token still
-applies. An agent session is evidence that the Agent Principal recently
-authenticated through one Identity Binding. It does not show that any
-particular work continues, and the Agent Authorization, not the
-session, governs what the chain may do.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
+<p id="section-5.3-2">An agent session anchors the self-acting chain in place of the
+user-based anchors in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. The prohibition
+on starting a chain from an access token still applies.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
+<p id="section-5.3-3">The session shows that the Agent Principal recently authenticated
+through one Identity Binding. It says nothing about whether a task
+continues. The Agent Authorization determines what the chain
+permits.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-5.3-3.1">
-            <p id="section-5.3-3.1.1"><strong>Creation:</strong> When a self-acting issuance establishes a chain, the IdP
+<li class="normal" id="section-5.3-4.1">
+            <p id="section-5.3-4.1.1"><strong>Creation:</strong> When a self-acting issuance establishes a chain, the IdP
 anchors it to the active agent session for the resolved Agent
 Principal and the Identity Binding it resolved through, creating one
-if none is active. An ended session is never revived.<a href="#section-5.3-3.1.1" class="pilcrow">¶</a></p>
+if none is active. An ended session is never revived.<a href="#section-5.3-4.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-5.3-3.2">
-            <p id="section-5.3-3.2.1"><strong>Refresh:</strong> On a WAG request ("Self-Acting Issuance: WAG" in
+          <li class="normal" id="section-5.3-4.2">
+            <p id="section-5.3-4.2.1"><strong>Refresh:</strong> On a WAG request ("Self-Acting Issuance: WAG" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), the IdP refreshes the session once it authenticates
 the client, validates the resolution input, resolves the agent through
 that same binding, and verifies the Client Association for self-acting
 issuance. This applies even if the IdP then denies authorization.
 The IdP <span class="bcp14">MUST NOT</span> refresh the session on any other request,
-including a continuation exchange or delegated issuance.<a href="#section-5.3-3.2.1" class="pilcrow">¶</a></p>
+including a continuation exchange or delegated issuance.<a href="#section-5.3-4.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-5.3-3.3">
-            <p id="section-5.3-3.3.1"><strong>Idle timeout:</strong> The IdP <span class="bcp14">MUST</span> end an agent session that has not been
-refreshed within its configured idle timeout.<a href="#section-5.3-3.3.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-5.3-4.3">
+            <p id="section-5.3-4.3.1"><strong>Idle timeout:</strong> The IdP <span class="bcp14">MUST</span> end an agent session that has not been
+refreshed within its configured idle timeout.<a href="#section-5.3-4.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-5.3-3.4">
-            <p id="section-5.3-3.4.1"><strong>Absolute expiration:</strong> The IdP <span class="bcp14">MUST</span> set a finite absolute
+          <li class="normal" id="section-5.3-4.4">
+            <p id="section-5.3-4.4.1"><strong>Absolute expiration:</strong> The IdP <span class="bcp14">MUST</span> set a finite absolute
 expiration when it creates an agent session, no later than a
-configured maximum, and <span class="bcp14">MUST NOT</span> extend it.<a href="#section-5.3-3.4.1" class="pilcrow">¶</a></p>
+configured maximum, and <span class="bcp14">MUST NOT</span> extend it.<a href="#section-5.3-4.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-5.3-3.5">
-            <p id="section-5.3-3.5.1"><strong>Governance events:</strong> An event of <a href="#chain-ending" class="auto internal xref">Section 10</a> that applies to the
-session's Agent Principal or Identity Binding also ends the session.<a href="#section-5.3-3.5.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-5.3-4.5">
+            <p id="section-5.3-4.5.1"><strong>Governance events:</strong> An event of <a href="#chain-ending" class="auto internal xref">Section 10</a> that applies to the
+session's Agent Principal or Identity Binding also ends the session.<a href="#section-5.3-4.5.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-5.3-4">A self-acting chain ends with its agent session (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>),
+<p id="section-5.3-5">A self-acting chain ends with its agent session (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>),
 which neither the gateway nor the CAI can keep active
 (<a href="#implementation-idp" class="auto internal xref">Section 12.1</a>). IdP instances evaluate the idle timeout and
 the absolute expiration against shared session state; an instance that
-cannot confirm it refuses temporarily (<a href="#continuation-errors" class="auto internal xref">Section 8.6</a>).<a href="#section-5.3-4" class="pilcrow">¶</a></p>
+cannot confirm it refuses temporarily (<a href="#continuation-errors" class="auto internal xref">Section 8.6</a>).<a href="#section-5.3-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1982,34 +1988,36 @@ cannot confirm it refuses temporarily (<a href="#continuation-errors" class="aut
       <h2 id="name-root-redemption-at-the-gate">
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-root-redemption-at-the-gate" class="section-name selfRef">Root Redemption at the Gateway's RAS</a>
       </h2>
-<p id="section-6-1">The gateway's RAS redeems the root grant under "Grant Redemption at the
-RAS" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. When continuation-aware, it also binds the
-handle as <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> specifies, for a WAG as for an ID-JAG,
-and exposes it to the CAI through a carrier of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>.
-At a multi-tenant issuer, the tenant it binds there is the grant's
-<code>tenant</code>, which names the chain's Governance Tenant ("Canonical
-Identity and Tenant Boundaries" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6-1" class="pilcrow">¶</a></p>
-<p id="section-6-2">A continuation-aware RAS selects access-token protection under
+<p id="section-6-1">The gateway's RAS processes the root grant under "Access Token
+Request at the RAS" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. For either grant type, a
+continuation-aware RAS also binds the handle
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) and makes it available to the CAI
+through a carrier (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">For a multi-tenant issuer, the RAS binds the tenant identified by
+the grant's <code>tenant</code> claim. This is the chain's Governance Tenant
+("Canonical Identity and Tenant Boundaries" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-6-2" class="pilcrow">¶</a></p>
+<p id="section-6-3">A continuation-aware RAS selects access-token protection under
 "Access-Token Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, including for a
 continuation-capable grant that carries <code>cnf</code>. For such a grant, this
 replaces step 3 of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, which permits only a
-DPoP-bound access token.<a href="#section-6-2" class="pilcrow">¶</a></p>
-<p id="section-6-3">Whatever the grant's binding, the RAS <span class="bcp14">MUST NOT</span> record an authorization
-as eligible for continuation when it issued a bearer access token for
-that authorization, unless resource policy explicitly permits
-continuation from bearer access tokens for that client and resource.
-The usual case is an unbound root grant redeemed without a DPoP proof,
-as governed agent access permits. A hop therefore remains
-sender-constrained from the RAS to the continuing client unless policy
-accepts the exposure that <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.1" class="relref">Section 9.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> describes. An
-authorization from a deferred redemption is not eligible under any
-policy ("Refresh and Continuation" in <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). Nor is an
-authorization from the redemption of a registration-free WAG ("Optional
-Registration-Free Redemption" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), from which this
-document defines no continuation.<a href="#section-6-3" class="pilcrow">¶</a></p>
-<p id="section-6-4">The CAI's attestation establishes that the RAS accepted the hop, not
-that the gateway authorized the request, which the gateway does as the
-API under "Access at the Resource Server" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-6-4" class="pilcrow">¶</a></p>
+DPoP-bound access token.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-4">Whatever the grant's binding, the RAS <span class="bcp14">MUST NOT</span> record an
+authorization as eligible for continuation when it issued a bearer
+access token for that authorization, unless resource policy
+explicitly permits continuation from bearer access tokens for that
+client and resource. The usual case is an unbound root grant
+redeemed without a DPoP proof, as governed agent access permits. A
+hop therefore remains sender-constrained from the RAS to the
+continuing client unless policy accepts the exposure that
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.1" class="relref">Section 9.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> describes.<a href="#section-6-4" class="pilcrow">¶</a></p>
+<p id="section-6-5">An authorization from a deferred redemption is not eligible under
+any policy ("Refresh and Continuation" in <span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). Nor is an
+authorization from the redemption of a registration-free WAG
+("Optional Registration-Free Redemption" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), from
+which this document defines no continuation.<a href="#section-6-5" class="pilcrow">¶</a></p>
+<p id="section-6-6">The CAI attests that the RAS accepted the hop. The gateway decides
+separately whether to authorize the incoming request under "Protected
+Resource Access" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-6-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="assertion-issuance">
@@ -2017,14 +2025,16 @@ API under "Access at the Resource Server" in <span>[<a href="#FEDERATION" class=
       <h2 id="name-assertion-issuance">
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-assertion-issuance" class="section-name selfRef">Assertion Issuance</a>
       </h2>
-<p id="section-7-1"><span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.4" class="relref">Section 5.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> applies unchanged to both chain types. The CAI
-attests acceptance, activity, and the continuing client's association
-with the authorization, by the RAS's own authorization semantics; it
-evaluates no governance relationship, and the assertion carries no
-Agent Principal, user, or acting relationship. The CAI and the IdP are
-configured with the same canonical actor identity for the continuing
-client, which the CAI places in the assertion's <code>act</code> and the IdP
-compares (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-1"><span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.4" class="relref">Section 5.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> applies unchanged to both chain types.
+Under the RAS's rules, the CAI attests that the RAS accepted the
+grant, that the authorization remains active and eligible, and that
+the continuing client is associated with it. The CAI evaluates no
+governance relationship. The assertion identifies no Agent
+Principal, user, or acting relationship.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-2">The CAI and IdP use the same configured canonical actor identity for
+the continuing client. The CAI puts that identity in <code>act</code>. The IdP
+compares it with the authenticated client's identity
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-7-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="continuation-exchange">
@@ -2091,10 +2101,11 @@ containing either.<a href="#section-8.1-3" class="pilcrow">¶</a></p>
             </tr>
           </tbody>
         </table>
-<p id="section-8.1-6">The continuing client selects <code>requested_token_type</code> by the acting
-relationship it determined for the received access token as the API
-("Profile Applicability" under "Access at the Resource Server" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8.1-6" class="pilcrow">¶</a></p>
+<p id="section-8.1-6">The client sets <code>grant_type</code> to the token exchange grant type for
+both chains. It selects <code>requested_token_type</code> based on the acting
+relationship it established when processing the incoming access
+token as an API ("Profile Applicability" under "Protected
+Resource Access" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="continuation-association">
@@ -2102,13 +2113,11 @@ relationship it determined for the received access token as the API
         <h3 id="name-continuation-association">
 <a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-continuation-association" class="section-name selfRef">Continuation Association</a>
         </h3>
-<p id="section-8.2-1">A Continuation Association permits an authenticated client to continue
-an Agent Principal's governed chains in one acting relationship. It
-belongs to the Governance Tenant of those chains and does not apply to
-chains in another. It can restrict targets and authority
-(<a href="#restrictions" class="auto internal xref">Section 8.3</a>), and it narrows, without replacing, the
-restrictions on who may continue that the chain authorization records
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). It has these limits:<a href="#section-8.2-1" class="pilcrow">¶</a></p>
+<p id="section-8.2-1">A Continuation Association authorizes an authenticated client to
+continue a particular agent's chains for one acting relationship in
+one Governance Tenant. It can restrict targets and authority
+(<a href="#restrictions" class="auto internal xref">Section 8.3</a>). The chain authorization's own limits on who may
+continue still apply (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-8.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-8.2-2.1">
             <p id="section-8.2-2.1.1">A Client Association does not imply a Continuation Association, nor
@@ -2133,10 +2142,10 @@ bound to an agent of its own.<a href="#section-8.2-2.3.1" class="pilcrow">¶</a>
         <h3 id="name-restrictions">
 <a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-restrictions" class="section-name selfRef">Restrictions</a>
         </h3>
-<p id="section-8.3-1">A chain authorization's restrictions (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) and a
-Continuation Association's restrictions have the meaning this section
-defines; their representation is outside this document. Either can
-contain these members:<a href="#section-8.3-1" class="pilcrow">¶</a></p>
+<p id="section-8.3-1">A chain authorization (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.1.4" class="relref">Section 5.1.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) and a
+Continuation Association can each restrict access. This section
+defines what each member means. Its representation is outside this
+profile.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
 <span id="name-members-of-a-restriction"></span><table class="center" id="table-4">
           <caption>
 <a href="#table-4" class="selfRef">Table 4</a>:
@@ -2370,12 +2379,13 @@ request consumes nothing.<a href="#section-8.4-3" class="pilcrow">¶</a></p>
 <p id="section-8.4-4"><strong>Recovering a lost response.</strong> An IdP that offers idempotent retry
 (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) <span class="bcp14">MUST</span> include <code>requested_token_type</code> in
 the request fingerprint.<a href="#section-8.4-4" class="pilcrow">¶</a></p>
-<p id="section-8.4-5">A presentation that matches an issued reservation within the IdP's
-retry window is recovery, not a first presentation. The IdP follows
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. After authenticating the client and
-checking the key proof and fingerprint, it returns the grant it issued
-if that grant is unexpired, neither the hop nor an ancestor is revoked,
-and the chain has not ended, including under <a href="#chain-ending" class="auto internal xref">Section 10</a>.<a href="#section-8.4-5" class="pilcrow">¶</a></p>
+<p id="section-8.4-5">If a presentation matches an issued reservation within the IdP's
+retry window, the IdP follows the recovery procedure in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.7.1" class="relref">Section 5.5.7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. It authenticates the client and
+checks the proof of key possession and the fingerprint. It returns
+the original grant if the grant is unexpired, neither the hop nor
+any ancestor is revoked, and the chain remains active
+(<a href="#chain-ending" class="auto internal xref">Section 10</a>).<a href="#section-8.4-5" class="pilcrow">¶</a></p>
 <p id="section-8.4-6">No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
 limit permits.<a href="#section-8.4-6" class="pilcrow">¶</a></p>
@@ -2386,18 +2396,20 @@ limit permits.<a href="#section-8.4-6" class="pilcrow">¶</a></p>
         <h3 id="name-onward-grants">
 <a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-onward-grants" class="section-name selfRef">Onward Grants</a>
         </h3>
-<p id="section-8.5-1">The response follows <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.4" class="relref">Section 5.5.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, with <code>issued_token_type</code>
-equal to the requested grant type and no refresh token. Every onward
-grant carries the common claims of "Common Grant Claims, Lifetime, and
-Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, a fresh child handle under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-4" class="relref">Section 4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, and <code>cnf.jkt</code> for the key proven in the request
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). The configured grant lifetime limit of
-"Common Grant Claims, Lifetime, and Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>
-applies. The lifetime bounds that <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> derives from a subject
-credential and an agent-resolution input do not apply to continuation,
-and the assertion's expiration does not cap the onward grant. An onward
-WAG <span class="bcp14">MUST NOT</span> outlive the absolute expiration of its chain's agent
-session.<a href="#section-8.5-1" class="pilcrow">¶</a></p>
+<p id="section-8.5-1">The IdP returns the response defined in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.4" class="relref">Section 5.5.4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> without a refresh token. It sets
+<code>issued_token_type</code> to the value of <code>requested_token_type</code> in the
+request. Every onward grant carries the common claims of "Common
+Grant Claims and Lifetime" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, a fresh
+child handle under <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-4" class="relref">Section 4</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, and <code>cnf.jkt</code> for the
+key proven in the request (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-8.5-1" class="pilcrow">¶</a></p>
+<p id="section-8.5-2">The configured grant lifetime limit of "Common Grant Claims
+and Lifetime" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> applies. The lifetime
+bounds that <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> derives from a subject credential and an
+agent-resolution input do not apply to continuation, and the
+assertion's expiration does not cap the onward grant. An onward WAG
+<span class="bcp14">MUST NOT</span> outlive the absolute expiration of its chain's agent
+session.<a href="#section-8.5-2" class="pilcrow">¶</a></p>
 <div id="identity-preservation">
 <section id="section-8.5.1">
           <h4 id="name-identity-preservation">
@@ -2427,13 +2439,12 @@ target RAS ("Issuance Prerequisites" in <span>[<a href="#FEDERATION" class="cite
 (<a href="#continuation-via" class="auto internal xref">Section 8.5.2</a>).<a href="#section-8.5.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-8.5.1-3">Where the continuing client's client registration association names a
-registration for each acting relationship ("Issuance Prerequisites" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), as for a target RAS that tells delegated and
-self-acting tokens apart by client registration ("Profile
-Applicability" under "Access at the Resource Server" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), the IdP selects the registration there by the chain's
-acting relationship.<a href="#section-8.5.1-3" class="pilcrow">¶</a></p>
+<p id="section-8.5.1-3">The continuing client can have separate registrations for delegated
+and self-acting access at the target RAS ("Issuance Prerequisites"
+in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). In that case, the IdP selects the registration
+for the chain's acting relationship. The target can use that
+registration to distinguish token forms ("Profile Applicability"
+under "Protected Resource Access" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8.5.1-3" class="pilcrow">¶</a></p>
 <p id="section-8.5.1-4">The continuing client <span class="bcp14">MUST NOT</span> appear in the onward grant's <code>act</code>; it
 appears as the grant's client and in <code>continuation_via</code>, which disclose
 it without making it an actor. The IdP takes the Agent Principal, the
@@ -2471,25 +2482,26 @@ continues the chain.<a href="#section-8.5.2-2.2.1" class="pilcrow">¶</a></p>
           <dd class="break"></dd>
 </dl>
 <p id="section-8.5.2-3">The IdP <span class="bcp14">MUST</span> include <code>continuation_via</code> in every onward grant of a
-governed chain and <span class="bcp14">MUST</span> derive it from its hop records, never from the
-assertion or the request, following the lineage rules of
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>: parent references are immutable, and sibling
-branches are excluded. It takes one entry from each hop after the root,
-then merges consecutive identical entries. For example, with root
-client A, continuing clients B and then A give <code>[B, A]</code>; A continuing
-twice gives <code>[A]</code>; and A and then B give <code>[A, B]</code>. The
-list is complete. Policy that narrows the disclosed depth of <code>act</code>
-under <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> does not narrow it, because a forwarding intermediary is
-disclosed, never hidden. The last entry and <code>client_id</code> identify the
-same continuing client, the entry by its canonical actor identity and
-<code>client_id</code> by its registration at the target. Several clients can
-share one registration ("Issuance Prerequisites" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), so
-only the entry tells such clients apart.<a href="#section-8.5.2-3" class="pilcrow">¶</a></p>
-<p id="section-8.5.2-4">A recipient <span class="bcp14">MUST NOT</span> treat an entry as an actor: entries are not
+governed chain and <span class="bcp14">MUST</span> derive it from its hop records, never from
+the assertion or the request, following the lineage rules of
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>: parent references are immutable, and
+sibling branches are excluded. It takes one entry from each hop
+after the root, then merges consecutive identical entries.<a href="#section-8.5.2-3" class="pilcrow">¶</a></p>
+<p id="section-8.5.2-4">Suppose A is the root client. If B continues and then A continues,
+the list is <code>[B, A]</code>. If A continues twice, the list is <code>[A]</code>. If
+A continues and then B continues, the list is <code>[A, B]</code>. The path
+remains complete even when policy limits the disclosed depth of
+<code>act</code> under <span>[<a href="#ICA" class="cite xref">ICA</a>]</span>.<a href="#section-8.5.2-4" class="pilcrow">¶</a></p>
+<p id="section-8.5.2-5">The last entry and <code>client_id</code> identify the same continuing client,
+the entry by its canonical actor identity and <code>client_id</code> by its
+registration at the target. Several clients can share one
+registration ("Issuance Prerequisites" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), so only
+the entry tells such clients apart.<a href="#section-8.5.2-5" class="pilcrow">¶</a></p>
+<p id="section-8.5.2-6">A recipient <span class="bcp14">MUST NOT</span> treat an entry as an actor: entries are not
 subject to the actor gate and authorize nothing. A target RAS <span class="bcp14">MAY</span> use
 the list in its own policy, for example to admit agents only through
-approved gateways.<a href="#section-8.5.2-4" class="pilcrow">¶</a></p>
-<p id="section-8.5.2-5">A target RAS supports path disclosure when trusted configuration
+approved gateways.<a href="#section-8.5.2-6" class="pilcrow">¶</a></p>
+<p id="section-8.5.2-7">A target RAS supports path disclosure when trusted configuration
 between it and the IdP establishes that it does; this document defines
 no metadata for it. A target RAS that supports path disclosure <span class="bcp14">MUST</span>
 convey <code>continuation_via</code> unchanged in every access token or
@@ -2497,15 +2509,15 @@ introspection response it issues from the onward grant, including
 access tokens it issues on refresh ("Optional RAS Refresh Tokens" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), so that the API receives it. A target RAS that does
 not support it still accepts onward grants under <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> and
-ignores the claim.<a href="#section-8.5.2-5" class="pilcrow">¶</a></p>
-<p id="section-8.5.2-6">Where the chain authorization, the continuing client's Continuation
+ignores the claim.<a href="#section-8.5.2-7" class="pilcrow">¶</a></p>
+<p id="section-8.5.2-8">Where the chain authorization, the continuing client's Continuation
 Association, or policy for the target requires path disclosure, the IdP
 <span class="bcp14">MUST NOT</span> issue an onward grant for a target RAS not established to
 support it (step 7 of <a href="#continuation-validation" class="auto internal xref">Section 8.4</a>). Otherwise the
 target would discard the path as if it were complete. A RAS or API
 <span class="bcp14">MUST NOT</span> read the absence of <code>continuation_via</code> as evidence that no
 continuing client was involved, unless trusted configuration establishes
-that the RAS that issued its token supports path disclosure.<a href="#section-8.5.2-6" class="pilcrow">¶</a></p>
+that the RAS that issued its token supports path disclosure.<a href="#section-8.5.2-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="onward-id-jag">
@@ -2559,14 +2571,13 @@ that the RAS that issued its token supports path disclosure.<a href="#section-8.
               </tr>
             </tbody>
           </table>
-<p id="section-8.5.3-3"><span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> applies to the onward ID-JAG and to the IdP's
-hop records, including immutable parent references, ancestry that
-excludes sibling branches, and the merging of consecutive identical
-actors that the actor-lineage depth bound counts. One of its rules is
-replaced: <a href="#identity-preservation" class="auto internal xref">Section 8.5.1</a> replaces the <code>act</code> it emits. The
-continuing clients
-that its lineage would place in <code>act</code> appear in <code>continuation_via</code>
-instead.<a href="#section-8.5.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.5.3-3"><span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> governs the onward ID-JAG and the
+IdP's hop records, with one change. The IdP constructs <code>act</code> under
+<a href="#identity-preservation" class="auto internal xref">Section 8.5.1</a> and lists the continuing clients in
+<code>continuation_via</code>.<a href="#section-8.5.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.5.3-4">Parent references remain immutable. Ancestry excludes sibling
+branches. Consecutive identical actors still count as one for the
+actor-lineage depth limit.<a href="#section-8.5.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="onward-wag">
@@ -2574,7 +2585,7 @@ instead.<a href="#section-8.5.3-3" class="pilcrow">¶</a></p>
           <h4 id="name-self-acting-wag">
 <a href="#section-8.5.4" class="section-number selfRef">8.5.4. </a><a href="#name-self-acting-wag" class="section-name selfRef">Self-Acting: WAG</a>
           </h4>
-<p id="section-8.5.4-1">The onward WAG uses the JWT type and claims of "Grant Claims" in
+<p id="section-8.5.4-1">The onward WAG uses the JWT type and claims of "WAG Claims" in
 <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, including its prohibition of <code>act</code>, with these values:<a href="#section-8.5.4-1" class="pilcrow">¶</a></p>
 <span id="name-onward-wag-issuer-subject-a"></span><table class="center" id="table-6">
             <caption>
@@ -2696,25 +2707,23 @@ assertion has expired, the client obtains a fresh one.<a href="#section-8.6-10" 
       <h2 id="name-onward-redemption-and-acces">
 <a href="#section-9" class="section-number selfRef">9. </a><a href="#name-onward-redemption-and-acces" class="section-name selfRef">Onward Redemption and Access</a>
       </h2>
-<p id="section-9-1">The continuing client redeems the onward grant under "Redemption
-Request" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>: the <code>urn:ietf:params:oauth:grant-type:jwt-dpop</code>
-grant type, client authentication as the client the grant names, and a
-DPoP proof of the grant's <code>cnf</code> key, as in the <code>jwt-dpop</code> redemption of
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. Every onward
-grant carries <code>cnf</code>, so the target RAS needs DPoP support at its token
-endpoint ("Grant Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), which the continuing
-client verifies under "Capability Discovery" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-9-1" class="pilcrow">¶</a></p>
-<p id="section-9-2">The target RAS and API process the onward grant and the resulting
-access token as for any governed grant ("Grant Redemption at the RAS"
-and "Access at the Resource Server" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). They see the
-same Agent Principal, and for delegated access the same user and actor
-gate, as for the agent's own client; only <code>client_id</code> and
-<code>continuation_via</code> name continuing clients, and resource policy can
-permit or deny an agent's access through a particular client or path.
-A RAS that does not implement
-<span>[<a href="#ICA" class="cite xref">ICA</a>]</span> ignores the handle. One that does binds it and applies
-<a href="#root-redemption" class="auto internal xref">Section 6</a>, so that a gateway in its domain can continue the
-chain as a further hop that again names the same agent.<a href="#section-9-2" class="pilcrow">¶</a></p>
+<p id="section-9-1">Every onward grant carries <code>cnf</code>. The continuing client verifies
+that the target RAS supports DPoP at its token endpoint ("Grant
+Protection" and "Capability Discovery" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-9-1" class="pilcrow">¶</a></p>
+<p id="section-9-2">To redeem the grant, the client uses
+<code>urn:ietf:params:oauth:grant-type:jwt-dpop</code>, authenticates as the
+client named in the grant, and proves possession of the key
+identified by <code>cnf</code> with DPoP ("Redemption Request" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-9-2" class="pilcrow">¶</a></p>
+<p id="section-9-3">The target RAS and API follow "Access Token Request at the RAS" and
+"Protected Resource Access" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. The Agent
+Principal stays the same. For delegated access, the user and actor
+gate also stay the same. Only <code>client_id</code> and <code>continuation_via</code>
+identify continuing clients. Resource policy can allow or deny a
+particular client or path.<a href="#section-9-3" class="pilcrow">¶</a></p>
+<p id="section-9-4">A RAS that does not implement <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> ignores the handle. A
+continuation-aware RAS binds it under <a href="#root-redemption" class="auto internal xref">Section 6</a> so another
+gateway can continue the chain for the same agent.<a href="#section-9-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="chain-ending">
@@ -2722,12 +2731,11 @@ chain as a further hop that again names the same agent.<a href="#section-9-2" cl
       <h2 id="name-chain-ending-and-governance">
 <a href="#section-10" class="section-number selfRef">10. </a><a href="#name-chain-ending-and-governance" class="section-name selfRef">Chain Ending and Governance Events</a>
       </h2>
-<p id="section-10-1">In addition to the conditions of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, a governed
-chain ends when the IdP applies a change that the following table lists
-as ending it. Each such change withdraws the chain's permission to
-continue under that section: continuation fails with
-<code>invalid_continuation</code>, and the chain stays ended if the relationship
-is later restored.<a href="#section-10-1" class="pilcrow">¶</a></p>
+<p id="section-10-1">The table supplements the conditions in
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.2" class="relref">Section 6.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. Some changes end the chain when the
+IdP applies them. Others affect only one client or target. Once the
+chain ends, continuation fails with <code>invalid_continuation</code> even if
+the relationship is restored.<a href="#section-10-1" class="pilcrow">¶</a></p>
 <span id="name-effects-of-administrative-c"></span><table class="center" id="table-7">
         <caption>
 <a href="#table-7" class="selfRef">Table 7</a>:
@@ -2753,7 +2761,7 @@ is later restored.<a href="#section-10-1" class="pilcrow">¶</a></p>
             <td class="text-left" rowspan="1" colspan="1">Chains rooted through it end, even when the agent has other enabled bindings</td>
           </tr>
           <tr>
-            <td class="text-left" rowspan="1" colspan="1">Revoke the credential or trust material through which the root resolved the agent, including through the workload-credential revocation events (WISE) of "Time, Replay, and Key Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; routine rotation is not revocation</td>
+            <td class="text-left" rowspan="1" colspan="1">Revoke the credential or trust material through which the root resolved the agent, including through the workload-credential revocation events (WISE) of "Credential Revocation Events" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; routine rotation is not revocation</td>
             <td class="text-left" rowspan="1" colspan="1">Chains rooted through it end</td>
           </tr>
           <tr>
@@ -2782,16 +2790,17 @@ is later restored.<a href="#section-10-1" class="pilcrow">¶</a></p>
 chain's establishment, any change that the table lists as ending it,
 even if the relationship has since been restored. It applies such
 changes within the freshness limit of "Issuance Authorization" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#implementation-idp" class="auto internal xref">Section 12.1</a>). Grants and access tokens
-already issued follow "Authorization Changes and Revocation" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, which the grant-derived revocation of
-<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> can propagate. Where configured, its grant status
-also has a RAS reject at redemption, within the IdP's publication
-interval and the RAS's maximum status age, an onward grant issued
-before the IdP disabled or deleted the Agent Principal, disabled the
-root's Identity Binding, or withdrew the root's Client Association,
-the root's authorization, or the authorization that permitted the
-onward grant.<a href="#section-10-3" class="pilcrow">¶</a></p>
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#implementation-idp" class="auto internal xref">Section 12.1</a>).<a href="#section-10-3" class="pilcrow">¶</a></p>
+<p id="section-10-4">For grants and tokens already issued, see "Authorization Changes and
+Revocation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Grant-derived revocation in
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> can propagate the change.<a href="#section-10-4" class="pilcrow">¶</a></p>
+<p id="section-10-5">When configured, the RAS also uses grant status to reject a
+previously issued onward grant at redemption. This applies if the
+IdP disables or deletes the Agent Principal, disables the root
+Identity Binding, or withdraws the root Client Association, the root
+authorization, or the authorization for the onward grant. The IdP's
+publication interval and the RAS's maximum status age bound the
+delay.<a href="#section-10-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="conformance">
@@ -2847,29 +2856,32 @@ RAS. The continuing client <span class="bcp14">MUST</span> implement that reques
         <h3 id="name-metadata">
 <a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-metadata" class="section-name selfRef">Metadata</a>
         </h3>
-<p id="section-11.2-1">A continuation-aware RAS that binds handles of governed grants <span class="bcp14">MUST</span> list
+<p id="section-11.2-1">A continuation-aware RAS that binds handles of governed grants <span class="bcp14">MUST</span>
+list
 <code>urn:ietf:params:oauth:grant-profile:governed-agent-continuation</code> in
-<code>authorization_grant_profiles_supported</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-7.2" class="relref">Section 7.2</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>),
-together with the governed profile URIs that identify the grants it
-accepts. The value indicates handle binding under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> with the access-token protection and eligibility
-of <a href="#root-redemption" class="auto internal xref">Section 6</a>, and redemption of onward grants with
-<code>jwt-dpop</code> (<a href="#target-processing" class="auto internal xref">Section 9</a>), which the RAS also lists in
-<code>grant_types_supported</code> ("Authorization Server Metadata" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). A RAS lists ICA's
+<code>authorization_grant_profiles_supported</code>
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-7.2" class="relref">Section 7.2</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>), together with the governed
+profile URIs that identify the grants it accepts. The value
+indicates handle binding under <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.2" class="relref">Section 5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> with the
+access-token protection and eligibility of <a href="#root-redemption" class="auto internal xref">Section 6</a>, and
+redemption of onward grants with <code>jwt-dpop</code> (<a href="#target-processing" class="auto internal xref">Section 9</a>),
+which the RAS also lists in <code>grant_types_supported</code> ("Authorization
+Server Metadata" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-11.2-1" class="pilcrow">¶</a></p>
+<p id="section-11.2-2">A RAS lists ICA's
 <code>urn:ietf:params:oauth:grant-profile:id-jag-continuation</code>, with the
-requirements of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-7.2" class="relref">Section 7.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, only if it also binds handles of
-chains established without this document. Listing
+requirements of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-7.2" class="relref">Section 7.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, only if it also binds
+handles of chains established without this document. Listing
 <code>governed-agent-continuation</code> for WAGs in this parameter, which
-<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-8" class="relref">Section 8</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span> also uses, awaits coordination (<a href="#dependencies" class="auto internal xref">Appendix B.3</a>).<a href="#section-11.2-1" class="pilcrow">¶</a></p>
-<p id="section-11.2-2">An IdP that supports delegated continuation advertises
-<code>identity_continuation_supported</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-7.1" class="relref">Section 7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>), which
-indicates continuation-capable ID-JAG issuance; an IdP that supports
-only self-acting continuation does not. Support for self-acting
-continuation is established through trusted configuration ("Capability
-Discovery" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); no IdP metadata advertises it. The same
-holds for grant-anchored continuation (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>).
-Advertisement indicates capability and does not authorize continuation.<a href="#section-11.2-2" class="pilcrow">¶</a></p>
+<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-8" class="relref">Section 8</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span> also uses, awaits coordination
+(<a href="#dependencies" class="auto internal xref">Appendix B.3</a>).<a href="#section-11.2-2" class="pilcrow">¶</a></p>
+<p id="section-11.2-3">An IdP that supports delegated continuation advertises
+<code>identity_continuation_supported</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-7.1" class="relref">Section 7.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) to
+indicate that it issues continuation-capable ID-JAGs. An IdP that
+supports only self-acting continuation omits it.<a href="#section-11.2-3" class="pilcrow">¶</a></p>
+<p id="section-11.2-4">Clients learn of self-acting and grant-anchored continuation
+(<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>) through trusted configuration ("Capability
+Discovery" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Neither has IdP metadata. Advertising
+a capability does not authorize its use.<a href="#section-11.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2970,29 +2982,34 @@ identity mismatch of step 4 comes first, with <code>invalid_request</code>
         <h3 id="name-gateway-compromise">
 <a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-gateway-compromise" class="section-name selfRef">Gateway Compromise</a>
         </h3>
-<p id="section-13.1-1">A compromised gateway that can still authenticate and prove its key can
-continue each chain whose access token it has received, to any target
-that the chain authorization, the agent's current authorization, and
-its Continuation Associations permit, and can use the downstream tokens
-it holds until they expire. Where its operator does not control the
-CAI, it cannot continue a chain whose token it has not received,
-because the CAI attests only hops bound to tokens presented to it
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.4.3" class="relref">Section 5.4.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). Where its operator runs the CAI, as when
-the gateway's own RAS performs that role, the CAI can attest any hop
-its RAS accepted, as <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.5" class="relref">Section 9.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> notes for a compromised
-RAS, until the chain
-ends or the hop's continuation window passes. In either case it cannot
-change the agent or user, convert the acting relationship, or exceed
-the agent's own authorization. The window does not bound the chain:
-where policy permits continuation to a target whose RAS the operator
-also runs, each hop accepted there has a window of its own, and only
-the hop-count limit of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> bounds how far the
-operator can extend the chain. Narrow Continuation Associations, chain
-authorizations that restrict targets, a short continuation window,
-short downstream token lifetimes, and sender-constrained ingress reduce
-the exposure; the last also keeps a stolen bearer token at the gateway
-from inducing an honest continuation (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.1" class="relref">Section 9.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>,
-<a href="#root-redemption" class="auto internal xref">Section 6</a>).<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+<p id="section-13.1-1">A compromised gateway that can still authenticate and prove
+possession of its key can continue chains for which it receives
+access tokens. The chain authorization, the agent's current
+authorization, and the gateway's Continuation Associations limit the
+targets. The gateway can use downstream tokens it holds until they
+expire.<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+<p id="section-13.1-2">The exposure depends on who controls the CAI.<a href="#section-13.1-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.1-3.1">
+            <p id="section-13.1-3.1.1"><strong>Independent CAI.</strong> The gateway needs the incoming token. The CAI
+attests only hops bound to tokens presented to it (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.4.3" class="relref">Section 5.4.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#section-13.1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-3.2">
+            <p id="section-13.1-3.2.1"><strong>Gateway operator controls the CAI.</strong> The CAI can attest any hop
+its RAS accepted (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.5" class="relref">Section 9.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>) until the chain ends or
+the hop's window closes. If policy permits a target whose RAS the
+operator also controls, each accepted hop there opens a new
+window. Only the hop-count limit in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.3" class="relref">Section 6.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span> bounds
+how far the operator can extend the chain.<a href="#section-13.1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-13.1-4">In either case, the gateway cannot change the agent, user, or acting
+relationship or exceed the agent's authorization. Narrow
+Continuation Associations, target restrictions, short windows, and
+short downstream token lifetimes limit exposure. Requiring
+sender-constrained tokens at the gateway also prevents a stolen
+bearer token from inducing an honest gateway to continue a request
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-9.1" class="relref">Section 9.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, <a href="#root-redemption" class="auto internal xref">Section 6</a>).<a href="#section-13.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-client">
@@ -3022,18 +3039,18 @@ reached it.<a href="#section-13.2-3" class="pilcrow">¶</a></p>
         <h3 id="name-attribution-through-an-inte">
 <a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-attribution-through-an-inte" class="section-name selfRef">Attribution Through an Intermediary</a>
         </h3>
-<p id="section-13.3-1">Downstream records attribute an action to the Agent Principal and, for
-delegated access, the user, with the continuing client as <code>client_id</code>
-and every continuing client on the path in <code>continuation_via</code>. A target
-RAS can therefore audit and authorize the path without consulting the
-IdP, and so can an API whose RAS supports path disclosure; the IdP's
-hop records remain authoritative. A handle does not distinguish a
-root grant from an onward grant; a resource that must tell a gateway
-from the agent's own client uses the authenticated <code>client_id</code> or the
-presence of <code>continuation_via</code>, which only onward grants carry. Where
-the gateway shares a registration with agents' clients ("Issuance
-Prerequisites" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), only <code>continuation_via</code> tells them
-apart.<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<p id="section-13.3-1">A target RAS can audit and authorize the path without consulting the
+IdP. An API can do the same if its RAS supports path disclosure. The
+grant identifies the agent and, for delegated access, the user. The
+<code>client_id</code> claim identifies the continuing client, and
+<code>continuation_via</code> lists all continuing clients on the path. The
+IdP's hop records remain authoritative.<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<p id="section-13.3-2">A handle alone cannot distinguish root and onward grants. To
+distinguish a gateway from the agent's own client, a resource uses
+the authenticated <code>client_id</code> or <code>continuation_via</code>. Only onward
+grants carry that claim. If the gateway shares a registration with
+agents' clients ("Issuance Prerequisites" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), only
+<code>continuation_via</code> distinguishes them.<a href="#section-13.3-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-self-acting">
@@ -3041,24 +3058,25 @@ apart.<a href="#section-13.3-1" class="pilcrow">¶</a></p>
         <h3 id="name-self-acting-chains">
 <a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-self-acting-chains" class="section-name selfRef">Self-Acting Chains</a>
         </h3>
-<p id="section-13.4-1"><span>[<a href="#ICA" class="cite xref">ICA</a>]</span> anchors a chain to state showing that its principal is still
-present and records what the chain may do separately. An Agent
-Authorization is often indefinite, so as an anchor it cannot tell a
-working agent from one that has stopped; a dedicated-client assertion
-lasts one request, and routine credential rotation would end chains.
-Only the agent's own authentication refreshes an agent session, so a
-gateway cannot extend a chain it continues, and keeping it per Identity
-Binding stops activity on one platform from sustaining chains rooted
-through another. The absolute expiration bounds a session the agent
-keeps active, as the absolute authorization expiration of "Optional RAS
-Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> bounds refresh; without it, a chain
-would substitute for the refresh token that <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> prohibits.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
-<p id="section-13.4-2">When an agent stops authenticating through a binding, its self-acting
+<p id="section-13.4-1"><span>[<a href="#ICA" class="cite xref">ICA</a>]</span> separates evidence that the principal is still present from
+the authority it can exercise. An indefinite Agent Authorization
+cannot show when an agent stops working. A dedicated-client
+assertion lasts only one request, and anchoring a chain to a
+credential would let routine rotation end it.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-2">Only the agent's own authentication refreshes its session. A gateway
+cannot keep it active. A separate session per Identity Binding
+prevents activity on one platform from sustaining chains rooted on
+another.<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+<p id="section-13.4-3">Absolute expiration limits even an active session, as the absolute
+authorization expiration limits refresh in "Optional RAS Refresh
+Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. Without that limit, the chain could
+substitute for the refresh token that <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> prohibits.<a href="#section-13.4-3" class="pilcrow">¶</a></p>
+<p id="section-13.4-4">When an agent stops authenticating through a binding, its self-acting
 chains through that binding end within the idle timeout without
 administrative action. A party holding the agent's credential can keep
 its session active, as a stolen user credential can keep a user session
 active, until the absolute expiration or the credential's revocation
-(<a href="#chain-ending" class="auto internal xref">Section 10</a>).<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+(<a href="#chain-ending" class="auto internal xref">Section 10</a>).<a href="#section-13.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-induced">
@@ -3067,16 +3085,17 @@ active, until the absolute expiration or the credential's revocation
 <a href="#section-13.5" class="section-number selfRef">13.5. </a><a href="#name-induced-continuation" class="section-name selfRef">Induced Continuation</a>
         </h3>
 <p id="section-13.5-1">An agent induced to misuse its authority ("Misuse by an Authorized
-Agent" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) can ask a gateway to continue its request to
-any target its chain permits. The scope of the agent's access token at
-the gateway does not limit that authority, as <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> notes for
-incoming access-token scopes. The chain authorization, the agent's
-current Delegation or Agent Authorization, and the continuing client's
-Continuation Association bound each onward grant instead
-(<a href="#continuation-validation" class="auto internal xref">Section 8.4</a>), and the target applies its own
-authorization. A deployment that needs onward authority narrower than
-the agent's authorization records narrower restrictions in the chain
-authorization or the Continuation Association.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+Agent" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>) can ask a gateway to continue its request
+to any target its chain permits. The scope of the agent's access
+token at the gateway does not limit that authority, as <span>[<a href="#ICA" class="cite xref">ICA</a>]</span> notes
+for incoming access-token scopes. The chain authorization, the
+agent's current Delegation or Agent Authorization, and the
+continuing client's Continuation Association bound each onward grant
+instead (<a href="#continuation-validation" class="auto internal xref">Section 8.4</a>), and the target applies its
+own authorization.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-2">A deployment that needs onward authority narrower than the agent's
+authorization records narrower restrictions in the chain
+authorization or the Continuation Association.<a href="#section-13.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security-chain-basis">
@@ -3097,13 +3116,13 @@ decisions only, as in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION<
         <h3 id="name-disablement-windows">
 <a href="#section-13.7" class="section-number selfRef">13.7. </a><a href="#name-disablement-windows" class="section-name selfRef">Disablement Windows</a>
         </h3>
-<p id="section-13.7-1">Issued onward grants and downstream access tokens, including those a
-gateway has cached, remain usable after a chain ends until they expire
-or their revocation is applied. A refresh token that a target RAS
-issues under "Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> extends
-access further; a deployment that relies on chain ending configures its
-targets not to issue refresh tokens to continuing clients, so that
-renewal is another continuation.<a href="#section-13.7-1" class="pilcrow">¶</a></p>
+<p id="section-13.7-1">Ending a chain stops new continuations. Already issued onward grants
+and downstream access tokens, including cached tokens, can remain
+usable until expiry or applied revocation.<a href="#section-13.7-1" class="pilcrow">¶</a></p>
+<p id="section-13.7-2">A target RAS can extend access further with a refresh token
+("Optional RAS Refresh Tokens" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Deployments that
+rely on chain ending disable refresh tokens for continuing clients
+at the target. Renewal then requires another continuation.<a href="#section-13.7-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3402,15 +3421,16 @@ H0, and issues <code>GW_ACCESS_TOKEN</code>, DPoP-bound and carrying H0:<a href=
 checks that <code>agent-42</code> may act for Alice and routes the call to
 the file service in <code>acme-data</code>. It presents that token to the CAI
 (<a href="#gateway-source-token" class="auto internal xref">Section 4.1</a>).<a href="#appendix-A.1-5" class="pilcrow">¶</a></p>
-<p id="appendix-A.1-6"><span>[<a href="#MCP" class="cite xref">MCP</a>]</span> has MCP clients send access tokens with the <code>Bearer</code> scheme and
-defines no DPoP usage, so this walkthrough assumes that the agent's
-client and the gateway also support DPoP for this hop. For a
-bearer-only MCP client, GatewayRAS configures the gateway resource to
-permit only bearer tokens, so it issues a bearer access token, the
-client still proving K at redemption for the bound root grant
-("Access-Token Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>); the hop is eligible for continuation only where resource policy permits
-continuation from bearer access tokens for <code>analysis-gw</code> and the
-gateway resource (<a href="#root-redemption" class="auto internal xref">Section 6</a>).<a href="#appendix-A.1-6" class="pilcrow">¶</a></p>
+<p id="appendix-A.1-6"><span>[<a href="#MCP" class="cite xref">MCP</a>]</span> specifies the <code>Bearer</code> scheme and defines no DPoP usage.
+This example assumes that the agent's client and gateway also
+support DPoP on this hop.<a href="#appendix-A.1-6" class="pilcrow">¶</a></p>
+<p id="appendix-A.1-7">For a bearer-only MCP client, GatewayRAS configures the gateway
+resource for bearer tokens only and issues a bearer access token.
+The client still proves possession of K to redeem the bound root
+grant ("Access-Token Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Continuation
+then requires resource policy that permits bearer access tokens for
+continuation by <code>analysis-gw</code> at the gateway resource
+(<a href="#root-redemption" class="auto internal xref">Section 6</a>).<a href="#appendix-A.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="walkthrough-assertion">
@@ -3517,10 +3537,11 @@ act for her with <code>files.read</code>. The onward ID-JAG:<a href="#appendix-A
 }
 </pre><a href="#appendix-A.3-4" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.3-5">Its <code>sub</code> and <code>act</code> are those of the grant in the walkthrough of
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>; its client, key, handle, identifiers, and times differ.
-It carries the root's <code>auth_time</code>, and its <code>continuation_via</code> lists
-<code>tool-gateway</code>, whose registration at the target <code>client_id</code> names.<a href="#appendix-A.3-5" class="pilcrow">¶</a></p>
+<p id="appendix-A.3-5">The onward grant preserves <code>sub</code> and <code>act</code> from the example in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>. The client, key, handle, identifiers, and times
+differ. The grant retains the root's <code>auth_time</code>. The
+<code>continuation_via</code> claim lists <code>tool-gateway</code>, and <code>client_id</code>
+identifies its registration at the target, <code>gateway-files</code>.<a href="#appendix-A.3-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="walkthrough-target">
@@ -3684,23 +3705,22 @@ last entry identifies the client that presented the grant.<a href="#appendix-A.6
 out, without a gateway. The client uses Alice's refresh token once to
 establish the chain. Later runs authenticate the client and continue
 from server-held task state.<a href="#appendix-A.7-1" class="pilcrow">¶</a></p>
-<p id="appendix-A.7-2">The agent's operator runs <code>https://ras.agents.example/</code> as a
-continuation-aware RAS and CAI for
-its task service <code>https://agents.example/tasks</code>, where the agent's
-client is <code>analysis-tasks</code> and Alice is <code>alice-tasks</code> to the IdP. The
-IdP claims grant-anchored continuation (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>), and the
-deployment supports durable task
-authorization, with Transaction Tokens carrying each scheduled run's
-context; an IdP without grant-anchor support issues the root ID-JAG
-without a handle (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). The IdP accepts
-refresh-token subjects from <code>analysis-client</code> ("Subject
-Token Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), trusts AgentRAS as CAI for its
-own hops, and has a Continuation Association that permits
-<code>analysis-client</code> to continue <code>agent-42</code>'s delegated chains to
-resources in <code>acme-data</code>. <code>analysis-client</code> has the default canonical
-actor identity of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, (<code>https://idp.example/</code>,
-<code>analysis-client</code>), so the IdP pairs AgentRAS with itself as the
-client's identity authority.<a href="#appendix-A.7-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.7-2">The agent's operator runs <code>https://ras.agents.example/</code> (AgentRAS)
+as the continuation-aware RAS and CAI for
+<code>https://agents.example/tasks</code>. At that service, the client is
+<code>analysis-tasks</code> and the IdP identifies Alice as <code>alice-tasks</code>.<a href="#appendix-A.7-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.7-3">The deployment supports durable task authorization. Transaction
+Tokens carry each run's context. The IdP claims grant-anchored
+continuation (<a href="#conformance-claims" class="auto internal xref">Section 11.1</a>) and accepts refresh-token
+subjects from <code>analysis-client</code> ("Subject Token Validation" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Without grant-anchor support, the IdP would issue
+the root ID-JAG without a handle (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-6.1" class="relref">Section 6.1</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#appendix-A.7-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.7-4">The IdP trusts AgentRAS as CAI for its own hops. A Continuation
+Association permits <code>analysis-client</code> to continue <code>agent-42</code>'s
+delegated chains to resources in <code>acme-data</code>. The client's default
+canonical actor identity is (<code>https://idp.example/</code>,
+<code>analysis-client</code>) (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.2" class="relref">Section 5.5.2</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>), so the IdP
+pairs AgentRAS with itself as the client's identity authority.<a href="#appendix-A.7-4" class="pilcrow">¶</a></p>
 <div id="walkthrough-scheduled-setup">
 <section id="appendix-A.7.1">
           <h4 id="name-one-time-setup">
@@ -3758,25 +3778,26 @@ that while it remains valid, or Alice signs in again.<a href="#appendix-A.7.1-5"
           <h4 id="name-each-scheduled-run">
 <a href="#appendix-A.7.2" class="section-number selfRef">A.7.2. </a><a href="#name-each-scheduled-run" class="section-name selfRef">Each Scheduled Run</a>
           </h4>
-<p id="appendix-A.7.2-1">At 06:00 UTC the next day, with Alice signed out, the platform's
-scheduler starts a run that names only <code>task-7</code>. The run has no
-incoming request: it continues from the task's hop under the
-scheduled-run carrier of <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>. The client,
-authenticating to AgentRAS, names <code>task-7</code>; AgentRAS derives H0 from
-the active task record for which <code>analysis-client</code> is designated into
-a Transaction Token for the run, as in <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#appendix-B.3" class="relref">Appendix B.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>, and
-the client exchanges it at AgentRAS's token endpoint for an assertion
-bound to K. The client then requests an
-ID-JAG from the IdP for <code>https://ras.example/</code>, <code>resource</code>
-            <code>https://api.example/tenants/acme-data/</code>, and <code>scope</code> <code>files.read</code>.<a href="#appendix-A.7.2-1" class="pilcrow">¶</a></p>
-<p id="appendix-A.7.2-2">The continuation exchange performs no agent resolution: the agent comes
+<p id="appendix-A.7.2-1">At 06:00 UTC the next day, Alice is signed out. The scheduler
+supplies only <code>task-7</code>. With no incoming request, the client
+continues from the task's hop using the scheduled-run carrier
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.3" class="relref">Section 5.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>).<a href="#appendix-A.7.2-1" class="pilcrow">¶</a></p>
+<p id="appendix-A.7.2-2">The client authenticates to AgentRAS and names <code>task-7</code>. AgentRAS
+finds H0 in the active task record that designates <code>analysis-client</code>
+and includes H0 in a Transaction Token for this run
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#appendix-B.3" class="relref">Appendix B.3</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). The client exchanges that token at
+AgentRAS's token endpoint for an assertion bound to K.<a href="#appendix-A.7.2-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.7.2-3">The client then requests an ID-JAG from the IdP for
+<code>https://ras.example/</code>, <code>resource</code>
+            <code>https://api.example/tenants/acme-data/</code>, and <code>scope</code> <code>files.read</code>.<a href="#appendix-A.7.2-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.7.2-4">The continuation exchange performs no agent resolution: the agent comes
 from the chain record, not from <code>analysis-client</code>'s Identity Binding
 (<a href="#continuation-association" class="auto internal xref">Section 8.2</a>). The refresh-token grant anchoring the
 chain remains active, even though the root ID-JAG's redemption window
 has expired. The Continuation Association permits <code>analysis-client</code>,
 and Alice's Delegation Authorization permits <code>agent-42</code> to act for her
-with <code>files.read</code>. The onward ID-JAG (excerpt):<a href="#appendix-A.7.2-2" class="pilcrow">¶</a></p>
-<div class="lang-json sourcecode" id="appendix-A.7.2-3">
+with <code>files.read</code>. The onward ID-JAG (excerpt):<a href="#appendix-A.7.2-4" class="pilcrow">¶</a></p>
+<div class="lang-json sourcecode" id="appendix-A.7.2-5">
 <pre>
 {
   "sub": "alice-ras",
@@ -3794,18 +3815,18 @@ with <code>files.read</code>. The onward ID-JAG (excerpt):<a href="#appendix-A.7
   "cnf": {"jkt": "JKT_K"},
   "identity_continuation_handle": "Hc7rVm3NxT9kQw5ZpB2sJf"
 }
-</pre><a href="#appendix-A.7.2-3" class="pilcrow">¶</a>
+</pre><a href="#appendix-A.7.2-5" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.7.2-4">Its <code>sub</code>, <code>act</code>, and <code>client_id</code> are those of the grant in the
+<p id="appendix-A.7.2-6">Its <code>sub</code>, <code>act</code>, and <code>client_id</code> are those of the grant in the
 walkthrough of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>, so <code>https://ras.example/</code> processes it as
 before, and the API sees <code>agent-42</code> acting for Alice. Its <code>auth_time</code>
 is still Alice's sign-in of the previous day, carried unchanged from the
 root (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-id-continuation-assertion-02#section-5.5.5" class="relref">Section 5.5.5</a> of [<a href="#ICA" class="cite xref">ICA</a>]</span>). <code>continuation_via</code> names
 <code>analysis-client</code> because the root client continued the chain; the root
-hop itself contributes no entry (<a href="#continuation-via" class="auto internal xref">Section 8.5.2</a>).<a href="#appendix-A.7.2-4" class="pilcrow">¶</a></p>
-<p id="appendix-A.7.2-5">Within H0's window, runs need no retained user credential. Each
+hop itself contributes no entry (<a href="#continuation-via" class="auto internal xref">Section 8.5.2</a>).<a href="#appendix-A.7.2-6" class="pilcrow">¶</a></p>
+<p id="appendix-A.7.2-7">Within H0's window, runs need no retained user credential. Each
 creates a new child of H0 and obtains a short-lived, sender-constrained
-assertion and onward grant, both bound to K.<a href="#appendix-A.7.2-5" class="pilcrow">¶</a></p>
+assertion and onward grant, both bound to K.<a href="#appendix-A.7.2-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="walkthrough-scheduled-withdrawal">

@@ -10,10 +10,11 @@
        Several agents can share one OAuth client. The client's identifier
 alone cannot tell an enterprise identity provider which agent is
 making a request. 
-       This document defines optional ways to identify an Agent Principal
-during client authentication. The identity provider can use a SPIFFE
-credential or OAuth Client Attestation. An attestation can identify
-a managed installation when the deployment supports that binding. 
+       This document defines how an identity provider can use a SPIFFE
+credential or OAuth Client Attestation to identify an Agent
+Principal during client authentication. An attestation can also
+identify a managed installation if the deployment supports that
+binding. 
        Each input follows the OAuth 2.0 Profile for Agent Principal
 Federation. Implementations claim support for each input separately. 
     " name="description">
@@ -1057,7 +1058,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 June 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1070,12 +1071,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-inputs-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-17" class="published">17 December 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-20">20 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1091,10 +1092,11 @@ svg {
 <p id="section-abstract-1">Several agents can share one OAuth client. The client's identifier
 alone cannot tell an enterprise identity provider which agent is
 making a request.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">This document defines optional ways to identify an Agent Principal
-during client authentication. The identity provider can use a SPIFFE
-credential or OAuth Client Attestation. An attestation can identify
-a managed installation when the deployment supports that binding.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">This document defines how an identity provider can use a SPIFFE
+credential or OAuth Client Attestation to identify an Agent
+Principal during client authentication. An attestation can also
+identify a managed installation if the deployment supports that
+binding.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <p id="section-abstract-3">Each input follows the OAuth 2.0 Profile for Agent Principal
 Federation. Implementations claim support for each input separately.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
@@ -1133,7 +1135,7 @@ Federation. Implementations claim support for each input separately.<a href="#se
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1292,11 +1294,12 @@ Federation. Implementations claim support for each input separately.<a href="#se
 that requests access. A dedicated OAuth client can identify one
 agent. When agents share a client, its identifier alone cannot
 distinguish them.<a href="#section-1-1" class="pilcrow">¶</a></p>
-<p id="section-1-2">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> lets the IdP use either
-a dedicated client identity or a platform JWT for this decision.
-This document adds optional inputs for deployments that already use
-SPIFFE credentials or OAuth Client Attestation. The IdP can map the
-identity from client authentication to an Agent Principal.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-2">Agent Principal Federation <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines how to identify
+the agent from a dedicated client identity or a platform JWT. This
+document adds optional inputs for deployments that use SPIFFE
+credentials or OAuth Client Attestation. With these inputs, the IdP
+maps an identity it validates during client authentication to an
+Agent Principal.<a href="#section-1-2" class="pilcrow">¶</a></p>
 <div id="motivation">
 <section id="section-1.1">
         <h3 id="name-motivating-example">
@@ -1314,10 +1317,10 @@ right agent? <a href="#overview" class="auto internal xref">Section 2</a> shows 
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
 <p id="section-1.2-1">This profile covers agent resolution during client authentication.
-Deployments using only <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> inputs need no additional
-profile. For each input they claim, the client, IdP, and resource
-authorization server (RAS) apply the corresponding rules alongside
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#conformance" class="auto internal xref">Section 4</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+Deployments that use only the inputs in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> need no
+additional profile. For each input they claim, the client, IdP, and
+resource authorization server (RAS) apply the rules for their roles
+alongside <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> (<a href="#conformance" class="auto internal xref">Section 4</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1332,27 +1335,28 @@ authorization server (RAS) apply the corresponding rules alongside
 SPIFFE ID to <code>agent-42</code>. The IdP separately checks whether the client
 may use that binding and whether the agent may act for Alice
 (<a href="#identity-example" class="auto internal xref">Appendix A.2</a>).<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">Trusted configuration selects the input. For all four inputs,
-the IdP uses the identity validated during client authentication
-and its credential authority or client registration context to
-find the approved Identity Binding ("Agent Resolution Inputs" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). The client omits <code>actor_token</code> and
-<code>actor_token_type</code> ("Agent Resolution Input Validation" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-2">Trusted configuration selects the input. For each input, the IdP
+looks up the Identity Binding using the validated identity and its
+credential authority or client registration context ("Agent
+Resolution Inputs" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Because the IdP obtains the
+identity during client authentication, the client omits
+<code>actor_token</code> and <code>actor_token_type</code> ("Agent Resolution Input
+Validation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-2-2" class="pilcrow">¶</a></p>
 <div id="choosing">
 <section id="section-2.1">
         <h3 id="name-choosing-an-input">
 <a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-choosing-an-input" class="section-name selfRef">Choosing an Input</a>
         </h3>
-<p id="section-2.1-1">All four inputs support delegated access. JWT-SVID, WIT-SVID
-and Client Attestation also support self-acting access. To request
-a Workload Authorization Grant (WAG), the client repeats the
-authentication JWT byte for byte as <code>subject_token</code>. An accompanying
-proof-of-possession (PoP) JWT cannot serve as the subject token.
-X.509-SVID authentication supplies no JWT ("WAG Request" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-2.1-1" class="pilcrow">¶</a></p>
-<p id="section-2.1-2">When a client binds a grant with DPoP (<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>), which key
-can it use?<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+<p id="section-2.1-1">All four inputs support delegated access. JWT-SVID, WIT-SVID, and
+Client Attestation also support self-acting access.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<p id="section-2.1-2">To request a Workload Authorization Grant (WAG), the client repeats
+the authentication JWT byte for byte as <code>subject_token</code> ("WAG
+Request" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). An accompanying proof-of-possession
+(PoP) JWT cannot serve as the subject token. X.509-SVID
+authentication supplies no JWT.<a href="#section-2.1-2" class="pilcrow">¶</a></p>
+<p id="section-2.1-3">The table shows which identity the IdP matches and which key the
+client can use for Demonstrating Proof of Possession (DPoP)
+<span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> at issuance.<a href="#section-2.1-3" class="pilcrow">¶</a></p>
 <span id="name-identity-and-proof-by-input"></span><table class="center" id="table-1">
           <caption>
 <a href="#table-1" class="selfRef">Table 1</a>:
@@ -1391,11 +1395,11 @@ can it use?<a href="#section-2.1-2" class="pilcrow">¶</a></p>
             </tr>
           </tbody>
         </table>
-<p id="section-2.1-4">Each SPIFFE match uses the approved trust domain and the complete
+<p id="section-2.1-5">Each SPIFFE match uses the approved trust domain and the complete
 SPIFFE ID (<a href="#qualified-identities" class="auto internal xref">Section 5.1</a>). An attested client identity
 alone cannot distinguish agents behind a shared client. For a
 managed installation, the binding also names the IdP Receiver Scope
-and exact <code>client_instance_id</code> (<a href="#managed-installation" class="auto internal xref">Section 8.1</a>).<a href="#section-2.1-4" class="pilcrow">¶</a></p>
+and exact <code>client_instance_id</code> (<a href="#managed-installation" class="auto internal xref">Section 8.1</a>).<a href="#section-2.1-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="lifetime">
@@ -1403,8 +1407,8 @@ and exact <code>client_instance_id</code> (<a href="#managed-installation" class
         <h3 id="name-grant-lifetime">
 <a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-grant-lifetime" class="section-name selfRef">Grant Lifetime</a>
         </h3>
-<p id="section-2.2-1">Under the grant lifetime rule ("Common Grant Claims, Lifetime, and
-Response" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), these inputs bound the grant as follows:<a href="#section-2.2-1" class="pilcrow">¶</a></p>
+<p id="section-2.2-1">Each input limits when the grant can expire under "Common Grant
+Claims and Lifetime" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>.<a href="#section-2.2-1" class="pilcrow">¶</a></p>
 <span id="name-grant-lifetime-bound-by-inp"></span><table class="center" id="table-2">
           <caption>
 <a href="#table-2" class="selfRef">Table 2</a>:
@@ -1483,33 +1487,35 @@ in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a hre
         </h3>
 <p id="section-5.1-1">For Client Attestation, <code>sub</code> identifies the OAuth client. Its
 mapping to an Agent Principal is explicit (<a href="#agent-evidence" class="auto internal xref">Section 8</a>).<a href="#section-5.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.1-2">An approved trust domain is a SPIFFE trust domain that a server's
-configuration trusts, together with the source of its bundle. The IdP
-uses approved trust domains for the SPIFFE inputs, and a RAS for
-JWT-SVID client authentication (<a href="#jwt-svid-input" class="auto internal xref">Section 6</a>). The source is a
-configured bundle or bundle endpoint (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-spiffe-client-auth-03#section-6" class="relref">Section 6</a> of [<a href="#SPIFFE-OAUTH" class="cite xref">SPIFFE-OAUTH</a>]</span>)
-or, for one client only, that client's Client ID Metadata Document
-(<a href="#client-metadata-bundles" class="auto internal xref">Section 5.2</a>).<a href="#section-5.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.1-3">For the SPIFFE inputs in <a href="#choosing" class="auto internal xref">Section 2.1</a>, two comparisons follow
-Section 2.4 of <span>[<a href="#SPIFFE-ID" class="cite xref">SPIFFE-ID</a>]</span>.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-2">For SPIFFE, the server configures both the trust domain it accepts
+and the source of that domain's trust bundle. Together they form an
+approved trust domain. The IdP uses this configuration for all
+SPIFFE inputs. The RAS uses it for JWT-SVID client authentication
+(<a href="#jwt-svid-input" class="auto internal xref">Section 6</a>).<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">The source can be a configured bundle or bundle endpoint
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-spiffe-client-auth-03#section-6" class="relref">Section 6</a> of [<a href="#SPIFFE-OAUTH" class="cite xref">SPIFFE-OAUTH</a>]</span>). A Client ID Metadata Document
+can also supply a bundle endpoint for that client alone
+(<a href="#client-metadata-bundles" class="auto internal xref">Section 5.2</a>).<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">For the SPIFFE inputs in <a href="#choosing" class="auto internal xref">Section 2.1</a>, two comparisons follow
+Section 2.4 of <span>[<a href="#SPIFFE-ID" class="cite xref">SPIFFE-ID</a>]</span>.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-5.1-4.1">
-            <p id="section-5.1-4.1.1"><strong>Find the approved trust domain.</strong> The server <span class="bcp14">MUST</span> compare the
+<li class="normal" id="section-5.1-5.1">
+            <p id="section-5.1-5.1.1"><strong>Find the approved trust domain.</strong> The server <span class="bcp14">MUST</span> compare the
 trust domain name in the validated SPIFFE ID with configured trust
-domain names without regard to case.<a href="#section-5.1-4.1.1" class="pilcrow">¶</a></p>
+domain names without regard to case.<a href="#section-5.1-5.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-5.1-4.2">
-            <p id="section-5.1-4.2.1"><strong>Find the Identity Binding.</strong> The IdP compares complete SPIFFE IDs.
+          <li class="normal" id="section-5.1-5.2">
+            <p id="section-5.1-5.2.1"><strong>Find the Identity Binding.</strong> The IdP compares complete SPIFFE IDs.
 It <span class="bcp14">MUST</span> compare the scheme and trust domain name without regard to
-case and the path exactly.<a href="#section-5.1-4.2.1" class="pilcrow">¶</a></p>
+case and the path exactly.<a href="#section-5.1-5.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-5.1-5">The server <span class="bcp14">MUST NOT</span> apply any other normalization in either comparison.
+<p id="section-5.1-6">The server <span class="bcp14">MUST NOT</span> apply any other normalization in either comparison.
 A valid SPIFFE ID contains no percent-encoded characters or dot segments
-(Sections 2.1 and 2.2 of <span>[<a href="#SPIFFE-ID" class="cite xref">SPIFFE-ID</a>]</span>).<a href="#section-5.1-5" class="pilcrow">¶</a></p>
-<p id="section-5.1-6">For example, changing <code>workload-7</code> to <code>Workload-7</code> in
+(Sections 2.1 and 2.2 of <span>[<a href="#SPIFFE-ID" class="cite xref">SPIFFE-ID</a>]</span>).<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+<p id="section-5.1-7">For example, changing <code>workload-7</code> to <code>Workload-7</code> in
 <a href="#identity-example" class="auto internal xref">Appendix A.2</a> leaves the trust domain unchanged but gives a
-different SPIFFE ID.<a href="#section-5.1-6" class="pilcrow">¶</a></p>
+different SPIFFE ID.<a href="#section-5.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-metadata-bundles">
@@ -1575,11 +1581,11 @@ such a deployment.<a href="#section-5.2-2.3.1" class="pilcrow">¶</a></p>
       </h2>
 <p id="section-6-1">This <span class="bcp14">OPTIONAL</span> input identifies workloads independently of the OAuth
 client identifier, including multiple agents behind a shared client.
-JWT-SVID client authentication at either the IdP or the RAS follows this
-section. At the RAS it authenticates the client only: the RAS takes the
-Agent Principal from the grant ("Agent Principal Correlation" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>), and the validated SPIFFE ID, like a client identifier,
-does not replace it.<a href="#section-6-1" class="pilcrow">¶</a></p>
+This section applies to JWT-SVID client authentication at both the
+IdP and the RAS. At the RAS, the JWT-SVID authenticates only the
+client. The RAS obtains the Agent Principal from the grant ("Agent
+Principal Correlation" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). Neither the SPIFFE ID nor
+the client identifier replaces that principal.<a href="#section-6-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6-2.1">
           <p id="section-6-2.1.1"><strong>Presentation:</strong> Client authentication by <code>client_assertion</code> with
@@ -1648,14 +1654,16 @@ addition to those of <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-spiffe-wit-svid-and-x509-sv" class="section-name selfRef">SPIFFE WIT-SVID and X.509-SVID Resolution</a>
       </h2>
 <p id="section-7-1">These <span class="bcp14">OPTIONAL</span> inputs resolve the SPIFFE ID validated during OAuth
-client authentication for this token request, in the SVID class that the
-client and IdP configure. General non-SPIFFE Workload Identity Token
-(WIT) and Workload Identity Certificate (WIC) inputs of <span>[<a href="#WIT" class="cite xref">WIT</a>]</span> are
-excluded ("Agent Resolution Inputs" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>). One shared SPIFFE
-ID cannot distinguish independently governed agents. Either input proves
-control of a credential-bound key. Assurance about a particular runtime
-or execution depends on the credential authority's issuance rules and
-identity granularity. <a href="#svid-context-example" class="auto internal xref">Appendix A.3</a> illustrates both inputs.<a href="#section-7-1" class="pilcrow">¶</a></p>
+client authentication for this token request, in the SVID class that
+the client and IdP configure. This profile excludes general
+non-SPIFFE Workload Identity Token (WIT) and Workload Identity
+Certificate (WIC) inputs from <span>[<a href="#WIT" class="cite xref">WIT</a>]</span> ("Agent Resolution Inputs" in
+<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-2">Both inputs prove possession of a credential-bound key. What that
+proves about a particular runtime or execution depends on how the
+authority issues credentials and assigns identities. A shared SPIFFE
+ID cannot distinguish independently governed agents.<a href="#section-7-2" class="pilcrow">¶</a></p>
+<p id="section-7-3">For examples of both inputs, see <a href="#svid-context-example" class="auto internal xref">Appendix A.3</a>.<a href="#section-7-3" class="pilcrow">¶</a></p>
 <div id="wit-svid">
 <section id="section-7.1">
         <h3 id="name-wit-svid">
@@ -1741,51 +1749,52 @@ uses <code>cnf.jkt</code>, not certificate confirmation.<a href="#section-7.2-2.
       <h2 id="name-client-attestation">
 <a href="#section-8" class="section-number selfRef">8. </a><a href="#name-client-attestation" class="section-name selfRef">Client Attestation</a>
       </h2>
-<p id="section-8-1">This <span class="bcp14">OPTIONAL</span> input maps the attested OAuth client identity explicitly
-to one Agent Principal. It relies on a trusted attester's attestation of
-the client identity and confirmation key, not a registered client key.
-It establishes runtime or workload provenance only as far as verified
-attestation claims and the attester's trusted issuance policy support.
-It does not distinguish agents behind a shared client, except through
-the managed-installation binding below. Otherwise those agents need
-distinct workload evidence, such as a JWT-SVID or platform JWT.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-1">This <span class="bcp14">OPTIONAL</span> input maps the attested OAuth client identity
+explicitly to one Agent Principal. The IdP relies on a trusted
+attester to confirm the client identity and key in place of a
+registered client key. What the attestation proves about a workload
+or runtime depends on the verified claims and the attester's trusted
+issuance policy.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">Agents behind a shared client need either a managed-installation
+binding (<a href="#managed-installation" class="auto internal xref">Section 8.1</a>) or distinct workload evidence,
+such as a JWT-SVID or platform JWT.<a href="#section-8-2" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-8-2.1">
-          <p id="section-8-2.1.1"><strong>Presentation:</strong> Client authentication with the configured <span>[<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>
-method.<a href="#section-8-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-8-3.1">
+          <p id="section-8-3.1.1"><strong>Presentation:</strong> Client authentication with the configured <span>[<a href="#ATTEST" class="cite xref">ATTEST</a>]</span>
+method.<a href="#section-8-3.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-8-2.2">
-          <p id="section-8-2.2.1"><strong>Validation:</strong> The IdP <span class="bcp14">MUST</span> validate the attestation and proof under
+        <li class="normal" id="section-8-3.2">
+          <p id="section-8-3.2.1"><strong>Validation:</strong> The IdP <span class="bcp14">MUST</span> validate the attestation and proof under
 <span>[<a href="#ATTEST" class="cite xref">ATTEST</a>]</span> before resolving the agent. It <span class="bcp14">MUST</span> identify the attester
 unambiguously from the trusted verification key and configured
 attester-to-client associations. An <code>iss</code>, when present, <span class="bcp14">MUST</span> match
-that attester.<a href="#section-8-2.2.1" class="pilcrow">¶</a></p>
+that attester.<a href="#section-8-3.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-8-2.3">
-          <p id="section-8-2.3.1"><strong>Attester endorsement:</strong> The IdP <span class="bcp14">MAY</span> derive the attester-to-client
+        <li class="normal" id="section-8-3.3">
+          <p id="section-8-3.3.1"><strong>Attester endorsement:</strong> The IdP <span class="bcp14">MAY</span> derive the attester-to-client
 association from an endorsement it accepts under
 <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-2.1" class="relref">Section 2.1</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>. An endorsement <span class="bcp14">MUST NOT</span>
 create or change an Identity Binding or Client Association. Because
 the binding names the attester, a newly endorsed attester resolves no
 Agent Principal until an Identity Binding names it. An endorsement
 accepted under that policy is not client metadata acting by itself
-("Authentication, Resolution, and Proof" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8-2.3.1" class="pilcrow">¶</a></p>
+("Authentication, Resolution, and Proof" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8-3.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-8-2.4">
-          <p id="section-8-2.4.1"><strong>Resolution:</strong> The IdP <span class="bcp14">MUST</span> resolve the trusted attester and the
+        <li class="normal" id="section-8-3.4">
+          <p id="section-8-3.4.1"><strong>Resolution:</strong> The IdP <span class="bcp14">MUST</span> resolve the trusted attester and the
 validated <code>sub</code> through an approved Identity Binding
-("Identity Binding" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8-2.4.1" class="pilcrow">¶</a></p>
+("Identity Binding" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span>).<a href="#section-8-3.4.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-8-2.5">
-          <p id="section-8-2.5.1"><strong>Proof:</strong> With <code>attest_jwt_client_auth</code>, any grant proof key <span class="bcp14">MUST</span>
+        <li class="normal" id="section-8-3.5">
+          <p id="section-8-3.5.1"><strong>Proof:</strong> With <code>attest_jwt_client_auth</code>, any grant proof key <span class="bcp14">MUST</span>
 match the attestation's confirmation key. This narrows the allowance
 in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-5.2" class="relref">Section 5.2</a> of [<a href="#ATTEST" class="cite xref">ATTEST</a>]</span> for a separate DPoP key. With
 <code>attest_jwt_client_auth_dpop</code>, one DPoP proof serves both roles. Key
 retention follows <a href="#resolution-key-lifecycle" class="auto internal xref">Section 9.1</a>, and
-<a href="#implementation-instance" class="auto internal xref">Section 9.2</a> covers instance keys at the RAS.<a href="#section-8-2.5.1" class="pilcrow">¶</a></p>
+<a href="#implementation-instance" class="auto internal xref">Section 9.2</a> covers instance keys at the RAS.<a href="#section-8-3.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-8-3">For the grant lifetime limit, see <a href="#lifetime" class="auto internal xref">Section 2.2</a>.<a href="#section-8-3" class="pilcrow">¶</a></p>
+<p id="section-8-4">For the grant lifetime limit, see <a href="#lifetime" class="auto internal xref">Section 2.2</a>.<a href="#section-8-4" class="pilcrow">¶</a></p>
 <div id="managed-installation">
 <section id="section-8.1">
         <h3 id="name-managed-installation">
@@ -1823,13 +1832,13 @@ that decides whether bound grants and tokens remain usable.<a href="#section-9-1
 <p id="section-9.1-1">Three inputs require the client to prove possession of a resolution
 key. This is the key in <code>cnf.jwk</code> for a WIT-SVID, the confirmation
 key for Client Attestation, or the certificate key for an X.509-SVID.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
-<p id="section-9.1-2"><strong>Key replacement.</strong> When used with DPoP, both WIT-SVID and Client
-Attestation bind the grant to the resolution key. Replacing a key
-does not rebind outstanding grants or tokens. For continued use,
-the client retains the old proof key or obtains a new grant with
-the replacement key and new RAS authorization. Subject-credential
-binding may require a new subject credential. "Grant Protection" in
-<span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines no grant key transition.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.1-2"><strong>Key replacement.</strong> With DPoP, WIT-SVID and Client Attestation bind
+the grant to the resolution key. Replacing the key leaves existing
+grants and tokens bound to the old key. To continue, the client
+retains that key or obtains a new grant with the replacement key and
+new authorization at the RAS. A bound subject credential may also
+need replacement. "Grant Protection" in <span>[<a href="#FEDERATION" class="cite xref">FEDERATION</a>]</span> defines no
+grant key transition.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
 <p id="section-9.1-3"><strong>WIT-SVID expiry.</strong> <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-wimse-workload-creds-03#section-9.5" class="relref">Section 9.5</a> of [<a href="#WIT" class="cite xref">WIT</a>]</span> forbids use of the key
 after the WIT-SVID expires. The client can use a grant, access token,
 or refresh token bound to that key only while an unexpired WIT-SVID
@@ -1845,12 +1854,12 @@ remain valid after the client can no longer use it.<a href="#section-9.1-4" clas
         <h3 id="name-instance-keys-at-the-ras">
 <a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-instance-keys-at-the-ras" class="section-name selfRef">Instance Keys at the RAS</a>
         </h3>
-<p id="section-9.2-1">With <span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>, instance keys differ per receiver scope
-(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-4.1" class="relref">Section 4.1</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>). A bound grant carries the IdP-scoped key.
-A client that also authenticates to the RAS with a Client Attestation
-therefore uses <code>attest_jwt_client_auth</code> there and proves the grant key
-with a separate DPoP proof, unless the IdP and RAS share a receiver
-scope.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
+<p id="section-9.2-1">Under <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-4.1" class="relref">Section 4.1</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>, instance keys differ by
+receiver scope. A bound grant carries the IdP-scoped key. If the IdP
+and RAS have different receiver scopes, a client that uses Client
+Attestation at the RAS authenticates there with
+<code>attest_jwt_client_auth</code> and presents a separate DPoP proof for the
+grant key.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1866,11 +1875,10 @@ also satisfies client authentication, so that check is not an
 independent possession factor.<a href="#section-10-1" class="pilcrow">¶</a></p>
 <p id="section-10-2">Managed-installation resolution relies on the attester's continuity
 evidence and enrollment controls (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-9" class="relref">Section 9</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>).<a href="#section-10-2" class="pilcrow">¶</a></p>
-<p id="section-10-3">An Identity Binding resolves an exact SPIFFE ID to an Agent Principal,
-whichever workload holds that identifier. It therefore relies on the
-trust domain not reassigning the identifier to a different workload,
-which <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-wimse-identifier-04#section-4.5" class="relref">Section 4.5</a> of [<a href="#WIMSE-ID" class="cite xref">WIMSE-ID</a>]</span> recommends against unless the trust
-domain's policy intends it.<a href="#section-10-3" class="pilcrow">¶</a></p>
+<p id="section-10-3">An Identity Binding matches an exact SPIFFE ID. If the trust domain
+reassigns that ID, a different workload can resolve to the same
+Agent Principal. <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-wimse-identifier-04#section-4.5" class="relref">Section 4.5</a> of [<a href="#WIMSE-ID" class="cite xref">WIMSE-ID</a>]</span> recommends
+against reassignment unless the trust domain's policy intends it.<a href="#section-10-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="privacy-considerations">
@@ -2140,11 +2148,12 @@ manage the required Client Association together with this binding.
 Alice's ID Token is issued to that authenticated client. A token
 for <code>analysis-client</code> would have the wrong audience.<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
 <p id="appendix-A.3-2">With <code>spiffe_wit</code>, the client sends the WIT-SVID and a fresh proof
-in the two attestation headers (<a href="#wit-svid" class="auto internal xref">Section 7.1</a>). With <code>spiffe_x509</code>,
-mutual TLS replaces those headers (<a href="#x509-svid" class="auto internal xref">Section 7.2</a>). In the bound
-profile the client signs the DPoP proof with the WIT-SVID key for
-<code>spiffe_wit</code> and with K for <code>spiffe_x509</code>. An authoritative
-association supplies the downstream client identifier in both cases.<a href="#appendix-A.3-2" class="pilcrow">¶</a></p>
+in the two attestation headers (<a href="#wit-svid" class="auto internal xref">Section 7.1</a>). In the bound profile,
+the client signs the DPoP proof with the WIT-SVID key.<a href="#appendix-A.3-2" class="pilcrow">¶</a></p>
+<p id="appendix-A.3-3">With <code>spiffe_x509</code>, the client authenticates using mutual TLS
+(<a href="#x509-svid" class="auto internal xref">Section 7.2</a>). In the bound profile, it signs the DPoP proof with
+K. In both cases, an authoritative association supplies the
+downstream client identifier.<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>

@@ -4,8 +4,8 @@
 
 Web Authorization Protocol                                 K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        17 December 2026
-Expires: 20 June 2027
+Intended status: Standards Track                        18 December 2026
+Expires: 21 June 2027
 
 
          Agent Resolution Inputs for Agent Principal Federation
@@ -17,10 +17,10 @@ Abstract
    alone cannot tell an enterprise identity provider which agent is
    making a request.
 
-   This document defines optional ways to identify an Agent Principal
-   during client authentication.  The identity provider can use a SPIFFE
-   credential or OAuth Client Attestation.  An attestation can identify
-   a managed installation when the deployment supports that binding.
+   This document defines how an identity provider can use a SPIFFE
+   credential or OAuth Client Attestation to identify an Agent Principal
+   during client authentication.  An attestation can also identify a
+   managed installation if the deployment supports that binding.
 
    Each input follows the OAuth 2.0 Profile for Agent Principal
    Federation.  Implementations claim support for each input separately.
@@ -58,7 +58,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 20 June 2027.
+   This Internet-Draft will expire on 21 June 2027.
 
 Copyright Notice
 
@@ -117,11 +117,12 @@ Table of Contents
    agent.  When agents share a client, its identifier alone cannot
    distinguish them.
 
-   Agent Principal Federation [FEDERATION] lets the IdP use either a
-   dedicated client identity or a platform JWT for this decision.  This
-   document adds optional inputs for deployments that already use SPIFFE
-   credentials or OAuth Client Attestation.  The IdP can map the
-   identity from client authentication to an Agent Principal.
+   Agent Principal Federation [FEDERATION] defines how to identify the
+   agent from a dedicated client identity or a platform JWT.  This
+   document adds optional inputs for deployments that use SPIFFE
+   credentials or OAuth Client Attestation.  With these inputs, the IdP
+   maps an identity it validates during client authentication to an
+   Agent Principal.
 
 1.1.  Motivating Example
 
@@ -133,10 +134,10 @@ Table of Contents
 1.2.  Scope
 
    This profile covers agent resolution during client authentication.
-   Deployments using only [FEDERATION] inputs need no additional
-   profile.  For each input they claim, the client, IdP, and resource
-   authorization server (RAS) apply the corresponding rules alongside
-   [FEDERATION] (Section 4).
+   Deployments that use only the inputs in [FEDERATION] need no
+   additional profile.  For each input they claim, the client, IdP, and
+   resource authorization server (RAS) apply the rules for their roles
+   alongside [FEDERATION] (Section 4).
 
 2.  Agent Resolution Overview
 
@@ -145,25 +146,28 @@ Table of Contents
    The IdP separately checks whether the client may use that binding and
    whether the agent may act for Alice (Appendix A.2).
 
-   Trusted configuration selects the input.  For all four inputs, the
-   IdP uses the identity validated during client authentication and its
-   credential authority or client registration context to find the
-   approved Identity Binding ("Agent Resolution Inputs" in
-   [FEDERATION]).  The client omits actor_token and actor_token_type
-   ("Agent Resolution Input Validation" in [FEDERATION]).
+   Trusted configuration selects the input.  For each input, the IdP
+   looks up the Identity Binding using the validated identity and its
+   credential authority or client registration context ("Agent
+   Resolution Inputs" in [FEDERATION]).  Because the IdP obtains the
+   identity during client authentication, the client omits actor_token
+   and actor_token_type ("Agent Resolution Input Validation" in
+   [FEDERATION]).
 
 2.1.  Choosing an Input
 
-   All four inputs support delegated access.  JWT-SVID, WIT-SVID and
-   Client Attestation also support self-acting access.  To request a
-   Workload Authorization Grant (WAG), the client repeats the
-   authentication JWT byte for byte as subject_token.  An accompanying
-   proof-of-possession (PoP) JWT cannot serve as the subject token.
-   X.509-SVID authentication supplies no JWT ("WAG Request" in
-   [FEDERATION]).
+   All four inputs support delegated access.  JWT-SVID, WIT-SVID, and
+   Client Attestation also support self-acting access.
 
-   When a client binds a grant with DPoP ([RFC9449]), which key can it
-   use?
+   To request a Workload Authorization Grant (WAG), the client repeats
+   the authentication JWT byte for byte as subject_token ("WAG Request"
+   in [FEDERATION]).  An accompanying proof-of-possession (PoP) JWT
+   cannot serve as the subject token.  X.509-SVID authentication
+   supplies no JWT.
+
+   The table shows which identity the IdP matches and which key the
+   client can use for Demonstrating Proof of Possession (DPoP) [RFC9449]
+   at issuance.
 
     +===============+==========================+======================+
     | Input         | What the IdP matches     | DPoP key at          |
@@ -195,8 +199,8 @@ Table of Contents
 
 2.2.  Grant Lifetime
 
-   Under the grant lifetime rule ("Common Grant Claims, Lifetime, and
-   Response" in [FEDERATION]), these inputs bound the grant as follows:
+   Each input limits when the grant can expire under "Common Grant
+   Claims and Lifetime" in [FEDERATION].
 
    +====================+==============================================+
    | Input              | Lifetime bound on the grant                  |
@@ -252,13 +256,15 @@ Table of Contents
    For Client Attestation, sub identifies the OAuth client.  Its mapping
    to an Agent Principal is explicit (Section 8).
 
-   An approved trust domain is a SPIFFE trust domain that a server's
-   configuration trusts, together with the source of its bundle.  The
-   IdP uses approved trust domains for the SPIFFE inputs, and a RAS for
-   JWT-SVID client authentication (Section 6).  The source is a
-   configured bundle or bundle endpoint (Section 6 of [SPIFFE-OAUTH])
-   or, for one client only, that client's Client ID Metadata Document
-   (Section 5.2).
+   For SPIFFE, the server configures both the trust domain it accepts
+   and the source of that domain's trust bundle.  Together they form an
+   approved trust domain.  The IdP uses this configuration for all
+   SPIFFE inputs.  The RAS uses it for JWT-SVID client authentication
+   (Section 6).
+
+   The source can be a configured bundle or bundle endpoint (Section 6
+   of [SPIFFE-OAUTH]).  A Client ID Metadata Document can also supply a
+   bundle endpoint for that client alone (Section 5.2).
 
    For the SPIFFE inputs in Section 2.1, two comparisons follow
    Section 2.4 of [SPIFFE-ID].
@@ -322,11 +328,11 @@ Table of Contents
 
    This OPTIONAL input identifies workloads independently of the OAuth
    client identifier, including multiple agents behind a shared client.
-   JWT-SVID client authentication at either the IdP or the RAS follows
-   this section.  At the RAS it authenticates the client only: the RAS
-   takes the Agent Principal from the grant ("Agent Principal
-   Correlation" in [FEDERATION]), and the validated SPIFFE ID, like a
-   client identifier, does not replace it.
+   This section applies to JWT-SVID client authentication at both the
+   IdP and the RAS.  At the RAS, the JWT-SVID authenticates only the
+   client.  The RAS obtains the Agent Principal from the grant ("Agent
+   Principal Correlation" in [FEDERATION]).  Neither the SPIFFE ID nor
+   the client identifier replaces that principal.
 
    *  *Presentation:* Client authentication by client_assertion with
       client_assertion_type urn:ietf:params:oauth:client-assertion-
@@ -376,14 +382,17 @@ Table of Contents
 
    These OPTIONAL inputs resolve the SPIFFE ID validated during OAuth
    client authentication for this token request, in the SVID class that
-   the client and IdP configure.  General non-SPIFFE Workload Identity
-   Token (WIT) and Workload Identity Certificate (WIC) inputs of [WIT]
-   are excluded ("Agent Resolution Inputs" in [FEDERATION]).  One shared
-   SPIFFE ID cannot distinguish independently governed agents.  Either
-   input proves control of a credential-bound key.  Assurance about a
-   particular runtime or execution depends on the credential authority's
-   issuance rules and identity granularity.  Appendix A.3 illustrates
-   both inputs.
+   the client and IdP configure.  This profile excludes general non-
+   SPIFFE Workload Identity Token (WIT) and Workload Identity
+   Certificate (WIC) inputs from [WIT] ("Agent Resolution Inputs" in
+   [FEDERATION]).
+
+   Both inputs prove possession of a credential-bound key.  What that
+   proves about a particular runtime or execution depends on how the
+   authority issues credentials and assigns identities.  A shared SPIFFE
+   ID cannot distinguish independently governed agents.
+
+   For examples of both inputs, see Appendix A.3.
 
 7.1.  WIT-SVID
 
@@ -447,14 +456,15 @@ Table of Contents
 8.  Client Attestation
 
    This OPTIONAL input maps the attested OAuth client identity
-   explicitly to one Agent Principal.  It relies on a trusted attester's
-   attestation of the client identity and confirmation key, not a
-   registered client key.  It establishes runtime or workload provenance
-   only as far as verified attestation claims and the attester's trusted
-   issuance policy support.  It does not distinguish agents behind a
-   shared client, except through the managed-installation binding below.
-   Otherwise those agents need distinct workload evidence, such as a
-   JWT-SVID or platform JWT.
+   explicitly to one Agent Principal.  The IdP relies on a trusted
+   attester to confirm the client identity and key in place of a
+   registered client key.  What the attestation proves about a workload
+   or runtime depends on the verified claims and the attester's trusted
+   issuance policy.
+
+   Agents behind a shared client need either a managed-installation
+   binding (Section 8.1) or distinct workload evidence, such as a JWT-
+   SVID or platform JWT.
 
    *  *Presentation:* Client authentication with the configured [ATTEST]
       method.
@@ -517,13 +527,13 @@ Table of Contents
    key.  This is the key in cnf.jwk for a WIT-SVID, the confirmation key
    for Client Attestation, or the certificate key for an X.509-SVID.
 
-   *Key replacement.* When used with DPoP, both WIT-SVID and Client
-   Attestation bind the grant to the resolution key.  Replacing a key
-   does not rebind outstanding grants or tokens.  For continued use, the
-   client retains the old proof key or obtains a new grant with the
-   replacement key and new RAS authorization.  Subject-credential
-   binding may require a new subject credential.  "Grant Protection" in
-   [FEDERATION] defines no grant key transition.
+   *Key replacement.* With DPoP, WIT-SVID and Client Attestation bind
+   the grant to the resolution key.  Replacing the key leaves existing
+   grants and tokens bound to the old key.  To continue, the client
+   retains that key or obtains a new grant with the replacement key and
+   new authorization at the RAS.  A bound subject credential may also
+   need replacement.  "Grant Protection" in [FEDERATION] defines no
+   grant key transition.
 
    *WIT-SVID expiry.* Section 9.5 of [WIT] forbids use of the key after
    the WIT-SVID expires.  The client can use a grant, access token, or
@@ -537,12 +547,11 @@ Table of Contents
 
 9.2.  Instance Keys at the RAS
 
-   With [INSTANCE], instance keys differ per receiver scope (Section 4.1
-   of [INSTANCE]).  A bound grant carries the IdP-scoped key.  A client
-   that also authenticates to the RAS with a Client Attestation
-   therefore uses attest_jwt_client_auth there and proves the grant key
-   with a separate DPoP proof, unless the IdP and RAS share a receiver
-   scope.
+   Under Section 4.1 of [INSTANCE], instance keys differ by receiver
+   scope.  A bound grant carries the IdP-scoped key.  If the IdP and RAS
+   have different receiver scopes, a client that uses Client Attestation
+   at the RAS authenticates there with attest_jwt_client_auth and
+   presents a separate DPoP proof for the grant key.
 
 10.  Security Considerations
 
@@ -554,11 +563,10 @@ Table of Contents
    Managed-installation resolution relies on the attester's continuity
    evidence and enrollment controls (Section 9 of [INSTANCE]).
 
-   An Identity Binding resolves an exact SPIFFE ID to an Agent
-   Principal, whichever workload holds that identifier.  It therefore
-   relies on the trust domain not reassigning the identifier to a
-   different workload, which Section 4.5 of [WIMSE-ID] recommends
-   against unless the trust domain's policy intends it.
+   An Identity Binding matches an exact SPIFFE ID.  If the trust domain
+   reassigns that ID, a different workload can resolve to the same Agent
+   Principal.  Section 4.5 of [WIMSE-ID] recommends against reassignment
+   unless the trust domain's policy intends it.
 
 11.  Privacy Considerations
 
@@ -754,11 +762,13 @@ A.3.  WIT-SVID and X.509-SVID
    analysis-client would have the wrong audience.
 
    With spiffe_wit, the client sends the WIT-SVID and a fresh proof in
-   the two attestation headers (Section 7.1).  With spiffe_x509, mutual
-   TLS replaces those headers (Section 7.2).  In the bound profile the
-   client signs the DPoP proof with the WIT-SVID key for spiffe_wit and
-   with K for spiffe_x509.  An authoritative association supplies the
-   downstream client identifier in both cases.
+   the two attestation headers (Section 7.1).  In the bound profile, the
+   client signs the DPoP proof with the WIT-SVID key.
+
+   With spiffe_x509, the client authenticates using mutual TLS
+   (Section 7.2).  In the bound profile, it signs the DPoP proof with K.
+   In both cases, an authoritative association supplies the downstream
+   client identifier.
 
 Appendix B.  Document History
 

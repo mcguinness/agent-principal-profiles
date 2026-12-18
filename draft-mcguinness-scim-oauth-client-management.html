@@ -7,17 +7,20 @@
 <title>SCIM Profile for OAuth 2.0 Client Management</title>
 <meta content="Karl McGuinness" name="author">
 <meta content="
-       This document defines a SCIM 2.0 resource for provisioning and managing
-OAuth client registrations. It develops the approach proposed by Hunt,
-Ansari, and Nadalin in the original OAuth 2.0 SCIM Client Registration
-Profile, using the final SCIM and OAuth registration specifications. 
+       This document defines a System for Cross-domain Identity Management
+(SCIM) 2.0 resource for managing OAuth client registrations. A
+connector can use SCIM to create, find, update, disable, and delete
+registrations at an authorization server. 
        The resource maps OAuth registration metadata to SCIM attributes and
-uses SCIM operations, discovery, authorization, and conditional updates.
-It can share a registration with OAuth dynamic registration interfaces.
-It also manages local admission of clients using Client ID Metadata
-Documents, preserving their URL identifiers and document-owned metadata.
-The profile does not define a new client-authentication method or infer
-an authorization principal from a client registration. 
+supports discovery, authorization, and conditional updates. The same
+registration can also be available through OAuth dynamic
+registration interfaces. For clients that publish Client ID Metadata
+Documents, SCIM manages local admission while preserving the
+client's URL identifier and the publisher's control of metadata. 
+       The profile builds on the original proposal by Hunt, Ansari, and
+Nadalin and uses the final SCIM and OAuth registration
+specifications. It defines no new client authentication method and
+infers no authorization principal from a registration. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="OAuth" name="keyword">
@@ -1057,7 +1060,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 20 June 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1070,12 +1073,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-scim-oauth-client-management-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-17" class="published">17 December 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-20">20 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1088,17 +1091,20 @@ svg {
 <h1 id="title">SCIM Profile for OAuth 2.0 Client Management</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">This document defines a SCIM 2.0 resource for provisioning and managing
-OAuth client registrations. It develops the approach proposed by Hunt,
-Ansari, and Nadalin in the original OAuth 2.0 SCIM Client Registration
-Profile, using the final SCIM and OAuth registration specifications.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">This document defines a System for Cross-domain Identity Management
+(SCIM) 2.0 resource for managing OAuth client registrations. A
+connector can use SCIM to create, find, update, disable, and delete
+registrations at an authorization server.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-abstract-2">The resource maps OAuth registration metadata to SCIM attributes and
-uses SCIM operations, discovery, authorization, and conditional updates.
-It can share a registration with OAuth dynamic registration interfaces.
-It also manages local admission of clients using Client ID Metadata
-Documents, preserving their URL identifiers and document-owned metadata.
-The profile does not define a new client-authentication method or infer
-an authorization principal from a client registration.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+supports discovery, authorization, and conditional updates. The same
+registration can also be available through OAuth dynamic
+registration interfaces. For clients that publish Client ID Metadata
+Documents, SCIM manages local admission while preserving the
+client's URL identifier and the publisher's control of metadata.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">The profile builds on the original proposal by Hunt, Ansari, and
+Nadalin and uses the final SCIM and OAuth registration
+specifications. It defines no new client authentication method and
+infers no authorization principal from a registration.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1135,7 +1141,7 @@ an authorization principal from a client registration.<a href="#section-abstract
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 20 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1329,8 +1335,11 @@ metadata. CIMD also works without SCIM.<a href="#section-1-3" class="pilcrow">¶
         <h3 id="name-motivating-example">
 <a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-motivating-example" class="section-name selfRef">Motivating Example</a>
         </h3>
-<p id="section-1.1-1">A client has two identifiers. Which one does a connector use to
-disable the client? What happens to existing access? See <a href="#overview" class="auto internal xref">Section 2</a>.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<p id="section-1.1-1">A local registration has two identifiers. The authorization server
+assigns the OAuth client identifier. The SCIM service assigns the
+resource identifier. Which one does a connector use to disable the
+registration? What happens to existing access? <a href="#overview" class="auto internal xref">Section 2</a> follows
+one registration.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="scope">
@@ -1338,9 +1347,9 @@ disable the client? What happens to existing access? See <a href="#overview" cla
         <h3 id="name-scope">
 <a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
         </h3>
-<p id="section-1.2-1">An authenticated connector can manage a bounded collection of
-registrations. An authenticated client can manage its own
-registration with explicit authorization (<a href="#trust" class="auto internal xref">Section 3</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-1">An authenticated connector can manage the registrations within its
+administrative scope. With explicit authorization, an authenticated
+client can also manage its own registration (<a href="#trust" class="auto internal xref">Section 3</a>).<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <p id="section-1.2-2">The representation covers locally managed registration metadata and
 public key configuration by <code>jwks_uri</code>, or a reference to CIMD metadata
 under <a href="#cimd" class="auto internal xref">Section 7.3</a>. It does not define:<a href="#section-1.2-2" class="pilcrow">¶</a></p>
@@ -1445,27 +1454,28 @@ admission (<a href="#disablement" class="auto internal xref">Section 5.3</a>).<a
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in <span>[<a href="#BCP14" class="cite xref">BCP14</a>]</span> (<a href="#RFC2119" class="auto internal xref">RFC2119</a>) (<a href="#RFC8174" class="auto internal xref">RFC8174</a>) when, and only when, they
 appear in all capitals, as shown here.<a href="#section-3-1" class="pilcrow">¶</a></p>
-<p id="section-3-2">OAuth terms follow <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>. Registration metadata follows
-<span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>; SCIM terms follow <span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span> and <span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. A
-Provisioning Domain is one connector's authorized management scope
-within a tenant. Provisioning clients for this profile are purpose-built
-OAuthClient connectors; support for SCIM User and Group endpoints alone
-is insufficient.<a href="#section-3-2" class="pilcrow">¶</a></p>
-<p id="section-3-3">The SCIM Service Provider manages registrations for a configured
+<p id="section-3-2">OAuth terminology follows <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>, registration metadata follows
+<span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>, and SCIM terminology follows <span>[<a href="#RFC7643" class="cite xref">RFC7643</a>]</span> and
+<span>[<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>.<a href="#section-3-2" class="pilcrow">¶</a></p>
+<p id="section-3-3">A Provisioning Domain is the scope of a connector's management
+authority within one tenant. Provisioning clients need specific
+support for OAuthClient resources. Support for SCIM User and Group
+endpoints alone is insufficient.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-4">The SCIM Service Provider manages registrations for a configured
 authorization server. Its authenticated administrative context <span class="bcp14">MUST</span>
 identify the permitted authorization server, tenant, and management
-scope. Request attributes <span class="bcp14">MUST NOT</span> expand that scope.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4">The Service Provider <span class="bcp14">MUST</span> authorize creation, metadata changes,
+scope. Request attributes <span class="bcp14">MUST NOT</span> expand that scope.<a href="#section-3-4" class="pilcrow">¶</a></p>
+<p id="section-3-5">The Service Provider <span class="bcp14">MUST</span> authorize creation, metadata changes,
 key-source changes, activation, and deletion against that context.
 Permission to read or describe a client does not imply permission to
 change its keys, redirect URIs, grants, or eligibility. A
 client-authentication credential <span class="bcp14">MUST NOT</span> by itself establish permission
-to manage the registration.<a href="#section-3-4" class="pilcrow">¶</a></p>
-<p id="section-3-5">SCIM request authorization uses <span><a href="https://rfc-editor.org/rfc/rfc7644#section-2" class="relref">Section 2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span>. This profile
-defines no management scope names and issues no registration access
-token. An RFC 7592 registration access token is not automatically
-accepted by the SCIM interface; such use requires separately configured
-authorization.<a href="#section-3-5" class="pilcrow">¶</a></p>
+to manage the registration.<a href="#section-3-5" class="pilcrow">¶</a></p>
+<p id="section-3-6"><span><a href="https://rfc-editor.org/rfc/rfc7644#section-2" class="relref">Section 2</a> of [<a href="#RFC7644" class="cite xref">RFC7644</a>]</span> governs SCIM request authorization.
+This profile defines no management scope names and issues no
+registration access token. The SCIM service accepts an RFC 7592
+registration access token only if separately configured to authorize
+that use.<a href="#section-3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="conventions">
@@ -1582,8 +1592,8 @@ not change that client's identity. A second SCIM resource for the same
 the identifier already belongs to a locally managed registration, the
 server rejects the conflicting creation with <code>409</code> and <code>uniqueness</code>; it
 <span class="bcp14">MUST NOT</span> convert that registration to CIMD.<a href="#section-5.1.2-1" class="pilcrow">¶</a></p>
-<p id="section-5.1.2-2"><a href="#trust" class="auto internal xref">Section 3</a> governs authorization of admission and any requested
-activation; <a href="#exposure" class="auto internal xref">Section 5.1.3</a> covers <code>active</code> on a CIMD POST.<a href="#section-5.1.2-2" class="pilcrow">¶</a></p>
+<p id="section-5.1.2-2">See <a href="#trust" class="auto internal xref">Section 3</a> for who can authorize admission and activation, and
+<a href="#exposure" class="auto internal xref">Section 5.1.3</a> for how the server handles <code>active</code> in a CIMD POST.<a href="#section-5.1.2-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="exposure">
@@ -1782,10 +1792,11 @@ URIs, or grants behind the two representations.<a href="#section-6-2" class="pil
           </tr>
         </tbody>
       </table>
-<p id="section-6-5">SCIM <code>meta.location</code> is not RFC 7592's <code>registration_client_uri</code>. A
-registration access token and a SCIM management token are not implicitly
-interchangeable. Supporting one interface does not advertise support for
-the other, and this profile defines no additional RFC 8414 metadata.<a href="#section-6-5" class="pilcrow">¶</a></p>
+<p id="section-6-5">The SCIM <code>meta.location</code> identifies the SCIM resource. RFC 7592's
+<code>registration_client_uri</code> identifies the client configuration
+endpoint. Accepting a token for one interface does not automatically
+authorize its use at the other. Support for one interface does not
+advertise the other. This profile adds no RFC 8414 metadata.<a href="#section-6-5" class="pilcrow">¶</a></p>
 <p id="section-6-6">Update omission rules apply to the attributes managed by that interface.
 An RFC 7592 update <span class="bcp14">MUST NOT</span> clear SCIM-only <code>active</code>, <code>externalId</code>, or
 administrative extension values merely because they have no RFC 7592
@@ -1881,10 +1892,11 @@ assign its issuer-qualified <code>clientId</code> to a different client. Explici
 readmission of the same CIMD client uses a new SCIM <code>id</code>; old references
 <span class="bcp14">MUST NOT</span> become effective again. This prevents stale administrative
 references from authorizing a replacement resource.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
-<p id="section-7.1-6"><code>externalId</code> and <code>active</code> handling follow <a href="#conventions" class="auto internal xref">Section 4</a>; <code>externalId</code>
-remains an administrative correlation value, not an OAuth identifier.
-<code>active: true</code> is necessary for use but does not override local
-suspension, metadata validation, or OAuth policy.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
+<p id="section-7.1-6">The <code>externalId</code> and <code>active</code> attributes follow <a href="#conventions" class="auto internal xref">Section 4</a>. A
+connector uses <code>externalId</code> to correlate administrative records. The
+OAuth client uses <code>client_id</code> at the authorization server. A client
+needs <code>active: true</code> for OAuth use and remains subject to local
+suspension, metadata validation, and OAuth policy.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="metadata">
@@ -2039,35 +2051,37 @@ SCIM attribute-name matching is case-insensitive; values use their OAuth
 comparison rules. Responses <span class="bcp14">SHOULD</span> use the spelling in this table.<a href="#section-7.2-6" class="pilcrow">¶</a></p>
 <p id="section-7.2-7">The optional <code>client_attesters</code> attribute carries Client Attester
 Endorsements (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-3" class="relref">Section 3</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>). It is a
-multi-valued complex attribute whose values are the endorsement objects,
-with the required sub-attributes <code>issuer</code> and <code>jwks_uri</code> as that section
-defines them. The Service Provider <span class="bcp14">MUST</span> accept a <code>client_attesters</code>
-value only from a provisioning client authorized to set endorsements for
-that client (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-2.2" class="relref">Section 2.2</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>), including when a
+multi-valued complex attribute whose values are the endorsement
+objects, with the required sub-attributes <code>issuer</code> and <code>jwks_uri</code> as
+that section defines them. The Service Provider <span class="bcp14">MUST</span> accept a
+<code>client_attesters</code> value only from a provisioning client authorized
+to set endorsements for that client
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-2.2" class="relref">Section 2.2</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>), including when a
 request replaces or removes the attribute; authority to manage the
-registration alone does not suffice. An unauthorized change receives
-<code>403</code>. A malformed endorsement (<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-3" class="relref">Section 3</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>),
-or one the Service Provider's policy does not accept, receives <code>400</code>
-with <code>invalidValue</code>. In either case the request fails and the stored
+registration alone does not suffice.<a href="#section-7.2-7" class="pilcrow">¶</a></p>
+<p id="section-7.2-8">An unauthorized change receives <code>403</code>. A malformed endorsement
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-attesters-01#section-3" class="relref">Section 3</a> of [<a href="#ATTESTER-ENDORSEMENT" class="cite xref">ATTESTER-ENDORSEMENT</a>]</span>), or one the Service
+Provider's policy does not accept, receives <code>400</code> with
+<code>invalidValue</code>. In either case the request fails and the stored
 resource is unchanged (<a href="#errors" class="auto internal xref">Section 5.4</a>). A CIMD resource carries no
-<code>client_attesters</code>; its endorsements come from the document.<a href="#section-7.2-7" class="pilcrow">¶</a></p>
-<p id="section-7.2-8">For locally managed metadata, creation <span class="bcp14">MUST</span> explicitly supply
+<code>client_attesters</code>; its endorsements come from the document.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
+<p id="section-7.2-9">For locally managed metadata, creation <span class="bcp14">MUST</span> explicitly supply
 <code>token_endpoint_auth_method</code> and a non-empty <code>grant_types</code>. This profile
 therefore does not apply RFC 7591's omission defaults for those
 attributes. For flows using the authorization endpoint, the request <span class="bcp14">MUST</span>
 also supply the required <code>response_types</code> and <code>redirect_uris</code>. For other
 flows, omission of <code>response_types</code> means no authorization-endpoint
 response is enabled. These are explicit profile narrowings, not changes
-to RFC 7591 endpoints.<a href="#section-7.2-8" class="pilcrow">¶</a></p>
-<p id="section-7.2-9">The Service Provider <span class="bcp14">MUST</span> validate the effective registration against
+to RFC 7591 endpoints.<a href="#section-7.2-9" class="pilcrow">¶</a></p>
+<p id="section-7.2-10">The Service Provider <span class="bcp14">MUST</span> validate the effective registration against
 <span>[<a href="#RFC7591" class="cite xref">RFC7591</a>]</span>, applicable grant and authentication profiles, and OAuth
 security requirements in <span>[<a href="#RFC9700" class="cite xref">RFC9700</a>]</span>. Registration does not enable a grant
 or response type prohibited by those requirements. An inactive resource
-is not permission to store an invalid registration.<a href="#section-7.2-9" class="pilcrow">¶</a></p>
-<p id="section-7.2-10">Accepted metadata is the authoritative configuration returned by the
+is not permission to store an invalid registration.<a href="#section-7.2-10" class="pilcrow">¶</a></p>
+<p id="section-7.2-11">Accepted metadata is the authoritative configuration returned by the
 server. A provisioning client <span class="bcp14">MUST</span> inspect that configuration before
 relying on requested capabilities. Registration <code>scope</code> does not itself
-supply user consent, delegation, or resource authorization.<a href="#section-7.2-10" class="pilcrow">¶</a></p>
+supply user consent, delegation, or resource authorization.<a href="#section-7.2-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="cimd">
@@ -2121,17 +2135,17 @@ Omitting the immutable attribute from a PUT preserves its value.<a href="#sectio
             </tr>
           </tbody>
         </table>
-<p id="section-7.3-5">CIMD retrieval, validation, caching, and client authentication continue
-to follow <span>[<a href="#CIMD" class="cite xref">CIMD</a>]</span> during OAuth use. SCIM neither freezes a metadata
-snapshot nor supplies an alternative when document validation fails.
-Public <code>jwks</code>, <code>jwks_uri</code>, and software statements in the document need
-no SCIM mapping because they are not copied into this resource. CIMD's
-prohibition on shared-secret authentication remains applicable.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
-<p id="section-7.3-6">Document metadata remains subject to authorization-server policy;
-<code>active: true</code> does not approve every future metadata change or confer
-agent, user, or resource authority. A document update cannot alter local
-SCIM administrative state. The SCIM ETag versions that state, not the
-remote document or its cache entry.<a href="#section-7.3-6" class="pilcrow">¶</a></p>
+<p id="section-7.3-5">During OAuth use, the authorization server follows <span>[<a href="#CIMD" class="cite xref">CIMD</a>]</span> for
+retrieval, validation, caching, and client authentication. SCIM
+cannot freeze a snapshot or supply fallback metadata if validation
+fails. Public <code>jwks</code>, <code>jwks_uri</code>, and software statements stay in
+the document and need no SCIM mapping. CIMD still prohibits
+shared-secret authentication.<a href="#section-7.3-5" class="pilcrow">¶</a></p>
+<p id="section-7.3-6">The SCIM ETag covers local administrative state. Changes to the
+remote document or its cache entry leave that state unchanged. The
+authorization server still evaluates document metadata under its own
+policy. Setting <code>active: true</code> neither approves future metadata
+changes nor grants agent, user, or resource authority.<a href="#section-7.3-6" class="pilcrow">¶</a></p>
 <p id="section-7.3-7">CIMD capability uses <code>client_id_metadata_document_supported</code> under
 <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-8" class="relref">Section 8</a> of [<a href="#CIMD" class="cite xref">CIMD</a>]</span>. This profile defines no additional OAuth discovery
 parameter and does not require the SCIM service to host CIMD documents.<a href="#section-7.3-7" class="pilcrow">¶</a></p>
@@ -2176,11 +2190,12 @@ independently of descriptive metadata edits. A software name,
 or runtime provenance. Public and confidential client classification
 follows <span><a href="https://rfc-editor.org/rfc/rfc6749#section-2.1" class="relref">Section 2.1</a> of [<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>; allocating an identifier does not
 change that classification.<a href="#section-8-1" class="pilcrow">¶</a></p>
-<p id="section-8-2">Fetching CIMD documents, <code>jwks_uri</code>, and other URLs needs SSRF controls,
-trusted transport, and restrictions on redirects and credential
-forwarding. Descriptive URLs are not credential-authority trust. Public
-key replacement affects client authentication but does not necessarily
-revoke previously issued tokens.<a href="#section-8-2" class="pilcrow">¶</a></p>
+<p id="section-8-2">Retrieval of CIMD documents, <code>jwks_uri</code> values, and other URLs
+requires trusted transport, protection against server-side request
+forgery (SSRF), and limits on redirects and credential forwarding.
+Descriptive URLs cannot establish trust in a credential authority.
+Replacing a public key affects client authentication but need not
+revoke existing tokens.<a href="#section-8-2" class="pilcrow">¶</a></p>
 <p id="section-8-3">CIMD URL or domain ownership can change independently of SCIM state.
 Administrators <span class="bcp14">SHOULD</span> reassess admission and associated permissions when
 control changes. A valid document does not prove continuity of the party
@@ -2439,10 +2454,11 @@ Content-Type: application/scim+json
 }
 </pre><a href="#appendix-A.1-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.1-3">The connector uses <code>oc7</code> for management and the assigned
-<code>platform-client-7</code> for OAuth. Registration has created neither an Agent
-Principal nor user delegation. An authorized PATCH can enable <code>active</code>
-before runtime use.<a href="#appendix-A.1-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.1-3">The connector uses <code>oc7</code> to manage the registration. The OAuth
+client uses <code>platform-client-7</code> as <code>client_id</code>. The connector can
+set <code>active</code> to true with an authorized PATCH before use.
+Registration alone creates neither an Agent Principal nor a user
+delegation.<a href="#appendix-A.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="disable">
@@ -2466,9 +2482,10 @@ If-Match: W/"c2"
 }
 </pre><a href="#appendix-A.2-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-A.2-3">The server returns success after blocking new client use as specified in
-<a href="#disablement" class="auto internal xref">Section 5.3</a>. Existing resource access follows the documented token
-revocation policy; it is not inferred from the SCIM response.<a href="#appendix-A.2-3" class="pilcrow">¶</a></p>
+<p id="appendix-A.2-3">The server returns success after it blocks new client use
+(<a href="#disablement" class="auto internal xref">Section 5.3</a>). Its documented revocation policy determines what
+happens to existing tokens. The SCIM response alone cannot tell the
+connector whether an API will still accept them.<a href="#appendix-A.2-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2529,11 +2546,12 @@ Content-Type: application/scim+json
 }
 </pre><a href="#appendix-B-3" class="pilcrow">¶</a>
 </div>
-<p id="appendix-B-4">The connector uses <code>oc8</code> in SCIM references. OAuth requests use the URL
-as <code>client_id</code>. Keys and redirect URIs come from the CIMD document;
-activation, disablement, and agent associations remain local
-administrative decisions. Another authorization server can admit the
-same URL under its own independent policy and SCIM resource.<a href="#appendix-B-4" class="pilcrow">¶</a></p>
+<p id="appendix-B-4">The connector uses <code>oc8</code> in SCIM references. The client sends the
+URL as <code>client_id</code> in OAuth requests. The publisher supplies keys
+and redirect URIs in the document. Local administrators control
+activation, disablement, and agent associations. Another
+authorization server can admit the same URL under its own policy
+with a separate SCIM resource.<a href="#appendix-B-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="changes">
@@ -2602,10 +2620,11 @@ name.<a href="#appendix-C-3" class="pilcrow">¶</a></p>
       <h2 id="name-schema-and-resourcetype-rep">
 <a href="#appendix-D" class="section-number selfRef">Appendix D. </a><a href="#name-schema-and-resourcetype-rep" class="section-name selfRef">Schema and ResourceType Representations</a>
       </h2>
-<p id="appendix-D-1">The following JSON specifies the schemas and ResourceType. Common
-attributes follow RFC 7643. Locally managed registrations require the
-metadata extension; CIMD clients omit it. That conditional rule remains
-applicable even though ResourceType marks the extension optional.<a href="#appendix-D-1" class="pilcrow">¶</a></p>
+<p id="appendix-D-1">The JSON below defines the schemas and ResourceType. Common
+attributes follow RFC 7643. ResourceType marks the metadata
+extension optional because the requirement depends on the
+registration. Locally managed registrations require the extension.
+CIMD clients omit it.<a href="#appendix-D-1" class="pilcrow">¶</a></p>
 <div id="oauthclient-schema">
 <section id="appendix-D.1">
         <h3 id="name-oauthclient-schema">
