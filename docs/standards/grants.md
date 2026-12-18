@@ -193,10 +193,12 @@ Track, August 2026) defines the `insufficient_authorization` error code
 and an `authorization_remediation` parameter. Its Section 4 says
 resource servers "SHOULD return insufficient_authorization when access
 is denied due to missing or insufficient authorization details"; its
-examples use HTTP 401. The core's `resource-errors` row 5 returns HTTP
-403 with `insufficient_scope` when "The operation needs scope or
-authorization details that the token does not carry", so an API that
-follows the core does not follow that SHOULD for authorization details.
+examples use HTTP 401. Row 5 of the core's `resource-errors` covers
+a valid token that lacks the required scope or authorization details.
+If earlier checks pass, the API returns HTTP 403 with
+`insufficient_scope`, so it does not follow that SHOULD for
+authorization details.
+
 The core keeps row 5 while the draft is at -00. When the draft is
 revised or reaches Working Group Last Call, row 5 can split:
 `insufficient_scope` for scope, and the draft's code and remediation for

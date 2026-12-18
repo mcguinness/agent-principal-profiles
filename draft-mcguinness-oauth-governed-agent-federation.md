@@ -2797,7 +2797,7 @@ the checks in.
 
 | Order | Failure | Response |
 |---|---|---|
-| 1 | Missing or invalid access token, proof, or certificate binding, or a token presented with protection the resource rejects | HTTP 401 under the applicable token or proof specification |
+| 1 | Missing or invalid access token, proof, or certificate binding, or a token presented in a form the resource's access-token protection rules reject | HTTP 401 under the applicable token or proof specification |
 | 2 | Ambiguous profile applicability, missing or invalid required actor claims, `act` on a token for a self-acting population, unauthorized namespace assertion, or invalid tenant context | HTTP 401, `invalid_token` |
 | 3 | Violation of the operation's declared argument contract | Protocol-specific rejection, such as HTTP 400 with `invalid_request` |
 | 4 | Actor gate denies access | HTTP 403, `actor_unauthorized` |
@@ -2838,10 +2838,10 @@ token, including a mismatch with the requested operation's tenant.
 
 **Arguments (row 3).** This row applies only if the API can identify
 the operation, target, and tenant without the invalid argument.
-The API's protocol defines how it rejects a missing required
-argument or one it cannot parse (for example, `invalid_request`
-under {{Section 3.1 of RFC6750}}). A missing access token or
-proof falls under row 1.
+Row 3 includes a missing required argument or one the API cannot
+parse. The API's protocol defines the rejection, such as
+`invalid_request` under {{Section 3.1 of RFC6750}}. A missing
+access token or proof falls under row 1.
 
 The request itself establishes an argument failure, even if a
 policy check cannot complete. For a row-3 failure, the API MUST
@@ -2860,9 +2860,10 @@ permissions, a self-acting agent's own permissions, and policy
 for the client or tenant.
 {{Section 3 of RFC6750}} requires a challenge when a token does not
 enable access. This profile specifies the row-6 response because
-neither error code offers a remedy. The challenge uses the selected
-scheme without an `error` attribute, and a `Bearer` challenge carries
-`realm`. A response body is application-specific but MUST NOT convey
+neither error code would offer a remedy that can succeed. The
+challenge uses the selected scheme without an `error` attribute,
+and a `Bearer` challenge carries `realm`. A response body is
+application-specific but MUST NOT convey
 `actor_unauthorized` or `insufficient_scope`.
 
 **Client recovery.** These notes add no requirements.
