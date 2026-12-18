@@ -855,13 +855,18 @@ does not return a grant to VALID ({{status-common}}). The IdP MUST
 keep each grant's entry in the Status List Tokens it serves until
 the grant's acceptance period ends.
 
-An onward grant depends on the root's Identity Binding, Client
-Association, and Delegation Authorization or Agent Authorization
-("Governed Chain Authorization" in {{CONTINUATION}}). A different
-Delegation Authorization or Agent Authorization can permit the
-onward grant itself ("Validation" in {{CONTINUATION}}). In that case
-the IdP retains both authorizations. Withdrawing either sets the
-onward grant to INVALID.
+The IdP applies the retention and invalidation rules in this section
+to the relationships under which it issues an onward grant:
+
+* the Identity Binding, Client Association, and Delegation
+  Authorization or Agent Authorization recorded for the root
+  ("Governed Chain Authorization" in {{CONTINUATION}}); and
+* the Delegation Authorization or Agent Authorization that permits
+  the onward grant itself, if different ("Validation" in
+  {{CONTINUATION}}).
+
+When the authorizations differ, the IdP retains both. Withdrawing
+either sets the onward grant to INVALID.
 
 A Continuation Association is distinct from a Client Association. If
 the chain ends for another reason, such as termination of the
