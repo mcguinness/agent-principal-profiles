@@ -3620,23 +3620,34 @@ Table of Contents
 
 9.4.3.  Capability Discovery
 
-   Before using either grant path:
+   Before using either grant path, the client and IdP MUST agree through
+   trusted configuration on issuance support and any options.  Generic
+   JWT or authentication-method support is insufficient.
 
-   *  *IdP:* The client and IdP MUST agree through trusted configuration
-      on issuance support and any options.  Generic JWT or
-      authentication-method support is insufficient.  For delegated
-      access, if the actor_profile_token_exchange parameter of
-      Section 10.1 of [ACTOR-PROFILE] is published, it MUST describe
-      only the paths actually supported and agree with the ID-JAG
-      advertisement.
+   *  *ID-JAG.* For delegated access, if the
+      actor_profile_token_exchange parameter of Section 10.1 of
+      [ACTOR-PROFILE] is published, it MUST describe only the paths
+      actually supported and agree with the ID-JAG advertisement.
 
-   *  *RAS:* The client MUST verify the RAS's profile advertisement,
-      support for the grant type it will redeem with (Section 6.1), and
-      compatible access-token protection, which it learns from trusted
-      configuration of the resource (Section 6.4.2), as it learns
-      whether its WAGs for a target are registration-free
-      (Section 6.1.1).  If no supported profile satisfies the configured
-      minimum, the client MUST NOT initiate that path.
+   *  *WAG.* Trusted configuration tells the client whether its WAGs for
+      the target are registration-free (Section 6.1.1).
+
+   Before initiating the path, the client MUST verify the following:
+
+   *  *Grant profile.* For the selected grant, at least one profile in
+      the RAS's authorization_grant_profiles_supported satisfies the
+      configured minimum (Section 4.5).
+
+   *  *Grant type.* The RAS supports the grant type the client will use
+      for redemption under Section 6.1 (see grant_types_supported in
+      Section 9.4.1).
+
+   *  *Access-token protection.* The client can use the protection
+      specified in trusted configuration for the resource
+      (Section 6.4.2).
+
+   If no supported profile satisfies the configured minimum, the client
+   MUST NOT initiate that path.
 
 10.  Security Considerations
 

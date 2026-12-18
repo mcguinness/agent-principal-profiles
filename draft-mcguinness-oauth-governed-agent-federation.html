@@ -6023,27 +6023,41 @@ Set remains open.<a href="#section-9.4.2-8" class="pilcrow">¶</a></p>
           <h4 id="name-capability-discovery">
 <a href="#section-9.4.3" class="section-number selfRef">9.4.3. </a><a href="#name-capability-discovery" class="section-name selfRef">Capability Discovery</a>
           </h4>
-<p id="section-9.4.3-1">Before using either grant path:<a href="#section-9.4.3-1" class="pilcrow">¶</a></p>
+<p id="section-9.4.3-1">Before using either grant path, the client and IdP <span class="bcp14">MUST</span> agree through
+trusted configuration on issuance support and any options. Generic
+JWT or authentication-method support is insufficient.<a href="#section-9.4.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.4.3-2.1">
-              <p id="section-9.4.3-2.1.1"><strong>IdP:</strong> The client and IdP <span class="bcp14">MUST</span> agree through trusted configuration
-on issuance support and any options. Generic JWT or
-authentication-method support is insufficient. For delegated access,
-if the <code>actor_profile_token_exchange</code> parameter of
+              <p id="section-9.4.3-2.1.1"><strong>ID-JAG.</strong> For delegated access, if the
+<code>actor_profile_token_exchange</code> parameter of
 <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-10.1" class="relref">Section 10.1</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span> is published, it <span class="bcp14">MUST</span> describe only
 the paths actually supported and agree with the ID-JAG advertisement.<a href="#section-9.4.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.3-2.2">
-              <p id="section-9.4.3-2.2.1"><strong>RAS:</strong> The client <span class="bcp14">MUST</span> verify the RAS's profile advertisement,
-support for the grant type it will redeem with
-(<a href="#redemption-request" class="auto internal xref">Section 6.1</a>), and compatible access-token protection,
-which it learns from trusted configuration of the resource
-(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>), as it learns whether its WAGs for a
-target are registration-free (<a href="#registration-free-client" class="auto internal xref">Section 6.1.1</a>). If
-no supported profile satisfies the configured minimum, the client
-<span class="bcp14">MUST NOT</span> initiate that path.<a href="#section-9.4.3-2.2.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.3-2.2.1"><strong>WAG.</strong> Trusted configuration tells the client whether its WAGs
+for the target are registration-free (<a href="#registration-free-client" class="auto internal xref">Section 6.1.1</a>).<a href="#section-9.4.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
+<p id="section-9.4.3-3">Before initiating the path, the client <span class="bcp14">MUST</span> verify the following:<a href="#section-9.4.3-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-9.4.3-4.1">
+              <p id="section-9.4.3-4.1.1"><strong>Grant profile.</strong> For the selected grant, at least one profile
+in the RAS's <code>authorization_grant_profiles_supported</code> satisfies
+the configured minimum (<a href="#discovery" class="auto internal xref">Section 4.5</a>).<a href="#section-9.4.3-4.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.4.3-4.2">
+              <p id="section-9.4.3-4.2.1"><strong>Grant type.</strong> The RAS supports the grant type the client will
+use for redemption under <a href="#redemption-request" class="auto internal xref">Section 6.1</a> (see
+<code>grant_types_supported</code> in <a href="#server-metadata" class="auto internal xref">Section 9.4.1</a>).<a href="#section-9.4.3-4.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.4.3-4.3">
+              <p id="section-9.4.3-4.3.1"><strong>Access-token protection.</strong> The client can use the protection
+specified in trusted configuration for the resource
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-9.4.3-4.3.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-9.4.3-5">If no supported profile satisfies the configured minimum, the client
+<span class="bcp14">MUST NOT</span> initiate that path.<a href="#section-9.4.3-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
