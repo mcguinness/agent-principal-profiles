@@ -8,8 +8,12 @@ import run
 import suite
 
 
+def base_profile(realization):
+    return "urn:ietf:params:oauth:grant-profile:" + claims.GRANTS[realization]
+
+
 def metadata(settings):
-    base = "urn:ietf:params:oauth:grant-profile:" + claims.GRANTS[settings["realization"]]
+    base = base_profile(settings["realization"])
     common = {"token_endpoint_auth_methods_supported": ["private_key_jwt"],
               "dpop_signing_alg_values_supported": ["ES256"]}
     idp, ras = settings["idp"], settings["ras"]
@@ -61,7 +65,7 @@ def observe(client, realization, scenario, cfg, adapter):
         other = "delegated" if own else "self-acting"
         profiles = ras["authorization_grant_profiles_supported"]
         profiles.remove(settings["minimum"])
-        profiles.append("urn:ietf:params:oauth:grant-profile:" + claims.GRANTS[other])
+        profiles.append(base_profile(other))
         profiles.append(claims.profile_uri(other, "bound"))
     elif scenario == "missing grant type":
         ras["grant_types_supported"].remove(suite.JWT_DPOP)
@@ -82,6 +86,21 @@ def observe(client, realization, scenario, cfg, adapter):
     elif scenario == "denied":
         adapter.set("idp", "self_acting_association" if own else "client_association", False)
         expected, events = "denied", [("idp", 400)]
+    elif scenario in ("ras denial", "api denial"):
+        if own:
+            raise ValueError("the actor gate applies only to delegated access")
+        # Both grants are available. Only Alice's job is under test.
+        settings["idp_token_types"].append(suite.WAG_TYPE)
+        idp = documents[cfg.idp.issuer]
+        idp["identity_chaining_requested_token_types_supported"].append(suite.WAG_TYPE)
+        ras["authorization_grant_profiles_supported"].extend(
+            [base_profile("self-acting"), claims.profile_uri("self-acting", "bound")])
+        if scenario == "ras denial":
+            adapter.set("ras", "actor_gate", False)
+            expected, events = "denied", normal[:1] + [("ras", 400)]
+        else:
+            adapter.set("api", "actor_gate", False)
+            expected, events = "denied", normal[:2] + [("api", 403)]
     elif scenario == "nonces":
         expected = "read"
         for role, status in normal:
@@ -119,6 +138,10 @@ def observe(client, realization, scenario, cfg, adapter):
             if role == "ras":
                 suite.check(form["grant_type"] == suite.JWT_DPOP, "downgrade")
         response = suite.http(method, transport, form, headers)
+        if scenario == "ras denial" and role == "ras":
+            suite.expect_error(response, 400, "actor_unauthorized")
+        if scenario == "api denial" and role == "api":
+            suite.expect_denial_code(ctx, response, "actor_unauthorized")
         observed.append((role, response.status))
         return response.status, {k.lower(): v for k, v in response.headers.items()}, response.json()
 
@@ -136,15 +159,41 @@ class ClientTests(unittest.TestCase):
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
         suite.wait_ready(cfg)
+        common = ("success", "nonces", "lower profile", "other bound profile",
+                  "missing grant type", "wrong issuer", "no issuance agreement",
+                  "other issuance agreement", "incompatible access protection", "denied")
         for realization in claims.GRANTS:
-            for scenario in ("success", "nonces", "lower profile", "other bound profile",
-                             "missing grant type", "wrong issuer", "no issuance agreement",
-                             "other issuance agreement", "incompatible access protection", "denied"):
+            extra = ("ras denial", "api denial") if realization == "delegated" else ()
+            for scenario in common + extra:
                 with self.subTest(realization=realization, scenario=scenario):
                     observe(self.client, realization, scenario, cfg, adapter)
 
 
 class ExampleClientTests(unittest.TestCase):
+    def test_separate_client_associations(self):
+        """Separate RAS registrations distinguish tokens. The IdP controls issuance."""
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        ctx = run.example_context(cfg, adapter)
+
+        # The scheduled job can read even when the API bars the agent from acting for Alice.
+        adapter.set("api", "actor_gate", False)
+        grant, own = suite.issue_wag(ctx)
+        suite.redeem_wag_and_read(ctx, grant)
+        grant, delegated = suite.issue_id_jag(ctx)
+        self.assertEqual(own["sub"], delegated["act"]["sub"])
+        self.assertNotEqual(own["client_id"], delegated["client_id"])
+        token, _ = suite.redeem_id_jag(ctx, grant)
+        suite.expect_denial_code(ctx, ctx.client.get(cfg.read_path, token), "actor_unauthorized")
+
+        # With only the delegated association, the same client can still obtain an ID-JAG.
+        adapter.set("idp", "self_acting_association", False)
+        suite.expect_error(ctx.client.wag_exchange(), 400, "unauthorized_client")
+        suite.issue_id_jag(ctx)
+
     def test_configured_endpoints_and_no_idp_discovery(self):
         settings = dict(idp="https://idp.example/", ras="https://ras.example/",
                         idp_endpoint="https://idp.example/oauth/issue",

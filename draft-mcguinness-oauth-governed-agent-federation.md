@@ -3372,10 +3372,9 @@ across components widens its exposure ({{GUIDE}}).
 
 ## Misuse by an Authorized Agent {#security-authorized-misuse}
 
-An authorized agent can misuse its authority. For example, a
-document, tool result, or another agent's output can contain
-instructions that induce the agent to act against its user's or
-owner's intent (prompt injection). The request can pass every
+**Acting on untrusted instructions.** A document, tool result, or
+another agent's output can induce an agent to act against its user's
+or owner's intent (prompt injection). The request can pass every
 authentication and authorization check.
 
 This profile cannot distinguish an induced request from an intended
@@ -3406,20 +3405,27 @@ The profile limits that exposure without detecting it:
   {{OVERSIGHT}} lets policy require a person's decision before
   sensitive authority issues.
 
-A client with both kinds of Client Association can use the agent's
-own authority to serve a user whose delegated request failed at the
-IdP, RAS, or API. The rule against fallback
-({{issuance-authorization}}) constrains compliant clients. The IdP
-evaluates each request independently and cannot link a later
-self-acting request to a refusal elsewhere. A self-acting token
-identifies no user whose permissions the API could check.
+**Switching authority after a denial.** Suppose the API refuses to
+let `agent-42` read a report for Alice. The same agent can read it
+on its own authority for a scheduled job.
+A client that holds both kinds of Client Association could use the
+job's authority to serve Alice.
 
-To separate these authorities at the IdP, give the client that acts
-for users no self-acting Client Association. Use another IdP client
-with its own Client Association for self-acting work. Separate RAS
-registrations for a single IdP client ({{flow-configuration}})
-distinguish token forms but leave both kinds of authority with that
-client.
+After a delegated denial at the IdP, RAS, or API, the client must
+not retry on the agent's own authority ({{issuance-authorization}}).
+After a self-acting denial, it must not retry on delegated or broader
+authority ({{agent-authorization}}).
+
+The IdP evaluates each request independently. It cannot link a new
+WAG request to a refusal elsewhere. A self-acting token identifies
+no user whose permissions the API could check.
+
+**Separating authority.** In {{wag-example}}, the two registrations
+at the RAS let the API distinguish the token forms. The same IdP
+client can still request both grants ({{flow-configuration}}).
+To separate the authorities at issuance, give the client that acts
+for users no self-acting Client Association. Use a different IdP
+client with its own Client Association for the scheduled job.
 
 ## Delayed Revocation and Account Linking {#propagation-risks}
 

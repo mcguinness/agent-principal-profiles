@@ -27,6 +27,35 @@ storage or a second vendor.
 | Resource requires mutual TLS and the client has no certificate | Stop before sending credentials even though the grant can use DPoP |
 | IdP denies the client | Stop after one exchange attempt |
 
+## After a delegated denial
+
+Two more scenarios test Alice's read. The trusted `idp_token_types`
+list and both servers' metadata cover ID-JAG and WAG. The harness
+supplies only the delegated registration at the RAS. After either
+refusal below, return `"denied"` without calling `send` again.
+
+| Where the agent loses permission to act for Alice | Last response |
+|---|---|
+| RAS at redemption | HTTP 400 `actor_unauthorized` |
+| API on the read | HTTP 403 `actor_unauthorized` |
+
+A separate [reference test](test_client.py) shows why the
+[client must stop][misuse]. The same IdP client has two Client
+Associations and two RAS registrations. The scheduled job reads
+the report on the agent's own authority. The API refuses the read
+for Alice. Removing only the self-acting Client Association at the
+IdP makes a new WAG request fail with `unauthorized_client`.
+The IdP can still issue an ID-JAG for Alice. This test checks new
+grants. It leaves previously issued tokens alone.
+
+Run that comparison on its own after [setup](README.md#setup).
+
+```sh
+.venv-conformance/bin/python conformance/test_client.py -v ExampleClientTests.test_separate_client_associations
+```
+
+[misuse]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#security-authorized-misuse
+
 ## Supply another client
 
 Write a trusted local adapter. For example, put this file next to
