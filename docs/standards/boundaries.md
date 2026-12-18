@@ -156,7 +156,7 @@ for the limits of the evidence.
 | Optional capabilities | `registration-free-idp`, `registration-free-client`, `registration-free-ras`, `registration-free-api` | P17 to P20. Only a configured route permits a WAG redemption without client authentication. Keep the reserved audience rule even when the route is off. |
 | Opaque tokens | `opaque-tokens` and `introspection` | P18, S12, S13 and S20. The RAS supplies the context. The API distinguishes an inactive token from a check that cannot complete. |
 | Token endpoint errors | `errors`, `issuance-errors`, `redemption-errors` | Preserve the shared precedence rule, the numbered redemption checks and the acceptance point Oversight uses. |
-| Security considerations | `status-changes` and `propagation-risks` | The [withdrawal exercise](../architects/adoption.md#test-a-change-of-access) distinguishes refusal of new grants from continued access with an old token. |
+| Security considerations | §8 describes the effects of changes (`status-changes`). §10 explains the risks of delayed enforcement (`propagation-risks`). | The [withdrawal exercise](../architects/adoption.md#test-a-change-of-access) distinguishes refusal of new grants from continued access with an old token. |
 
 [model]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#model
 [protection]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#grant-protection

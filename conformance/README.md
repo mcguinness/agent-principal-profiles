@@ -186,9 +186,9 @@ test token it mints for the delegated registration.
 
 ### If you implement only WAG
 
-Start with [your role][core-interop], [self-acting access][wag-flow]
-and the [common rules][common-rules]. For this dedicated client with
-a RAS registration, follow these sections.
+The [worked WAG exchange][wag-example] uses a dedicated client with
+a RAS registration. The table shows how each [role][core-interop]
+applies the [common rules][common-rules] in that exchange.
 
 | Role | What to implement |
 |---|---|
@@ -407,7 +407,7 @@ with the additional issuer tenant claim `tenant: acme`.
 [changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes
 [scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope
 [common-rules]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#common-rules
-[wag-flow]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-flow
+[wag-example]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-example
 [agent-authorization]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#agent-authorization
 [issuance-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#issuance-request
 [wag-request]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-request

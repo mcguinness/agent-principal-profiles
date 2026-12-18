@@ -305,8 +305,8 @@ The grant identifies the agent as the actor in an ID-JAG
 Grant (WAG) {{WAG}} ({{wag-flow}}). Each grant path, called a
 *realization*, requires separate authorization.
 
-A client cannot switch to the other relationship to get around a
-denial ({{issuance-authorization}}, {{agent-authorization}}).
+After a denial, the client must not retry under the other acting
+relationship ({{issuance-authorization}}, {{agent-authorization}}).
 The API determines the expected token form from trusted context.
 If a delegated token lacks `act`, the API returns HTTP 401 with
 `invalid_token` ({{api-applicability}}, {{resource-errors}}).
@@ -1852,7 +1852,7 @@ In addition to {{errors}}, the IdP uses these errors:
 | Missing DPoP proof under bound governed agent access ({{grant-protection}}) or for a registration-free WAG ({{registration-free-idp}}) | `invalid_request` |
 | WAG request includes actor-token parameters | `invalid_request` |
 | In authentication-context mode, the WAG subject token differs from the authentication credential by even one byte ({{wag-request}}) | `invalid_request` |
-{: title="Request errors"}
+{: title="Target and request errors"}
 
 | Failure | Error |
 |---|---|
@@ -2220,19 +2220,6 @@ IdP's underlying approval records. The RAS MUST independently decide
 whether to accept that delegation under its local user, actor, client,
 tenant, and resource policy.
 
-### Actor Preservation {#actor-preservation}
-
-For an ID-JAG, the RAS MUST preserve the complete validated `act`
-object, including `iss`, `sub`, and any `sub_profile`, in the
-access token or its introspection context under
-{{Section 3.6.2.2 of ACTOR-PROFILE}}. Preservation applies to JSON
-members and values, not to serialization, whitespace, or member order.
-For an ID-JAG, the RAS:
-
-* MUST NOT add, remove, or rewrite actor members.
-* MUST NOT translate `act.sub` to its local agent-principal identifier
-  or replace `act.iss` with its own issuer.
-
 ## Optional Registration-Free Redemption {#registration-free}
 
 A RAS MAY redeem a registration-free WAG ({{terms}}) without client
@@ -2394,6 +2381,19 @@ across domains, is not defined; workload evidence resolves the agent,
 and a shared workload identity does not distinguish replicas
 {{SPIFFE-CONCEPTS}}.
 
+### Actor Preservation {#actor-preservation}
+
+For an ID-JAG, the RAS MUST preserve the complete validated `act`
+object, including `iss`, `sub`, and any `sub_profile`, in the
+access token or its introspection context under
+{{Section 3.6.2.2 of ACTOR-PROFILE}}. Preservation applies to JSON
+members and values, not to serialization, whitespace, or member order.
+For an ID-JAG, the RAS:
+
+* MUST NOT add, remove, or rewrite actor members.
+* MUST NOT translate `act.sub` to its local agent-principal identifier
+  or replace `act.iss` with its own issuer.
+
 ### Access-Token Protection {#access-token-protection}
 
 **Check the grant.** For a bound grant, the client MUST prove
@@ -2469,9 +2469,8 @@ redemption.
 The location of an invalid resource matters. If the RAS cannot
 determine a unique Target Tenant for the grant's resource or does
 not govern that resource for the tenant, the grant fails step 2 with
-`invalid_grant` ({{Section 4.4.1 of ID-JAG}}). An unacceptable
-`resource` request parameter gives `invalid_target` when the request
-reaches that check.
+`invalid_grant` ({{Section 4.4.1 of ID-JAG}}). At step 4, an
+unacceptable `resource` request parameter gives `invalid_target`.
 
 **Client recovery.** In addition to {{errors}}, the following guidance
 applies at the RAS. It adds no requirements.
@@ -2837,8 +2836,8 @@ For unattended work, choose how to renew access:
 {: title="Renewal mechanisms"}
 
 {{CONTINUATION}} defines how to continue a governed grant under
-{{ICA}}, including through gateways. This section covers renewal
-without continuation. For refresh at the RAS, see {{ras-refresh}}.
+{{ICA}}, including through gateways. For refresh at the RAS, see
+{{ras-refresh}}.
 
 ## Client Token Reuse {#client-token-reuse}
 
@@ -2875,7 +2874,8 @@ is applied at the RAS, the RAS MUST:
 ## Authorization Changes and Revocation {#status-changes}
 
 Cross-system disablement needs a provisioning and signaling contract.
-{{AGENT-LIFECYCLE}} profiles one. For the risks of delayed
+{{AGENT-LIFECYCLE}} profiles one such contract. Conformance to this
+document does not require that contract. For the risks of delayed
 propagation, see {{propagation-risks}}.
 
 The table summarizes what each change does once the enforcing server
@@ -2931,7 +2931,7 @@ of these choices.
 |---|---|---|
 | Create an agent record at redemption | RAS | {{jit-correlation}} |
 | Validate a token by introspection | RAS and API | {{opaque-tokens}}, {{introspection}} |
-| Redeem a WAG without a client registration at the RAS | Client, IdP, RAS and API | {{registration-free}} |
+| Redeem a WAG without a client registration at the RAS | IdP, client, RAS and API | {{registration-free-idp}}, {{registration-free-client}}, {{registration-free-ras}}, {{registration-free-api}} |
 | Ask a policy service to evaluate an API request | API | {{policy-services}} |
 | Refresh delegated access at the RAS | Client and RAS | {{ras-refresh}} |
 | Identify a workload by a platform JWT | Client and IdP | {{imported-jwt-input}} |
@@ -2983,8 +2983,9 @@ supports delegated access, self-acting access, or both.
 Each implementation MUST satisfy the requirements in the following
 sections that apply to its claimed role:
 
-* {{model}}, {{common-rules}}, {{identity}}, {{conformance-metadata}},
-  and {{security}}; and
+* the parts of {{model}}, {{common-rules}}, {{identity}},
+  {{conformance-metadata}}, and {{security}} that apply to each
+  supported realization; and
 * the parts of {{issuance}}, {{redemption}}, {{api-processing}}, and
   {{continuing-access}} that apply to each supported realization,
   including the rules for any optional capabilities used
@@ -3325,7 +3326,6 @@ client.
 
 ## Delayed Revocation and Account Linking {#propagation-risks}
 
-Conformance to this document does not require {{AGENT-LIFECYCLE}}.
 Issued authority can outlast disablement ({{status-changes}}):
 
 * Without a signal or online check, issued tokens remain usable until
