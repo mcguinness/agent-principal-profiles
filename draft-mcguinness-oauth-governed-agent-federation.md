@@ -3019,8 +3019,14 @@ restriction in {{registration-free-ras}}.
 
 ## Conformance Claims {#scope}
 
-For each realization it supports, each role MUST implement the
-mandatory interoperability path in {{mandatory-role-path}}.
+Conformance claims MUST identify the supported profile by its URI
+({{metadata}}), the realization, the implemented role, supported inputs,
+any claim of generic shared-client interoperability, and any claim of
+registration-free redemption ({{registration-free}}).
+
+**Mandatory support.** For each realization it supports, each role
+MUST implement the mandatory interoperability path in
+{{mandatory-role-path}}.
 
 At redemption, DPoP support and use are REQUIRED for bound governed
 agent access; governed agent access follows {{grant-protection}}.
@@ -3032,12 +3038,15 @@ an implementation baseline, not a requirement to deploy one client per
 agent: deployments MAY use mutually supported optional inputs
 ({{GUIDE}}).
 
-Existing platform JWTs, SAML subjects, IdP refresh-token subjects,
-and the inputs of other input profiles, such as {{INPUTS}}, are
-OPTIONAL capabilities. Registration-free redemption is an OPTIONAL
-capability of the IdP, client, RAS, and API; it does not change the
-mandatory interoperability path. Claiming an input requires that
-input's rules, not support for another input.
+**Optional capabilities.** Existing platform JWTs, SAML subjects, IdP
+refresh-token subjects, and the inputs of other input profiles, such
+as {{INPUTS}}, are OPTIONAL capabilities. Registration-free redemption
+is an OPTIONAL capability of the IdP, client, RAS, and API; it does
+not change the mandatory interoperability path.
+
+An implementation follows the rules for each input it claims,
+including rules defined by another profile such as {{INPUTS}}.
+Claiming one input does not require support for another.
 
 An implementation that claims generic shared-client interoperability
 MUST support the existing platform JWT input
@@ -3046,13 +3055,9 @@ presenting it. Implementations that support only different native
 inputs do not interoperate on a shared client, and their conformance
 claims show this.
 
-Unless explicitly limited to bound grants or a named profile, the
-requirements of this document apply to both governed adoption profiles.
-Conformance claims MUST identify the supported profile by its URI
-({{metadata}}), the realization, the implemented role, supported inputs,
-any claim of generic shared-client interoperability, and any claim of
-registration-free redemption ({{registration-free}}). An implementation
-supports delegated access, self-acting access, or both.
+**Applicable rules.** Unless explicitly limited to bound grants or a
+named profile, the requirements of this document apply to both
+governed adoption profiles.
 
 Each implementation MUST satisfy the requirements in the following
 sections that apply to its claimed role:
@@ -3065,25 +3070,34 @@ sections that apply to its claimed role:
   including the rules for any optional capabilities used
   ({{optional-capabilities}}).
 
-An implementation that claims an input from another profile, such as
-{{INPUTS}}, also follows that profile's rules for the input.
-
 This profile does not establish trust in previously unknown agent
 issuers or automatically create Identity Bindings from presented
 credentials.
 
 ## Authorization Server and Client Metadata {#metadata}
 
-The governed profiles have distinct identifiers:
+Each URI identifies an adoption profile ({{adoption-profiles}}) for
+ID-JAG or WAG.
+The bound profile requires DPoP at grant issuance and redemption.
+Both profiles enforce any binding present ({{grant-protection}}).
 
-* **Governed agent access:**
-  `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`
-* **Bound governed agent access:**
-  `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation`
-* **Self-acting governed agent access:**
-  `urn:ietf:params:oauth:grant-profile:wag-governed-agent`
-* **Self-acting bound governed agent access:**
-  `urn:ietf:params:oauth:grant-profile:wag-agent-federation`
+**Delegated access (ID-JAG)**
+
+Governed agent access
+: `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`
+
+Bound governed agent access
+: `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation`
+{: newline="true"}
+
+**Self-acting access (WAG)**
+
+Governed agent access
+: `urn:ietf:params:oauth:grant-profile:wag-governed-agent`
+
+Bound governed agent access
+: `urn:ietf:params:oauth:grant-profile:wag-agent-federation`
+{: newline="true"}
 
 Enterprise access uses the base
 `urn:ietf:params:oauth:grant-profile:id-jag` identifier under ID-JAG;
