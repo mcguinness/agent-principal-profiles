@@ -129,51 +129,46 @@ The playbook gives a [failover exercise](../operations/onboarding.md#test-grant-
 
 ## At the API
 
-[Error Responses][resource-errors] and [Optional Policy
-Services][policy-services]; cases N17 to N20, N24, N35, N53, N86, S02 to S07,
-S14 to S31, S35 to S39, and S41 to S43. [Error Disclosure][security-errors]: S32 to S34.
+The API can evaluate checks in any order. The numbers below refer
+to the reporting order in [Error Responses][resource-errors].
+The [write example](#one-request-several-outcomes) shows when to
+return each of the three 403 responses.
 
-The API reports the first failure in this order, whatever order it
-evaluates its checks in:
+**When all checks finish**, report the first failure in the table.
+A missing, empty, or incorrectly typed `scope` makes the token invalid
+(row 1, `401 invalid_token`). If a valid token lacks the required
+scope or authorization details, report `403 insufficient_scope`
+(row 5) only if rows 1 to 4 pass.
 
-1. A missing or invalid token, proof, or certificate binding, or a token
-   in a form the resource does not accept, such as a bearer token where
-   only DPoP-bound tokens are permitted, or a token without a non-empty
-   `scope` string: HTTP 401, as the token or proof specification
-   requires (`invalid_token` for the scope), with a challenge for a
-   scheme the resource accepts.
-2. Ambiguous profile applicability, missing actor claims, `act` on a
-   token of a self-acting population, or missing or mismatched tenant
-   context: HTTP 401 `invalid_token`.
-3. A violation of the operation's declared argument contract, including
-   a missing required argument or one that cannot be parsed, once the
-   operation, its target, and its tenant are known: the rejection the
-   API's protocol defines, such as HTTP 400 `invalid_request`, with no body that
-   conveys either denial code.
-4. An actor-gate denial: HTTP 403 `actor_unauthorized`.
-5. Scope or authorization details that a valid token does not carry:
-   HTTP 403 `insufficient_scope`.
-6. Any other denial: HTTP 403 with no `error` attribute, and no body
-   that conveys either code.
+**When a check cannot finish**, do not perform the operation.
+Compare the first established failure with the first unfinished
+check in that order.
 
-A check that cannot complete, such as a policy evaluation or an
-introspection call without a usable response, gets HTTP 503, with
-`Retry-After` recommended, unless a failure is established and no
-unfinished check ranks earlier than it. An API that relies on a policy service for the
-actor gate needs the decision to say whether the gate denied, or it
-evaluates the gate itself; a decision it cannot obtain or interpret is a
-check that cannot complete. At an MCP server or gateway, [Failures at an
-MCP enforcement point](authzen.md#failures-at-an-mcp-enforcement-point) proposes
-how these responses combine with COAZ-MCP's JSON-RPC errors.
+| Result | Example | Response |
+|---|---|---|
+| Failure ranks earlier | Actor gate denies (4), user permission check cannot finish (6) | 403 `actor_unauthorized` (S18) |
+| Same row | The proof's `ath` hashes another token (1), introspection cannot finish (1) | 401 for the proof (S21) |
+| Unfinished check ranks earlier | Actor gate cannot be evaluated (4), user lacks permission (6) | 503 (S19) |
+| No established failure | Policy service is unreachable | 503 (S17) |
 
-A request whose operation, target, or tenant the API cannot identify is
-outside this order. Within a namespace the API protects, where it knows
-which validation applies, [Error Disclosure][security-errors]
-recommends validating the token, its proof, and its applicability
-before an error that reveals whether a route, target, or tenant exists.
-A target that does not exist is not such a request: a denial in the
-order is reported first, and its absence only when nothing in the order
-applies.
+For 503, the draft recommends `Retry-After`. If a [policy
+service][policy-services] evaluates the actor gate, its decision
+needs to say whether the gate denied access. Otherwise the API
+evaluates the gate itself. A decision the API cannot obtain or
+interpret leaves the check unfinished.
+
+**When the API cannot identify the operation, target, or tenant**,
+the order does not apply. Within a protected namespace where the API
+knows which validation applies, [Error Disclosure][security-errors]
+recommends validating the token, proof, and profile applicability
+before revealing whether a route, target, or tenant exists. If the
+target is identifiable but absent, report any applicable failure
+before revealing its absence.
+
+See [cases](../../conformance/cases.md) N17 to N20, N24, N35, N53,
+N86, S02 to S07, S14 to S31, S35 to S39 and S41 to S43 for the
+checks above, and S32 to S34 for error disclosure. For MCP, see
+[the proposed mapping to COAZ-MCP errors](authzen.md#failures-at-an-mcp-enforcement-point).
 
 ## In optional capabilities
 
@@ -279,21 +274,28 @@ The gateway reports that failure with an error of its own API.
 
 ## One request, several outcomes
 
-A `PUT` of `report-7` needs `files.write`. With the examples' [first
-transaction](../../EXAMPLES.md#a-write-the-token-does-not-cover), where the
-API evaluates the actor gate itself, except in the fourth row:
+The [example `PUT` for `report-7`](../../EXAMPLES.md#a-write-the-token-does-not-cover)
+requires `files.write`. Each row varies that request. All unlisted
+checks pass. This API checks the actor gate locally unless the row
+assigns it to a policy service. Numbers refer to the draft's
+[error order][resource-errors].
 
-| Token scope | Actor gate | Other checks | Response |
+| Token scope | Actor gate | Other conditions | Response and reason |
 |---|---|---|---|
-| `files.read` | Permits | Pass, or Alice cannot write | 403 `insufficient_scope`: scope ranks before her permissions |
-| `files.read` | Denies | Any | 403 `actor_unauthorized` |
-| `files.read` | Permits | Policy service unreachable | 403 `insufficient_scope`: no unfinished check ranks earlier |
-| `files.read` | Unreachable policy service owns it | — | 503: the unfinished gate ranks before scope |
-| `files.write` | Permits | Alice cannot write, with or without a client-policy check that cannot complete in the same row | 403 with no `error` attribute |
-| `files.read` | Denies | The `PUT` carries an argument outside its declared contract, and the policy service is unreachable | The argument's rejection, such as 400 `invalid_request`: invalid arguments rank before the actor gate, scope, and every unfinished policy check |
+| `files.read` | Permits | Alice's permissions allow or deny the write | 403 `insufficient_scope`. Scope (5) precedes Alice's permissions (6). |
+| `files.read` | Denies | Token, proof, actor claims, tenant and arguments are valid | 403 `actor_unauthorized`. The gate (4) precedes scope (5). |
+| `files.read` | Permits | The policy service checking Alice's permissions is unreachable | 403 `insufficient_scope`. Scope (5) precedes the unfinished check (6). |
+| `files.read` | Policy service unreachable | The API relies on that service for the gate | 503. The unfinished gate (4) precedes scope (5). |
+| `files.write` | Permits | Alice cannot write. The client policy check may also time out. | 403 without an `error` attribute. Both checks rank in row 6. |
+| `files.read` | Denies | Invalid argument and unavailable user policy service | The argument rejection (3), such as 400 `invalid_request`, precedes the gate (4) and scope (5). |
 
-The nearest conformance cases are S07, S14, S18, S19, S04, and S25 to
-S30.
+For an invalid argument (3) or other policy denial (6), keep both
+`actor_unauthorized` and `insufficient_scope` out of the response
+body.
+
+The corresponding read tests include N53 and S14 for the actor
+gate, S07 for scope, S04 for user policy and S25 to S30 for
+invalid arguments. S18 and S19 vary which check cannot finish.
 
 [time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
 [ov-recovery]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-oversight.html#redemption-recovery

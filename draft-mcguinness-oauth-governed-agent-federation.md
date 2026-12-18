@@ -2786,80 +2786,93 @@ A policy permit does not override the token's constraints.
 
 ## Error Responses {#resource-errors}
 
-Challenges and scope errors use the selected scheme: `DPoP` under
-{{Section 7.1 of RFC9449}}, or `Bearer` under {{RFC6750}} for bearer
-and mutual-TLS tokens.
+The table applies only when the API can identify the operation,
+target, and tenant ({{security-errors}}). An identified target
+need not exist. Any failure in the table takes precedence over
+disclosing the target's absence.
 
 When a request fails more than one check, the API MUST report the
-failure that comes first in this table, whatever order it evaluates the
-checks in.
-
-If a check cannot complete, for example because a policy service
-({{policy-services}}) or the introspection endpoint ({{introspection}})
-is unreachable or returns
-a response the API cannot interpret, the API MUST NOT perform the
-operation. If it has established a failure and no
-check that did not complete comes earlier in this table, it reports that
-failure as the table selects. Otherwise it MUST NOT report a denial
-from this table: it responds with HTTP status code 503 (Service
-Unavailable) ({{Section 15.6.4 of RFC9110}}) and SHOULD include a
-`Retry-After` header field ({{Section 10.2.3 of RFC9110}}). Evaluation
-order therefore does not change the response.
+failure that comes first in this table, whatever order it evaluates
+the checks in.
 
 | Order | Failure | Response |
 |---|---|---|
-| 1 | Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty `scope` of its defined type ({{api-validation}}) | HTTP 401, as the applicable token or proof specification requires |
-| 2 | Ambiguous profile applicability ({{api-applicability}}), missing or invalid required actor claims, `act` on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant | HTTP 401, `invalid_token` |
-| 3 | The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed | The rejection the API's protocol defines, such as HTTP 400 with `invalid_request` ({{Section 3.1 of RFC6750}}) |
-| 4 | Actor-gate denial, including a categorical prohibition of the agent ({{actor-authorization}}) | HTTP 403, `actor_unauthorized` under {{Section 8.2 of ACTOR-PROFILE}} |
-| 5 | The operation needs scope or authorization details that a valid token does not carry | HTTP 403, `insufficient_scope` under {{Section 3.1 of RFC6750}} |
-| 6 | Any other denial of a valid token, such as the user's own permissions, a self-acting agent's own permissions, or policy for the client or tenant | HTTP 403 with a challenge that carries no `error` attribute |
+| 1 | Missing or invalid access token, proof, or certificate binding, or a token presented with protection the resource rejects | HTTP 401 under the applicable token or proof specification |
+| 2 | Ambiguous profile applicability, missing or invalid required actor claims, `act` on a token for a self-acting population, unauthorized namespace assertion, or invalid tenant context | HTTP 401, `invalid_token` |
+| 3 | Violation of the operation's declared argument contract | Protocol-specific rejection, such as HTTP 400 with `invalid_request` |
+| 4 | Actor gate denies access | HTTP 403, `actor_unauthorized` |
+| 5 | Valid token lacks required scope or authorization details | HTTP 403, `insufficient_scope` |
+| 6 | Any other denial of a valid token | HTTP 403, challenge without an `error` attribute |
 {: title="Resource server error responses"}
 
-Row 1 also covers a token presented in a form the resource does not
-accept. For example, if the resource accepts only DPoP-bound tokens,
-an unbound bearer token triggers a `DPoP` challenge
-({{Section 7.1 of RFC9449}}). The API uses a scheme it accepts
-and the parameters that scheme defines.
+**Incomplete checks.** If a check cannot complete, the API MUST NOT
+perform the operation. For example, a policy service
+({{policy-services}}) or introspection endpoint ({{introspection}})
+might be unreachable or return a response the API cannot interpret.
 
-A missing, empty, or incorrectly typed `scope` in a JWT access token
-or active introspection response makes the token invalid (row 1,
-`invalid_token`, {{Section 3.1 of RFC6750}}). Row 5 applies
-only when a valid token's scope or authorization details exclude the
-operation.
+* If the API has established a failure and no incomplete check
+  ranks earlier, it reports the first established failure. An
+  incomplete check in the same row does not take precedence.
+* Otherwise the API MUST NOT report a denial from this table. It
+  responds with HTTP status code 503 (Service Unavailable)
+  ({{Section 15.6.4 of RFC9110}}) and SHOULD include a `Retry-After`
+  header field ({{Section 10.2.3 of RFC9110}}).
 
-Row 3 applies only when the API has identified the requested
-operation, its target, and its tenant without the invalid argument.
-A missing access token or proof falls under row 1. If the API cannot
-identify the operation, target, or tenant, the table does not apply
-({{security-errors}}). If the request identifies a nonexistent
-target, the table still applies. The target's absence cannot
-displace a failure listed here.
+**Challenges.** The API uses a scheme it accepts and the parameters
+that scheme defines. Challenges and scope errors use `DPoP` under
+{{Section 7.1 of RFC9449}} or `Bearer` under {{RFC6750}} for bearer
+and mutual-TLS tokens. For example, a DPoP-only resource responds
+to an unbound bearer token with a `DPoP` challenge (row 1).
 
-An invalid argument is established from the request itself; it is
-not a check that cannot complete. For a row-3 failure, the API MUST
+**Scope (rows 1 and 5).** A missing, empty, or incorrectly typed
+`scope` in a JWT access token or active introspection response
+makes the token invalid (row 1, `invalid_token`, {{api-validation}}).
+Row 5 applies only when a valid token's scope or authorization
+details exclude the operation. Both errors follow
+{{Section 3.1 of RFC6750}}.
+
+**Actor and tenant (row 2).** The API determines the expected
+token form from trusted context ({{api-applicability}}). Row 2
+covers missing, ambiguous, or conflicting tenant context in the
+token, including a mismatch with the requested operation's tenant.
+
+**Arguments (row 3).** This row applies only if the API can identify
+the operation, target, and tenant without the invalid argument.
+The API's protocol defines how it rejects a missing required
+argument or one it cannot parse (for example, `invalid_request`
+under {{Section 3.1 of RFC6750}}). A missing access token or
+proof falls under row 1.
+
+The request itself establishes an argument failure, even if a
+policy check cannot complete. For a row-3 failure, the API MUST
 NOT perform the operation, and the response MUST NOT convey
 `actor_unauthorized` or `insufficient_scope`.
 
-Actor denial MUST NOT use `insufficient_scope`, and the API MUST NOT
-return `actor_unauthorized` for any failure other than an actor-gate
-denial. The API MUST NOT expose actor-specific rejection details outside
-the trust domain.
+**Actor gate (row 4).** Actor-gate denial includes a categorical
+prohibition of the agent ({{actor-authorization}}). The error
+follows {{Section 8.2 of ACTOR-PROFILE}}. Actor denial MUST NOT use
+`insufficient_scope`, and the API MUST NOT return `actor_unauthorized`
+for any failure other than an actor-gate denial. The API MUST NOT
+expose actor-specific rejection details outside the trust domain.
 
-The last row is this profile's restriction. {{Section 3 of RFC6750}}
-requires a challenge when a token does not enable access but does not
-prescribe this response; neither error code would offer a remedy that
-can succeed. The challenge uses the selected scheme without an `error`
-attribute, and a `Bearer` challenge carries `realm`. A response body is
-application-specific but MUST NOT convey `actor_unauthorized` or
-`insufficient_scope`.
+**Other denials (row 6).** Examples include the user's own
+permissions, a self-acting agent's own permissions, and policy
+for the client or tenant.
+{{Section 3 of RFC6750}} requires a challenge when a token does not
+enable access. This profile specifies the row-6 response because
+neither error code offers a remedy. The challenge uses the selected
+scheme without an `error` attribute, and a `Bearer` challenge carries
+`realm`. A response body is application-specific but MUST NOT convey
+`actor_unauthorized` or `insufficient_scope`.
 
-**Client recovery.** These notes add no requirements. At an API,
-`insufficient_scope` calls for a token with more
-authority, which can need a new governed grant; a 403 whose
-challenge has no `error` attribute has no token-level remedy; a 503
-can be retried after any `Retry-After` interval; and the rejection
-of an invalid argument calls for a corrected request.
+**Client recovery.** These notes add no requirements.
+
+* An invalid argument calls for a corrected request.
+* `insufficient_scope` calls for a token with more authority, which
+  can require a new governed grant.
+* A 403 whose challenge has no `error` attribute has no token-level
+  remedy.
+* For a 503, the client can retry after any `Retry-After` interval.
 
 # Authorization Changes and Continuing Access {#continuing-access}
 
