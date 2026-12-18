@@ -4,8 +4,8 @@
 
 System for Cross-domain Identity Management                K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Standards Track                        17 December 2026
-Expires: 20 June 2027
+Intended status: Standards Track                        18 December 2026
+Expires: 21 June 2027
 
 
                    Agent Principal Lifecycle Profile
@@ -63,7 +63,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 20 June 2027.
+   This Internet-Draft will expire on 21 June 2027.
 
 Copyright Notice
 
@@ -963,13 +963,19 @@ Table of Contents
    each grant's entry in the Status List Tokens it serves until the
    grant's acceptance period ends.
 
-   An onward grant depends on the root's Identity Binding, Client
-   Association, and Delegation Authorization or Agent Authorization
-   ("Governed Chain Authorization" in [CONTINUATION]).  A different
-   Delegation Authorization or Agent Authorization can permit the onward
-   grant itself ("Validation" in [CONTINUATION]).  In that case the IdP
-   retains both authorizations.  Withdrawing either sets the onward
-   grant to INVALID.
+   The IdP applies the retention and invalidation rules in this section
+   to the relationships under which it issues an onward grant:
+
+   *  the Identity Binding, Client Association, and Delegation
+      Authorization or Agent Authorization recorded for the root
+      ("Governed Chain Authorization" in [CONTINUATION]); and
+
+   *  the Delegation Authorization or Agent Authorization that permits
+      the onward grant itself, if different ("Validation" in
+      [CONTINUATION]).
+
+   When the authorizations differ, the IdP retains both.  Withdrawing
+   either sets the onward grant to INVALID.
 
    A Continuation Association is distinct from a Client Association.  If
    the chain ends for another reason, such as termination of the session
