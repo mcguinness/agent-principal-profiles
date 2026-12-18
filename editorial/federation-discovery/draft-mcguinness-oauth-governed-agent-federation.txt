@@ -3639,8 +3639,8 @@ Table of Contents
       configured minimum (Section 4.5).
 
    *  *Grant type.* The RAS supports the grant type the client will use
-      for redemption (Section 6.1).  The RAS advertises grant types in
-      grant_types_supported (Section 9.4.1).
+      for redemption under Section 6.1 (see grant_types_supported in
+      Section 9.4.1).
 
    *  *Access-token protection.* The client can use the protection
       specified in trusted configuration for the resource
