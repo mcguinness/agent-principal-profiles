@@ -174,7 +174,7 @@ tells a client that gets `invalid_grant` on re-submission to request
 one new ID-JAG. Section 4.4.1 adds two MUSTs: `access_denied` when none
 of the grant's resources is acceptable, and `invalid_grant` when the
 recipient tenant cannot be determined or a resource is not governed
-for it. The core follows both (`redemption-common`, `errors`) and keeps
+for it. The core follows both (`redemption-common`, `redemption-errors`) and keeps
 `actor_unauthorized` for an actor-gate refusal. It also keeps
 `invalid_grant` for an unresolved or disabled user and an uncorrelated
 or disabled agent (#59), where Section 4.4.3 profiles `access_denied`;

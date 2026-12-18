@@ -113,7 +113,7 @@ specifications are defined in the sections named:
 | Introspection caching | A cached active response is not used beyond `exp` or the disablement freshness limit, narrowing Section 4 of RFC 7662 | `api-validation` |
 | Denials without a remedy | A challenge without an `error` attribute, a restriction of Section 3 of RFC 6750 | `resource-errors` |
 | Hidden targets | The error table's responses take precedence over the 404 that Section 15.5.4 of RFC 9110 permits | `security-errors` |
-| WISE revocation events | Applied only within what configuration trusts the sending authority for, where WISE has a receiver reject every credential of a named trust domain | `time-validation` |
+| WISE revocation events | Applied only within what configuration trusts the sending authority for, where WISE has a receiver reject every credential of a named trust domain | `credential-events` |
 
 ## Revisions assessed
 

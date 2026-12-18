@@ -44,7 +44,7 @@ ten independent checks.
 | 1. Exchange Alice's ID Token at the IdP | An [Identity Binding][binding] identifies `agent-42`. A [Client Association][association] lets `analysis-client` use that agent identity. [Alice's delegation][issuance-auth] permits `files.read`. |
 | 2. Redeem the grant at the RAS | The client authenticates as `analysis-api`. The RAS [checks the grant, proof and policy][redemption], [links Alice][user-link] to `user-108` and [preserves the actor][preserve]. |
 | 3. Read `report-7` at the API | The API [validates the token and proof][validation]. [Alice can read the report and the agent may act for her][delegated]. The API returns `200`. |
-| Repeat the read after the runner changes API policy | The client keeps the access token and signs a fresh proof. This API [checks the agent's permission][gate] on every read. Only that check now fails, so it returns [`403 actor_unauthorized`][api-errors]. |
+| Repeat the read after the runner changes API policy | The client keeps the access token and signs a fresh proof. This API [checks the agent's permission][delegated] on every read. Only that check now fails, so it returns [`403 actor_unauthorized`][api-errors]. |
 
 The output compares selected decoded claims. Read across `sub` to see
 Alice's identifier change from `alice-ras` to `user-108`. Both
@@ -194,7 +194,7 @@ a RAS registration, follow these sections.
 |---|---|
 | Client | Send the [exchange request][issuance-request]. For this [WAG request][wag-request], repeat the client assertion byte for byte as `subject_token` and omit both actor-token parameters. [Redeem the WAG][redemption-request] as `analysis-agent-client`. |
 | IdP | [Reject a `subject_token` that differs by even one byte from the client assertion][wag-request]. [Resolve the agent][identity]. Check [client permission][association] and [the agent's own authorization][agent-authorization]. [Issue the WAG][wag-issuance] with the [required claims][wag-claims]. |
-| RAS | Apply the [redemption checks][redemption]. [Match the issuer and agent ID][agent-correlation] to a local account. [Issue an access token][access-token-response] for that account without a refresh token. [Ensure the API can distinguish self-acting tokens from other tokens][api-applicability]. |
+| RAS | Apply the [redemption checks][redemption]. [Match the issuer and agent ID][agent-correlation] to a local account. [Issue an access token][access-token-response] for that account without a refresh token. [Ensure the API can distinguish self-acting tokens from other tokens][access-token-response]. |
 | API | Determine [which token form to expect][api-applicability]. [Validate the token and proof][validation], enforce [the agent's own permissions][wag-api] and apply the [error rules][api-errors]. |
 
 For subsequent requests, see [token reuse and authorization changes][continuing-access].
@@ -403,7 +403,6 @@ with the additional issuer tenant claim `tenant: acme`.
 [preserve]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-preservation
 [validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-validation
 [delegated]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#api-delegated
-[gate]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#actor-authorization
 [api-errors]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#resource-errors
 [changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes
 [scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope

@@ -2,7 +2,7 @@
 
 # Federation configuration
 
-The relationships in the [Federation Model][model] require trusted
+The relationships in [Agent Principals][model] require trusted
 configuration, not a particular storage representation or administrative
 interface. Existing workload-federation configuration can supply
 credential trust and exact identity selectors. The Agent Principal

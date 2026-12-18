@@ -186,7 +186,7 @@ one token without `act` and rejects another.
 
 Choose [delegated ID-JAG](https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#delegated-flow)
 or [self-acting WAG](https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#wag-flow).
-Both chapters use the same identity, proof and replay rules.
+Both grants use the same identity, proof and replay rules.
 [Why these boundaries?](docs/standards/boundaries.md)
 
 Start with the [OAuth 2.0 Profile for Agent Principal Federation][core]

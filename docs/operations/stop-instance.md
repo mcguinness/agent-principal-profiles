@@ -34,7 +34,7 @@
      credential of its own, have its credential authority send WISE
      `credential-revoked`, or `credential-compromised`, for that
      credential. The IdP then stops
-     accepting it for agent resolution ([core][core-time-validation]),
+     accepting it for agent resolution ([core][core-credential-events]),
      and the other executions' credentials keep working.
   3. Revoke each ID-JAG the IdP issued to the instance, as in [Revoke
      one suspicious grant](revoke-grant.md#revoke-one-suspicious-grant). A bound
@@ -72,5 +72,5 @@
   and the RAS's record of the revoked grant.
 
 [core]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html
-[core-time-validation]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#time-validation
+[core-credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [inputs]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-inputs.html
