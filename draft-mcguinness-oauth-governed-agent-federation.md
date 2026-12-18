@@ -3076,7 +3076,8 @@ credentials.
 
 ## Authorization Server and Client Metadata {#metadata}
 
-Choose the URI for the grant and adoption profile ({{adoption-profiles}}).
+Each URI identifies an adoption profile ({{adoption-profiles}}) for
+ID-JAG or WAG.
 The bound profile requires DPoP at grant issuance and redemption.
 Both profiles enforce any binding present ({{grant-protection}}).
 

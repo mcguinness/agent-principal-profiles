@@ -40,7 +40,7 @@ a bound grant. Access-token protection is a separate choice.
 ### Example claim for Alice's IdP
 
 An IdP that supports only the configuration in
-[Alice's walkthrough][walkthrough] could fill in Part 1 this way.
+[Alice's walkthrough][walkthrough] could state its claim this way.
 
 > We implement bound governed agent access as an IdP for delegated
 > access (ID-JAG) under
