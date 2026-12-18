@@ -56,6 +56,13 @@ def observe(client, realization, scenario, cfg, adapter):
     normal = [("idp", 200), ("ras", 200), ("api", 200)]
     if scenario == "lower profile":
         ras["authorization_grant_profiles_supported"].remove(settings["minimum"])
+    elif scenario == "other bound profile":
+        # The requested grant falls short of the minimum. Only the other grant meets it.
+        other = "delegated" if own else "self-acting"
+        profiles = ras["authorization_grant_profiles_supported"]
+        profiles.remove(settings["minimum"])
+        profiles.append("urn:ietf:params:oauth:grant-profile:" + claims.GRANTS[other])
+        profiles.append(claims.profile_uri(other, "bound"))
     elif scenario == "missing grant type":
         ras["grant_types_supported"].remove(suite.JWT_DPOP)
     elif scenario == "wrong issuer":
@@ -63,6 +70,15 @@ def observe(client, realization, scenario, cfg, adapter):
     elif scenario == "no issuance agreement":
         # Even a positive IdP advertisement cannot establish authorization to use this path.
         settings["idp_token_types"] = []
+    elif scenario == "other issuance agreement":
+        # The IdP advertises both, but the client is configured for just the other one.
+        other_type = suite.ID_JAG_TYPE if own else suite.WAG_TYPE
+        idp = documents[cfg.idp.issuer]
+        idp["identity_chaining_requested_token_types_supported"].append(other_type)
+        settings["idp_token_types"] = [other_type]
+    elif scenario == "incompatible access protection":
+        # The grant is still DPoP-bound. This client has no certificate for the API.
+        settings["access_protection"] = "mTLS"
     elif scenario == "denied":
         adapter.set("idp", "self_acting_association" if own else "client_association", False)
         expected, events = "denied", [("idp", 400)]
@@ -121,8 +137,9 @@ class ClientTests(unittest.TestCase):
             self.addCleanup(server.shutdown)
         suite.wait_ready(cfg)
         for realization in claims.GRANTS:
-            for scenario in ("success", "nonces", "lower profile", "missing grant type",
-                             "wrong issuer", "no issuance agreement", "denied"):
+            for scenario in ("success", "nonces", "lower profile", "other bound profile",
+                             "missing grant type", "wrong issuer", "no issuance agreement",
+                             "other issuance agreement", "incompatible access protection", "denied"):
                 with self.subTest(realization=realization, scenario=scenario):
                     observe(self.client, realization, scenario, cfg, adapter)
 

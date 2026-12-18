@@ -3190,22 +3190,31 @@ Set remains open.
 
 ### Capability Discovery {#capability-discovery}
 
-Before using either grant path:
+Before using either grant path, the client and IdP MUST agree through
+trusted configuration on issuance support and any options. Generic
+JWT or authentication-method support is insufficient.
 
-* **IdP:** The client and IdP MUST agree through trusted configuration
-  on issuance support and any options. Generic JWT or
-  authentication-method support is insufficient. For delegated access,
-  if the `actor_profile_token_exchange` parameter of
+* **ID-JAG.** For delegated access, if the
+  `actor_profile_token_exchange` parameter of
   {{Section 10.1 of ACTOR-PROFILE}} is published, it MUST describe only
   the paths actually supported and agree with the ID-JAG advertisement.
-* **RAS:** The client MUST verify the RAS's profile advertisement,
-  support for the grant type it will redeem with
-  ({{redemption-request}}), and compatible access-token protection,
-  which it learns from trusted configuration of the resource
-  ({{access-token-protection}}), as it learns whether its WAGs for a
-  target are registration-free ({{registration-free-client}}). If
-  no supported profile satisfies the configured minimum, the client
-  MUST NOT initiate that path.
+* **WAG.** Trusted configuration tells the client whether its WAGs
+  for the target are registration-free ({{registration-free-client}}).
+
+Before initiating the path, the client MUST verify the following:
+
+* **Grant profile.** For the selected grant, at least one profile
+  in the RAS's `authorization_grant_profiles_supported` satisfies
+  the configured minimum ({{discovery}}).
+* **Grant type.** The RAS supports the grant type the client will
+  use for redemption under {{redemption-request}} (see
+  `grant_types_supported` in {{server-metadata}}).
+* **Access-token protection.** The client can use the protection
+  specified in trusted configuration for the resource
+  ({{access-token-protection}}).
+
+If no supported profile satisfies the configured minimum, the client
+MUST NOT initiate that path.
 
 # Security Considerations {#security}
 
