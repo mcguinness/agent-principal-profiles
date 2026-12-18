@@ -12,7 +12,7 @@ application can reject the request even if the IdP approved it.
 2. Authenticate as `analysis-client` with `private_key_jwt` and use a
    separate DPoP key. Request `files.read`. The [exchange parameters
    for Alice's read][alice-request] show how the client identifies
-   the RAS and resource.
+   the RAS and resource. Pick one row.
 
 | Job | Subject at the IdP | Client at the RAS |
 |---|---|---|

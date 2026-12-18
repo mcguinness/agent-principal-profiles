@@ -262,7 +262,7 @@ all new grants for the agent. In either case, existing access can
 continue until revocation or expiry ({{status-changes}}).
 {{AGENT-LIFECYCLE}} profiles one way to propagate those changes.
 
-### Following a Request
+### Following a Request {#following-a-request}
 
 The client requests an ID-JAG {{ID-JAG}} at
 `https://idp.example/token`. These seven Token Exchange parameters
@@ -305,7 +305,7 @@ client_id    analysis-api            analysis-api
 ~~~
 {: #example-identities title="Alice, the agent, and the client in the two tokens"}
 
-**Why `analysis-api` in both tokens?** The client has two
+**Why do both tokens name `analysis-api`?** The client has two
 registrations. Both tokens use its identifier at the RAS,
 `analysis-api` ({{flow-configuration}}). The client authenticates
 there with a fresh `private_key_jwt` assertion.
