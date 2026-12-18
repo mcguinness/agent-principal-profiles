@@ -1355,9 +1355,6 @@ agent as subject. The profile defines no new workload credential format.<a href=
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2.2.3">
                     <p id="section-toc.1-1.6.2.2.2.3.1"><a href="#section-6.2.3" class="auto internal xref">6.2.3</a>.  <a href="#name-accepting-a-delegation" class="internal xref">Accepting a Delegation</a></p>
 </li>
-                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2.2.4">
-                    <p id="section-toc.1-1.6.2.2.2.4.1"><a href="#section-6.2.4" class="auto internal xref">6.2.4</a>.  <a href="#name-actor-preservation" class="internal xref">Actor Preservation</a></p>
-</li>
                 </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
@@ -1372,10 +1369,13 @@ agent as subject. The profile defines no new workload credential format.<a href=
                 <p id="section-toc.1-1.6.2.4.1"><a href="#section-6.4" class="auto internal xref">6.4</a>.  <a href="#name-access-token-issuance-and-r" class="internal xref">Access Token Issuance and Response</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4.2.1">
-                    <p id="section-toc.1-1.6.2.4.2.1.1"><a href="#section-6.4.1" class="auto internal xref">6.4.1</a>.  <a href="#name-access-token-protection" class="internal xref">Access-Token Protection</a></p>
+                    <p id="section-toc.1-1.6.2.4.2.1.1"><a href="#section-6.4.1" class="auto internal xref">6.4.1</a>.  <a href="#name-actor-preservation" class="internal xref">Actor Preservation</a></p>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4.2.2">
-                    <p id="section-toc.1-1.6.2.4.2.2.1"><a href="#section-6.4.2" class="auto internal xref">6.4.2</a>.  <a href="#name-issuing-opaque-access-token" class="internal xref">Issuing Opaque Access Tokens</a></p>
+                    <p id="section-toc.1-1.6.2.4.2.2.1"><a href="#section-6.4.2" class="auto internal xref">6.4.2</a>.  <a href="#name-access-token-protection" class="internal xref">Access-Token Protection</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4.2.3">
+                    <p id="section-toc.1-1.6.2.4.2.3.1"><a href="#section-6.4.3" class="auto internal xref">6.4.3</a>.  <a href="#name-issuing-opaque-access-token" class="internal xref">Issuing Opaque Access Tokens</a></p>
 </li>
                 </ul>
 </li>
@@ -1720,7 +1720,7 @@ of that key at redemption (<a href="#adoption-profiles" class="auto internal xre
 </li>
             <li class="normal" id="section-1.2.1-3.2">
               <p id="section-1.2.1-3.2.1"><strong>Access token.</strong> The file service independently chooses DPoP-bound
-JWT access tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>).<a href="#section-1.2.1-3.2.1" class="pilcrow">¶</a></p>
+JWT access tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-1.2.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -1737,8 +1737,8 @@ The grant identifies the agent as the actor in an ID-JAG
 (<a href="#delegated-flow" class="auto internal xref">Section 4.1.1</a>) or the subject in a Workload Authorization
 Grant (WAG) <span>[<a href="#WAG" class="cite xref">WAG</a>]</span> (<a href="#wag-flow" class="auto internal xref">Section 4.1.2</a>). Each grant path, called a
 <em>realization</em>, requires separate authorization.<a href="#section-1.3-1" class="pilcrow">¶</a></p>
-<p id="section-1.3-2">A client cannot switch to the other relationship to get around a
-denial (<a href="#issuance-authorization" class="auto internal xref">Section 5.2.5</a>, <a href="#agent-authorization" class="auto internal xref">Section 5.2.4.1</a>).
+<p id="section-1.3-2">After a denial, the client must not retry under the other acting
+relationship (<a href="#issuance-authorization" class="auto internal xref">Section 5.2.5</a>, <a href="#agent-authorization" class="auto internal xref">Section 5.2.4.1</a>).
 The API determines the expected token form from trusted context.
 If a delegated token lacks <code>act</code>, the API returns HTTP 401 with
 <code>invalid_token</code> (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>, <a href="#resource-errors" class="auto internal xref">Section 7.7</a>).<a href="#section-1.3-2" class="pilcrow">¶</a></p>
@@ -2129,7 +2129,7 @@ validate the platform's credential.<a href="#section-3.1-1" class="pilcrow">¶</
 existing service principal. The IdP-qualified identity remains the
 key for correlation (<a href="#agent-correlation" class="auto internal xref">Section 6.2.2</a>). For delegated access,
 the RAS translates the user to a local account (<a href="#subject-resolution" class="auto internal xref">Section 6.2.1</a>)
-and preserves the actor (<a href="#actor-preservation" class="auto internal xref">Section 6.2.4</a>).<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+and preserves the actor (<a href="#actor-preservation" class="auto internal xref">Section 6.4.1</a>).<a href="#section-3.1-3" class="pilcrow">¶</a></p>
 <p id="section-3.1-4">A match alone grants no access. The RAS applies its own policy within
 the grant's limits (<a href="#actor-authorization" class="auto internal xref">Section 3.6</a>, <a href="#redemption-common" class="auto internal xref">Section 6.2</a>).<a href="#section-3.1-4" class="pilcrow">¶</a></p>
 <p id="section-3.1-5">The RAS and API <span class="bcp14">MUST</span> establish profile applicability through trusted
@@ -2394,7 +2394,7 @@ A WAG names the agent as subject.<a href="#section-4-2.1.1" class="pilcrow">¶</
 minimum profile for the client, issuer trust relationship and
 resource (<a href="#discovery" class="auto internal xref">Section 4.5</a>). <a href="#adoption-profiles" class="auto internal xref">Section 4.2</a> compares the
 profiles. The resource selects access-token protection separately
-(<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>).<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <div id="profile-additions">
@@ -2507,7 +2507,7 @@ issuance and redemption. A deployment selects protection for the
 workload credential and the access token separately. For example,
 bound governed agent access can use bearer workload evidence. It can
 also use bearer access tokens for a resource configured to permit
-only bearer tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>).<a href="#section-4.2-4" class="pilcrow">¶</a></p>
+only bearer tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-4.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="grant-protection">
@@ -2558,7 +2558,7 @@ key is defined.<a href="#section-4.3-5.2.1" class="pilcrow">¶</a></p>
           <li class="normal" id="section-4.3-5.3">
             <p id="section-4.3-5.3.1"><strong>Unbound grant:</strong> When policy permits a grant without <code>cnf</code>, the
 client <span class="bcp14">MAY</span> present a DPoP proof only at redemption to obtain a
-DPoP-bound access token (<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>). That proof does
+DPoP-bound access token (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>). That proof does
 not retroactively bind the grant.<a href="#section-4.3-5.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.3-5.4">
@@ -3982,10 +3982,10 @@ identifies that key
 <a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-issuance-errors" class="section-name selfRef">Issuance Errors</a>
         </h3>
 <p id="section-5.4-1">In addition to <a href="#errors" class="auto internal xref">Section 4.8</a>, the IdP uses these errors:<a href="#section-5.4-1" class="pilcrow">¶</a></p>
-<span id="name-request-errors"></span><table class="center" id="table-11">
+<span id="name-target-and-request-errors"></span><table class="center" id="table-11">
           <caption>
 <a href="#table-11" class="selfRef">Table 11</a>:
-<a href="#name-request-errors" class="selfRef">Request errors</a>
+<a href="#name-target-and-request-errors" class="selfRef">Target and request errors</a>
           </caption>
 <thead>
             <tr>
@@ -4359,7 +4359,7 @@ the grant's resource requires, a DPoP proof or, for mutual TLS, the
 client certificate, the RAS <span class="bcp14">MUST</span> reject the request with
 <code>invalid_grant</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-9.11.1.2.4" class="relref">Section 9.11.1.2.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>), for a WAG as
 for an ID-JAG. The RAS selects access-token protection
-(<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>) only after the proof checks succeed,
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>) only after the proof checks succeed,
 so a bound grant redeemed without its proof fails as
 <a href="#grant-protection" class="auto internal xref">Section 4.3</a> specifies, with <code>invalid_grant</code> or
 <code>invalid_dpop_proof</code>, whatever protection the resource requires.<a href="#section-6.2-7.2.2.7.1" class="pilcrow">¶</a></p>
@@ -4620,28 +4620,6 @@ whether to accept that delegation under its local user, actor, client,
 tenant, and resource policy.<a href="#section-6.2.3-1" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="actor-preservation">
-<section id="section-6.2.4">
-          <h4 id="name-actor-preservation">
-<a href="#section-6.2.4" class="section-number selfRef">6.2.4. </a><a href="#name-actor-preservation" class="section-name selfRef">Actor Preservation</a>
-          </h4>
-<p id="section-6.2.4-1">For an ID-JAG, the RAS <span class="bcp14">MUST</span> preserve the complete validated <code>act</code>
-object, including <code>iss</code>, <code>sub</code>, and any <code>sub_profile</code>, in the
-access token or its introspection context under
-<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-3.6.2.2" class="relref">Section 3.6.2.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>. Preservation applies to JSON
-members and values, not to serialization, whitespace, or member order.
-For an ID-JAG, the RAS:<a href="#section-6.2.4-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-6.2.4-2.1">
-              <p id="section-6.2.4-2.1.1"><span class="bcp14">MUST NOT</span> add, remove, or rewrite actor members.<a href="#section-6.2.4-2.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-6.2.4-2.2">
-              <p id="section-6.2.4-2.2.1"><span class="bcp14">MUST NOT</span> translate <code>act.sub</code> to its local agent-principal identifier
-or replace <code>act.iss</code> with its own issuer.<a href="#section-6.2.4-2.2.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-</section>
-</div>
 </section>
 </div>
 <div id="registration-free">
@@ -4678,7 +4656,7 @@ Tenant. A missing <code>client_id</code> claim, a request parameter, or a client
 choice cannot select this mode (<a href="#discovery" class="auto internal xref">Section 4.5</a>).<a href="#section-6.3.1-1" class="pilcrow">¶</a></p>
 <p id="section-6.3.1-2">A resource is ineligible if its policy depends on a particular RAS
 client or its configuration selects mutual TLS or permits only bearer
-access tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>).<a href="#section-6.3.1-2" class="pilcrow">¶</a></p>
+access tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-6.3.1-2" class="pilcrow">¶</a></p>
 <p id="section-6.3.1-3"><strong>Route (step 1 of <a href="#redemption-common" class="auto internal xref">Section 6.2</a>).</strong> For a request without
 client authentication, the RAS <span class="bcp14">MAY</span> use the unverified <code>iss</code> only to
 select verification keys. It <span class="bcp14">MUST</span> reject the request with
@@ -4731,8 +4709,8 @@ request with <code>invalid_target</code>.<a href="#section-6.3.1-8.3.1" class="p
 <ul class="normal">
 <li class="normal" id="section-6.3.1-10.1">
               <p id="section-6.3.1-10.1.1"><strong>Access token:</strong> The RAS <span class="bcp14">MUST</span> issue an opaque access token
-(<a href="#opaque-tokens" class="auto internal xref">Section 6.4.2</a>), bound to the grant proof key under
-<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>, and no refresh token. Its introspection
+(<a href="#opaque-tokens" class="auto internal xref">Section 6.4.3</a>), bound to the grant proof key under
+<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>, and no refresh token. Its introspection
 response <span class="bcp14">MUST NOT</span> carry <code>client_id</code> and, as for any self-acting
 token, carries no <code>act</code>. The RAS <span class="bcp14">MUST NOT</span> issue a JWT access token:
 <span><a href="https://rfc-editor.org/rfc/rfc9068#section-2.2" class="relref">Section 2.2</a> of [<a href="#RFC9068" class="cite xref">RFC9068</a>]</span> requires <code>client_id</code>, the client that
@@ -4788,11 +4766,11 @@ acting relationship authorized them.<a href="#section-6.4-2.2.1" class="pilcrow"
         </ul>
 <p id="section-6.4-3">After validation and authorization, the RAS <span class="bcp14">MUST</span> issue an access token
 with these claims under <span>[<a href="#RFC9068" class="cite xref">RFC9068</a>]</span>, or equivalent context through
-<a href="#opaque-tokens" class="auto internal xref">Section 6.4.2</a>:<a href="#section-6.4-3" class="pilcrow">¶</a></p>
+<a href="#opaque-tokens" class="auto internal xref">Section 6.4.3</a>:<a href="#section-6.4-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.4-4.1">
             <p id="section-6.4-4.1.1"><strong>Identity:</strong> For delegated access, the resolved user as subject and
-the validated <code>act</code> unchanged under <a href="#actor-preservation" class="auto internal xref">Section 6.2.4</a>. For
+the validated <code>act</code> unchanged under <a href="#actor-preservation" class="auto internal xref">Section 6.4.1</a>. For
 self-acting access, the local agent principal as subject and no
 <code>act</code>.<a href="#section-6.4-4.1.1" class="pilcrow">¶</a></p>
 </li>
@@ -4802,7 +4780,7 @@ self-acting access, the local agent principal as subject and no
 </li>
           <li class="normal" id="section-6.4-4.3">
             <p id="section-6.4-4.3.1"><strong>Protection:</strong> The binding selected under
-<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>.<a href="#section-6.4-4.3.1" class="pilcrow">¶</a></p>
+<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>.<a href="#section-6.4-4.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.4-4.4">
             <p id="section-6.4-4.4.1"><strong>Tenant:</strong> By default, the tenant-specific resource URI, which
@@ -4847,21 +4825,43 @@ or <code>client_id</code>. Instance context in an ID-JAG or WAG, or preserved
 across domains, is not defined; workload evidence resolves the agent,
 and a shared workload identity does not distinguish replicas
 <span>[<a href="#SPIFFE-CONCEPTS" class="cite xref">SPIFFE-CONCEPTS</a>]</span>.<a href="#section-6.4-7" class="pilcrow">¶</a></p>
-<div id="access-token-protection">
+<div id="actor-preservation">
 <section id="section-6.4.1">
-          <h4 id="name-access-token-protection">
-<a href="#section-6.4.1" class="section-number selfRef">6.4.1. </a><a href="#name-access-token-protection" class="section-name selfRef">Access-Token Protection</a>
+          <h4 id="name-actor-preservation">
+<a href="#section-6.4.1" class="section-number selfRef">6.4.1. </a><a href="#name-actor-preservation" class="section-name selfRef">Actor Preservation</a>
           </h4>
-<p id="section-6.4.1-1"><strong>Check the grant.</strong> For a bound grant, the client <span class="bcp14">MUST</span> prove
+<p id="section-6.4.1-1">For an ID-JAG, the RAS <span class="bcp14">MUST</span> preserve the complete validated <code>act</code>
+object, including <code>iss</code>, <code>sub</code>, and any <code>sub_profile</code>, in the
+access token or its introspection context under
+<span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-3.6.2.2" class="relref">Section 3.6.2.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>. Preservation applies to JSON
+members and values, not to serialization, whitespace, or member order.
+For an ID-JAG, the RAS:<a href="#section-6.4.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.4.1-2.1">
+              <p id="section-6.4.1-2.1.1"><span class="bcp14">MUST NOT</span> add, remove, or rewrite actor members.<a href="#section-6.4.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-6.4.1-2.2">
+              <p id="section-6.4.1-2.2.1"><span class="bcp14">MUST NOT</span> translate <code>act.sub</code> to its local agent-principal identifier
+or replace <code>act.iss</code> with its own issuer.<a href="#section-6.4.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+</section>
+</div>
+<div id="access-token-protection">
+<section id="section-6.4.2">
+          <h4 id="name-access-token-protection">
+<a href="#section-6.4.2" class="section-number selfRef">6.4.2. </a><a href="#name-access-token-protection" class="section-name selfRef">Access-Token Protection</a>
+          </h4>
+<p id="section-6.4.2-1"><strong>Check the grant.</strong> For a bound grant, the client <span class="bcp14">MUST</span> prove
 possession of the grant's DPoP key at redemption, even when the access
 token will use mutual TLS or be a bearer token (<a href="#grant-protection" class="auto internal xref">Section 4.3</a>,
 <span><a href="https://datatracker.ietf.org/doc/html/draft-parecki-oauth-jwt-dpop-grant-02#section-6" class="relref">Section 6</a> of [<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>). The RAS checks any supplied DPoP
-proof. An invalid proof fails the request.<a href="#section-6.4.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.4.1-2"><strong>Protect the access token.</strong> The RAS selects protection from trusted
+proof. An invalid proof fails the request.<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
+<p id="section-6.4.2-2"><strong>Protect the access token.</strong> The RAS selects protection from trusted
 client and resource configuration. A request flag cannot change it.
 The RAS <span class="bcp14">MUST</span> issue a sender-constrained token unless the resource
 explicitly permits bearer tokens. A validation failure <span class="bcp14">MUST NOT</span>
-trigger a weaker mode.<a href="#section-6.4.1-2" class="pilcrow">¶</a></p>
+trigger a weaker mode.<a href="#section-6.4.2-2" class="pilcrow">¶</a></p>
 <span id="name-access-token-protection-at-"></span><table class="center" id="table-14">
             <caption>
 <a href="#table-14" class="selfRef">Table 14</a>:
@@ -4897,62 +4897,62 @@ trigger a weaker mode.<a href="#section-6.4.1-2" class="pilcrow">¶</a></p>
               </tr>
             </tbody>
           </table>
-<p id="section-6.4.1-4">When the grant and access token both use DPoP, one proof satisfies
+<p id="section-6.4.2-4">When the grant and access token both use DPoP, one proof satisfies
 both checks, so the access token is bound to the grant key. For a
 bound grant with mutual TLS, the request carries both the grant proof
 and the client certificate. Step 2 of <a href="#redemption-common" class="auto internal xref">Section 6.2</a> specifies
-the errors for missing proofs.<a href="#section-6.4.1-4" class="pilcrow">¶</a></p>
+the errors for missing proofs.<a href="#section-6.4.2-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.4.1-5.1">
-              <p id="section-6.4.1-5.1.1"><strong>DPoP.</strong> <code>cnf.jkt</code> identifies the validated proof key.<a href="#section-6.4.1-5.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-6.4.2-5.1">
+              <p id="section-6.4.2-5.1.1"><strong>DPoP.</strong> <code>cnf.jkt</code> identifies the validated proof key.<a href="#section-6.4.2-5.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.1-5.2">
-              <p id="section-6.4.1-5.2.1"><strong>Mutual TLS.</strong> <code>cnf.x5t#S256</code> identifies the validated certificate.
+            <li class="normal" id="section-6.4.2-5.2">
+              <p id="section-6.4.2-5.2.1"><strong>Mutual TLS.</strong> <code>cnf.x5t#S256</code> identifies the validated certificate.
 The access token omits <code>cnf.jkt</code>, and the response uses
-<code>token_type=Bearer</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-6.4.1-5.2.1" class="pilcrow">¶</a></p>
+<code>token_type=Bearer</code> (<span><a href="https://rfc-editor.org/rfc/rfc9449#section-5" class="relref">Section 5</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>).<a href="#section-6.4.2-5.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.1-5.3">
-              <p id="section-6.4.1-5.3.1"><strong>Bearer.</strong> The access token has no <code>cnf</code>.<a href="#section-6.4.1-5.3.1" class="pilcrow">¶</a></p>
+            <li class="normal" id="section-6.4.2-5.3">
+              <p id="section-6.4.2-5.3.1"><strong>Bearer.</strong> The access token has no <code>cnf</code>.<a href="#section-6.4.2-5.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-6.4.1-6">A successful poll for deferred redemption always yields a DPoP-bound
+<p id="section-6.4.2-6">A successful poll for deferred redemption always yields a DPoP-bound
 access token (<span>[<a href="#OVERSIGHT" class="cite xref">OVERSIGHT</a>]</span>). On refresh, the RAS applies the
 resource's current configuration using the refresh request's proof
-(<a href="#ras-refresh" class="auto internal xref">Section 6.6</a>).<a href="#section-6.4.1-6" class="pilcrow">¶</a></p>
-<p id="section-6.4.1-7"><strong>Enforcement.</strong> The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access
+(<a href="#ras-refresh" class="auto internal xref">Section 6.6</a>).<a href="#section-6.4.2-6" class="pilcrow">¶</a></p>
+<p id="section-6.4.2-7"><strong>Enforcement.</strong> The RAS <span class="bcp14">MUST NOT</span> copy the grant's <code>cnf</code> into an access
 token whose binding will not be enforced. Clients and APIs <span class="bcp14">MUST NOT</span>
 treat a constrained token as an unconstrained bearer token or bypass an
-unrecognized confirmation method.<a href="#section-6.4.1-7" class="pilcrow">¶</a></p>
+unrecognized confirmation method.<a href="#section-6.4.2-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="opaque-tokens">
-<section id="section-6.4.2">
+<section id="section-6.4.3">
           <h4 id="name-issuing-opaque-access-token">
-<a href="#section-6.4.2" class="section-number selfRef">6.4.2. </a><a href="#name-issuing-opaque-access-token" class="section-name selfRef">Issuing Opaque Access Tokens</a>
+<a href="#section-6.4.3" class="section-number selfRef">6.4.3. </a><a href="#name-issuing-opaque-access-token" class="section-name selfRef">Issuing Opaque Access Tokens</a>
           </h4>
-<p id="section-6.4.2-1">The RAS <span class="bcp14">MAY</span> issue an opaque access token instead of a JWT when the API
+<p id="section-6.4.3-1">The RAS <span class="bcp14">MAY</span> issue an opaque access token instead of a JWT when the API
 obtains equivalent context through token introspection <span>[<a href="#RFC7662" class="cite xref">RFC7662</a>]</span>.
-For an active token:<a href="#section-6.4.2-1" class="pilcrow">¶</a></p>
+For an active token:<a href="#section-6.4.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.4.2-2.1">
-              <p id="section-6.4.2-2.1.1"><strong>Identity and authority:</strong> The response <span class="bcp14">MUST</span> carry <code>sub</code>, <code>aud</code>,
+<li class="normal" id="section-6.4.3-2.1">
+              <p id="section-6.4.3-2.1.1"><strong>Identity and authority:</strong> The response <span class="bcp14">MUST</span> carry <code>sub</code>, <code>aud</code>,
 <code>scope</code>, <code>client_id</code> except for a registration-free WAG
 (<a href="#registration-free" class="auto internal xref">Section 6.3</a>), and, for delegated access, the validated
 <code>act</code> object unchanged, as the <code>act</code> introspection member registered
-by <span><a href="https://rfc-editor.org/rfc/rfc8693#section-7.5" class="relref">Section 7.5</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>.<a href="#section-6.4.2-2.1.1" class="pilcrow">¶</a></p>
+by <span><a href="https://rfc-editor.org/rfc/rfc8693#section-7.5" class="relref">Section 7.5</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>.<a href="#section-6.4.3-2.1.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-2.2">
-              <p id="section-6.4.2-2.2.1"><strong>Context:</strong> The response <span class="bcp14">MUST</span> preserve the Target Tenant
+            <li class="normal" id="section-6.4.3-2.2">
+              <p id="section-6.4.3-2.2.1"><strong>Context:</strong> The response <span class="bcp14">MUST</span> preserve the Target Tenant
 representation and any effective <code>authorization_details</code> required by
-<a href="#access-token-response" class="auto internal xref">Section 6.4</a>.<a href="#section-6.4.2-2.2.1" class="pilcrow">¶</a></p>
+<a href="#access-token-response" class="auto internal xref">Section 6.4</a>.<a href="#section-6.4.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
-            <li class="normal" id="section-6.4.2-2.3">
-              <p id="section-6.4.2-2.3.1"><strong>Protection:</strong> For a bound token, the response <span class="bcp14">MUST</span> carry <code>cnf</code> with
+            <li class="normal" id="section-6.4.3-2.3">
+              <p id="section-6.4.3-2.3.1"><strong>Protection:</strong> For a bound token, the response <span class="bcp14">MUST</span> carry <code>cnf</code> with
 <code>jkt</code> under <span><a href="https://rfc-editor.org/rfc/rfc9449#section-6.2" class="relref">Section 6.2</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> or <code>x5t#S256</code> under
-<span><a href="https://rfc-editor.org/rfc/rfc8705#section-3.2" class="relref">Section 3.2</a> of [<a href="#RFC8705" class="cite xref">RFC8705</a>]</span>.<a href="#section-6.4.2-2.3.1" class="pilcrow">¶</a></p>
+<span><a href="https://rfc-editor.org/rfc/rfc8705#section-3.2" class="relref">Section 3.2</a> of [<a href="#RFC8705" class="cite xref">RFC8705</a>]</span>.<a href="#section-6.4.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
-<p id="section-6.4.2-3">The API checks the response under <a href="#introspection" class="auto internal xref">Section 7.2.1</a>.<a href="#section-6.4.2-3" class="pilcrow">¶</a></p>
+<p id="section-6.4.3-3">The API checks the response under <a href="#introspection" class="auto internal xref">Section 7.2.1</a>.<a href="#section-6.4.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4970,9 +4970,8 @@ redemption.<a href="#section-6.5-1" class="pilcrow">¶</a></p>
 <p id="section-6.5-2">The location of an invalid resource matters. If the RAS cannot
 determine a unique Target Tenant for the grant's resource or does
 not govern that resource for the tenant, the grant fails step 2 with
-<code>invalid_grant</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4.1" class="relref">Section 4.4.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>). An unacceptable
-<code>resource</code> request parameter gives <code>invalid_target</code> when the request
-reaches that check.<a href="#section-6.5-2" class="pilcrow">¶</a></p>
+<code>invalid_grant</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4.1" class="relref">Section 4.4.1</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>). At step 4, an
+unacceptable <code>resource</code> request parameter gives <code>invalid_target</code>.<a href="#section-6.5-2" class="pilcrow">¶</a></p>
 <p id="section-6.5-3"><strong>Client recovery.</strong> In addition to <a href="#errors" class="auto internal xref">Section 4.8</a>, the following guidance
 applies at the RAS. It adds no requirements.<a href="#section-6.5-3" class="pilcrow">¶</a></p>
 <ul class="normal">
@@ -5098,7 +5097,7 @@ and leaves the previous expiration unchanged.<a href="#section-6.6-8.4.1" class=
           <li id="section-6.6-8.5">
             <p id="section-6.6-8.5.1"><strong>Output:</strong> Issue access tokens under <a href="#access-token-response" class="auto internal xref">Section 6.4</a>,
 expiring no later than the absolute authorization expiration, with
-the protection that <a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a> selects for the
+the protection that <a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a> selects for the
 resource's current configuration, using the refresh request's DPoP
 proof in place of the redemption proof. The refresh token keeps its
 binding and rotation. Where it is bound to the authenticated client
@@ -5124,7 +5123,7 @@ token in place (step 4). For a refresh after a deferred redemption,
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-protected-resource-access" class="section-name selfRef">Protected Resource Access</a>
       </h2>
 <p id="section-7-1">The client presents the access token and any proof the resource
-requires (<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>). The API determines the
+requires (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>). The API determines the
 expected token form, validates the token and checks the requested
 operation. For delegated access, it checks both the user's permissions
 and the agent's authority to act for that user. For self-acting
@@ -5180,7 +5179,7 @@ and <span class="bcp14">MUST</span> enforce the following requirements:<a href="
 <ul class="normal">
 <li class="normal" id="section-7.2-2.1">
             <p id="section-7.2-2.1.1"><strong>Protection:</strong> Enforce the configured resource mode
-(<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>) and all token confirmation claims.
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>) and all token confirmation claims.
 Validate DPoP under <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>, certificate binding under
 <span>[<a href="#RFC8705" class="cite xref">RFC8705</a>]</span>, or permitted bearer use under <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>.<a href="#section-7.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
@@ -5217,7 +5216,7 @@ request to an instance requires the sender constraint of
           <h4 id="name-optional-opaque-access-toke">
 <a href="#section-7.2.1" class="section-number selfRef">7.2.1. </a><a href="#name-optional-opaque-access-toke" class="section-name selfRef">Optional Opaque Access Tokens and Introspection</a>
           </h4>
-<p id="section-7.2.1-1">For an opaque token (<a href="#opaque-tokens" class="auto internal xref">Section 6.4.2</a>), the API uses introspection
+<p id="section-7.2.1-1">For an opaque token (<a href="#opaque-tokens" class="auto internal xref">Section 6.4.3</a>), the API uses introspection
 to obtain the context required by <a href="#api-validation" class="auto internal xref">Section 7.2</a>.<a href="#section-7.2.1-1" class="pilcrow">¶</a></p>
 <p id="section-7.2.1-2">The API distinguishes an incomplete introspection check from an
 invalid token (<a href="#resource-errors" class="auto internal xref">Section 7.7</a>).<a href="#section-7.2.1-2" class="pilcrow">¶</a></p>
@@ -5477,8 +5476,8 @@ token checks its authorized context (<a href="#client-token-reuse" class="auto i
         </tbody>
       </table>
 <p id="section-8-4"><span>[<a href="#CONTINUATION" class="cite xref">CONTINUATION</a>]</span> defines how to continue a governed grant under
-<span>[<a href="#ICA" class="cite xref">ICA</a>]</span>, including through gateways. This section covers renewal
-without continuation. For refresh at the RAS, see <a href="#ras-refresh" class="auto internal xref">Section 6.6</a>.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<span>[<a href="#ICA" class="cite xref">ICA</a>]</span>, including through gateways. For refresh at the RAS, see
+<a href="#ras-refresh" class="auto internal xref">Section 6.6</a>.<a href="#section-8-4" class="pilcrow">¶</a></p>
 <div id="client-token-reuse">
 <section id="section-8.1">
         <h3 id="name-client-token-reuse">
@@ -5541,7 +5540,8 @@ authorization; reactivation permits new decisions only.<a href="#section-8.2-2.3
 <a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-authorization-changes-and-r" class="section-name selfRef">Authorization Changes and Revocation</a>
         </h3>
 <p id="section-8.3-1">Cross-system disablement needs a provisioning and signaling contract.
-<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one. For the risks of delayed
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one such contract. Conformance to this
+document does not require that contract. For the risks of delayed
 propagation, see <a href="#propagation-risks" class="auto internal xref">Section 10.9</a>.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
 <p id="section-8.3-2">The table summarizes what each change does once the enforcing server
 applies it. One administrative action provides no evidence that
@@ -5690,14 +5690,14 @@ of these choices.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
               <td class="text-left" rowspan="1" colspan="1">Validate a token by introspection</td>
               <td class="text-left" rowspan="1" colspan="1">RAS and API</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <a href="#opaque-tokens" class="auto internal xref">Section 6.4.2</a>, <a href="#introspection" class="auto internal xref">Section 7.2.1</a>
+                <a href="#opaque-tokens" class="auto internal xref">Section 6.4.3</a>, <a href="#introspection" class="auto internal xref">Section 7.2.1</a>
 </td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Redeem a WAG without a client registration at the RAS</td>
-              <td class="text-left" rowspan="1" colspan="1">Client, IdP, RAS and API</td>
+              <td class="text-left" rowspan="1" colspan="1">IdP, client, RAS and API</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <a href="#registration-free" class="auto internal xref">Section 6.3</a>
+                <a href="#registration-free-idp" class="auto internal xref">Section 5.2.6</a>, <a href="#registration-free-client" class="auto internal xref">Section 6.1.1</a>, <a href="#registration-free-ras" class="auto internal xref">Section 6.3.1</a>, <a href="#registration-free-api" class="auto internal xref">Section 7.5</a>
 </td>
             </tr>
             <tr>
@@ -5768,8 +5768,9 @@ supports delegated access, self-acting access, or both.<a href="#section-9.3-6" 
 sections that apply to its claimed role:<a href="#section-9.3-7" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.3-8.1">
-            <p id="section-9.3-8.1.1"><a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.2.2</a>, <a href="#conformance-metadata" class="auto internal xref">Section 9</a>,
-and <a href="#security" class="auto internal xref">Section 10</a>; and<a href="#section-9.3-8.1.1" class="pilcrow">¶</a></p>
+            <p id="section-9.3-8.1.1">the parts of <a href="#model" class="auto internal xref">Section 3</a>, <a href="#common-rules" class="auto internal xref">Section 4</a>, <a href="#identity" class="auto internal xref">Section 5.2.2</a>,
+<a href="#conformance-metadata" class="auto internal xref">Section 9</a>, and <a href="#security" class="auto internal xref">Section 10</a> that apply to each
+supported realization; and<a href="#section-9.3-8.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-9.3-8.2">
             <p id="section-9.3-8.2.1">the parts of <a href="#issuance" class="auto internal xref">Section 5</a>, <a href="#redemption" class="auto internal xref">Section 6</a>, <a href="#api-processing" class="auto internal xref">Section 7</a>, and
@@ -5938,7 +5939,7 @@ the paths actually supported and agree with the ID-JAG advertisement.<a href="#s
 support for the grant type it will redeem with
 (<a href="#redemption-request" class="auto internal xref">Section 6.1</a>), and compatible access-token protection,
 which it learns from trusted configuration of the resource
-(<a href="#access-token-protection" class="auto internal xref">Section 6.4.1</a>), as it learns whether its WAGs for a
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>), as it learns whether its WAGs for a
 target are registration-free (<a href="#registration-free-client" class="auto internal xref">Section 6.1.1</a>). If
 no supported profile satisfies the configured minimum, the client
 <span class="bcp14">MUST NOT</span> initiate that path.<a href="#section-9.4.3-2.2.1" class="pilcrow">¶</a></p>
@@ -6191,8 +6192,7 @@ client.<a href="#section-10.8-6" class="pilcrow">¶</a></p>
         <h3 id="name-delayed-revocation-and-acco">
 <a href="#section-10.9" class="section-number selfRef">10.9. </a><a href="#name-delayed-revocation-and-acco" class="section-name selfRef">Delayed Revocation and Account Linking</a>
         </h3>
-<p id="section-10.9-1">Conformance to this document does not require <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>.
-Issued authority can outlast disablement (<a href="#status-changes" class="auto internal xref">Section 8.3</a>):<a href="#section-10.9-1" class="pilcrow">¶</a></p>
+<p id="section-10.9-1">Issued authority can outlast disablement (<a href="#status-changes" class="auto internal xref">Section 8.3</a>):<a href="#section-10.9-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.9-2.1">
             <p id="section-10.9-2.1.1">Without a signal or online check, issued tokens remain usable until

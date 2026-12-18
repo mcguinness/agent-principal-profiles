@@ -134,12 +134,12 @@ Table of Contents
        6.2.1.  User Resolution and Linking
        6.2.2.  Agent Principal Correlation
        6.2.3.  Accepting a Delegation
-       6.2.4.  Actor Preservation
      6.3.  Optional Registration-Free Redemption
        6.3.1.  Redemption at the RAS
      6.4.  Access Token Issuance and Response
-       6.4.1.  Access-Token Protection
-       6.4.2.  Issuing Opaque Access Tokens
+       6.4.1.  Actor Preservation
+       6.4.2.  Access-Token Protection
+       6.4.3.  Issuing Opaque Access Tokens
      6.5.  Redemption Errors
      6.6.  Optional RAS Refresh Tokens
    7.  Protected Resource Access
@@ -320,7 +320,7 @@ Table of Contents
       of that key at redemption (Section 4.2).
 
    *  *Access token.* The file service independently chooses DPoP-bound
-      JWT access tokens (Section 6.4.1).
+      JWT access tokens (Section 6.4.2).
 
 1.3.  Grant Paths
 
@@ -330,10 +330,10 @@ Table of Contents
    (WAG) [WAG] (Section 4.1.2).  Each grant path, called a
    _realization_, requires separate authorization.
 
-   A client cannot switch to the other relationship to get around a
-   denial (Section 5.2.5, Section 5.2.4.1).  The API determines the
-   expected token form from trusted context.  If a delegated token lacks
-   act, the API returns HTTP 401 with invalid_token (Section 7.1,
+   After a denial, the client must not retry under the other acting
+   relationship (Section 5.2.5, Section 5.2.4.1).  The API determines
+   the expected token form from trusted context.  If a delegated token
+   lacks act, the API returns HTTP 401 with invalid_token (Section 7.1,
    Section 7.7).
 
 1.3.1.  Delegated and Self-Acting Access Compared
@@ -603,7 +603,7 @@ Table of Contents
    existing service principal.  The IdP-qualified identity remains the
    key for correlation (Section 6.2.2).  For delegated access, the RAS
    translates the user to a local account (Section 6.2.1) and preserves
-   the actor (Section 6.2.4).
+   the actor (Section 6.4.1).
 
    A match alone grants no access.  The RAS applies its own policy
    within the grant's limits (Section 3.6, Section 6.2).
@@ -837,7 +837,7 @@ Table of Contents
       minimum profile for the client, issuer trust relationship and
       resource (Section 4.5).  Section 4.2 compares the profiles.  The
       resource selects access-token protection separately
-      (Section 6.4.1).
+      (Section 6.4.2).
 
 4.1.  Relationship to Base Specifications
 
@@ -925,7 +925,7 @@ Table of Contents
    workload credential and the access token separately.  For example,
    bound governed agent access can use bearer workload evidence.  It can
    also use bearer access tokens for a resource configured to permit
-   only bearer tokens (Section 6.4.1).
+   only bearer tokens (Section 6.4.2).
 
 4.3.  Grant Protection
 
@@ -967,7 +967,7 @@ Table of Contents
 
    *  *Unbound grant:* When policy permits a grant without cnf, the
       client MAY present a DPoP proof only at redemption to obtain a
-      DPoP-bound access token (Section 6.4.1).  That proof does not
+      DPoP-bound access token (Section 6.4.2).  That proof does not
       retroactively bind the grant.
 
    *  *Credential proof:* Selecting governed agent access MUST NOT
@@ -2069,7 +2069,7 @@ Table of Contents
    | (Section 5.1.2)                  |                               |
    +----------------------------------+-------------------------------+
 
-                         Table 11: Request errors
+                   Table 11: Target and request errors
 
     +===============================================+=================+
     | Failure                                       | Error           |
@@ -2303,7 +2303,7 @@ Table of Contents
           TLS, the client certificate, the RAS MUST reject the request
           with invalid_grant (Section 9.11.1.2.4 of [ID-JAG]), for a WAG
           as for an ID-JAG.  The RAS selects access-token protection
-          (Section 6.4.1) only after the proof checks succeed, so a
+          (Section 6.4.2) only after the proof checks succeed, so a
           bound grant redeemed without its proof fails as Section 4.3
           specifies, with invalid_grant or invalid_dpop_proof, whatever
           protection the resource requires.
@@ -2498,20 +2498,6 @@ Table of Contents
    independently decide whether to accept that delegation under its
    local user, actor, client, tenant, and resource policy.
 
-6.2.4.  Actor Preservation
-
-   For an ID-JAG, the RAS MUST preserve the complete validated act
-   object, including iss, sub, and any sub_profile, in the access token
-   or its introspection context under Section 3.6.2.2 of
-   [ACTOR-PROFILE].  Preservation applies to JSON members and values,
-   not to serialization, whitespace, or member order.  For an ID-JAG,
-   the RAS:
-
-   *  MUST NOT add, remove, or rewrite actor members.
-
-   *  MUST NOT translate act.sub to its local agent-principal identifier
-      or replace act.iss with its own issuer.
-
 6.3.  Optional Registration-Free Redemption
 
    A RAS MAY redeem a registration-free WAG (Section 2.2) without client
@@ -2544,7 +2530,7 @@ Table of Contents
 
    A resource is ineligible if its policy depends on a particular RAS
    client or its configuration selects mutual TLS or permits only bearer
-   access tokens (Section 6.4.1).
+   access tokens (Section 6.4.2).
 
    *Route (step 1 of Section 6.2).* For a request without client
    authentication, the RAS MAY use the unverified iss only to select
@@ -2590,7 +2576,7 @@ Table of Contents
    On success, Section 6.4 applies with these changes.
 
    *  *Access token:* The RAS MUST issue an opaque access token
-      (Section 6.4.2), bound to the grant proof key under Section 6.4.1,
+      (Section 6.4.3), bound to the grant proof key under Section 6.4.2,
       and no refresh token.  Its introspection response MUST NOT carry
       client_id and, as for any self-acting token, carries no act.  The
       RAS MUST NOT issue a JWT access token: Section 2.2 of [RFC9068]
@@ -2630,17 +2616,17 @@ Table of Contents
 
    After validation and authorization, the RAS MUST issue an access
    token with these claims under [RFC9068], or equivalent context
-   through Section 6.4.2:
+   through Section 6.4.3:
 
    *  *Identity:* For delegated access, the resolved user as subject and
-      the validated act unchanged under Section 6.2.4.  For self-acting
+      the validated act unchanged under Section 6.4.1.  For self-acting
       access, the local agent principal as subject and no act.
 
    *  *Authority:* Redeemed resource as audience and non-empty
       authorized scope (otherwise invalid_scope), without broadening
       authority.
 
-   *  *Protection:* The binding selected under Section 6.4.1.
+   *  *Protection:* The binding selected under Section 6.4.2.
 
    *  *Tenant:* By default, the tenant-specific resource URI, which
       becomes the audience under Section 3 of [RFC8707].  A deployment
@@ -2682,7 +2668,21 @@ Table of Contents
    shared workload identity does not distinguish replicas
    [SPIFFE-CONCEPTS].
 
-6.4.1.  Access-Token Protection
+6.4.1.  Actor Preservation
+
+   For an ID-JAG, the RAS MUST preserve the complete validated act
+   object, including iss, sub, and any sub_profile, in the access token
+   or its introspection context under Section 3.6.2.2 of
+   [ACTOR-PROFILE].  Preservation applies to JSON members and values,
+   not to serialization, whitespace, or member order.  For an ID-JAG,
+   the RAS:
+
+   *  MUST NOT add, remove, or rewrite actor members.
+
+   *  MUST NOT translate act.sub to its local agent-principal identifier
+      or replace act.iss with its own issuer.
+
+6.4.2.  Access-Token Protection
 
    *Check the grant.* For a bound grant, the client MUST prove
    possession of the grant's DPoP key at redemption, even when the
@@ -2742,7 +2742,7 @@ Table of Contents
    treat a constrained token as an unconstrained bearer token or bypass
    an unrecognized confirmation method.
 
-6.4.2.  Issuing Opaque Access Tokens
+6.4.3.  Issuing Opaque Access Tokens
 
    The RAS MAY issue an opaque access token instead of a JWT when the
    API obtains equivalent context through token introspection [RFC7662].
@@ -2773,9 +2773,8 @@ Table of Contents
    The location of an invalid resource matters.  If the RAS cannot
    determine a unique Target Tenant for the grant's resource or does not
    govern that resource for the tenant, the grant fails step 2 with
-   invalid_grant (Section 4.4.1 of [ID-JAG]).  An unacceptable resource
-   request parameter gives invalid_target when the request reaches that
-   check.
+   invalid_grant (Section 4.4.1 of [ID-JAG]).  At step 4, an
+   unacceptable resource request parameter gives invalid_target.
 
    *Client recovery.* In addition to Section 4.8, the following guidance
    applies at the RAS.  It adds no requirements.
@@ -2883,7 +2882,7 @@ Table of Contents
 
    5.  *Output:* Issue access tokens under Section 6.4, expiring no
        later than the absolute authorization expiration, with the
-       protection that Section 6.4.1 selects for the resource's current
+       protection that Section 6.4.2 selects for the resource's current
        configuration, using the refresh request's DPoP proof in place of
        the redemption proof.  The refresh token keeps its binding and
        rotation.  Where it is bound to the authenticated client with no
@@ -2903,7 +2902,7 @@ Table of Contents
 7.  Protected Resource Access
 
    The client presents the access token and any proof the resource
-   requires (Section 6.4.1).  The API determines the expected token
+   requires (Section 6.4.2).  The API determines the expected token
    form, validates the token and checks the requested operation.  For
    delegated access, it checks both the user's permissions and the
    agent's authority to act for that user.  For self-acting access, it
@@ -2951,7 +2950,7 @@ Table of Contents
    tokens under [RFC9068], or obtain the same context under
    Section 7.2.1, and MUST enforce the following requirements:
 
-   *  *Protection:* Enforce the configured resource mode (Section 6.4.1)
+   *  *Protection:* Enforce the configured resource mode (Section 6.4.2)
       and all token confirmation claims.  Validate DPoP under [RFC9449],
       certificate binding under [RFC8705], or permitted bearer use under
       [RFC6750].
@@ -2983,7 +2982,7 @@ Table of Contents
 
 7.2.1.  Optional Opaque Access Tokens and Introspection
 
-   For an opaque token (Section 6.4.2), the API uses introspection to
+   For an opaque token (Section 6.4.3), the API uses introspection to
    obtain the context required by Section 7.2.
 
    The API distinguishes an incomplete introspection check from an
@@ -3222,8 +3221,7 @@ Table of Contents
                         Table 17: Renewal mechanisms
 
    [CONTINUATION] defines how to continue a governed grant under [ICA],
-   including through gateways.  This section covers renewal without
-   continuation.  For refresh at the RAS, see Section 6.6.
+   including through gateways.  For refresh at the RAS, see Section 6.6.
 
 8.1.  Client Token Reuse
 
@@ -3267,7 +3265,8 @@ Table of Contents
 8.3.  Authorization Changes and Revocation
 
    Cross-system disablement needs a provisioning and signaling contract.
-   [AGENT-LIFECYCLE] profiles one.  For the risks of delayed
+   [AGENT-LIFECYCLE] profiles one such contract.  Conformance to this
+   document does not require that contract.  For the risks of delayed
    propagation, see Section 10.9.
 
    The table summarizes what each change does once the enforcing server
@@ -3371,29 +3370,31 @@ Table of Contents
    changes only the specified steps for the roles involved.  Table 19
    lists the support each role needs regardless of these choices.
 
-     +===============================+==============+================+
-     | Deployment choice             | Roles        | Rules          |
-     +===============================+==============+================+
-     | Create an agent record at     | RAS          | Section        |
-     | redemption                    |              | 6.2.2.1        |
-     +-------------------------------+--------------+----------------+
-     | Validate a token by           | RAS and API  | Section 6.4.2, |
-     | introspection                 |              | Section 7.2.1  |
-     +-------------------------------+--------------+----------------+
-     | Redeem a WAG without a client | Client, IdP, | Section 6.3    |
-     | registration at the RAS       | RAS and API  |                |
-     +-------------------------------+--------------+----------------+
-     | Ask a policy service to       | API          | Section 7.6    |
-     | evaluate an API request       |              |                |
-     +-------------------------------+--------------+----------------+
-     | Refresh delegated access at   | Client and   | Section 6.6    |
-     | the RAS                       | RAS          |                |
-     +-------------------------------+--------------+----------------+
-     | Identify a workload by a      | Client and   | Section        |
-     | platform JWT                  | IdP          | 5.2.2.4        |
-     +-------------------------------+--------------+----------------+
+   +=======================+=============+============================+
+   | Deployment choice     | Roles       | Rules                      |
+   +=======================+=============+============================+
+   | Create an agent       | RAS         | Section 6.2.2.1            |
+   | record at redemption  |             |                            |
+   +-----------------------+-------------+----------------------------+
+   | Validate a token by   | RAS and API | Section 6.4.3,             |
+   | introspection         |             | Section 7.2.1              |
+   +-----------------------+-------------+----------------------------+
+   | Redeem a WAG without  | IdP,        | Section 5.2.6,             |
+   | a client registration | client, RAS | Section 6.1.1,             |
+   | at the RAS            | and API     | Section 6.3.1, Section 7.5 |
+   +-----------------------+-------------+----------------------------+
+   | Ask a policy service  | API         | Section 7.6                |
+   | to evaluate an API    |             |                            |
+   | request               |             |                            |
+   +-----------------------+-------------+----------------------------+
+   | Refresh delegated     | Client and  | Section 6.6                |
+   | access at the RAS     | RAS         |                            |
+   +-----------------------+-------------+----------------------------+
+   | Identify a workload   | Client and  | Section 5.2.2.4            |
+   | by a platform JWT     | IdP         |                            |
+   +-----------------------+-------------+----------------------------+
 
-                  Table 20: Optional capabilities by role
+                 Table 20: Optional capabilities by role
 
    The generic shared-client claim requires platform JWT support
    (Section 9.3).  [INPUTS] defines other inputs.  The common checks
@@ -3441,8 +3442,8 @@ Table of Contents
    Each implementation MUST satisfy the requirements in the following
    sections that apply to its claimed role:
 
-   *  Section 3, Section 4, Section 5.2.2, Section 9, and Section 10;
-      and
+   *  the parts of Section 3, Section 4, Section 5.2.2, Section 9, and
+      Section 10 that apply to each supported realization; and
 
    *  the parts of Section 5, Section 6, Section 7, and Section 8 that
       apply to each supported realization, including the rules for any
@@ -3578,7 +3579,7 @@ Table of Contents
    *  *RAS:* The client MUST verify the RAS's profile advertisement,
       support for the grant type it will redeem with (Section 6.1), and
       compatible access-token protection, which it learns from trusted
-      configuration of the resource (Section 6.4.1), as it learns
+      configuration of the resource (Section 6.4.2), as it learns
       whether its WAGs for a target are registration-free
       (Section 6.1.1).  If no supported profile satisfies the configured
       minimum, the client MUST NOT initiate that path.
@@ -3789,7 +3790,6 @@ Table of Contents
 
 10.9.  Delayed Revocation and Account Linking
 
-   Conformance to this document does not require [AGENT-LIFECYCLE].
    Issued authority can outlast disablement (Section 8.3):
 
    *  Without a signal or online check, issued tokens remain usable
