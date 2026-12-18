@@ -3429,20 +3429,20 @@ client with its own Client Association for the scheduled job.
 
 ## Delayed Revocation and Account Linking {#propagation-risks}
 
-**Delayed revocation.** The recommended five-minute limit for an
-ID-JAG ({{grant-common}}) does not guarantee that access stops within
+**Delayed revocation.** The recommended five-minute limit for a
+grant ({{grant-common}}) does not guarantee that access stops within
 five minutes. Suppose the IdP disables an agent just after issuing a
 five-minute grant ({{status-changes}}).
 
 * Three minutes later, the RAS has yet to learn of the change. It
   accepts the unused grant and issues a JWT access token under its
   local lifetime policy ({{authorization-lifetime}}).
-* Four minutes after disablement, the RAS applies the change. It
-  stops redemption and refresh ({{applied-changes}}).
-* Seven minutes after disablement, the grant has expired but the
-  access token has not. An API validating the JWT locally without
-  a signal or status check can accept it until expiration if all
-  other checks pass.
+* At minute four, the RAS applies the change. It stops redemption
+  and refresh and revokes the agent's sessions and the access token
+  issued at minute three ({{applied-changes}}).
+* At minute seven, the grant has expired. An API validating the JWT
+  locally without a signal or status check can still accept the
+  revoked token until it expires if all other checks pass.
 
 Cached introspection results can also remain usable until their
 acceptance limits. Without a bound on propagation, the remaining

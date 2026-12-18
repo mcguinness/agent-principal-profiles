@@ -32,10 +32,15 @@
   | Checkpoint | Evidence |
   |---|---|
   | The IdP applied the disablement | Record the decision time. A fresh exchange for the agent fails with `invalid_grant`. |
-  | Each participating RAS applied it | Confirm when the RAS applied the change. Verify that it rejects an unused, unexpired grant and, where enabled, a refresh request. A refusal based on grant status alone can precede local disablement. |
+  | Each participating RAS applied it | Obtain the RAS record of when it applied disablement and revoked sessions. Where refresh is enabled, verify that a refresh request fails. |
   | API enforcement caught up | Record when each API rejects a previously accepted token, including one issued during propagation if available. Compare the delay from the IdP decision with the agreed maximum. |
   | A domain has not applied it | Recorded as pending, with its owner and the containment applied |
   | Restoration is complete | Fresh authorization succeeds; revoked sessions and ended chains remain unusable |
+
+  If an unused grant is already available, check that the RAS rejects
+  it before it expires. Do not delay containment to obtain one.
+  Expiry also gives `invalid_grant`, and a refusal based on grant
+  status can precede local disablement.
 
 * **Residual access:** at a domain that has not applied the change or
   was never provisioned, refresh authorizations and access tokens, and

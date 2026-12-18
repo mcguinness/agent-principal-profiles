@@ -2,6 +2,9 @@
 
 # Changes, failures, and recovery
 
+A restriction stops new authorization at each system when that system
+applies it. Existing authority can continue until revoked or expired.
+
 Disabling an agent at the identity provider (IdP) stops new grants
 once the IdP applies the change, within its configured freshness limit.
 The resource authorization server (RAS) may still issue access tokens
@@ -31,14 +34,19 @@ stages of a request.
   applying the lifecycle change locally. Allow for the IdP's
   publication interval and the RAS's maximum status age. The check
   leaves authorization already derived from the grant intact.
-* **Access-token status at the API.** When the RAS revokes a session
-  or applies a Local Suspension to the agent, an API checking status
-  rejects the affected JWTs once it sees the change. Allow for the
-  RAS's publication interval and the API's maximum status age.
+* **Access-token status at the API.** When the RAS applies a
+  disablement, it revokes the agent's sessions. Where access-token
+  status is enabled, the RAS marks each session's JWT access tokens
+  INVALID while they are still within their acceptance period.
+  A Local Suspension sets the affected tokens to SUSPENDED or
+  INVALID. The API rejects the tokens once it sees the change.
+  Allow for the RAS's publication interval and the API's maximum
+  status age.
 
-**Re-enabling an agent** permits new decisions. Revoked sessions stay
-revoked. Under the lifecycle profile, the IdP delivers disablement
-before re-enablement even if the domain missed the whole cycle.
+**Re-enabling an agent** permits new decisions. Revoked sessions
+stay revoked. Even if a domain missed the whole cycle, the IdP
+delivers disablement first under the lifecycle profile. That lets
+the domain revoke the old sessions before reactivating the agent.
 An unused grant issued before disablement can still be redeemed after
 re-enablement unless grant status or another check prevents it.
 
@@ -65,11 +73,15 @@ neither refresh nor delivery of a real lifecycle event.
 | 7 | Read with the token from minute 3 | 200 | 401 `invalid_token` |
 | 15 | Read with that token again | 401 `invalid_token` | 401 `invalid_token` |
 
-At minute 7 both grants have expired. The ten-minute access token
-issued at minute 3 still has about six minutes left. In the second
-run, the API's cached status has aged out and the new status shows
-the revocation. By minute 15 the token has expired even with the
-reference API's one minute of clock tolerance.
+The RAS revokes the token at minute 4 in both runs. At minute 7,
+the API checking status has refreshed its cached list and sees the
+revocation. The API using only local JWT checks still sees about six
+minutes until expiry. By minute 15 the token has expired even with
+the reference API's one minute of clock tolerance.
+
+The ten-minute token illustrates the delay. A [shorter token
+lifetime][lifetime] narrows the window but does not tell the API
+about the revocation.
 
 **Measure your deployment.** Start at the IdP's decision. Record when
 each RAS stops redemption and refresh, then the last successful read
@@ -216,5 +228,6 @@ never calls the tool with its own authority.
 [core-credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [coaz-mcp]: https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html
 [lifecycle-token-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#token-status
+[lifetime]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#authorization-lifetime
 [delay]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#propagation-risks
 [enforcement]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#api-enforcement
