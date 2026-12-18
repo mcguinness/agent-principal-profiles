@@ -1853,7 +1853,7 @@ The response follows {{Section 4.3.4 of ID-JAG}}. The IdP returns
 the grant in `access_token`. The client sends that value to the RAS
 as `assertion` ({{redemption-request}}). For a WAG,
 `issued_token_type` ({{RFC8693}}) is
-`urn:ietf:params:oauth:token-type:wag` ({{wag-example}}).
+`urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}).
 
 For a bound grant, the client MUST retain the DPoP key for
 redemption and SHOULD inspect the grant to confirm that `cnf.jkt`
@@ -1948,8 +1948,8 @@ Step 3 of {{redemption-common}} defines that acceptance point.
 ## Redemption Request {#redemption-request}
 
 The client redeems an ID-JAG ({{Section 4.4 of ID-JAG}}) or a WAG
-({{WAG}}) at the RAS token endpoint. Both requests include
-`grant_type`, `assertion`, and `resource`.
+({{WAG}}) at the RAS token endpoint. For both grants,
+{{Section 4.1 of RFC7521}} requires `grant_type` and `assertion`.
 
 `grant_type`:
 : If the grant contains `cnf`, use
@@ -1969,17 +1969,21 @@ The client redeems an ID-JAG ({{Section 4.4 of ID-JAG}}) or a WAG
   the grant's scope is the upper bound.
 
 **Client authentication.** The client authenticates as described in
-step 1 of {{redemption-common}}. With `private_key_jwt`, the client
-signs a fresh `client_assertion` for each redemption request
-({{redemption-example}}). Only registration-free WAG redemption
-waives client authentication ({{registration-free-client}}).
+step 1 of {{redemption-common}}. Only registration-free WAG
+redemption waives client authentication ({{registration-free-client}}).
+In {{redemption-example}}, the dedicated client uses `private_key_jwt`
+and signs a fresh `client_assertion` for the RAS
+({{client-assertion-input}}).
 
 **Proof.** A bound grant requires a fresh DPoP proof with the
 grant proof key ({{grant-protection}}). The client supplies any
 proof required for the access token ({{access-token-protection}}).
-When both use DPoP, one proof suffices. For an unbound grant and a
-DPoP-bound access token, the client sends a DPoP proof and still
-uses `jwt-bearer`.
+When both use DPoP, the RAS validates one proof and binds the
+access token to the grant proof key.
+
+The grant's binding determines `grant_type`. An unbound grant
+therefore uses `jwt-bearer` even when the client sends a DPoP proof
+for the access token.
 
 ### Request with a Registration-Free WAG {#registration-free-client}
 
