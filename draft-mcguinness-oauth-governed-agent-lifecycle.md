@@ -105,11 +105,12 @@ When an enterprise disables an agent, a service may still hold an
 active authorization session for it. An API may still accept an access
 token issued before the change.
 
-This companion to Agent Principal Federation defines how a service
-learns of a change, what authorization it invalidates, and when an API
-can enforce that decision. It profiles SCIM for provisioning agents
-and applying administrative changes. Existing events can prompt
-reconciliation or revoke identified sessions.
+This companion to Agent Principal Federation describes how a service
+learns of an administrative change, which authorizations it
+invalidates, and when the API can enforce that decision. It profiles
+the System for Cross-domain Identity Management (SCIM) for agent
+provisioning and administrative changes. Existing events can trigger
+reconciliation or revoke specific sessions.
 
 Independently of SCIM, Token Status Lists let an authorization server
 check a grant at redemption and an API check an access token at use.
@@ -130,11 +131,12 @@ across these systems. This profile defines how the resource domain
 learns of administrative changes, which authorizations it revokes,
 and when an API can enforce the decision.
 
-The IdP can provision an agent and its administrative state through
-SCIM. Shared Signals can prompt the service to check that state or
-revoke specific sessions. Independently of SCIM, a RAS can check
-grant status ({{grant-status}}) and an API can check access-token
-status ({{access-token-status}}).
+An IdP can use the System for Cross-domain Identity Management
+(SCIM) to provision an agent and update its administrative state.
+Shared Signals can trigger a state check or revoke specific
+sessions. With or without SCIM, the RAS can check grant status
+({{grant-status}}) and the API can check access-token status
+({{access-token-status}}).
 
 ## Motivating Example {#motivation}
 
@@ -159,10 +161,10 @@ This profile defines no new lifecycle state machine, signed
 eligibility lease, authorization cutoff, or distributed ordering
 protocol.
 
-Disabling an agent limits its access. Stopping running code, tool
-calls, or network traffic requires separate runtime controls.
-{{relationship-changes}} explains which authorizations each change
-affects. {{api-enforcement}} explains when the API sees the change.
+Disabling an agent limits access. Stopping running code, tool calls,
+or network traffic requires separate runtime controls. See
+{{relationship-changes}} for the authorizations each change affects
+and {{api-enforcement}} for when the API sees the change.
 
 # Lifecycle Overview {#overview}
 
@@ -215,10 +217,10 @@ The RAS can check grant status at redemption ({{missed-transitions}}).
   ({{grant-revocation}}). The agent can remain active.
 
 A deployment can use provisioning, token status, or both
-({{conformance}}). {{lifecycle-model}} shows provisioning and
-optional Shared Signals ({{signals}}). A change notice prompts the
-service to retrieve current state. Token status works independently
-of both mechanisms.
+({{conformance}}). {{lifecycle-model}} shows how provisioning works
+with optional Shared Signals ({{signals}}). A change notice prompts
+the service to retrieve current state. Token status works
+independently of both.
 
 ~~~
  Enterprise IdP / connector                  Resource domain
@@ -393,11 +395,12 @@ principal's administrative status to a Receiver.
    It MUST NOT lose a pending invalidation when one writer replaces
    another. A single writer per principal is one way to achieve this.
 
-An event can prompt the Receiver to retrieve and apply a disablement
-({{recovery}}). Neither the event acknowledgment nor that retrieval
-clears the IdP's pending invalidation. After the Receiver confirms
-the disablement write, the IdP delivers current status by SCIM write
-or by a subscribed event that triggers reconciliation.
+A Receiver can retrieve and apply a disablement in response to an
+event ({{recovery}}). The IdP keeps the invalidation pending even if
+the Receiver acknowledges the event or retrieves the new state. Once
+the Receiver confirms the disablement write, the IdP delivers
+current status through a SCIM write or a subscribed event that
+triggers reconciliation.
 
 | Decisions while delivery is down | What the IdP delivers on recovery |
 |---|---|
@@ -453,26 +456,26 @@ that local representation, but attaching it requires explicit local
 authorization. The SCIM Agent is then a management view of that same
 principal, not a second authorization identity.
 
-{{FEDERATION}} requires the RAS to correlate the agent to exactly one
-eligible local principal before accepting any grant involving it, and
-to reject the grant with `invalid_grant` when that correlation is
-missing, ambiguous, or ineligible ("Agent Principal Correlation" in
-{{FEDERATION}}). It requires no provisioning protocol, and lets resource
-policy establish the correlation just in time from a validated grant.
-This profile adds a provisioned source for that correlation: the
-Receiver keys the local agent principal by the pair, keeps at most one
-for it, and applies the Governing IdP's administrative status to it
-({{application}}). {{jit}} states what a conforming Receiver adds to
-just-in-time correlation.
+Before accepting a grant, the RAS matches the agent to exactly one
+eligible local principal. Missing, ambiguous, or ineligible matches
+result in `invalid_grant` ("Agent Principal Correlation" in
+{{FEDERATION}}). Federation permits just-in-time correlation from a
+validated grant without requiring a provisioning protocol.
+
+This profile adds provisioning. The Receiver keeps at most one local
+agent principal for the pair and applies the Governing IdP's
+administrative state to that principal ({{application}}). See
+{{jit}} for how provisioning interacts with just-in-time
+correlation.
 
 ## Just-in-Time Correlation {#jit}
 
-{{FEDERATION}} defines just-in-time correlation: the resource-policy
-gate per governing issuer, or issuer and tenant at a multi-tenant
-issuer, and Target Tenant; exact keying by the pair; and the local
-restrictions and retained revocation state applied before issuance. A Receiver that correlates agents that way without
-supporting this interface uses those rules alone and does not conform
-to this profile.
+{{FEDERATION}} defines when resource policy permits just-in-time
+correlation for a governing issuer, its tenant at a multi-tenant
+issuer, and the Target Tenant. It specifies the exact identity pair
+and the local restrictions and retained revocation state to apply
+before issuance. Just-in-time correlation alone does not establish
+conformance to this provisioning interface.
 
 A conforming Receiver that permits just-in-time correlation MUST NOT
 expose a record it created that way through SCIM before the Governing
@@ -481,27 +484,30 @@ SCIM `active`. Its eligibility, which local policy sets, is one of the
 local restrictions that Federation requires the RAS to apply, as is
 Local Suspension.
 
-An otherwise valid and authorized create of an Agent whose `externalId`
-is that pair's agent identifier, in the Provisioning Domain of the
-triggering grant's issuer and, at a multi-tenant issuer, its `tenant`,
-MUST NOT fail solely because the record exists. The Receiver MUST bind
-the new resource to the record's local principal, creating no second
-one, and MUST keep that principal's local restrictions and retained
-revocation state. Ordinary SCIM validation still applies, including
-required attributes and `agentUserName` uniqueness. The create's
-`active` value is an administrative status change to that principal
-({{application}}), so an inactive create invalidates the authorization
-issued before it.
+An otherwise valid and authorized create of an Agent whose
+`externalId` is that pair's agent identifier, in the Provisioning
+Domain of the triggering grant's issuer and, at a multi-tenant
+issuer, its `tenant`, MUST NOT fail solely because the record
+exists. The Receiver MUST bind the new resource to the record's
+local principal, creating no second one, and MUST keep that
+principal's local restrictions and retained revocation state.
 
-Once the record is adopted this way, the Agent is provisioned like any
-other. A later create for the same pair fails with `uniqueness`, and
-the connector finds the resource with the `externalId` query in {{scim}}. Of
-concurrent creates for the pair, one binds the record and the others
-fail the same way ({{identity}}). A record not yet adopted has never
-been reconciled, so a stale-state interval claimed under {{recovery}}
-runs from its creation. A grant does not carry the IdP's administrative
-status, so just-in-time correlation does not replace provisioning for
-disablement.
+Ordinary SCIM validation still applies, including required
+attributes and `agentUserName` uniqueness. The create's `active`
+value is an administrative status change to that principal
+({{application}}), so an inactive create invalidates the
+authorization issued before it.
+
+After adoption, the same rules apply as for any provisioned Agent. A
+later create for the same pair fails with `uniqueness`. The
+connector finds the Agent by querying `externalId` ({{scim}}). If
+creates race, one binds the record and the others fail with
+`uniqueness` ({{identity}}).
+
+Before adoption, the record has never been reconciled. Any
+stale-state interval claimed under {{recovery}} therefore starts at
+creation. The grant carries no administrative state, so just-in-time
+correlation cannot replace provisioning for disablement.
 
 # SCIM Provisioning {#scim}
 
@@ -579,10 +585,10 @@ remain authority responsibilities under {{FEDERATION}}.
 ## Effective Eligibility {#eligibility}
 
 
-The SCIM `active` value reports administrative state received through
-this interface. Effective eligibility also requires an authorized
-correlation, no Local Suspension, and applicable resource policy. Local
-Suspension need not be exposed through this SCIM interface.
+SCIM `active` reports the administrative state received through this
+interface. An active agent still needs an authorized correlation and
+permission under resource policy. A Local Suspension blocks
+eligibility even if the SCIM interface does not expose it.
 
 Owners provide accountability; they are not automatically user
 delegators. Group membership has only the meaning assigned by local
@@ -591,10 +597,10 @@ the actor gate.
 
 # Signals and Reconciliation {#recovery}
 
-SCIM events trigger authoritative reconciliation; CAEP events revoke
-identified authorization. {{signals}} defines their optional
-composition. Neither event delivery nor current SCIM state supplies a
-complete history.
+SCIM events trigger reconciliation with the authoritative source.
+CAEP events revoke specific authorizations. {{signals}} defines how
+to use these optional events. Neither event delivery nor the current
+SCIM state provides a complete history.
 
 For event-driven reconciliation, the parties MUST configure the source
 SCIM service, retrieval authorization, and mapping from its resource
@@ -628,22 +634,25 @@ confirms acceptance under the transport, not API denial.
 
 # OAuth Enforcement {#enforcement}
 
-The RAS requirements that apply administrative state to authorization
-are specified in {{FEDERATION}}: checking current locally applied
-eligibility at redemption and refresh, retaining the association needed
-to invalidate authorization by qualified agent and Target Tenant, and
-not letting refresh bypass a restriction or restore revoked
-authorization. Authorization invalidated under those rules is not active
-for token introspection {{RFC7662}}. This document supplies the
-provisioning, signals, and token status that feed those decisions. It
-adds no grant issuance-time claim or timestamp comparison; grant status
-({{grant-status}}) adds only the `status` claim of {{STATUS-LIST}}. The
-optional capability in {{grant-revocation}} additionally
-retains the ID-JAG issuer and `jti`. Once reactivated, the principal may
-establish new authorization under ordinary Federation processing,
-subject to {{missed-transitions}}. Existing tokens whose agent
-correlation cannot be established MUST NOT be represented as covered by
-this profile.
+Under {{FEDERATION}}, the RAS checks local eligibility at redemption
+and refresh. It retains the association needed to invalidate
+authorization by qualified agent and Target Tenant. Refresh cannot
+bypass a restriction or restore revoked authorization. Authorization
+invalidated under those rules is not active for token introspection
+{{RFC7662}}.
+
+This document supplies the provisioning, signals, and token status
+that feed those decisions. It adds no grant issuance-time claim or
+timestamp comparison; grant status ({{grant-status}}) adds only the
+`status` claim of {{STATUS-LIST}}. The optional capability in
+{{grant-revocation}} additionally retains the ID-JAG issuer and
+`jti`.
+
+Once reactivated, the principal may establish new authorization
+under ordinary Federation processing, subject to
+{{missed-transitions}}. Existing tokens whose agent correlation
+cannot be established MUST NOT be represented as covered by this
+profile.
 
 ## Resource Enforcement and Delay {#api-enforcement}
 
@@ -716,9 +725,8 @@ establish by configuration:
 * the Status Issuer's publication interval, and the relying party's
   maximum status age and permitted clock skew.
 
-A token's acceptance period is the time during which the relying party
-can accept it: until its expiration plus that clock skew ("Time,
-Replay, and Key Validation" in {{FEDERATION}}).
+The acceptance period ends at token expiration plus the allowed
+clock skew ("Time, Replay, and Key Validation" in {{FEDERATION}}).
 
 A Status Issuer:
 
@@ -751,11 +759,11 @@ For a token configured to carry status, the relying party:
 
 ### Unavailable or Stale Status {#status-unavailable}
 
-A relying party that cannot obtain or validate a Status List Token it
-may rely on has a check that cannot complete. The RAS and the API
-follow the rules of {{FEDERATION}} for that case, in "Redemption
-Checks" and "Error Responses" respectively: neither accepts the token,
-and neither reports it revoked.
+If the relying party cannot obtain and validate a usable Status List
+Token, the status check is incomplete. Neither the RAS nor the API
+accepts the token or reports it as revoked. The RAS follows
+"Redemption Checks" in {{FEDERATION}}. The API follows "Error
+Responses" in the same specification.
 
 ### Revocation Delay {#status-delay}
 
@@ -766,26 +774,30 @@ requires deployments to configure.
 
 ## Access-Token Status {#access-token-status}
 
-The RAS is the Status Issuer for the JWT access tokens {{RFC9068}} it
-issues for a resource configured for this capability, and the API is
-the relying party.
+For a resource configured for access-token status, the RAS publishes
+status for its JWT access tokens {{RFC9068}} as the Status Issuer.
+The API is the relying party.
 
 When the RAS revokes an authorization session, whether by applying a
-disablement or deletion ({{application}}), by grant-derived revocation
-({{grant-revocation}}), by token revocation {{RFC7009}}, or under its
-own policy, it MUST set to INVALID every access token derived from that
-session whose acceptance period ({{status-common}}) has not ended.
-While a Local Suspension applies to an agent, the RAS MUST set to
-SUSPENDED or INVALID that agent's access tokens whose acceptance period
-has not ended, and it MUST NOT return a SUSPENDED token to VALID while
-a restriction or revocation applies to its session.
+disablement or deletion ({{application}}), by grant-derived
+revocation ({{grant-revocation}}), by token revocation {{RFC7009}},
+or under its own policy, it MUST set to INVALID every access token
+derived from that session whose acceptance period
+({{status-common}}) has not ended.
 
-The API applies {{status-common}} to each request whose access token is
-for a configured resource, after the token validation of {{FEDERATION}}.
-A token that fails it is an invalid access token, under the first row
-of the resource server error responses in {{FEDERATION}}. An opaque
-access token carries no `status` claim; the API learns its status by
-introspection {{RFC7662}}.
+While a Local Suspension applies to an agent, the RAS MUST set to
+SUSPENDED or INVALID that agent's access tokens whose acceptance
+period has not ended, and it MUST NOT return a SUSPENDED token to
+VALID while a restriction or revocation applies to its session.
+
+For each request with a JWT access token for a configured resource,
+the API validates the token under {{FEDERATION}} and then checks its
+status ({{status-common}}). A failed status check makes the access
+token invalid under row 1 of "Error Responses" in {{FEDERATION}}.
+For an incomplete check, see {{status-unavailable}}.
+
+Opaque access tokens carry no `status` claim. The API obtains their
+status through introspection {{RFC7662}}.
 
 ## Grant Status {#grant-status}
 
@@ -795,25 +807,28 @@ relying party.
 
 ### At Redemption {#status-at-redemption}
 
-The RAS applies {{status-common}} at each redemption of a grant from a
-configured issuer, as part of the grant's validation, step 2 of
-"Redemption Checks" in {{FEDERATION}}, and before it
-records the grant as accepted. A grant that fails it is rejected with
-`invalid_grant`. The RAS checks grant status once, when it accepts the
-grant. A status change after that acceptance does
-not by itself cancel a pending redemption; an applied disablement
-({{application}}) or grant-derived revocation ({{grant-revocation}})
-can. Nor does the RAS check grant status at
-refresh: authorization derived from a grant follows {{application}} and
-{{grant-revocation}}, and an issuer can stop serving the status of
-expired tokens ({{Section 13.1 of STATUS-LIST}}).
+For a grant from a configured issuer, the RAS checks status
+({{status-common}}) in step 2 of "Redemption Checks" in
+{{FEDERATION}}, before it records acceptance. A failed check results
+in `invalid_grant`. For an incomplete check, see
+{{status-unavailable}}.
 
-Grant status rejects a grant whose authority the IdP withdrew before
-the grant's acceptance period ended ({{status-at-idp}}), including
-across a disablement and reactivation that the Receiver never observed
-({{missed-transitions}}), within the IdP's publication interval and the
-RAS's maximum status age ({{status-delay}}). It does not revoke
-authorization already derived from the grant.
+The RAS checks status once, including when it accepts a grant for
+deferred redemption. A later status change alone cannot cancel the
+pending redemption. An applied disablement ({{application}}) or
+grant-derived revocation ({{grant-revocation}}) can.
+
+The RAS does not check grant status at refresh. The rules in
+{{application}} and {{grant-revocation}} govern the resulting
+authorization. An issuer can stop serving status for expired tokens
+({{Section 13.1 of STATUS-LIST}}).
+
+The RAS can detect a withdrawal during the grant's acceptance period
+({{status-at-idp}}) even if the Receiver missed both disablement and
+reactivation ({{missed-transitions}}). The IdP's publication
+interval and the RAS's maximum status age bound the delay
+({{status-delay}}). Grant status leaves authorization already
+derived from the grant intact.
 
 ### At the Governing IdP {#status-at-idp}
 
@@ -832,25 +847,32 @@ To do so, the IdP MUST retain, for each grant it issued under this
 capability and until the grant's acceptance period ends, its status
 entry and the Agent Principal, Identity Binding, Client Association,
 and Delegation Authorization or Agent Authorization under which it
-issued the grant. The IdP MAY set a grant to INVALID for any other
-withdrawal of its authority. Reactivating the principal or restoring a
-relationship does not return a grant to VALID ({{status-common}}). The
-IdP MUST keep each grant's entry in the Status List Tokens it serves
-until the grant's acceptance period ends.
+issued the grant.
 
-The IdP issues an onward grant ({{CONTINUATION}}) under the Identity
-Binding, Client Association, and Delegation Authorization or Agent
-Authorization that its chain recorded for the root ("Governed Chain
-Authorization" in {{CONTINUATION}}), and also under the Delegation
-Authorization or Agent Authorization that permitted the onward grant
-itself ("Validation" in {{CONTINUATION}}), where that differs from the
-root's. The rules above apply to each of them: withdrawing either
-authorization sets the onward grant to INVALID, and the IdP retains
-both. A Continuation Association is not a Client Association. Ending a
-chain for any other reason, such as the end of the session the chain is
-anchored to, is another withdrawal for the chain's onward grants: the
-IdP is permitted, but not required, to set them to INVALID, as for the
-same change to a root grant.
+The IdP MAY set a grant to INVALID for any other withdrawal of its
+authority. Reactivating the principal or restoring a relationship
+does not return a grant to VALID ({{status-common}}). The IdP MUST
+keep each grant's entry in the Status List Tokens it serves until
+the grant's acceptance period ends.
+
+The IdP applies the retention and invalidation rules in this section
+to the relationships under which it issues an onward grant:
+
+* the Identity Binding, Client Association, and Delegation
+  Authorization or Agent Authorization recorded for the root
+  ("Governed Chain Authorization" in {{CONTINUATION}}); and
+* the Delegation Authorization or Agent Authorization that permits
+  the onward grant itself, if different ("Validation" in
+  {{CONTINUATION}}).
+
+When the authorizations differ, the IdP retains both. Withdrawing
+either sets the onward grant to INVALID.
+
+A Continuation Association is distinct from a Client Association. If
+the chain ends for another reason, such as termination of the
+session that anchors it, the IdP can choose whether to set the
+onward grants to INVALID. The same discretion applies to a root
+grant for that change.
 
 # Revocation Boundaries {#relationship-changes}
 
@@ -918,13 +940,11 @@ For a registered agent:
   the agent is a Local Suspension, which upstream activation cannot
   clear. Effective eligibility follows {{eligibility}}.
 
-The IdP is not part of the platform's runtime path. The platform
-authorizes its agents from locally applied state, and an unreachable IdP
-neither disables nor re-enables them; transport failures follow
-{{recovery}}. A deployment that needs to bound how long the platform
-relies on unrefreshed state uses the revalidation policy of
-{{recovery}}, which then denies new authorization when that bound
-expires.
+The platform authorizes requests from the state it has applied
+locally. An IdP outage leaves that state unchanged. Transport
+failures follow {{recovery}}. A deployment can set a revalidation
+bound under {{recovery}} to deny new authorization once the local
+state becomes too old.
 
 Audit records and telemetry about a registered agent's actions SHOULD
 carry the qualified Agent Principal identifier alongside the platform's
@@ -952,35 +972,37 @@ interfaces as follows; it does not copy the source Agent unchanged:
 | Platform-assigned `externalId` | Platform correlation only; not the federated principal identifier |
 {: title="Mapping from the IdP-side Agent"}
 
-This mapping applies equally to direct provisioning and event-driven
-reconciliation. It introduces no destination attributes beyond those of
-{{SCIM-AGENT}}. A platform's `externalId` at the IdP remains its own
-provisioning correlation value. The mutability differs for the same
-reason: at the platform-to-IdP interface of {{AGENT-MANAGEMENT}} it is
-the connector's record key and stays readWrite; here it carries the
-principal identifier and is immutable once established ({{identity}}).
+The same mapping applies to direct provisioning and event-driven
+reconciliation. It uses only destination attributes from
+{{SCIM-AGENT}}.
 
-Names follow the destination's uniqueness, not the source's. At the
-IdP, `agentUserName` is unique within a Provisioning Domain scoped to
-one Provisioning Client ({{AGENT-MANAGEMENT}}), so Agents of two such
-domains can share a name and still reach one destination Provisioning
-Domain, where it must be unique ({{scim}}). A `uniqueness` error on a
-create whose `externalId` query finds no Agent is such a collision. The
-connector then assigns a destination-unique `agentUserName`, and reuses
-the value it assigned when it retries. `displayName` is copied
-unchanged, and correlation stays on `externalId`.
+At the IdP, `externalId` is the platform connector's record key and
+remains readWrite ({{AGENT-MANAGEMENT}}). At the Receiver,
+`externalId` carries the Agent Principal identifier and becomes
+immutable once established ({{identity}}).
+
+At the IdP, `agentUserName` is unique within one Provisioning
+Client's domain ({{AGENT-MANAGEMENT}}). Two Agents from different
+domains can therefore have the same name. If both reach one
+destination Provisioning Domain, the names collide ({{scim}}).
+
+A `uniqueness` error on a create whose `externalId` query finds no
+Agent is such a collision. The connector then assigns a
+destination-unique `agentUserName`, and reuses the value it assigned
+when it retries. `displayName` is copied unchanged, and correlation
+stays on `externalId`.
 
 Connectors for `/Agents` are purpose-built for this resource; User and
 Group support alone is insufficient.
 
 ## Receiver {#implementation-receiver}
 
-A reconciliation worker reads the Receiver's ETag before retrieving
-source state, then uses that ETag for its conditional write. After a
-conflict, it retrieves both again. This prevents an in-flight fetch from
-overwriting a later local restriction; it does not create a cross-domain
-transaction or establish that a remote source replica is current
-({{recovery}}).
+The reconciliation worker reads the Receiver's ETag before
+retrieving source state. It uses that ETag for the conditional
+write. After a conflict, it retrieves both again. This protects
+later local restrictions from an older update. It cannot make the
+two domains update atomically or guarantee that the source replica
+is current ({{recovery}}).
 
 # Security Considerations
 
@@ -1043,30 +1065,33 @@ specified authorization-generation mechanism.
 
 ## Offline Tokens {#security-offline}
 
-A disabled principal may still have tokens accepted by an offline API.
-Once the RAS applies the disablement ({{application}}) or otherwise
-revokes the authorization, access-token status ({{access-token-status}})
-limits further acceptance to the RAS's publication interval and the
-API's maximum status age. The delay before the RAS does so, including
-propagation from the Governing IdP, is separate; without a bound on it,
-this profile claims no finite end-to-end bound ({{api-enforcement}}).
-Grant status does not shorten that delay, because it does not revoke
-authorization already derived from a grant ({{grant-status}}).
-Token expiry and cached responses MUST be included in operational
-claims; stopping issuance alone does not terminate ongoing work or
-retract operations already performed.
+A disabled principal may still have tokens accepted by an offline
+API. Once the RAS applies the disablement ({{application}}) or
+otherwise revokes the authorization, access-token status
+({{access-token-status}}) limits further acceptance to the RAS's
+publication interval and the API's maximum status age.
+
+The time it takes the RAS to apply the change includes propagation
+from the Governing IdP. Without a limit on that delay, the
+deployment cannot guarantee a maximum time to denial
+({{api-enforcement}}). Grant status does not shorten that delay,
+because it does not revoke authorization already derived from a
+grant ({{grant-status}}). Token expiry and cached responses MUST be
+included in operational claims; stopping issuance alone does not
+terminate ongoing work or retract operations already performed.
 
 ## Token Status {#security-status}
 
-A relying party that accepted a token whenever it could not obtain a
-current Status List Token would let an outage of the Status Provider,
-or an attacker who blocks it, extend acceptance of revoked tokens.
-{{status-common}} treats that case as a check that cannot complete. A
-replayed older Status List Token is bounded by its `exp` and the
-relying party's maximum status age. A key that signs Status List
-Tokens can revoke tokens, or present revoked ones as valid, in the
-populations configured for it, so it needs the protection of the keys
-that sign the tokens themselves.
+If a relying party accepted tokens during a status outage, an
+attacker could block the Status Provider to keep using revoked
+tokens. Under {{status-common}}, the check remains incomplete. The
+Status List Token's `exp` and the relying party's maximum status age
+limit replay of an older list.
+
+Anyone who controls a status signing key can revoke tokens or
+present revoked tokens as valid for the populations configured for
+that key. The key needs the same protection as the token signing
+keys.
 
 # Privacy Considerations
 
@@ -1092,15 +1117,17 @@ This document requests no IANA actions.
 # Optional Shared Signals Profile {#signals}
 
 This appendix profiles existing SCIM Events {{RFC9967}} and CAEP
-session-revocation events {{CAEP}} over Shared Signals {{SSF}}. It is
-normative for deployments that enable either capability and defines no
-new event type or subject format. SCIM event reconciliation
-and CAEP revocation are independently optional capabilities. A deployment
-MAY use either or both; it MUST apply the requirements for each enabled
-capability. Direct SCIM provisioning with CAEP revocation does not
-require SCIM event subscription or source-resource retrieval. A
-deployment can use direct SCIM updates, event-driven reconciliation, or
-both, provided that they apply the same authoritative administrative
+session-revocation events {{CAEP}} over Shared Signals {{SSF}}. It
+is normative for deployments that enable either capability and
+defines no new event type or subject format. SCIM event
+reconciliation and CAEP revocation are independently optional
+capabilities. A deployment MAY use either or both; it MUST apply the
+requirements for each enabled capability.
+
+Direct SCIM provisioning with CAEP revocation does not require SCIM
+event subscription or source-resource retrieval. A deployment can
+use direct SCIM updates, event-driven reconciliation, or both,
+provided that they apply the same authoritative administrative
 decisions.
 
 ## Trust and Delivery {#signal-trust}
@@ -1223,13 +1250,13 @@ risk event is not an administrative disablement.
 
 ## Grant-Derived Session Revocation {#grant-revocation}
 
-The optional capability uses CAEP's existing event type
+This optional capability uses the CAEP event
 `https://schemas.openid.net/secevent/caep/event-type/session-revoked`.
-CAEP permits session properties to identify affected sessions; here the
-property is the ID-JAG that established their authorization. This
-composition additionally requires denial before redemption and rejection
-of later redemption. Ordinary CAEP support or advertisement of the
-event URI alone does not establish these receiver semantics.
+The event identifies the affected sessions by the ID-JAG that
+authorized them. A participating Receiver also records a denial if
+the event arrives before redemption and rejects later attempts to
+redeem that grant. CAEP support or advertisement of the event URI
+alone does not establish this behavior.
 
 * The Transmitter MUST use the `jwt_id` subject format from
   Section 3.5.1 of {{SSF}}, with `iss` and `jti` equal to the issued
@@ -1309,12 +1336,12 @@ Agent:
 }
 ~~~
 
-The RAS assigns SCIM `id` `local-108` to the management representation
-of local principal `service-principal-42` and correlates the context's
-`(https://idp.example/, agent-42)` with that principal. The SCIM `id`
-is not the principal identifier.
-Alice is separately represented as `user-108`; the client is
-`analysis-api`. Neither is the agent's correlation identifier.
+The RAS maps (`https://idp.example/`, `agent-42`) to
+`service-principal-42` in `acme-data`. It assigns SCIM `id`
+`local-108` to the record that represents that principal. Alice's
+account is `user-108` and the client is `analysis-api`. The RAS uses
+neither of those identifiers nor the SCIM `id` to identify the agent
+across domains.
 
 ## Activate and Exchange
 
@@ -1346,12 +1373,12 @@ user, agent, client, tenant, resource, and authority constraints.
 
 ## Disable and Re-enable
 
-At 12:02, an authorized connector sets `active: false` using the current
-ETag. Before returning success, the Receiver blocks new RAS
-authorization and makes existing sessions unusable at the RAS.
-Subsequent introspection reports those tokens inactive. An API using a
-previously cached response can continue to accept it only within its
-configured cache policy.
+At 12:02, an authorized connector sets `active: false` using the
+current ETag. Before returning success, the Receiver blocks new
+authorization at the RAS and invalidates existing sessions there.
+Subsequent introspection reports the affected tokens as inactive. An
+API with a cached active response can still accept a token within
+its configured cache limits.
 
 A SCIM change notice can reach the Receiver before the write. If an
 authoritative GET returns `active: false`, the Receiver applies the
@@ -1471,16 +1498,17 @@ involving the same agent.
 
 # Platform-Hosted Agent Example {#platform-example}
 
-This non-normative example follows one first-party agent on a data
-platform through signals, a risk change, disablement, and re-enablement
-under {{platform-hosted}}. The platform's connector registered the agent
-with the IdP under {{AGENT-MANAGEMENT}}, which returned the Agent
-Principal identifier, and streams in both directions are configured as
-{{platform-signals}} describes. This deployment sets no revalidation
-bound ({{recovery}}), so the platform keeps authorizing on locally
-applied state while the IdP is unreachable. {{GUIDE}} shows that setup,
-and the agent's later federation and retirement. Signatures,
-credentials, and tokens are omitted or shown as placeholders.
+This non-normative example follows a first-party agent on a data
+platform ({{platform-hosted}}). The platform's connector registered
+the agent at the IdP under {{AGENT-MANAGEMENT}} and received the
+Agent Principal identifier. The deployment configured streams in
+both directions ({{platform-signals}}).
+
+This deployment sets no revalidation bound ({{recovery}}). During an
+IdP outage, the platform continues to authorize requests from local
+state. {{GUIDE}} covers this setup and the agent's later federation
+and retirement. The example omits signatures, credentials, and
+tokens or uses placeholders.
 
 | Party | Identifier |
 |---|---|

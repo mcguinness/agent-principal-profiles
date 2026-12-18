@@ -93,9 +93,10 @@ informative:
 
 --- abstract
 
-An agent calls a gateway. The gateway needs to call a tool at
-another service. The tool cannot accept the token for the gateway.
-How can the tool tell which agent made the original request?
+An agent calls a gateway that needs to invoke a tool at another
+service. The access token for the gateway cannot authorize the call
+to the tool. The tool still needs to identify the agent that made
+the original request.
 
 This profile lets the gateway obtain a new grant from the same
 identity provider. The gateway presents an Identity Continuation
@@ -112,12 +113,12 @@ their own behalf and defines when a chain ends.
 
 # Introduction
 
-An agent can use an access token from Agent Principal Federation
-{{FEDERATION}} to call a gateway. The gateway may need to call a
-tool in another resource domain. The tool's authorization server
-does not accept the gateway's access token. If the gateway calls
-the tool under its own authority, every agent behind it looks the
-same to the tool.
+An agent can present an access token issued under Agent Principal
+Federation {{FEDERATION}} to a gateway. The gateway may then need to
+call a tool in another resource domain. The tool's authorization
+server does not accept a token issued for the gateway. If the
+gateway uses its own authority, the tool cannot distinguish the
+agents behind it.
 
 This profile uses an Identity Continuation Assertion {{ICA}} to
 obtain a new grant from the same identity provider (IdP). The
@@ -144,25 +145,26 @@ makes the call? {{overview}} compares the two grants.
 
 ## Scope {#scope-boundaries}
 
-At the end of a chain, the target resource authorization server
-(RAS) needs only {{FEDERATION}} with DPoP at its token endpoint
-unless it supports path disclosure ({{conformance-claims}}).
+A resource authorization server (RAS) at the end of a chain needs
+only {{FEDERATION}} and support for Demonstrating Proof of
+Possession (DPoP) at its token endpoint. It needs this profile only
+if it supports path disclosure ({{conformance-claims}}).
 
 Continuation has three prerequisites.
 
-* **One IdP:** Each RAS trusts the IdP that issued the root grant.
-  Chains across IdPs are out of scope.
-* **One agent:** Continuation never changes the Agent Principal. A
-  continuing client is governed as a client, through its Continuation
-  Associations, its attribution as `client_id`, and its registrations.
-  One that exercises its own authority and needs authorization,
-  attribution, or disablement as a principal is an Agent Principal of
-  its own ("Governance Boundary and Execution Independence" in
-  {{FEDERATION}}), and its acting for another agent is multi-agent
-  delegation, which {{FEDERATION}} excludes.
-* **An accepted grant:** The gateway's access token comes from a RAS
-  that redeemed a governed grant. Where the IdP itself issues the
-  gateway's access tokens, there is no hop to continue.
+* **One IdP.** Each RAS trusts the IdP that issued the root grant.
+  Chains across IdPs are outside this profile.
+* **One agent.** The Agent Principal stays the same. The continuing
+  client participates through its registrations, `client_id`, and
+  Continuation Associations. A client that exercises independent
+  authority and needs authorization, attribution, or disablement as
+  a principal is itself an Agent Principal ("Governance Boundary and
+  Execution Independence" in {{FEDERATION}}). Acting for another
+  agent would then be multi-agent delegation, which {{FEDERATION}}
+  excludes.
+* **An accepted grant.** The gateway's access token comes from a RAS
+  that accepted a governed grant. If the IdP issues the gateway's
+  access token directly, there is no hop to continue.
 
 As in {{FEDERATION}}, whether a call still serves approved work is
 out of scope. This document defines one claim, `continuation_via`
@@ -273,13 +275,14 @@ continuation handle, chain, hop, chain authorization, lifecycle anchor,
 canonical actor identity, and continuation-aware RAS follow {{ICA}}.
 ID-JAG and WAG refer to the grants as {{FEDERATION}} profiles them.
 
-In brief, for readers new to {{ICA}}: a chain is the IdP's record of
-grants continued from one root grant; each grant in it is a hop, named
-by an opaque continuation handle that the grant carries; the RAS that
-accepts a grant binds its handle to the authorization it creates, and a
-carrier conveys the handle within that RAS's domain
-({{Section 5.3 of ICA}}). The actor gate is the check, under
-{{FEDERATION}}, that an agent may act for a user at a resource.
+The IdP records a chain of grants starting with the root grant. Each
+grant represents one hop and carries an opaque continuation handle
+that identifies the hop. When the RAS accepts the grant, it binds
+the handle to the resulting authorization. A carrier conveys the
+handle within that RAS's domain ({{Section 5.3 of ICA}}).
+
+The actor gate in {{FEDERATION}} checks whether the agent may act
+for a user at a resource.
 
 {{ICA}} and {{FEDERATION}} use some of the same words differently:
 
@@ -363,16 +366,17 @@ from it, of the request it is continuing.
 
 ## Reusing a Downstream Token {#gateway-token-reuse}
 
-"Client Token Reuse" in {{FEDERATION}} applies to every onward grant and
-downstream access token the gateway holds: it reuses one only for a
-request in the same agent, user, tenant, target, authority, and proof
-context. The gateway MUST also reuse one only for a request that
-arrived on the same source hop. Two chains can share all of that
-context yet differ in root binding, credential, anchor, and
-revocation, so serving one chain's request with a token obtained on
-another would let it continue after its own chain had ended
-({{Section 8 of ICA}}). Each source hop therefore needs its own
-continuation, once for each target.
+Under "Client Token Reuse" in {{FEDERATION}}, a gateway can reuse an
+onward grant or downstream access token only if the agent, user,
+tenant, target, authority, and proof context still match. The
+gateway MUST also reuse one only for a request that arrived on the
+same source hop.
+
+Even with the same context, two chains can differ in root binding,
+credential, anchor, and revocation. Using a token from another chain
+could let a request succeed after its own chain ended
+({{Section 8 of ICA}}). Each source hop therefore needs its
+own continuation, once for each target.
 
 ## Handling a Failed Continuation {#gateway-failures}
 
@@ -390,15 +394,17 @@ refresh at the gateway's RAS ("Optional RAS Refresh Tokens" in
 fails again until the agent's client obtains a new root grant.
 
 A limit failure (`invalid_grant`) does not end the chain, and a new
-access token can lead to a source hop that fails the same way, as when
-an upstream gateway continues again into the same chain and reaches the
-same hop count or depth. The gateway MUST NOT reject the agent's
-request with `invalid_token` solely because continuation failed with
-`invalid_grant`; it fails the request with an error of its own API. An
-independent failure to validate the access token still leads to
-`invalid_token`. Where deployment-specific information identifies a
-rate limit, the gateway can retry under that limit's policy. A
-temporary refusal is not an error response: the gateway retries as
+access token can lead to a source hop that fails the same way, as
+when an upstream gateway continues again into the same chain and
+reaches the same hop count or depth. The gateway MUST NOT reject the
+agent's request with `invalid_token` solely because continuation
+failed with `invalid_grant`; it fails the request with an error of
+its own API. An independent failure to validate the access token
+still leads to `invalid_token`.
+
+Where deployment-specific information identifies a rate limit, the
+gateway can retry under that limit's policy. A temporary refusal is
+not an error response: the gateway retries as
 {{continuation-errors}} describes.
 
 When a governed continuation for a request fails, because the CAI
@@ -446,41 +452,47 @@ requires, and treats them as follows at each continuation:
 | Delegation Authorization or Agent Authorization under which the root grant was issued | Not withdrawn as a whole; current authorization governs each target and authority ({{continuation-validation}}) |
 {: title="Recorded facts of a governed chain"}
 
-The Continuation Association, the Target Tenant, the user's subject at
-the target, and the continuing client's registration there are
-evaluated for each onward grant. Current policy can narrow the chain
-authorization but cannot exceed it ({{Section 5.1.4 of ICA}}). The
-limits of {{Section 6.3 of ICA}}, including the actor-lineage depth
-bound, apply to the IdP's hop records, whose lineage entries are the
+For each onward grant, the IdP evaluates the Continuation
+Association, the Target Tenant, the user's subject at the target,
+and the continuing client's registration there. Current policy can
+narrow the chain authorization but cannot exceed it
+({{Section 5.1.4 of ICA}}).
+
+The limits in {{Section 6.3 of ICA}} apply to the IdP's hop
+records. For the actor-lineage depth limit, the lineage includes the
 root client and the continuing clients.
 
-The IdP MUST also enforce a finite continuation window, whose length is
-configured: it refuses a continuation request received after the hop's
-deadline, with `invalid_grant` as for those limits. A hop's deadline is
-the time the IdP issued the hop plus the window configured then.
-Shortening the window can bring existing deadlines forward; lengthening
-it applies only to hops issued afterwards. The deadline limits when a
-continuation can be requested, not when its onward grant issues, so an
-onward grant whose issuance is deferred after a timely request can
-issue after it. The window bounds how long a CAI, including one that a
-compromised gateway operator controls, can obtain continuations from a
-hop it accepted. It does not bound the chain: each continuation creates
-a hop with a deadline of its own, and the hop-count limit of
-{{Section 6.3 of ICA}} bounds how far a chain extends
+The IdP MUST also enforce a finite continuation window, whose length
+is configured: it refuses a continuation request received after the
+hop's deadline, with `invalid_grant` as for those limits. A hop's
+deadline is the time the IdP issued the hop plus the window
+configured then. Shortening the window can bring existing deadlines
+forward; lengthening it applies only to hops issued afterwards.
+
+The deadline applies to the request. If the IdP receives the request
+on time and defers issuance, it can issue the onward grant after the
+deadline.
+
+The window limits how long a CAI can obtain continuations from an
+accepted hop, even if a compromised gateway operator controls the
+CAI. Each new hop has its own deadline. The hop-count limit in
+{{Section 6.3 of ICA}} bounds the chain's length
 ({{security-gateway}}, {{implementation-idp}}).
 
 ## Delegated Root {#delegated-root}
 
-The root ID-JAG follows "Delegated Issuance: ID-JAG" in {{FEDERATION}},
-and its anchors are those of {{Section 6.1 of ICA}}. For an ID Token
-subject, the anchor is the user's IdP session that the ID Token's `sid`
-identifies; `sid` is optional, so an IdP that establishes
-session-anchored chains includes it in the ID Tokens it issues to
-agents' clients. The root exchange can use either resolution mode of
-{{FEDERATION}}, including presented-evidence mode, in which the request
-carries the agent's workload credential as `actor_token`; {{FEDERATION}}
-processes it ("Agent Resolution Input Validation"), and
-{{Section 5.1.1 of ICA}} leaves that processing out of scope.
+The root ID-JAG follows "Delegated Issuance: ID-JAG" in
+{{FEDERATION}}. {{Section 6.1 of ICA}} defines its lifecycle
+anchors. For an ID Token, `sid` identifies the user's IdP session
+that anchors the chain. Although `sid` is optional, an IdP that
+anchors chains to sessions includes it in the ID Tokens it issues to
+agents' clients.
+
+The root exchange can use either resolution mode in {{FEDERATION}}.
+In presented-evidence mode, the client sends the workload credential
+as `actor_token`. The IdP validates it under "Agent Resolution Input
+Validation" in {{FEDERATION}}. {{Section 5.1.1 of ICA}} leaves
+that processing outside its scope.
 
 ## Self-Acting Root and Agent Session {#self-acting-root}
 
@@ -490,13 +502,14 @@ root handle, which the IdP generates under rules 1 and 2 of
 {{Section 4 of ICA}}. A self-acting chain has no authentication
 context, so its onward WAGs carry no `auth_time`, `acr`, or `amr`.
 
-The lifecycle anchor of a self-acting chain is an agent session, which
-replaces the user-rooted anchors of {{Section 6.1 of ICA}}; the
-prohibition there on rooting a chain from an access token still
-applies. An agent session is evidence that the Agent Principal recently
-authenticated through one Identity Binding. It does not show that any
-particular work continues, and the Agent Authorization, not the
-session, governs what the chain may do.
+An agent session anchors the self-acting chain in place of the
+user-based anchors in {{Section 6.1 of ICA}}. The prohibition
+on starting a chain from an access token still applies.
+
+The session shows that the Agent Principal recently authenticated
+through one Identity Binding. It says nothing about whether a task
+continues. The Agent Authorization determines what the chain
+permits.
 
 * **Creation:** When a self-acting issuance establishes a chain, the IdP
   anchors it to the active agent session for the resolved Agent
@@ -525,13 +538,15 @@ cannot confirm it refuses temporarily ({{continuation-errors}}).
 
 # Root Redemption at the Gateway's RAS {#root-redemption}
 
-The gateway's RAS redeems the root grant under "Grant Redemption at the
-RAS" in {{FEDERATION}}. When continuation-aware, it also binds the
-handle as {{Section 5.2 of ICA}} specifies, for a WAG as for an ID-JAG,
-and exposes it to the CAI through a carrier of {{Section 5.3 of ICA}}.
-At a multi-tenant issuer, the tenant it binds there is the grant's
-`tenant`, which names the chain's Governance Tenant ("Canonical
-Identity and Tenant Boundaries" in {{FEDERATION}}).
+The gateway's RAS processes the root grant under "Grant Redemption
+at the RAS" in {{FEDERATION}}. For either grant type, a
+continuation-aware RAS also binds the handle
+({{Section 5.2 of ICA}}) and makes it available to the CAI
+through a carrier ({{Section 5.3 of ICA}}).
+
+For a multi-tenant issuer, the RAS binds the tenant identified by
+the grant's `tenant` claim. This is the chain's Governance Tenant
+("Canonical Identity and Tenant Boundaries" in {{FEDERATION}}).
 
 A continuation-aware RAS selects access-token protection under
 "Access-Token Protection" in {{FEDERATION}}, including for a
@@ -539,34 +554,39 @@ continuation-capable grant that carries `cnf`. For such a grant, this
 replaces step 3 of {{Section 5.2 of ICA}}, which permits only a
 DPoP-bound access token.
 
-Whatever the grant's binding, the RAS MUST NOT record an authorization
-as eligible for continuation when it issued a bearer access token for
-that authorization, unless resource policy explicitly permits
-continuation from bearer access tokens for that client and resource.
-The usual case is an unbound root grant redeemed without a DPoP proof,
-as governed agent access permits. A hop therefore remains
-sender-constrained from the RAS to the continuing client unless policy
-accepts the exposure that {{Section 9.1 of ICA}} describes. An
-authorization from a deferred redemption is not eligible under any
-policy ("Refresh and Continuation" in {{OVERSIGHT}}). Nor is an
-authorization from the redemption of a registration-free WAG ("Optional
-Registration-Free Redemption" in {{FEDERATION}}), from which this
-document defines no continuation.
+Whatever the grant's binding, the RAS MUST NOT record an
+authorization as eligible for continuation when it issued a bearer
+access token for that authorization, unless resource policy
+explicitly permits continuation from bearer access tokens for that
+client and resource. The usual case is an unbound root grant
+redeemed without a DPoP proof, as governed agent access permits. A
+hop therefore remains sender-constrained from the RAS to the
+continuing client unless policy accepts the exposure that
+{{Section 9.1 of ICA}} describes.
 
-The CAI's attestation establishes that the RAS accepted the hop, not
-that the gateway authorized the request, which the gateway does as the
-API under "Access at the Resource Server" in {{FEDERATION}}.
+An authorization from a deferred redemption is not eligible under
+any policy ("Refresh and Continuation" in {{OVERSIGHT}}). Nor is an
+authorization from the redemption of a registration-free WAG
+("Optional Registration-Free Redemption" in {{FEDERATION}}), from
+which this document defines no continuation.
+
+The CAI attests that the RAS accepted the hop. The gateway decides
+separately whether to authorize the incoming request under "Access
+at the Resource Server" in {{FEDERATION}}.
 
 # Assertion Issuance {#assertion-issuance}
 
-{{Section 5.4 of ICA}} applies unchanged to both chain types. The CAI
-attests acceptance, activity, and the continuing client's association
-with the authorization, by the RAS's own authorization semantics; it
-evaluates no governance relationship, and the assertion carries no
-Agent Principal, user, or acting relationship. The CAI and the IdP are
-configured with the same canonical actor identity for the continuing
-client, which the CAI places in the assertion's `act` and the IdP
-compares ({{Section 5.5.2 of ICA}}).
+{{Section 5.4 of ICA}} applies unchanged to both chain types.
+Under the RAS's rules, the CAI attests that the RAS accepted the
+grant, that the authorization remains active and eligible, and that
+the continuing client is associated with it. The CAI evaluates no
+governance relationship. The assertion identifies no Agent
+Principal, user, or acting relationship.
+
+The CAI and IdP use the same configured canonical actor identity for
+the continuing client. The CAI puts that identity in `act`. The IdP
+compares it with the authenticated client's identity
+({{Section 5.5.2 of ICA}}).
 
 # Continuation Exchange at the IdP {#continuation-exchange}
 
@@ -598,20 +618,19 @@ The following parameters are REQUIRED:
 | `scope` | Non-empty scope string for the requested resource |
 {: title="Continuation request parameters"}
 
-The continuing client selects `requested_token_type` by the acting
-relationship it determined for the received access token as the API
-("Profile Applicability" under "Access at the Resource Server" in
-{{FEDERATION}}).
+The client sets `grant_type` to the token exchange grant type for
+both chains. It selects `requested_token_type` based on the acting
+relationship it established when processing the incoming access
+token as an API ("Profile Applicability" under "Access at the
+Resource Server" in {{FEDERATION}}).
 
 ## Continuation Association {#continuation-association}
 
-A Continuation Association permits an authenticated client to continue
-an Agent Principal's governed chains in one acting relationship. It
-belongs to the Governance Tenant of those chains and does not apply to
-chains in another. It can restrict targets and authority
-({{restrictions}}), and it narrows, without replacing, the
-restrictions on who may continue that the chain authorization records
-({{Section 5.1.4 of ICA}}). It has these limits:
+A Continuation Association authorizes an authenticated client to
+continue a particular agent's chains for one acting relationship in
+one Governance Tenant. It can restrict targets and authority
+({{restrictions}}). The chain authorization's own limits on who may
+continue still apply ({{Section 5.1.4 of ICA}}).
 
 * A Client Association does not imply a Continuation Association, nor
   the reverse.
@@ -626,10 +645,10 @@ Policy representation and administration are outside this document.
 
 ## Restrictions {#restrictions}
 
-A chain authorization's restrictions ({{Section 5.1.4 of ICA}}) and a
-Continuation Association's restrictions have the meaning this section
-defines; their representation is outside this document. Either can
-contain these members:
+A chain authorization ({{Section 5.1.4 of ICA}}) and a
+Continuation Association can each restrict access. This section
+defines what each member means. Its representation is outside this
+profile.
 
 | Member | Content |
 |---|---|
@@ -793,12 +812,13 @@ request consumes nothing.
 ({{Section 5.5.7.1 of ICA}}) MUST include `requested_token_type` in
 the request fingerprint.
 
-A presentation that matches an issued reservation within the IdP's
-retry window is recovery, not a first presentation. The IdP follows
-{{Section 5.5.7.1 of ICA}}. After authenticating the client and
-checking the key proof and fingerprint, it returns the grant it issued
-if that grant is unexpired, neither the hop nor an ancestor is revoked,
-and the chain has not ended, including under {{chain-ending}}.
+If a presentation matches an issued reservation within the IdP's
+retry window, the IdP follows the recovery procedure in
+{{Section 5.5.7.1 of ICA}}. It authenticates the client and
+checks the proof of key possession and the fingerprint. It returns
+the original grant if the grant is unexpired, neither the hop nor
+any ancestor is revoked, and the chain remains active
+({{chain-ending}}).
 
 No other validation step applies to recovery. Recovery consumes no
 limit, so a client can recover even the last continuation a hop-count
@@ -806,17 +826,20 @@ limit permits.
 
 ## Onward Grants {#onward-grants}
 
-The response follows {{Section 5.5.4 of ICA}}, with `issued_token_type`
-equal to the requested grant type and no refresh token. Every onward
-grant carries the common claims of "Common Grant Claims, Lifetime, and
-Response" in {{FEDERATION}}, a fresh child handle under
-{{Section 4 of ICA}}, and `cnf.jkt` for the key proven in the request
-({{Section 5.5.2 of ICA}}). The configured grant lifetime limit of
-"Common Grant Claims, Lifetime, and Response" in {{FEDERATION}}
-applies. The lifetime bounds that {{FEDERATION}} derives from a subject
-credential and an agent-resolution input do not apply to continuation,
-and the assertion's expiration does not cap the onward grant. An onward
-WAG MUST NOT outlive the absolute expiration of its chain's agent
+The IdP returns the response defined in
+{{Section 5.5.4 of ICA}} without a refresh token. It sets
+`issued_token_type` to the value of `requested_token_type` in the
+request. Every onward grant carries the common claims of "Common
+Grant Claims, Lifetime, and Response" in {{FEDERATION}}, a fresh
+child handle under {{Section 4 of ICA}}, and `cnf.jkt` for the
+key proven in the request ({{Section 5.5.2 of ICA}}).
+
+The configured grant lifetime limit of "Common Grant Claims,
+Lifetime, and Response" in {{FEDERATION}} applies. The lifetime
+bounds that {{FEDERATION}} derives from a subject credential and an
+agent-resolution input do not apply to continuation, and the
+assertion's expiration does not cap the onward grant. An onward WAG
+MUST NOT outlive the absolute expiration of its chain's agent
 session.
 
 ### Identity Preservation {#identity-preservation}
@@ -835,13 +858,12 @@ The IdP MUST construct every onward grant of a governed chain so that:
 * it lists the chain's continuing clients in `continuation_via`
   ({{continuation-via}}).
 
-Where the continuing client's client registration association names a
-registration for each acting relationship ("Issuance Prerequisites" in
-{{FEDERATION}}), as for a target RAS that tells delegated and
-self-acting tokens apart by client registration ("Profile
-Applicability" under "Access at the Resource Server" in
-{{FEDERATION}}), the IdP selects the registration there by the chain's
-acting relationship.
+The continuing client can have separate registrations for delegated
+and self-acting access at the target RAS ("Issuance Prerequisites"
+in {{FEDERATION}}). In that case, the IdP selects the registration
+for the chain's acting relationship. The target can use that
+registration to distinguish token forms ("Profile Applicability"
+under "Access at the Resource Server" in {{FEDERATION}}).
 
 The continuing client MUST NOT appear in the onward grant's `act`; it
 appears as the grant's client and in `continuation_via`, which disclose
@@ -873,20 +895,23 @@ it passed through, as intermediaries rather than actors, in this claim:
   continues the chain.
 
 The IdP MUST include `continuation_via` in every onward grant of a
-governed chain and MUST derive it from its hop records, never from the
-assertion or the request, following the lineage rules of
-{{Section 5.5.5 of ICA}}: parent references are immutable, and sibling
-branches are excluded. It takes one entry from each hop after the root,
-then merges consecutive identical entries. For example, with root
-client A, continuing clients B and then A give `[B, A]`; A continuing
-twice gives `[A]`; and A and then B give `[A, B]`. The
-list is complete. Policy that narrows the disclosed depth of `act`
-under {{ICA}} does not narrow it, because a forwarding intermediary is
-disclosed, never hidden. The last entry and `client_id` identify the
-same continuing client, the entry by its canonical actor identity and
-`client_id` by its registration at the target. Several clients can
-share one registration ("Issuance Prerequisites" in {{FEDERATION}}), so
-only the entry tells such clients apart.
+governed chain and MUST derive it from its hop records, never from
+the assertion or the request, following the lineage rules of
+{{Section 5.5.5 of ICA}}: parent references are immutable, and
+sibling branches are excluded. It takes one entry from each hop
+after the root, then merges consecutive identical entries.
+
+Suppose A is the root client. If B continues and then A continues,
+the list is `[B, A]`. If A continues twice, the list is `[A]`. If
+A continues and then B continues, the list is `[A, B]`. The path
+remains complete even when policy limits the disclosed depth of
+`act` under {{ICA}}.
+
+The last entry and `client_id` identify the same continuing client,
+the entry by its canonical actor identity and `client_id` by its
+registration at the target. Several clients can share one
+registration ("Issuance Prerequisites" in {{FEDERATION}}), so only
+the entry tells such clients apart.
 
 A recipient MUST NOT treat an entry as an actor: entries are not
 subject to the actor gate and authorize nothing. A target RAS MAY use
@@ -926,14 +951,14 @@ The onward ID-JAG uses the format and claims of
 | `continuation_via` | The chain's continuing clients ({{continuation-via}}) |
 {: title="Onward ID-JAG subject, actor, client, and path claims"}
 
-{{Section 5.5.5 of ICA}} applies to the onward ID-JAG and to the IdP's
-hop records, including immutable parent references, ancestry that
-excludes sibling branches, and the merging of consecutive identical
-actors that the actor-lineage depth bound counts. One of its rules is
-replaced: {{identity-preservation}} replaces the `act` it emits. The
-continuing clients
-that its lineage would place in `act` appear in `continuation_via`
-instead.
+{{Section 5.5.5 of ICA}} governs the onward ID-JAG and the
+IdP's hop records, with one change. The IdP constructs `act` under
+{{identity-preservation}} and lists the continuing clients in
+`continuation_via`.
+
+Parent references remain immutable. Ancestry excludes sibling
+branches. Consecutive identical actors still count as one for the
+actor-lineage depth limit.
 
 ### Self-Acting: WAG {#onward-wag}
 
@@ -1014,35 +1039,34 @@ assertion has expired, the client obtains a fresh one.
 
 # Onward Redemption and Access {#target-processing}
 
-The continuing client redeems the onward grant under "Redemption
-Request" in {{FEDERATION}}: the `urn:ietf:params:oauth:grant-type:jwt-dpop`
-grant type, client authentication as the client the grant names, and a
-DPoP proof of the grant's `cnf` key, as in the `jwt-dpop` redemption of
-{{Section 5.5.5 of ICA}}. Every onward
-grant carries `cnf`, so the target RAS needs DPoP support at its token
-endpoint ("Grant Protection" in {{FEDERATION}}), which the continuing
-client verifies under "Capability Discovery" in {{FEDERATION}}.
+Every onward grant carries `cnf`. The continuing client verifies
+that the target RAS supports DPoP at its token endpoint ("Grant
+Protection" and "Capability Discovery" in {{FEDERATION}}).
 
-The target RAS and API process the onward grant and the resulting
-access token as for any governed grant ("Grant Redemption at the RAS"
-and "Access at the Resource Server" in {{FEDERATION}}). They see the
-same Agent Principal, and for delegated access the same user and actor
-gate, as for the agent's own client; only `client_id` and
-`continuation_via` name continuing clients, and resource policy can
-permit or deny an agent's access through a particular client or path.
-A RAS that does not implement
-{{ICA}} ignores the handle. One that does binds it and applies
-{{root-redemption}}, so that a gateway in its domain can continue the
-chain as a further hop that again names the same agent.
+To redeem the grant, the client uses
+`urn:ietf:params:oauth:grant-type:jwt-dpop`, authenticates as the
+client named in the grant, and proves possession of the key
+identified by `cnf` with DPoP ("Redemption Request" in
+{{FEDERATION}}, {{Section 5.5.5 of ICA}}).
+
+The target RAS and API follow "Grant Redemption at the RAS" and
+"Access at the Resource Server" in {{FEDERATION}}. The Agent
+Principal stays the same. For delegated access, the user and actor
+gate also stay the same. Only `client_id` and `continuation_via`
+identify continuing clients. Resource policy can allow or deny a
+particular client or path.
+
+A RAS that does not implement {{ICA}} ignores the handle. A
+continuation-aware RAS binds it under {{root-redemption}} so another
+gateway can continue the chain for the same agent.
 
 # Chain Ending and Governance Events {#chain-ending}
 
-In addition to the conditions of {{Section 6.2 of ICA}}, a governed
-chain ends when the IdP applies a change that the following table lists
-as ending it. Each such change withdraws the chain's permission to
-continue under that section: continuation fails with
-`invalid_continuation`, and the chain stays ended if the relationship
-is later restored.
+The table supplements the conditions in
+{{Section 6.2 of ICA}}. Some changes end the chain when the
+IdP applies them. Others affect only one client or target. Once the
+chain ends, continuation fails with `invalid_continuation` even if
+the relationship is restored.
 
 | Change applied | Effect on governed chains |
 |---|---|
@@ -1061,16 +1085,19 @@ The IdP MUST treat a chain as ended once it has applied, since the
 chain's establishment, any change that the table lists as ending it,
 even if the relationship has since been restored. It applies such
 changes within the freshness limit of "Issuance Authorization" in
-{{FEDERATION}} ({{implementation-idp}}). Grants and access tokens
-already issued follow "Authorization Changes and Revocation" in
-{{FEDERATION}}, which the grant-derived revocation of
-{{AGENT-LIFECYCLE}} can propagate. Where configured, its grant status
-also has a RAS reject at redemption, within the IdP's publication
-interval and the RAS's maximum status age, an onward grant issued
-before the IdP disabled or deleted the Agent Principal, disabled the
-root's Identity Binding, or withdrew the root's Client Association,
-the root's authorization, or the authorization that permitted the
-onward grant.
+{{FEDERATION}} ({{implementation-idp}}).
+
+For grants and tokens already issued, see "Authorization Changes and
+Revocation" in {{FEDERATION}}. Grant-derived revocation in
+{{AGENT-LIFECYCLE}} can propagate the change.
+
+When configured, the RAS also uses grant status to reject a
+previously issued onward grant at redemption. This applies if the
+IdP disables or deletes the Agent Principal, disables the root
+Identity Binding, or withdraws the root Client Association, the root
+authorization, or the authorization for the onward grant. The IdP's
+publication interval and the RAS's maximum status age bound the
+delay.
 
 # Conformance and Capability Advertisement {#conformance}
 
@@ -1110,30 +1137,35 @@ Each claim has this mandatory interoperability path:
 
 ## Metadata {#metadata}
 
-A continuation-aware RAS that binds handles of governed grants MUST list
+A continuation-aware RAS that binds handles of governed grants MUST
+list
 `urn:ietf:params:oauth:grant-profile:governed-agent-continuation` in
-`authorization_grant_profiles_supported` ({{Section 7.2 of ID-JAG}}),
-together with the governed profile URIs that identify the grants it
-accepts. The value indicates handle binding under
-{{Section 5.2 of ICA}} with the access-token protection and eligibility
-of {{root-redemption}}, and redemption of onward grants with
-`jwt-dpop` ({{target-processing}}), which the RAS also lists in
-`grant_types_supported` ("Authorization Server Metadata" in
-{{FEDERATION}}). A RAS lists ICA's
+`authorization_grant_profiles_supported`
+({{Section 7.2 of ID-JAG}}), together with the governed
+profile URIs that identify the grants it accepts. The value
+indicates handle binding under {{Section 5.2 of ICA}} with the
+access-token protection and eligibility of {{root-redemption}}, and
+redemption of onward grants with `jwt-dpop` ({{target-processing}}),
+which the RAS also lists in `grant_types_supported` ("Authorization
+Server Metadata" in {{FEDERATION}}).
+
+A RAS lists ICA's
 `urn:ietf:params:oauth:grant-profile:id-jag-continuation`, with the
-requirements of {{Section 7.2 of ICA}}, only if it also binds handles of
-chains established without this document. Listing
+requirements of {{Section 7.2 of ICA}}, only if it also binds
+handles of chains established without this document. Listing
 `governed-agent-continuation` for WAGs in this parameter, which
-{{Section 8 of WAG}} also uses, awaits coordination ({{dependencies}}).
+{{Section 8 of WAG}} also uses, awaits coordination
+({{dependencies}}).
 
 An IdP that supports delegated continuation advertises
-`identity_continuation_supported` ({{Section 7.1 of ICA}}), which
-indicates continuation-capable ID-JAG issuance; an IdP that supports
-only self-acting continuation does not. Support for self-acting
-continuation is established through trusted configuration ("Capability
-Discovery" in {{FEDERATION}}); no IdP metadata advertises it. The same
-holds for grant-anchored continuation ({{conformance-claims}}).
-Advertisement indicates capability and does not authorize continuation.
+`identity_continuation_supported` ({{Section 7.1 of ICA}}) to
+indicate that it issues continuation-capable ID-JAGs. An IdP that
+supports only self-acting continuation omits it.
+
+Clients learn of self-acting and grant-anchored continuation
+({{conformance-claims}}) through trusted configuration ("Capability
+Discovery" in {{FEDERATION}}). Neither has IdP metadata. Advertising
+a capability does not authorize its use.
 
 # Implementation Considerations {#implementation}
 
@@ -1202,29 +1234,32 @@ The security considerations of {{ICA}} and {{FEDERATION}} apply.
 
 ## Gateway Compromise {#security-gateway}
 
-A compromised gateway that can still authenticate and prove its key can
-continue each chain whose access token it has received, to any target
-that the chain authorization, the agent's current authorization, and
-its Continuation Associations permit, and can use the downstream tokens
-it holds until they expire. Where its operator does not control the
-CAI, it cannot continue a chain whose token it has not received,
-because the CAI attests only hops bound to tokens presented to it
-({{Section 5.4.3 of ICA}}). Where its operator runs the CAI, as when
-the gateway's own RAS performs that role, the CAI can attest any hop
-its RAS accepted, as {{Section 9.5 of ICA}} notes for a compromised
-RAS, until the chain
-ends or the hop's continuation window passes. In either case it cannot
-change the agent or user, convert the acting relationship, or exceed
-the agent's own authorization. The window does not bound the chain:
-where policy permits continuation to a target whose RAS the operator
-also runs, each hop accepted there has a window of its own, and only
-the hop-count limit of {{Section 6.3 of ICA}} bounds how far the
-operator can extend the chain. Narrow Continuation Associations, chain
-authorizations that restrict targets, a short continuation window,
-short downstream token lifetimes, and sender-constrained ingress reduce
-the exposure; the last also keeps a stolen bearer token at the gateway
-from inducing an honest continuation ({{Section 9.1 of ICA}},
-{{root-redemption}}).
+A compromised gateway that can still authenticate and prove
+possession of its key can continue chains for which it receives
+access tokens. The chain authorization, the agent's current
+authorization, and the gateway's Continuation Associations limit the
+targets. The gateway can use downstream tokens it holds until they
+expire.
+
+The exposure depends on who controls the CAI.
+
+* **Independent CAI.** The gateway needs the incoming token. The CAI
+  attests only hops bound to tokens presented to it ({{Section 5.4.3
+  of ICA}}).
+* **Gateway operator controls the CAI.** The CAI can attest any hop
+  its RAS accepted ({{Section 9.5 of ICA}}) until the chain ends or
+  the hop's window closes. If policy permits a target whose RAS the
+  operator also controls, each accepted hop there opens a new
+  window. Only the hop-count limit in {{Section 6.3 of ICA}} bounds
+  how far the operator can extend the chain.
+
+In either case, the gateway cannot change the agent, user, or acting
+relationship or exceed the agent's authorization. Narrow
+Continuation Associations, target restrictions, short windows, and
+short downstream token lifetimes limit exposure. Requiring
+sender-constrained tokens at the gateway also prevents a stolen
+bearer token from inducing an honest gateway to continue a request
+({{Section 9.1 of ICA}}, {{root-redemption}}).
 
 ## The Continuing Client Is Not an Actor {#security-client}
 
@@ -1248,33 +1283,37 @@ reached it.
 
 ## Attribution Through an Intermediary {#security-attribution}
 
-Downstream records attribute an action to the Agent Principal and, for
-delegated access, the user, with the continuing client as `client_id`
-and every continuing client on the path in `continuation_via`. A target
-RAS can therefore audit and authorize the path without consulting the
-IdP, and so can an API whose RAS supports path disclosure; the IdP's
-hop records remain authoritative. A handle does not distinguish a
-root grant from an onward grant; a resource that must tell a gateway
-from the agent's own client uses the authenticated `client_id` or the
-presence of `continuation_via`, which only onward grants carry. Where
-the gateway shares a registration with agents' clients ("Issuance
-Prerequisites" in {{FEDERATION}}), only `continuation_via` tells them
-apart.
+A target RAS can audit and authorize the path without consulting the
+IdP. An API can do the same if its RAS supports path disclosure. The
+grant identifies the agent and, for delegated access, the user. The
+`client_id` claim identifies the continuing client, and
+`continuation_via` lists all continuing clients on the path. The
+IdP's hop records remain authoritative.
+
+A handle alone cannot distinguish root and onward grants. To
+distinguish a gateway from the agent's own client, a resource uses
+the authenticated `client_id` or `continuation_via`. Only onward
+grants carry that claim. If the gateway shares a registration with
+agents' clients ("Issuance Prerequisites" in {{FEDERATION}}), only
+`continuation_via` distinguishes them.
 
 ## Self-Acting Chains {#security-self-acting}
 
-{{ICA}} anchors a chain to state showing that its principal is still
-present and records what the chain may do separately. An Agent
-Authorization is often indefinite, so as an anchor it cannot tell a
-working agent from one that has stopped; a dedicated-client assertion
-lasts one request, and routine credential rotation would end chains.
-Only the agent's own authentication refreshes an agent session, so a
-gateway cannot extend a chain it continues, and keeping it per Identity
-Binding stops activity on one platform from sustaining chains rooted
-through another. The absolute expiration bounds a session the agent
-keeps active, as the absolute authorization expiration of "Optional RAS
-Refresh Tokens" in {{FEDERATION}} bounds refresh; without it, a chain
-would substitute for the refresh token that {{WAG}} prohibits.
+{{ICA}} separates evidence that the principal is still present from
+the authority it can exercise. An indefinite Agent Authorization
+cannot show when an agent stops working. A dedicated-client
+assertion lasts only one request, and anchoring a chain to a
+credential would let routine rotation end it.
+
+Only the agent's own authentication refreshes its session. A gateway
+cannot keep it active. A separate session per Identity Binding
+prevents activity on one platform from sustaining chains rooted on
+another.
+
+Absolute expiration limits even an active session, as the absolute
+authorization expiration limits refresh in "Optional RAS Refresh
+Tokens" in {{FEDERATION}}. Without that limit, the chain could
+substitute for the refresh token that {{WAG}} prohibits.
 
 When an agent stops authenticating through a binding, its self-acting
 chains through that binding end within the idle timeout without
@@ -1286,15 +1325,17 @@ active, until the absolute expiration or the credential's revocation
 ## Induced Continuation {#security-induced}
 
 An agent induced to misuse its authority ("Misuse by an Authorized
-Agent" in {{FEDERATION}}) can ask a gateway to continue its request to
-any target its chain permits. The scope of the agent's access token at
-the gateway does not limit that authority, as {{ICA}} notes for
-incoming access-token scopes. The chain authorization, the agent's
-current Delegation or Agent Authorization, and the continuing client's
-Continuation Association bound each onward grant instead
-({{continuation-validation}}), and the target applies its own
-authorization. A deployment that needs onward authority narrower than
-the agent's authorization records narrower restrictions in the chain
+Agent" in {{FEDERATION}}) can ask a gateway to continue its request
+to any target its chain permits. The scope of the agent's access
+token at the gateway does not limit that authority, as {{ICA}} notes
+for incoming access-token scopes. The chain authorization, the
+agent's current Delegation or Agent Authorization, and the
+continuing client's Continuation Association bound each onward grant
+instead ({{continuation-validation}}), and the target applies its
+own authorization.
+
+A deployment that needs onward authority narrower than the agent's
+authorization records narrower restrictions in the chain
 authorization or the Continuation Association.
 
 ## Governance Events End the Chain {#security-chain-basis}
@@ -1308,13 +1349,14 @@ decisions only, as in {{FEDERATION}}.
 
 ## Disablement Windows {#security-disablement}
 
-Issued onward grants and downstream access tokens, including those a
-gateway has cached, remain usable after a chain ends until they expire
-or their revocation is applied. A refresh token that a target RAS
-issues under "Optional RAS Refresh Tokens" in {{FEDERATION}} extends
-access further; a deployment that relies on chain ending configures its
-targets not to issue refresh tokens to continuing clients, so that
-renewal is another continuation.
+Ending a chain stops new continuations. Already issued onward grants
+and downstream access tokens, including cached tokens, can remain
+usable until expiry or applied revocation.
+
+A target RAS can extend access further with a refresh token
+("Optional RAS Refresh Tokens" in {{FEDERATION}}). Deployments that
+rely on chain ending disable refresh tokens for continuing clients
+at the target. Renewal then requires another continuation.
 
 # Privacy Considerations {#privacy}
 
@@ -1447,15 +1489,17 @@ checks that `agent-42` may act for Alice and routes the call to
 the file service in `acme-data`. It presents that token to the CAI
 ({{gateway-source-token}}).
 
-{{MCP}} has MCP clients send access tokens with the `Bearer` scheme and
-defines no DPoP usage, so this walkthrough assumes that the agent's
-client and the gateway also support DPoP for this hop. For a
-bearer-only MCP client, GatewayRAS configures the gateway resource to
-permit only bearer tokens, so it issues a bearer access token, the
-client still proving K at redemption for the bound root grant
-("Access-Token Protection" in {{FEDERATION}}); the hop is eligible for continuation only where resource policy permits
-continuation from bearer access tokens for `analysis-gw` and the
-gateway resource ({{root-redemption}}).
+{{MCP}} specifies the `Bearer` scheme and defines no DPoP usage.
+This example assumes that the agent's client and gateway also
+support DPoP on this hop.
+
+For a bearer-only MCP client, GatewayRAS configures the gateway
+resource for bearer tokens only and issues a bearer access token.
+The client still proves possession of K to redeem the bound root
+grant ("Access-Token Protection" in {{FEDERATION}}). Continuation
+then requires resource policy that permits bearer access tokens for
+continuation by `analysis-gw` at the gateway resource
+({{root-redemption}}).
 
 ## Assertion {#walkthrough-assertion}
 
@@ -1553,10 +1597,11 @@ act for her with `files.read`. The onward ID-JAG:
 }
 ~~~
 
-Its `sub` and `act` are those of the grant in the walkthrough of
-{{FEDERATION}}; its client, key, handle, identifiers, and times differ.
-It carries the root's `auth_time`, and its `continuation_via` lists
-`tool-gateway`, whose registration at the target `client_id` names.
+The onward grant preserves `sub` and `act` from the example in
+{{FEDERATION}}. The client, key, handle, identifiers, and times
+differ. The grant retains the root's `auth_time`. The
+`continuation_via` claim lists `tool-gateway`, and `client_id`
+identifies its registration at the target, `gateway-files`.
 
 ## Redemption at the Target {#walkthrough-target}
 
@@ -1707,23 +1752,24 @@ out, without a gateway. The client uses Alice's refresh token once to
 establish the chain. Later runs authenticate the client and continue
 from server-held task state.
 
-The agent's operator runs `https://ras.agents.example/` as a
-continuation-aware RAS and CAI for
-its task service `https://agents.example/tasks`, where the agent's
-client is `analysis-tasks` and Alice is `alice-tasks` to the IdP. The
-IdP claims grant-anchored continuation ({{conformance-claims}}), and the
-deployment supports durable task
-authorization, with Transaction Tokens carrying each scheduled run's
-context; an IdP without grant-anchor support issues the root ID-JAG
-without a handle ({{Section 6.1 of ICA}}). The IdP accepts
-refresh-token subjects from `analysis-client` ("Subject
-Token Validation" in {{FEDERATION}}), trusts AgentRAS as CAI for its
-own hops, and has a Continuation Association that permits
-`analysis-client` to continue `agent-42`'s delegated chains to
-resources in `acme-data`. `analysis-client` has the default canonical
-actor identity of {{Section 5.5.2 of ICA}}, (`https://idp.example/`,
-`analysis-client`), so the IdP pairs AgentRAS with itself as the
-client's identity authority.
+The agent's operator runs `https://ras.agents.example/` (AgentRAS)
+as the continuation-aware RAS and CAI for
+`https://agents.example/tasks`. At that service, the client is
+`analysis-tasks` and the IdP identifies Alice as `alice-tasks`.
+
+The deployment supports durable task authorization. Transaction
+Tokens carry each run's context. The IdP claims grant-anchored
+continuation ({{conformance-claims}}) and accepts refresh-token
+subjects from `analysis-client` ("Subject Token Validation" in
+{{FEDERATION}}). Without grant-anchor support, the IdP would issue
+the root ID-JAG without a handle ({{Section 6.1 of ICA}}).
+
+The IdP trusts AgentRAS as CAI for its own hops. A Continuation
+Association permits `analysis-client` to continue `agent-42`'s
+delegated chains to resources in `acme-data`. The client's default
+canonical actor identity is (`https://idp.example/`,
+`analysis-client`) ({{Section 5.5.2 of ICA}}), so the IdP
+pairs AgentRAS with itself as the client's identity authority.
 
 ### One-Time Setup {#walkthrough-scheduled-setup}
 
@@ -1775,16 +1821,19 @@ that while it remains valid, or Alice signs in again.
 
 ### Each Scheduled Run {#walkthrough-scheduled-run}
 
-At 06:00 UTC the next day, with Alice signed out, the platform's
-scheduler starts a run that names only `task-7`. The run has no
-incoming request: it continues from the task's hop under the
-scheduled-run carrier of {{Section 5.3 of ICA}}. The client,
-authenticating to AgentRAS, names `task-7`; AgentRAS derives H0 from
-the active task record for which `analysis-client` is designated into
-a Transaction Token for the run, as in {{Appendix B.3 of ICA}}, and
-the client exchanges it at AgentRAS's token endpoint for an assertion
-bound to K. The client then requests an
-ID-JAG from the IdP for `https://ras.example/`, `resource`
+At 06:00 UTC the next day, Alice is signed out. The scheduler
+supplies only `task-7`. With no incoming request, the client
+continues from the task's hop using the scheduled-run carrier
+({{Section 5.3 of ICA}}).
+
+The client authenticates to AgentRAS and names `task-7`. AgentRAS
+finds H0 in the active task record that designates `analysis-client`
+and includes H0 in a Transaction Token for this run
+({{Appendix B.3 of ICA}}). The client exchanges that token at
+AgentRAS's token endpoint for an assertion bound to K.
+
+The client then requests an ID-JAG from the IdP for
+`https://ras.example/`, `resource`
 `https://api.example/tenants/acme-data/`, and `scope` `files.read`.
 
 The continuation exchange performs no agent resolution: the agent comes

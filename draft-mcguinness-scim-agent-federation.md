@@ -76,9 +76,9 @@ informative:
     target: https://github.com/mcguinness/agent-principal-profiles/blob/main/IMPLEMENTERS-GUIDE.md
 --- abstract
 
-A platform can use one OAuth client for several agents. The
-identity provider needs to know which workload identifies each agent
-and which clients may use that identity.
+Several agents can share one OAuth client. The identity provider
+needs to know how each workload maps to an agent and which clients
+may use that agent's identity.
 
 This profile uses the System for Cross-domain Identity Management
 (SCIM) to manage these relationships. It extends the Agent resource
@@ -94,18 +94,18 @@ access that another service already issued.
 # Introduction
 
 Agent Principal Federation {{FEDERATION}} assumes that the identity
-provider (IdP) knows which credentials identify each agent and
-which OAuth clients may use that identity. The platform's SCIM
-connector (Provisioning Client) manages these relationships at the
-IdP's SCIM service (Service Provider) under {{trust}}.
-{{OAUTH-CLIENT}} separately defines client registration.
+provider (IdP) can identify an agent from its credentials and
+determine which OAuth clients may use that identity. This profile
+defines how the platform's SCIM connector (Provisioning Client)
+manages those relationships at the IdP's SCIM service (Service
+Provider). {{OAUTH-CLIENT}} covers client registration separately.
 
-An Identity Binding maps a validated client or workload identity
-to an Agent Principal. A Client Association determines whether a client
-may use that binding. Changing either can change who can obtain
-a grant as the agent. The IdP authorizes each relationship
-separately ({{trust}}). A connector can manage only the identities
-and permissions the IdP delegates to it.
+An Identity Binding maps a validated client or workload identity to
+an Agent Principal. A Client Association permits a client to use a
+particular binding. Changing either relationship can change who can
+obtain a grant for the agent. The IdP authorizes each relationship
+separately. The connector can manage only the identities and
+permissions the IdP delegates to it ({{trust}}).
 
 Administrative policy can approve a change in advance. This profile
 defines no interactive approval workflow.
@@ -152,10 +152,14 @@ For a platform-hosted agent that needs no grants, the connector
 registers just the Agent ({{platform-hosted}}).
 
 For delegated ID-JAG issuance, the connector also references an
-OAuthClient. A dedicated-client binding both identifies the agent
-and permits client use ({{dedicated-example}}). With an external
-workload identity, the binding identifies the agent and a separate
-Client Association permits client use ({{example}}).
+OAuthClient. Where it records permission depends on how the IdP
+identifies the agent.
+
+* **Dedicated client.** One binding identifies the agent and permits
+  that client to use the binding ({{dedicated-example}}).
+* **External workload identity.** The binding identifies the agent.
+  A separate Client Association permits an OAuth client to use that
+  binding ({{example}}).
 
 The connector manages these four SCIM resources:
 
@@ -166,11 +170,11 @@ The connector manages these four SCIM resources:
 | AgentIdentityBinding | Which validated client or workload identity resolves to that principal? |
 | AgentClientAssociation | May this OAuth client use this binding for delegated ID-JAG issuance? |
 
-One Agent can have several bindings. One OAuthClient can participate
-in several associations. The OAuthClient represents a local
-registration or local admission of a Client ID Metadata Document
-(CIMD) client. The relationships reference it without copying
-metadata, keys, or CIMD documents.
+An Agent can have several bindings, and an OAuthClient can appear in
+several associations. The OAuthClient represents either a local
+registration or a local decision to admit a Client ID Metadata
+Document (CIMD) client. Bindings and associations reference that
+resource without copying keys, metadata, or the document.
 
 ## Onboarding an Agent with a Shared Client
 
@@ -278,10 +282,10 @@ attribute against this administrative context. In particular:
   Tenant. A request attribute, URI, or discovered key MUST NOT expand
   the caller's administrative scope.
 
-These permissions can be delegated together, but each decision remains
-independent. Policy may authorize an operation automatically; no
-per-resource human approval is required by this profile. Rejection uses
-SCIM errors rather than a new approval state.
+The IdP can delegate these permissions together while deciding each
+separately. Policy can authorize an operation automatically. A
+refusal returns a SCIM error. This profile defines no pending
+approval state.
 
 # Effect on Grant Issuance {#issuance}
 
@@ -306,14 +310,14 @@ alone establishes neither an Identity Binding nor a Client Association.
 
 ## What Disablement Blocks {#disablement}
 
-Disabling an Agent blocks every path to that principal. Disabling
-one binding or association blocks only its use. Independent approved
-relationships remain available.
+Disabling an Agent blocks all new grants for that principal.
+Disabling one binding or association blocks only the requests that
+rely on it. Other approved relationships remain available.
 
-Disabling an OAuthClient blocks dedicated-client resolution through
-it and its use of every association. The associated Agent Principals
-and independent workload bindings keep their own state. Re-enabling
-a parent leaves explicitly disabled children disabled.
+Disabling an OAuthClient blocks both dedicated-client resolution
+through that client and use of its associations. The Agent
+Principals and independent workload bindings retain their own state.
+Re-enabling a parent leaves explicitly disabled children disabled.
 
 The durable restriction rule of {{OAUTH-CLIENT}} applies with the IdP
 grant decision point as the decision point: an inactive resource or a
@@ -364,13 +368,11 @@ For a registered Agent:
   approval state.
 
 The platform applies the IdP's administrative state under
-{{LIFECYCLE}}. For later access beyond the platform, an authorized
-administrator adds a binding to the same Agent and grants the
-client-use permission that {{issuance}} requires
-({{association-schema}}).
-{{FEDERATION}} then applies. The Agent Principal identifier and
-governance history stay the same. This profile manages no client-use
-permission for self-acting issuance.
+{{LIFECYCLE}}. If the agent later needs access outside the platform,
+an authorized administrator adds a binding to the existing Agent and
+grants the client permission to use it ({{issuance}},
+{{association-schema}}). {{FEDERATION}} then applies. The agent
+keeps its identifier and governance history.
 
 IdP discovery through a platform inventory is outside this profile.
 {{GUIDE}} follows a hosted agent from registration to retirement.
@@ -462,18 +464,22 @@ strings. `subject` is required; `issuer` is optional.
 | `subject` | Agent Principal identifier within that issuer's namespace |
 
 The Service Provider assigns `subject` when creating the Agent. Its
-issuer is fixed by the SCIM service's authenticated Provisioning Domain;
-if returned explicitly, `issuer` MUST equal that configured value. The
-pair remains the federation identity even when `issuer` is omitted. The
-ResourceType declares this extension `required: true`. Creation requests
-MUST include its URI in `schemas` and an extension object; that object
-MAY be empty because its values are server-assigned. The server
-populates `subject` in the response. Supplied read-only values follow
-SCIM processing and MUST NOT select an existing principal. The subject
-MUST be unique and non-reassignable across all Governance Tenants
-sharing that issuer, as required by {{FEDERATION}}. Changing the
-administrative authority represented by the principal is not an update
-of these attributes.
+issuer is fixed by the SCIM service's authenticated Provisioning
+Domain; if returned explicitly, `issuer` MUST equal that configured
+value. The pair remains the federation identity even when `issuer`
+is omitted.
+
+The ResourceType declares this extension `required: true`.
+Creation requests MUST include its URI in `schemas` and an extension
+object; that object MAY be empty because its values are
+server-assigned. The server populates `subject` in the response.
+Supplied read-only values follow SCIM processing and MUST NOT select
+an existing principal.
+
+The subject MUST be unique and non-reassignable across all
+Governance Tenants sharing that issuer, as required by
+{{FEDERATION}}. Changing the administrative authority represented by
+the principal is not an update of these attributes.
 
 For this profile, `active: false` prevents new grants involving the
 principal. `active: true` permits evaluation of the other required
@@ -542,12 +548,14 @@ client use deactivates the binding without changing the Agent Principal.
 Other input classes keep identity resolution and client-use permission
 in separate resources.
 
-Each `selectors` element has REQUIRED single-valued string attributes
-`path` and `value`, both immutable, case-exact, returned by default, and
-with uniqueness `none`. `path` is a JSON Pointer string under
-{{Section 5 of RFC6901}}. `value` is the expected claim value.
-Duplicate paths MUST be rejected. Selector order has no significance;
-all selectors participate in the match defined by {{FEDERATION}}.
+Each `selectors` element has REQUIRED single-valued string
+attributes `path` and `value`, both immutable, case-exact, returned
+by default, and with uniqueness `none`. `path` is a JSON Pointer
+string under {{Section 5 of RFC6901}}. `value` is the expected
+claim value. Duplicate paths MUST be rejected. Selector order has no
+significance; all selectors participate in the match defined by
+{{FEDERATION}}.
+
 Selectors are permitted only for `platform-jwt`; they cannot replace
 `sourceAuthority` or `sourceSubject`. Adding, removing, or changing
 selectors after creation requires a new binding, including when the
@@ -582,13 +590,12 @@ fields:
 | `client-attestation` | Identifier of the trusted attester in IdP configuration | Validated Client Attestation `sub` identifying the OAuth client |
 | `platform-jwt` | Exact approved JWT issuer | Exact JWT `sub` |
 
-`dedicated-client` instead uses the OAuthClient reference defined in
-{{binding-schema}}. It retains the authentication requirements of
-{{FEDERATION}}; creating a reference neither configures a new
-authentication method nor supplies workload provenance.
-In that profile's `private_key_jwt` path, the validated assertion issuer
-and subject both identify the referenced OAuthClient's `clientId`.
-The reference does not replace those authentication checks.
+For `dedicated-client`, the binding references an OAuthClient
+({{binding-schema}}). The IdP still authenticates the client under
+{{FEDERATION}}. With `private_key_jwt`, the validated assertion's
+issuer and subject both identify the referenced OAuthClient's
+`clientId`. The reference configures no new authentication method
+and supplies no workload provenance.
 
 A trust domain name is the authority component of the SPIFFE ID; for
 example, `platform.example` for `spiffe://platform.example/agents/a7`.
@@ -598,16 +605,17 @@ preconfigured trust; it need not be an `iss` claim in the credential.
 
 For the SPIFFE classes, the Service Provider MUST reject a
 `sourceSubject` that is not a valid SPIFFE ID (Section 2 of
-{{SPIFFE-ID}}), including one whose trust domain name is not lowercase.
-This profile also stores one spelling of each SPIFFE ID: although
-Section 2.4 of {{SPIFFE-ID}} makes the scheme case-insensitive, the
-Service Provider MUST reject a `sourceSubject` whose scheme is not the
-lowercase `spiffe`. With `sourceAuthority` equal to the trust domain
-name, the case-exact values of two bindings are then equal exactly when
-the IdP's comparison of SPIFFE IDs ("Qualified Identities" in
-{{INPUTS}}) finds the same SPIFFE ID, and a validated SPIFFE ID whose
-scheme differs from the stored one only in case still matches the
-binding.
+{{SPIFFE-ID}}), including one whose trust domain name is not
+lowercase. This profile also stores one spelling of each SPIFFE ID:
+although Section 2.4 of {{SPIFFE-ID}} makes the scheme
+case-insensitive, the Service Provider MUST reject a `sourceSubject`
+whose scheme is not the lowercase `spiffe`.
+
+With `sourceAuthority` set to the trust domain name, a case-exact
+comparison of stored bindings now gives the same result as the IdP's
+SPIFFE ID comparison ("Qualified Identities" in {{INPUTS}}). At
+issuance, a validated SPIFFE ID still matches if only the case of
+the scheme differs.
 
 The Service Provider MUST resolve these values and the Governance Tenant
 to one approved validation configuration, including applicable
@@ -635,23 +643,21 @@ Different selector sets can overlap. The runtime requirement to resolve
 exactly one active binding remains in force; an ambiguous match MUST NOT
 issue a grant. Management acceptance does not waive that check.
 
-Changing the client reference, source identity, or destination Agent
-requires a new binding; it is not an in-place credential rotation.
-Rotation of an authority's signing keys follows its preconfigured trust
-mechanism and need not change the binding. An authorized replacement
-binding receives a new SCIM `id`, so existing associations do not
-silently authorize its use.
+A change to the client reference, source identity, or destination
+Agent requires a new binding. The replacement has a new SCIM `id`,
+so existing associations do not authorize its use. An authority can
+rotate signing keys through its configured trust mechanism without
+changing the binding.
 
 ## Client Association {#association-schema}
 
-An `AgentClientAssociation` permits one authenticated IdP OAuth client
-to use one external-identity binding for delegated ID-JAG issuance. A
-dedicated-client binding carries its own permission and MUST NOT be
-referenced here. Multiple resources can express an explicitly enumerated
-binding set. This is an explicit narrowing of Federation's
-policy-defined binding sets to one binding per resource. This profile
-defines no predicates that automatically cover future bindings. Its
-schema URI is:
+An `AgentClientAssociation` permits one authenticated IdP OAuth
+client to use one external-identity binding for delegated ID-JAG
+issuance. A dedicated-client binding carries its own permission and
+MUST NOT be referenced here. Federation allows policy to define a
+set of bindings. This profile represents the set with one resource
+per binding. No association automatically covers future bindings.
+Its schema URI is:
 
 `urn:ietf:params:scim:schemas:core:2.0:AgentClientAssociation`
 
@@ -661,11 +667,11 @@ schema URI is:
 | `client` | complex | Reference to the OAuthClient registration at this IdP, not the RAS |
 | `active` | boolean | Whether the permission may be used |
 
-`active` has the same characteristics as in {{binding-schema}}. The
-reference target type of `binding` is AgentIdentityBinding; that of
-`client` is OAuthClient. Each uses the `value` and `$ref`
-characteristics in {{common}}. The client reference carries a SCIM `id`,
-not `client_id`.
+The `binding` attribute references an AgentIdentityBinding. The
+`client` attribute references an OAuthClient by its SCIM `id`. The
+OAuth `client_id` is for use at the authorization server. Both
+references use `value` and `$ref` as defined in {{common}}. The
+`active` attribute follows {{binding-schema}}.
 
 The binding determines the Agent and permitted credential class. An
 association MUST NOT be interpreted as permission to use another binding
@@ -690,10 +696,10 @@ apply only to delegated ID-JAG issuance. No per-resource flow attribute
 is needed; these permissions MUST NOT authorize WAG or another grant
 path.
 
-The association is necessary permission to use this binding.
-Target, scope, user delegation, and other policy constraints remain
-independently configured and evaluated by the IdP. This resource does
-not express or override them.
+The association grants permission to use one binding. The IdP
+separately configures and evaluates the target, scope, user
+delegation, and other policy constraints. An association cannot
+override those decisions.
 
 # SCIM Operations {#operations}
 
@@ -722,19 +728,22 @@ inactive Agent, its bindings, and its associations before enabling
 issuance. Each write is independently authorized; creation with `active:
 true` additionally requires enabling permission.
 
-If a creation response is lost and `externalId` was supplied, the
-connector queries the same resource type by that value before retrying.
-Without it, the connector reconciles through authorized resource
-discovery before retrying; a repeat POST is not an idempotent operation.
-A duplicate POST uses `409` with `scimType` `uniqueness`; it is not an
-upsert. The Service Provider MUST serialize the uniqueness check with
-creation. The client MUST retrieve and compare the existing resource
-before treating a conflict as success. It MUST NOT silently overwrite a
-different existing relationship.
+After a lost creation response, the connector checks for an existing
+resource before retrying. If it supplied `externalId`, it queries
+the same resource type by that value. Otherwise it reconciles
+through authorized resource discovery.
 
-This profile's externalId uniqueness narrows generic SCIM behavior.
-It applies to live resources. Deletion and stale-writer handling follow
-{{deletion}}; no exactly-once delivery guarantee is implied.
+Repeating a POST is not idempotent. A duplicate POST returns HTTP
+409 with `scimType` set to `uniqueness` and does not update the
+existing resource. The Service Provider MUST serialize the
+uniqueness check with creation. The client MUST retrieve and compare
+the existing resource before treating a conflict as success. It MUST
+NOT silently overwrite a different existing relationship.
+
+This profile requires `externalId` to be unique among live resources
+within the specified scope. The rules in {{deletion}} cover deletion
+and stale writers. They provide no guarantee of exactly-once
+delivery.
 
 ## Updates and Concurrency {#concurrency}
 
@@ -888,11 +897,12 @@ state and on later enablement. Permission to manage a platform catalog
 is not permission to bind its records to arbitrary enterprise
 principals.
 
-Credential-authority trust remains preconfigured. `sourceAuthority` is
-an identifier to match, not a URL to fetch or an instruction to trust a
-new issuer. A valid workload credential or control of an OAuth client
-key cannot authorize an administrative write by itself. References do
-not permit cross-tenant attachment or SSRF.
+The Service Provider matches `sourceAuthority` against the
+credential authorities it already trusts. It does not fetch the
+identifier as a URL or use it to establish trust. Neither a valid
+workload credential nor control of an OAuth client key authorizes an
+administrative write on its own. References cannot authorize
+cross-tenant attachment or server-side request forgery (SSRF).
 
 ## Independent Controls and Stale State
 
@@ -981,13 +991,15 @@ registered. Credential-class names are local to this profile's schema.
 
 # Example: Platform Onboarding {#example}
 
-These non-normative examples show a shared platform client.
-Administrative policy has already authorized the connector for
-Governance Tenant `acme`, the platform JWT issuer
-`https://platform.example/`, its permitted workload subjects, and
-permission to reference and associate the platform's existing IdP
-OAuthClient. The token value is a placeholder. Content-Length and
-repeated authorization headers are omitted for readability.
+In this non-normative example, the connector manages agents in
+Governance Tenant `acme`. Administrative policy authorizes the
+platform JWT issuer `https://platform.example/` and a set of
+workload subjects for this connector. The connector can reference
+the platform's existing shared OAuthClient at the IdP and associate
+it with a binding.
+
+The token value is a placeholder. The examples omit Content-Length
+and repeated authorization headers.
 
 The IdP preconfigures the platform credential's validation rules,
 including the audience and key source. None are established by these
@@ -1072,9 +1084,10 @@ Content-Type: application/scim+json
 }
 ~~~
 
-The platform's `agent-7`, SCIM's `a17`, and the IdP's `agent-42` have
-separate roles. Only (`https://idp.example/`, `agent-42`) is the
-federated Agent Principal identity.
+The platform uses `agent-7` to correlate its record. The connector
+addresses the SCIM resource as `a17`. The IdP assigns `agent-42` as
+the subject. The federated Agent Principal identity is
+(`https://idp.example/`, `agent-42`).
 
 ## Bind the Workload Identity
 
@@ -1140,12 +1153,12 @@ If-Match: W/"a1"
 }
 ~~~
 
-The IdP returns `204 No Content` with ETag `W/"a2"` after applying the
-authorized change. Subsequent token exchanges can now resolve
-`workload-7` through `b9` to `agent-42`, and verify client permission
-through `c3`. The IdP still checks user delegation and target authority
-before issuing an ID-JAG with `act.iss` equal to `https://idp.example/`
-and `act.sub` equal to `agent-42`.
+The IdP returns `204 No Content` with ETag `W/"a2"` after
+applying the authorized change. In a subsequent token exchange, the
+IdP can use `b9` to resolve `workload-7` to `agent-42` and `c3` to
+verify client permission. It still checks user delegation and target
+authority before issuing an ID-JAG with `act.iss` equal to
+`https://idp.example/` and `act.sub` equal to `agent-42`.
 
 ## Recover a Lost Creation Response
 
@@ -1239,13 +1252,15 @@ client use:
 }
 ~~~
 
-The connector needs authorization for both binding and client use. No
-AgentClientAssociation is created. At issuance, the IdP authenticates
-`analysis-client`, matches `oc9`, resolves the binding to `a17`, and
-applies the delegated ID-JAG permission and remaining policy. The actor
-remains (`https://idp.example/`, `agent-42`). Deactivating this binding
-withdraws both its resolution path and its client-use permission; it
-does not change the Agent Principal.
+The connector needs permission both to bind the identity and to
+authorize client use. It creates no AgentClientAssociation. At
+issuance, the IdP authenticates `analysis-client`, matches `oc9`,
+and follows the binding to `a17`. It checks the permission for
+delegated ID-JAG issuance and applies the remaining policy. The
+actor remains (`https://idp.example/`, `agent-42`).
+
+Disabling this binding removes both the resolution path and the
+associated client permission. The Agent Principal stays the same.
 
 For a CIMD client the runtime `client_id` is its URL; the relationship
 body is unchanged. Key rotation also leaves the relationship unchanged.
