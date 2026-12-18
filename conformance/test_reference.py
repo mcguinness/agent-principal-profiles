@@ -29,6 +29,7 @@ import claims  # noqa: E402
 import jws  # noqa: E402
 import run  # noqa: E402
 import suite  # noqa: E402
+import withdrawal  # noqa: E402
 
 
 class FirstExchange(unittest.TestCase):
@@ -47,6 +48,57 @@ class FirstExchange(unittest.TestCase):
         # Keep the ten cases documented in the README independent of the runner's selection.
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
+
+    def test_withdrawal_reads_each_issued_token_before_and_after_api_denial(self):
+        cfg, adapter, servers = run.reference_config()
+        for server in servers:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        suite.wait_ready(cfg)
+        send = suite.http
+
+        def observe(method, url, form=None, headers=None, **kwargs):
+            response = send(method, url, form, headers, **kwargs)
+            if url == cfg.idp.transport + "/token":
+                exchanges.append(response)
+            if url == cfg.ras.transport + "/token":
+                grants.append(form["assertion"])
+                redemptions.append(response)
+            if url == cfg.api_transport + cfg.read_path:
+                token = headers["Authorization"].split()[1]
+                reads.append((token, response.status, suite.challenge_error(response, "DPoP")))
+                proofs.append(headers["DPoP"])
+            return response
+
+        for status in (False, True):
+            with self.subTest(grant_status=status):
+                exchanges, grants, redemptions = [], [], []
+                reads, proofs = [], []
+                output = io.StringIO()
+                with mock.patch.object(suite, "http", observe), contextlib.redirect_stdout(output):
+                    withdrawal.exercise(cfg, adapter, status)
+
+                first, unused, refused, wag = exchanges
+                suite.expect_error(refused, 400, "actor_unauthorized")
+                self.assertTrue(grants == [r.json()["access_token"] for r in (first, unused, wag)],
+                                "unexpected grant at redemption")
+                original, later, own = redemptions
+                delegated = [original.json()["access_token"]]
+                if status:
+                    suite.expect_error(later, 400, "invalid_grant")
+                else:
+                    delegated.append(later.json()["access_token"])
+                    self.assertTrue(delegated[0] != delegated[1], "duplicate access token")
+                own_token = own.json()["access_token"]
+                self.assertNotIn("act", jws.decode(own_token)[1])
+                expected = [(delegated[0], 200, None)]
+                expected.extend((t, 200, None) for t in delegated)
+                expected.extend((t, 403, "actor_unauthorized") for t in delegated)
+                expected.append((own_token, 200, None))
+                self.assertTrue(reads == expected, "unexpected token or read result")
+                self.assertEqual(len(set(proofs)), len(reads))
+                for secret in grants + delegated + [own_token] + proofs:
+                    self.assertNotIn(secret, output.getvalue())
 
     def test_approval_command(self):
         result = subprocess.run([sys.executable, run.__file__, "--approval"],

@@ -50,7 +50,8 @@ The output compares selected decoded claims. Read across `sub` to see
 Alice's identifier change from `alice-ras` to `user-108`. Both
 `act.iss` and `act.sub` stay the same. The API policy change is local.
 [Withdrawing the delegation at the IdP][changes] alone need not stop
-an existing token immediately.
+an existing token immediately. [Test withdrawal](../docs/architects/adoption.md#test-a-change-of-access)
+with an unused grant and an access token issued before the change.
 
 All walkthroughs start with the [same configuration](../EXAMPLES.md#the-cast).
 The issuer serves one tenant, so grants omit `tenant`. The
