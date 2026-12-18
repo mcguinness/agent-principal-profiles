@@ -3988,9 +3988,11 @@ grant carries <code>cnf.jkt</code> under <a href="#grant-protection" class="auto
         <h3 id="name-token-exchange-response">
 <a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-token-exchange-response" class="section-name selfRef">Token Exchange Response</a>
         </h3>
-<p id="section-5.3-1">The response follows <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3.4" class="relref">Section 4.3.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>. For a WAG,
-<code>issued_token_type</code> (<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>) is the WAG token type. It identifies
-the WAG as an assertion for another token endpoint (<a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>).<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<p id="section-5.3-1">The response follows <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.3.4" class="relref">Section 4.3.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>. The IdP returns
+the grant in <code>access_token</code>. The client sends that value to the RAS
+as <code>assertion</code> (<a href="#redemption-request" class="auto internal xref">Section 6.1</a>). For a WAG,
+<code>issued_token_type</code> (<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>) is
+<code>urn:ietf:params:oauth:token-type:wag</code> (<span><a href="https://datatracker.ietf.org/doc/html/draft-carleton-workload-authz-grant-02#section-5" class="relref">Section 5</a> of [<a href="#WAG" class="cite xref">WAG</a>]</span>).<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <p id="section-5.3-2">For a bound grant, the client <span class="bcp14">MUST</span> retain the DPoP key for
 redemption and <span class="bcp14">SHOULD</span> inspect the grant to confirm that <code>cnf.jkt</code>
 identifies that key
@@ -4223,32 +4225,54 @@ Step 3 of <a href="#redemption-common" class="auto internal xref">Section 6.2</a
         <h3 id="name-redemption-request">
 <a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-redemption-request" class="section-name selfRef">Redemption Request</a>
         </h3>
-<p id="section-6.1-1">The client redeems either grant at the RAS token endpoint: an ID-JAG as
-in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4" class="relref">Section 4.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>, and a WAG as in <span>[<a href="#WAG" class="cite xref">WAG</a>]</span>. A grant
-containing <code>cnf</code> is redeemed with the grant type
-<code>urn:ietf:params:oauth:grant-type:jwt-dpop</code> (<span>[<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>), and a
-grant without <code>cnf</code> with the JWT bearer grant type,
-<code>urn:ietf:params:oauth:grant-type:jwt-bearer</code>. The grant is the
-request's <code>assertion</code>, and the client authenticates as step 1 of
-<a href="#redemption-common" class="auto internal xref">Section 6.2</a> describes. The request includes the proof
-required by <a href="#grant-protection" class="auto internal xref">Section 4.3</a> and the applicable access-token
-protection. These additional parameters are <span class="bcp14">REQUIRED</span> unless marked
-<span class="bcp14">OPTIONAL</span>:<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<p id="section-6.1-1">The client redeems an ID-JAG (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant-06#section-4.4" class="relref">Section 4.4</a> of [<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>) or a WAG
+(<span>[<a href="#WAG" class="cite xref">WAG</a>]</span>) at the RAS token endpoint. For both grants,
+<span><a href="https://rfc-editor.org/rfc/rfc7521#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC7521" class="cite xref">RFC7521</a>]</span> requires <code>grant_type</code> and <code>assertion</code>.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-6.1-2">
           <dt id="section-6.1-2.1">
-<code>resource</code>:</dt>
+<code>grant_type</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-6.1-2.2">
-            <p id="section-6.1-2.2.1">Exactly one parameter whose value equals the grant's resource URI.<a href="#section-6.1-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-6.1-2.2.1">If the grant contains <code>cnf</code>, use
+<code>urn:ietf:params:oauth:grant-type:jwt-dpop</code> (<span>[<a href="#JWT-DPOP-GRANT" class="cite xref">JWT-DPOP-GRANT</a>]</span>).
+Otherwise, use <code>urn:ietf:params:oauth:grant-type:jwt-bearer</code>.<a href="#section-6.1-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-6.1-2.3">
-<code>scope</code>:</dt>
+<code>assertion</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-6.1-2.4">
-            <p id="section-6.1-2.4.1"><span class="bcp14">OPTIONAL</span> subset of the grant's scope; if omitted, the grant's
-scope is the upper bound.<a href="#section-6.1-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-6.1-2.4.1">The grant signed by the IdP and returned in <code>access_token</code>
+(<a href="#exchange-response" class="auto internal xref">Section 5.3</a>).<a href="#section-6.1-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-6.1-2.5">
+<code>resource</code>:</dt>
+          <dd style="margin-left: 1.5em" id="section-6.1-2.6">
+            <p id="section-6.1-2.6.1"><span class="bcp14">REQUIRED</span>. Exactly one parameter whose value equals the grant's
+resource URI.<a href="#section-6.1-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-6.1-2.7">
+<code>scope</code>:</dt>
+          <dd style="margin-left: 1.5em" id="section-6.1-2.8">
+            <p id="section-6.1-2.8.1"><span class="bcp14">OPTIONAL</span>. A non-empty subset of the grant's scope. If omitted,
+the grant's scope is the upper bound.<a href="#section-6.1-2.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
+<p id="section-6.1-3"><strong>Client authentication.</strong> The client authenticates as described in
+step 1 of <a href="#redemption-common" class="auto internal xref">Section 6.2</a>. Only registration-free WAG
+redemption waives client authentication (<a href="#registration-free-client" class="auto internal xref">Section 6.1.1</a>).
+In <a href="#redemption-example" class="auto internal xref">Appendix A.1.3</a>, the dedicated client uses <code>private_key_jwt</code>
+and signs a fresh <code>client_assertion</code> for the RAS
+(<a href="#client-assertion-input" class="auto internal xref">Section 5.2.2.3</a>).<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.1-4"><strong>Proof.</strong> A bound grant requires a fresh DPoP proof with the
+grant proof key (<a href="#grant-protection" class="auto internal xref">Section 4.3</a>). The client supplies any
+proof required for the access token (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).
+When both use DPoP, the RAS validates one proof and binds the
+access token to the grant proof key.<a href="#section-6.1-4" class="pilcrow">¶</a></p>
+<p id="section-6.1-5">The grant's binding determines <code>grant_type</code>. An unbound grant
+therefore uses <code>jwt-bearer</code> even when the client sends a DPoP proof
+for the access token.<a href="#section-6.1-5" class="pilcrow">¶</a></p>
 <div id="registration-free-client">
 <section id="section-6.1.1">
           <h4 id="name-request-with-a-registration">
