@@ -151,19 +151,19 @@ resource domain, not any step.
 identity team records the Agent Authorization; the application owner
 decides what the local principal `service-principal-42` may do.
 
-**Operating model.** Self-acting, alongside the delegated recipe, with
-the same dedicated client at the IdP, resource, and protection choices,
-and a separate registration at the RAS, `analysis-agent-client`, for
-the client's self-acting grants. The API maps each registration, with
-the audience, to its token population, so it tells the two apart from
-configuration before it considers `act`. One IdP client for both
-acting relationships is the configuration the core's Misuse by an
-Authorized Agent names as the exposure for an agent refused for a user;
-the separate RAS registration does not change that, and a deployment
-that needs the separation uses another IdP client for self-acting work.
-The [one-registration
-variation](#one-registration-for-both-acting-relationships) keeps
+**Operating model.** Keep the delegated recipe's resource and
+protection choices. The API uses the audience and RAS registration
+to identify the expected token form before checking `act`. It expects
+delegated access for `analysis-api` and self-acting access for
+`analysis-agent-client`. The [one-registration
+variation](#one-registration-for-both-acting-relationships) uses
 `analysis-api` for both.
+
+At the IdP, `analysis-client` can request either grant. If the API
+refuses Alice's read, the client must not use the nightly job's
+authority to complete it. To [separate these permissions at
+issuance](../architects/adoption.md#choose-the-first-integration),
+use a different IdP client for the job.
 
 **Configuration.**
 

@@ -54,10 +54,19 @@ and the longest time a withdrawn permission may still work. Start
 without refresh. Check write access separately at both the IdP and
 the application.
 
-If a scheduled job also needs to read on its own, give it a separate
-authorization and a registration the API can distinguish. A second
-application needs its own trust and local policy. A second agent
-needs its own authorization.
+A second application needs its own trust and local policy. A second
+agent needs its own authorization.
+
+**Can the client that serves Alice also run the nightly job?**
+The [example deployment](../operations/recipes.md#recipe-self-acting-access)
+uses the same IdP client for both. The nightly job relies on the
+agent's own authorization. Separate registrations at the application
+let the API distinguish the two token forms.
+
+To keep the job's authority out of Alice's client, give that client
+only a delegated Client Association at the IdP. Use a different IdP
+client for the job and keep its credentials separate.
+[See what changes when you remove one association](../../conformance/clients.md#after-a-delegated-denial).
 
 If permission should last only for an incident, [test the task
 limit](../standards/authority.md#mission-composition-decision).

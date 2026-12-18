@@ -39,11 +39,15 @@ Switching to WAG would use the agent's own authority.
    key to sign a fresh proof bound to that access token.
 4. Partition the [token cache][reuse] by acting relationship, identities,
    tenants, registrations, target, authority, profile and proof binding.
-   A denial never permits a change of principal or weaker protection.
 
 On a nonce challenge, retry with the nonce from that server and
 regenerate the proof and any client assertion, including a repeated
 WAG subject.
+
+A denial never permits a change of principal or weaker protection.
+In this example, if the RAS or API returns `actor_unauthorized` for
+Alice's read, [check that the client stops](../../conformance/clients.md#after-a-delegated-denial).
+It must not retry using the agent's own authority.
 
 [Test this client](../../conformance/clients.md) and use the
 [error guide](errors.md) for recovery.
