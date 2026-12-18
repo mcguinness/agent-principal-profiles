@@ -3429,27 +3429,36 @@ client with its own Client Association for the scheduled job.
 
 ## Delayed Revocation and Account Linking {#propagation-risks}
 
-Issued authority can outlast disablement ({{status-changes}}):
+**Delayed revocation.** The recommended five-minute limit for an
+ID-JAG ({{grant-common}}) does not guarantee that access stops within
+five minutes. Suppose the IdP disables an agent just after issuing a
+five-minute grant ({{status-changes}}).
 
-* Without a signal or online check, issued tokens remain usable until
-  expiration.
-* Without a bound on propagation, the remaining lifetime of existing
-  grants, refresh authorizations, and access tokens determines the
-  possible continuation window. The five-minute ID-JAG recommendation is
-  not a global stopping guarantee.
-* Even after disablement is applied, cached introspection results or
-  offline JWTs can remain usable until their acceptance limits.
-* Current active state alone cannot recover a missed
-  disable-and-reenable transition or invalidate every old grant.
+* Three minutes later, the RAS has yet to learn of the change. It
+  accepts the unused grant and issues a JWT access token under its
+  local lifetime policy ({{authorization-lifetime}}).
+* Four minutes after disablement, the RAS applies the change. It
+  stops redemption and refresh ({{applied-changes}}).
+* Seven minutes after disablement, the grant has expired but the
+  access token has not. An API validating the JWT locally without
+  a signal or status check can accept it until expiration if all
+  other checks pass.
 
-Deployments benefit from documenting their maximum disablement delay,
-including propagation and cache freshness.
+Cached introspection results can also remain usable until their
+acceptance limits. Without a bound on propagation, the remaining
+lifetimes of grants, refresh authorizations, and access tokens
+determine how long access can continue. Deployments benefit from
+documenting their maximum disablement delay, including propagation
+and cache freshness.
 
-Account-linking errors can grant access to another user's account.
-{{idp-subject-resolution}} and {{subject-resolution}} state the checks
-required before authorization.
-Proof of key possession does not establish account ownership, and link
-removal does not revoke outstanding tokens.
+Current active state alone cannot reveal a missed disablement
+followed by reactivation or invalidate every old grant.
+
+**Account linking.** An incorrect link can give access to another
+user's account. {{idp-subject-resolution}} and {{subject-resolution}}
+state the checks required before authorization. Proof of key
+possession does not establish account ownership, and link removal
+does not revoke outstanding tokens.
 
 ## External Approval {#external-approval}
 

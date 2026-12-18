@@ -8,7 +8,7 @@
   delegated and self-acting access; its continuation chains.
 * **Prerequisites:** authority to change the Agent's `active` at the
   IdP; the resource domains provisioned with the agent, and each one's
-  documented maximum disablement delay.
+  [documented maximum disablement delay](../architecture/changes.md#how-long-can-access-continue).
 * **Owner:** identity team; each resource owner for their domain.
 * **Action:**
   1. Set the Agent to `active: false` at the IdP. No new grant issues
@@ -31,9 +31,9 @@
 
   | Checkpoint | Evidence |
   |---|---|
-  | The IdP applied the disablement | A fresh exchange for the agent fails with `invalid_grant` |
-  | Each participating RAS applied it | Redemption and refresh for the agent fail there |
-  | API enforcement caught up | A previously accepted token is rejected within the agreed delay |
+  | The IdP applied the disablement | Record the decision time. A fresh exchange for the agent fails with `invalid_grant`. |
+  | Each participating RAS applied it | Confirm when the RAS applied the change. Verify that it rejects an unused, unexpired grant and, where enabled, a refresh request. A refusal based on grant status alone can precede local disablement. |
+  | API enforcement caught up | Record when each API rejects a previously accepted token, including one issued during propagation if available. Compare the delay from the IdP decision with the agreed maximum. |
   | A domain has not applied it | Recorded as pending, with its owner and the containment applied |
   | Restoration is complete | Fresh authorization succeeds; revoked sessions and ended chains remain unusable |
 

@@ -49,12 +49,18 @@ class FirstExchange(unittest.TestCase):
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
 
-    def test_withdrawal_reads_each_issued_token_before_and_after_api_denial(self):
+    def access_fixture(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
         suite.wait_ready(cfg)
+        return cfg, adapter
+
+    def observe_access(self, cfg, adapter, scenario, status):
+        exchanges, grants, redemptions = [], [], []
+        reads, proofs = [], []
+        output = io.StringIO()
         send = suite.http
 
         def observe(method, url, form=None, headers=None, **kwargs):
@@ -70,14 +76,19 @@ class FirstExchange(unittest.TestCase):
                 proofs.append(headers["DPoP"])
             return response
 
+        with mock.patch.object(suite, "http", observe), contextlib.redirect_stdout(output):
+            scenario(cfg, adapter, status)
+        self.assertEqual(len(set(proofs)), len(reads))
+        for secret in grants + [token for token, _, _ in reads] + proofs:
+            self.assertNotIn(secret, output.getvalue())
+        return exchanges, grants, redemptions, reads
+
+    def test_withdrawal_reads_each_issued_token_before_and_after_api_denial(self):
+        cfg, adapter = self.access_fixture()
         for status in (False, True):
             with self.subTest(grant_status=status):
-                exchanges, grants, redemptions = [], [], []
-                reads, proofs = [], []
-                output = io.StringIO()
-                with mock.patch.object(suite, "http", observe), contextlib.redirect_stdout(output):
-                    withdrawal.exercise(cfg, adapter, status)
-
+                exchanges, grants, redemptions, reads = self.observe_access(
+                    cfg, adapter, withdrawal.exercise, status)
                 first, unused, refused, wag = exchanges
                 suite.expect_error(refused, 400, "actor_unauthorized")
                 self.assertTrue(grants == [r.json()["access_token"] for r in (first, unused, wag)],
@@ -96,9 +107,34 @@ class FirstExchange(unittest.TestCase):
                 expected.extend((t, 403, "actor_unauthorized") for t in delegated)
                 expected.append((own_token, 200, None))
                 self.assertTrue(reads == expected, "unexpected token or read result")
-                self.assertEqual(len(set(proofs)), len(reads))
-                for secret in grants + delegated + [own_token] + proofs:
-                    self.assertNotIn(secret, output.getvalue())
+
+    def test_disable_agent_during_propagation(self):
+        cfg, adapter = self.access_fixture()
+        for status in (False, True):
+            with self.subTest(access_token_status=status), mock.patch.object(
+                    adapter, "advance_clock", wraps=adapter.advance_clock) as advance:
+                exchanges, grants, redemptions, reads = self.observe_access(
+                    cfg, adapter, withdrawal.disable_agent, status)
+                steps = [mock.call(minutes * 60) for minutes in (3, 1, 3, 8)]
+                self.assertEqual(advance.call_args_list, steps)
+                first, second, refused = exchanges
+                suite.expect_error(refused, 400, "invalid_grant")
+                issued_grants = [r.json()["access_token"] for r in (first, second)]
+                self.assertTrue(grants == issued_grants and grants[0] != grants[1],
+                                "expected two distinct pre-disablement grants")
+                for grant in grants:
+                    claims = jws.decode(grant)[1]
+                    self.assertNotIn("status", claims)
+                    self.assertEqual(claims["exp"] - claims["iat"], 300)
+                issued, rejected = redemptions
+                suite.expect_error(rejected, 400, "invalid_grant")
+                token = issued.json()["access_token"]
+                claims = jws.decode(token)[1]
+                self.assertEqual("status" in claims, status)
+                self.assertEqual(claims["exp"] - claims["iat"], 600)
+                ok, denied = (token, 200, None), (token, 401, "invalid_token")
+                self.assertTrue(reads == [ok, denied if status else ok, denied],
+                                "unexpected access token or read result")
 
     def test_approval_command(self):
         result = subprocess.run([sys.executable, run.__file__, "--approval"],

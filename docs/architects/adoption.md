@@ -107,6 +107,8 @@ decision meets its policy for scope and freshness.
 The last read tests a separately authorized job. After a denial,
 the client must not retry Alice's request under the agent's own
 authority. This exercise checks [which requests succeed][changes].
+For a change that affects all users and the agent's own jobs,
+[try the disablement exercise](../architecture/changes.md#how-long-can-access-continue).
 Measure the delay in your own deployment.
 
 [grant-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#grant-status

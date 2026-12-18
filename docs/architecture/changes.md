@@ -2,12 +2,11 @@
 
 # Changes, failures, and recovery
 
-Identity and authority have separate owners, checks, and lifetimes, so
-each change ends something different. A change stops new authorization
-at the component that makes the decision once that component applies
-it, the IdP within its configured freshness limit. Anywhere else, it
-takes effect only when that component applies it, and authority already
-issued runs until its own revocation or expiry.
+Disabling an agent at the identity provider (IdP) stops new grants
+once the IdP applies the change, within its configured freshness limit.
+The resource authorization server (RAS) may still issue access tokens
+until it learns of the change. The API can accept them even later.
+[Try the timing example](#how-long-can-access-continue).
 
 | Change | New authorization stops | Already issued | Restored by |
 |---|---|---|---|
@@ -20,34 +19,65 @@ issued runs until its own revocation or expiry.
 | Apply a Local Suspension | In that resource domain, regardless of upstream state | API access stops when its policy observes the change, introspection reports the token inactive, or the token expires | Only the resource domain lifting it; upstream activation cannot. A provisional suspension caused by a deactivation event can also be cleared by successful reconciliation |
 | Remove a Continuation Association | That client's continuation of the agent's chains; the chains continue through other clients | Tokens already obtained, until revoked or expired; a target's refresh token extends access further | Restoring it |
 
-Two optional capabilities of the lifecycle profile narrow the "Already
-issued" column ([token status lists][lifecycle-token-status]). With
-grant status, the IdP marks a grant INVALID when it disables or deletes
-the Agent Principal, disables the Identity Binding or withdraws the
-Client Association the grant was issued under, withdraws the Delegation
-Authorization or Agent Authorization it relied on, or revokes the grant.
-A RAS configured for grant status then rejects that grant, ID-JAG or
-WAG, at redemption, within the IdP's publication interval and the RAS's
-maximum status age, whether or not the resource domain has applied any
-lifecycle change. Authorization already derived from the grant still
-ends as the row says. With access-token status, an API that validates
-JWT access tokens offline rejects one once the RAS has revoked its
-session or applied a Local Suspension to its agent, within the RAS's
-publication interval and the API's maximum status age.
+Two optional [status checks][lifecycle-token-status] affect different
+stages of a request.
 
-Re-enabling never restores revoked sessions. Under the lifecycle
-profile, the IdP delivers a disablement before a re-enablement that
-superseded it, so the disablement revokes the sessions issued before it
-even when the resource domain was unreachable for the whole cycle. It
-does not reach a grant issued before the disablement and first redeemed
-after the re-enablement; grant status does, at a RAS configured for
-it. How quickly an API stops
-accepting tokens depends on introspection, caching, token lifetimes,
-and, with access-token status, the RAS's publication interval and the
-API's maximum status age. Without a bound
-on propagation and enforcement, the drafts claim no finite end-to-end
-denial time; a deployment should document its expected and maximum
-delay.
+* **Grant status at redemption.** The IdP marks a grant INVALID when
+  it disables or deletes the agent or revokes the grant itself. It
+  also marks the grant INVALID if it disables the Identity Binding
+  or withdraws the Client Association, Delegation Authorization or
+  Agent Authorization used for issuance. A participating RAS
+  rejects the ID-JAG or WAG once it sees that status, even before
+  applying the lifecycle change locally. Allow for the IdP's
+  publication interval and the RAS's maximum status age. The check
+  leaves authorization already derived from the grant intact.
+* **Access-token status at the API.** When the RAS revokes a session
+  or applies a Local Suspension to the agent, an API checking status
+  rejects the affected JWTs once it sees the change. Allow for the
+  RAS's publication interval and the API's maximum status age.
+
+**Re-enabling an agent** permits new decisions. Revoked sessions stay
+revoked. Under the lifecycle profile, the IdP delivers disablement
+before re-enablement even if the domain missed the whole cycle.
+An unused grant issued before disablement can still be redeemed after
+re-enablement unless grant status or another check prevents it.
+
+## How long can access continue?
+
+After [setup](../../conformance/README.md#setup), run the
+[disablement example][delay] from the repository root.
+
+```sh
+.venv-conformance/bin/python conformance/withdrawal.py --disable-agent
+```
+
+The IdP issues two five-minute grants for `agent-42` just before
+disabling it. In both runs, the runner simulates a four-minute delay
+at the RAS and leaves grant status off. Only the second run enables
+access-token status. The runner advances local clocks. It exercises
+neither refresh nor delivery of a real lifecycle event.
+
+| Simulated minutes | Request | Local JWT checks | With access-token status |
+|---|---|---|---|
+| 0 | Request a new grant at the IdP | 400 `invalid_grant` | 400 `invalid_grant` |
+| 3 | Redeem the first grant and read the report | 200 | 200 |
+| 4 | Redeem the second grant after the RAS applies disablement | 400 `invalid_grant` | 400 `invalid_grant` |
+| 7 | Read with the token from minute 3 | 200 | 401 `invalid_token` |
+| 15 | Read with that token again | 401 `invalid_token` | 401 `invalid_token` |
+
+At minute 7 both grants have expired. The ten-minute access token
+issued at minute 3 still has about six minutes left. In the second
+run, the API's cached status has aged out and the new status shows
+the revocation. By minute 15 the token has expired even with the
+reference API's one minute of clock tolerance.
+
+**Measure your deployment.** Start at the IdP's decision. Record when
+each RAS stops redemption and refresh, then the last successful read
+and first refusal at each API. Test tokens issued during propagation.
+Include token lifetime, clock tolerance, introspection and cache
+freshness in the [expected and maximum delay][enforcement]. Without
+bounds on propagation and enforcement, the drafts guarantee no
+finite time to denial.
 
 ## Kill switch
 
@@ -186,3 +216,5 @@ never calls the tool with its own authority.
 [core-credential-events]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#credential-events
 [coaz-mcp]: https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html
 [lifecycle-token-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#token-status
+[delay]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#propagation-risks
+[enforcement]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#api-enforcement
