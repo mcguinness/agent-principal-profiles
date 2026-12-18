@@ -1849,9 +1849,11 @@ changes.
 
 ## Token Exchange Response {#exchange-response}
 
-The response follows {{Section 4.3.4 of ID-JAG}}. For a WAG,
-`issued_token_type` ({{RFC8693}}) is the WAG token type. It identifies
-the WAG as an assertion for another token endpoint ({{wag-example}}).
+The response follows {{Section 4.3.4 of ID-JAG}}. The IdP returns
+the grant in `access_token`. The client sends that value to the RAS
+as `assertion` ({{redemption-request}}). For a WAG,
+`issued_token_type` ({{RFC8693}}) is
+`urn:ietf:params:oauth:token-type:wag` ({{Section 5 of WAG}}).
 
 For a bound grant, the client MUST retain the DPoP key for
 redemption and SHOULD inspect the grant to confirm that `cnf.jkt`
@@ -1945,24 +1947,43 @@ Step 3 of {{redemption-common}} defines that acceptance point.
 
 ## Redemption Request {#redemption-request}
 
-The client redeems either grant at the RAS token endpoint: an ID-JAG as
-in {{Section 4.4 of ID-JAG}}, and a WAG as in {{WAG}}. A grant
-containing `cnf` is redeemed with the grant type
-`urn:ietf:params:oauth:grant-type:jwt-dpop` ({{JWT-DPOP-GRANT}}), and a
-grant without `cnf` with the JWT bearer grant type,
-`urn:ietf:params:oauth:grant-type:jwt-bearer`. The grant is the
-request's `assertion`, and the client authenticates as step 1 of
-{{redemption-common}} describes. The request includes the proof
-required by {{grant-protection}} and the applicable access-token
-protection. These additional parameters are REQUIRED unless marked
-OPTIONAL:
+The client redeems an ID-JAG ({{Section 4.4 of ID-JAG}}) or a WAG
+({{WAG}}) at the RAS token endpoint. For both grants,
+{{Section 4.1 of RFC7521}} requires `grant_type` and `assertion`.
+
+`grant_type`:
+: If the grant contains `cnf`, use
+  `urn:ietf:params:oauth:grant-type:jwt-dpop` ({{JWT-DPOP-GRANT}}).
+  Otherwise, use `urn:ietf:params:oauth:grant-type:jwt-bearer`.
+
+`assertion`:
+: The grant signed by the IdP and returned in `access_token`
+  ({{exchange-response}}).
 
 `resource`:
-: Exactly one parameter whose value equals the grant's resource URI.
+: REQUIRED. Exactly one parameter whose value equals the grant's
+  resource URI.
 
 `scope`:
-: OPTIONAL subset of the grant's scope; if omitted, the grant's
-  scope is the upper bound.
+: OPTIONAL. A non-empty subset of the grant's scope. If omitted,
+  the grant's scope is the upper bound.
+
+**Client authentication.** The client authenticates as described in
+step 1 of {{redemption-common}}. Only registration-free WAG
+redemption waives client authentication ({{registration-free-client}}).
+In {{redemption-example}}, the dedicated client uses `private_key_jwt`
+and signs a fresh `client_assertion` for the RAS
+({{client-assertion-input}}).
+
+**Proof.** A bound grant requires a fresh DPoP proof with the
+grant proof key ({{grant-protection}}). The client supplies any
+proof required for the access token ({{access-token-protection}}).
+When both use DPoP, the RAS validates one proof and binds the
+access token to the grant proof key.
+
+The grant's binding determines `grant_type`. An unbound grant
+therefore uses `jwt-bearer` even when the client sends a DPoP proof
+for the access token.
 
 ### Request with a Registration-Free WAG {#registration-free-client}
 
