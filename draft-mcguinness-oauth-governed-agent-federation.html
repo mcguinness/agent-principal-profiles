@@ -5375,23 +5375,13 @@ A policy permit does not override the token's constraints.<a href="#section-7.6-
         <h3 id="name-error-responses">
 <a href="#section-7.7" class="section-number selfRef">7.7. </a><a href="#name-error-responses" class="section-name selfRef">Error Responses</a>
         </h3>
-<p id="section-7.7-1">Challenges and scope errors use the selected scheme: <code>DPoP</code> under
-<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7.1" class="relref">Section 7.1</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>, or <code>Bearer</code> under <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span> for bearer
-and mutual-TLS tokens.<a href="#section-7.7-1" class="pilcrow">¶</a></p>
+<p id="section-7.7-1">The table applies only when the API can identify the operation,
+target, and tenant (<a href="#security-errors" class="auto internal xref">Section 10.3</a>). An identified target
+need not exist. Any failure in the table takes precedence over
+disclosing the target's absence.<a href="#section-7.7-1" class="pilcrow">¶</a></p>
 <p id="section-7.7-2">When a request fails more than one check, the API <span class="bcp14">MUST</span> report the
-failure that comes first in this table, whatever order it evaluates the
-checks in.<a href="#section-7.7-2" class="pilcrow">¶</a></p>
-<p id="section-7.7-3">If a check cannot complete, for example because a policy service
-(<a href="#policy-services" class="auto internal xref">Section 7.6</a>) or the introspection endpoint (<a href="#introspection" class="auto internal xref">Section 7.2.1</a>)
-is unreachable or returns
-a response the API cannot interpret, the API <span class="bcp14">MUST NOT</span> perform the
-operation. If it has established a failure and no
-check that did not complete comes earlier in this table, it reports that
-failure as the table selects. Otherwise it <span class="bcp14">MUST NOT</span> report a denial
-from this table: it responds with HTTP status code 503 (Service
-Unavailable) (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a
-<code>Retry-After</code> header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>). Evaluation
-order therefore does not change the response.<a href="#section-7.7-3" class="pilcrow">¶</a></p>
+failure that comes first in this table, whatever order it evaluates
+the checks in.<a href="#section-7.7-2" class="pilcrow">¶</a></p>
 <span id="name-resource-server-error-respo"></span><table class="center" id="table-16">
           <caption>
 <a href="#table-16" class="selfRef">Table 16</a>:
@@ -5407,76 +5397,114 @@ order therefore does not change the response.<a href="#section-7.7-3" class="pil
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">1</td>
-              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding, a token presented in a form the resource's access-token protection does not accept, or a token without a non-empty <code>scope</code> of its defined type (<a href="#api-validation" class="auto internal xref">Section 7.2</a>)</td>
-              <td class="text-left" rowspan="1" colspan="1">HTTP 401, as the applicable token or proof specification requires</td>
+              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding, or a token presented in a form the resource's access-token protection rules reject</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 401 under the applicable token or proof specification</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">2</td>
-              <td class="text-left" rowspan="1" colspan="1">Ambiguous profile applicability (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>), missing or invalid required actor claims, <code>act</code> on a token of a self-acting population, unauthorized namespace assertion, or missing, ambiguous, or conflicting token tenant context, including a token tenant different from the requested operation's tenant</td>
+              <td class="text-left" rowspan="1" colspan="1">Ambiguous profile applicability, missing or invalid required actor claims, <code>act</code> on a token for a self-acting population, unauthorized namespace assertion, or invalid tenant context</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 401, <code>invalid_token</code>
 </td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">3</td>
-              <td class="text-left" rowspan="1" colspan="1">The requested operation's declared argument contract is violated, including by a missing required argument or an argument that cannot be parsed</td>
-              <td class="text-left" rowspan="1" colspan="1">The rejection the API's protocol defines, such as HTTP 400 with <code>invalid_request</code> (<span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>)</td>
+              <td class="text-left" rowspan="1" colspan="1">Violation of the operation's declared argument contract</td>
+              <td class="text-left" rowspan="1" colspan="1">Protocol-specific rejection, such as HTTP 400 with <code>invalid_request</code>
+</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">4</td>
-              <td class="text-left" rowspan="1" colspan="1">Actor-gate denial, including a categorical prohibition of the agent (<a href="#actor-authorization" class="auto internal xref">Section 3.6</a>)</td>
-              <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>actor_unauthorized</code> under <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-8.2" class="relref">Section 8.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>
+              <td class="text-left" rowspan="1" colspan="1">Actor gate denies access</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>actor_unauthorized</code>
 </td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">5</td>
-              <td class="text-left" rowspan="1" colspan="1">The operation needs scope or authorization details that a valid token does not carry</td>
-              <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>insufficient_scope</code> under <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
+              <td class="text-left" rowspan="1" colspan="1">Valid token lacks required scope or authorization details</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 403, <code>insufficient_scope</code>
 </td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">6</td>
-              <td class="text-left" rowspan="1" colspan="1">Any other denial of a valid token, such as the user's own permissions, a self-acting agent's own permissions, or policy for the client or tenant</td>
-              <td class="text-left" rowspan="1" colspan="1">HTTP 403 with a challenge that carries no <code>error</code> attribute</td>
+              <td class="text-left" rowspan="1" colspan="1">Any other denial of a valid token</td>
+              <td class="text-left" rowspan="1" colspan="1">HTTP 403, challenge without an <code>error</code> attribute</td>
             </tr>
           </tbody>
         </table>
-<p id="section-7.7-5">Row 1 also covers a token presented in a form the resource does not
-accept. For example, if the resource accepts only DPoP-bound tokens,
-an unbound bearer token triggers a <code>DPoP</code> challenge
-(<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7.1" class="relref">Section 7.1</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>). The API uses a scheme it accepts
-and the parameters that scheme defines.<a href="#section-7.7-5" class="pilcrow">¶</a></p>
-<p id="section-7.7-6">A missing, empty, or incorrectly typed <code>scope</code> in a JWT access token
-or active introspection response makes the token invalid (row 1,
-<code>invalid_token</code>, <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>). Row 5 applies
-only when a valid token's scope or authorization details exclude the
-operation.<a href="#section-7.7-6" class="pilcrow">¶</a></p>
-<p id="section-7.7-7">Row 3 applies only when the API has identified the requested
-operation, its target, and its tenant without the invalid argument.
-A missing access token or proof falls under row 1. If the API cannot
-identify the operation, target, or tenant, the table does not apply
-(<a href="#security-errors" class="auto internal xref">Section 10.3</a>). If the request identifies a nonexistent
-target, the table still applies. The target's absence cannot
-displace a failure listed here.<a href="#section-7.7-7" class="pilcrow">¶</a></p>
-<p id="section-7.7-8">An invalid argument is established from the request itself; it is
-not a check that cannot complete. For a row-3 failure, the API <span class="bcp14">MUST NOT</span> perform the operation, and the response <span class="bcp14">MUST NOT</span> convey
-<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.7-8" class="pilcrow">¶</a></p>
-<p id="section-7.7-9">Actor denial <span class="bcp14">MUST NOT</span> use <code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span>
-return <code>actor_unauthorized</code> for any failure other than an actor-gate
-denial. The API <span class="bcp14">MUST NOT</span> expose actor-specific rejection details outside
-the trust domain.<a href="#section-7.7-9" class="pilcrow">¶</a></p>
-<p id="section-7.7-10">The last row is this profile's restriction. <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>
-requires a challenge when a token does not enable access but does not
-prescribe this response; neither error code would offer a remedy that
-can succeed. The challenge uses the selected scheme without an <code>error</code>
-attribute, and a <code>Bearer</code> challenge carries <code>realm</code>. A response body is
-application-specific but <span class="bcp14">MUST NOT</span> convey <code>actor_unauthorized</code> or
-<code>insufficient_scope</code>.<a href="#section-7.7-10" class="pilcrow">¶</a></p>
-<p id="section-7.7-11"><strong>Client recovery.</strong> These notes add no requirements. At an API,
-<code>insufficient_scope</code> calls for a token with more
-authority, which can need a new governed grant; a 403 whose
-challenge has no <code>error</code> attribute has no token-level remedy; a 503
-can be retried after any <code>Retry-After</code> interval; and the rejection
-of an invalid argument calls for a corrected request.<a href="#section-7.7-11" class="pilcrow">¶</a></p>
+<p id="section-7.7-4"><strong>Incomplete checks.</strong> If a check cannot complete, the API <span class="bcp14">MUST NOT</span>
+perform the operation. For example, a policy service
+(<a href="#policy-services" class="auto internal xref">Section 7.6</a>) or introspection endpoint (<a href="#introspection" class="auto internal xref">Section 7.2.1</a>)
+might be unreachable or return a response the API cannot interpret.<a href="#section-7.7-4" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7.7-5.1">
+            <p id="section-7.7-5.1.1">If the API has established a failure and no incomplete check
+ranks earlier, it reports the first established failure. An
+incomplete check in the same row does not take precedence.<a href="#section-7.7-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.7-5.2">
+            <p id="section-7.7-5.2.1">Otherwise the API <span class="bcp14">MUST NOT</span> report a denial from this table. It
+responds with HTTP status code 503 (Service Unavailable)
+(<span><a href="https://rfc-editor.org/rfc/rfc9110#section-15.6.4" class="relref">Section 15.6.4</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>) and <span class="bcp14">SHOULD</span> include a <code>Retry-After</code>
+header field (<span><a href="https://rfc-editor.org/rfc/rfc9110#section-10.2.3" class="relref">Section 10.2.3</a> of [<a href="#RFC9110" class="cite xref">RFC9110</a>]</span>).<a href="#section-7.7-5.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-7.7-6"><strong>Challenges.</strong> The API uses a scheme it accepts and the parameters
+that scheme defines. Challenges and scope errors use <code>DPoP</code> under
+<span><a href="https://rfc-editor.org/rfc/rfc9449#section-7.1" class="relref">Section 7.1</a> of [<a href="#RFC9449" class="cite xref">RFC9449</a>]</span> or <code>Bearer</code> under <span>[<a href="#RFC6750" class="cite xref">RFC6750</a>]</span> for bearer
+and mutual-TLS tokens. For example, a DPoP-only resource responds
+to an unbound bearer token with a <code>DPoP</code> challenge (row 1).<a href="#section-7.7-6" class="pilcrow">¶</a></p>
+<p id="section-7.7-7"><strong>Scope (rows 1 and 5).</strong> A missing, empty, or incorrectly typed
+<code>scope</code> in a JWT access token or active introspection response
+makes the token invalid (row 1, <code>invalid_token</code>, <a href="#api-validation" class="auto internal xref">Section 7.2</a>).
+Row 5 applies only when a valid token's scope or authorization
+details exclude the operation. Both errors follow
+<span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>.<a href="#section-7.7-7" class="pilcrow">¶</a></p>
+<p id="section-7.7-8"><strong>Actor and tenant (row 2).</strong> The API determines the expected
+token form from trusted context (<a href="#api-applicability" class="auto internal xref">Section 7.1</a>). Row 2
+covers missing, ambiguous, or conflicting tenant context in the
+token, including a mismatch with the requested operation's tenant.<a href="#section-7.7-8" class="pilcrow">¶</a></p>
+<p id="section-7.7-9"><strong>Arguments (row 3).</strong> This row applies only if the API can identify
+the operation, target, and tenant without the invalid argument.
+Row 3 includes a missing required argument or one the API cannot
+parse. The API's protocol defines the rejection, such as
+<code>invalid_request</code> under <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>. A missing
+access token or proof falls under row 1.<a href="#section-7.7-9" class="pilcrow">¶</a></p>
+<p id="section-7.7-10">The request itself establishes an argument failure, even if a
+policy check cannot complete. For a row-3 failure, the API <span class="bcp14">MUST NOT</span> perform the operation, and the response <span class="bcp14">MUST NOT</span> convey
+<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.7-10" class="pilcrow">¶</a></p>
+<p id="section-7.7-11"><strong>Actor gate (row 4).</strong> Actor-gate denial includes a categorical
+prohibition of the agent (<a href="#actor-authorization" class="auto internal xref">Section 3.6</a>). The error
+follows <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-01#section-8.2" class="relref">Section 8.2</a> of [<a href="#ACTOR-PROFILE" class="cite xref">ACTOR-PROFILE</a>]</span>. Actor denial <span class="bcp14">MUST NOT</span> use
+<code>insufficient_scope</code>, and the API <span class="bcp14">MUST NOT</span> return <code>actor_unauthorized</code>
+for any failure other than an actor-gate denial. The API <span class="bcp14">MUST NOT</span>
+expose actor-specific rejection details outside the trust domain.<a href="#section-7.7-11" class="pilcrow">¶</a></p>
+<p id="section-7.7-12"><strong>Other denials (row 6).</strong> Examples include the user's own
+permissions, a self-acting agent's own permissions, and policy
+for the client or tenant.
+<span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span> requires a challenge when a token does not
+enable access. This profile specifies the row-6 response because
+neither error code would offer a remedy that can succeed. The
+challenge uses the selected scheme without an <code>error</code> attribute,
+and a <code>Bearer</code> challenge carries <code>realm</code>. A response body is
+application-specific but <span class="bcp14">MUST NOT</span> convey
+<code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.7-12" class="pilcrow">¶</a></p>
+<p id="section-7.7-13"><strong>Client recovery.</strong> These notes add no requirements.<a href="#section-7.7-13" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7.7-14.1">
+            <p id="section-7.7-14.1.1">An invalid argument calls for a corrected request.<a href="#section-7.7-14.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.7-14.2">
+            <p id="section-7.7-14.2.1"><code>insufficient_scope</code> calls for a token with more authority, which
+can require a new governed grant.<a href="#section-7.7-14.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.7-14.3">
+            <p id="section-7.7-14.3.1">A 403 whose challenge has no <code>error</code> attribute has no token-level
+remedy.<a href="#section-7.7-14.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.7-14.4">
+            <p id="section-7.7-14.4.1">For a 503, the client can retry after any <code>Retry-After</code> interval.<a href="#section-7.7-14.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
 </section>
 </div>
 </section>
