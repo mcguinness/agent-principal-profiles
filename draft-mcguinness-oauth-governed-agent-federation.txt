@@ -3299,73 +3299,86 @@ Table of Contents
 
 8.3.  Authorization Changes and Revocation
 
-   Cross-system disablement needs a provisioning and signaling contract.
-   [AGENT-LIFECYCLE] profiles one such contract.  Conformance to this
-   document does not require that contract.  For the risks of delayed
-   propagation, see Section 10.9.
+   The table shows the effects once each server applies a change.  One
+   action provides no evidence that another occurred.
 
-   The table summarizes what each change does once the enforcing server
-   applies it.  One administrative action provides no evidence that
-   another occurred.  The table defines no propagation mechanism.
-
-    +================+=======================+=======================+
-    | Administrative | Effect on new         | Previously issued     |
-    | action         | authorization         | authority             |
-    +================+=======================+=======================+
-    | Terminate an   | Stops that execution; | Credentials and       |
-    | execution      | does not disable the  | tokens remain subject |
-    |                | agent or its approved | to their validation   |
-    |                | relationships         | and revocation rules  |
-    +----------------+-----------------------+-----------------------+
-    | Suspend one    | That instance fails   | Revocation and        |
-    | client         | authentication where  | introspection follow  |
-    | instance       | the suspension is     | Section 6.3 of        |
-    | ([INSTANCE])   | enforced; the agent's | [INSTANCE]            |
-    |                | other bindings and    |                       |
-    |                | instances continue    |                       |
-    +----------------+-----------------------+-----------------------+
-    | Disable one    | No new grant through  | Grants and RAS tokens |
-    | Identity       | that binding; other   | continue until        |
-    | Binding at the | enabled bindings      | separately revoked or |
-    | IdP            | remain usable with    | expired               |
-    |                | their own Client      |                       |
-    |                | Associations          |                       |
-    +----------------+-----------------------+-----------------------+
-    | Remove a       | No new grant through  | Grants and RAS tokens |
-    | Client         | that permission; the  | continue until        |
-    | Association at | Identity Binding can  | separately revoked or |
-    | the IdP        | remain valid          | expired               |
-    +----------------+-----------------------+-----------------------+
-    | Disable the    | No new grant for that | RAS issuance and      |
-    | Agent          | agent, regardless of  | refresh stop once the |
-    | Principal at   | binding or client     | RAS receives and      |
-    | the IdP        |                       | applies the change    |
-    +----------------+-----------------------+-----------------------+
-    | Withdraw the   | No new delegated      | RAS authorization can |
-    | user's         | grant for that        | continue until        |
-    | delegation at  | delegation            | revocation is applied |
-    | the IdP        |                       | or its absolute       |
-    |                |                       | expiration            |
-    +----------------+-----------------------+-----------------------+
-    | Disable the    | No new access tokens  | API access stops when |
-    | local agent or | or refresh for that   | its actor/user policy |
-    | user at the    | principal             | observes the change,  |
-    | RAS            |                       | introspection reports |
-    |                |                       | inactivity, or the    |
-    |                |                       | token expires         |
-    +----------------+-----------------------+-----------------------+
+   +================+=================================================+
+   | Administrative | Effect                                          |
+   | action         |                                                 |
+   +================+=================================================+
+   | Withdraw the   | No new grant under that delegation.  RAS        |
+   | user's         | authorization can continue until revocation or  |
+   | delegation at  | its absolute expiration.                        |
+   | the IdP        |                                                 |
+   +----------------+-------------------------------------------------+
+   | Disable one    | No new grant through that binding.  Other       |
+   | Identity       | enabled bindings remain usable with their own   |
+   | Binding at the | Client Associations.                            |
+   | IdP            |                                                 |
+   +----------------+-------------------------------------------------+
+   | Remove a       | No new grant through that permission.  The      |
+   | Client         | Identity Binding can remain valid.              |
+   | Association at |                                                 |
+   | the IdP        |                                                 |
+   +----------------+-------------------------------------------------+
+   | Disable the    | No new grant for that agent through any binding |
+   | Agent          | or client.  RAS issuance and refresh stop once  |
+   | Principal at   | the RAS applies the change.                     |
+   | the IdP        |                                                 |
+   +----------------+-------------------------------------------------+
+   | Disable the    | The RAS stops issuance and refresh for that     |
+   | local agent or | principal (Section 8.2).  API access stops when |
+   | user at the    | its policy observes the change, introspection   |
+   | RAS            | reports inactivity, or the token expires.       |
+   +----------------+-------------------------------------------------+
+   | Suspend one    | That instance fails authentication where the    |
+   | client         | suspension is enforced.  Other instances and    |
+   | instance       | bindings continue.  Revocation and              |
+   | ([INSTANCE])   | introspection follow Section 6.3 of [INSTANCE]. |
+   +----------------+-------------------------------------------------+
+   | Terminate an   | Only that execution stops.  The agent and its   |
+   | execution      | approved relationships are unaffected.          |
+   |                | Credential and token validation and revocation  |
+   |                | rules still apply.                              |
+   +----------------+-------------------------------------------------+
 
                Table 18: Effects of administrative changes
 
-   The RAS requirements for applied changes are in Section 8.2.
+   Disabling an Identity Binding or removing a Client Association does
+   not itself revoke existing grants or RAS tokens.  They can remain
+   usable until separately revoked or expired.
 
-   The withdrawal of a delegation, Identity Binding, or Client
-   Association can be propagated to derived authorization only when the
-   IdP has retained the identifiers of the ID-JAGs it issued under that
-   relationship.  The agent identity alone cannot identify that set.
-   Propagation can use grant-derived revocation in [AGENT-LIFECYCLE] or
-   an equivalent signal.  Grant-derived revocation names ID-JAGs only,
-   so revoking what one redeemed WAG authorized is deployment-specific.
+   *Example.* Alice withdraws her delegation to agent-42 (Section 1.2).
+   Can the agent still read the report for her?
+
+   *  *IdP.* Once the withdrawal takes effect, the IdP issues no new ID-
+      JAG under that delegation (Section 5.2.3.3).  The agent's own
+      authorization is unchanged.
+
+   *  *RAS.* Without notice of the withdrawal, the RAS can still accept
+      an unused, unexpired ID-JAG if all other checks pass.  With
+      optional grant status ("Grant Status" in [AGENT-LIFECYCLE]), the
+      RAS rejects the grant once it sees the invalid status.  Grant
+      status alone leaves existing RAS authorization intact.
+
+   *  *API.* An API validating JWTs locally without a status check can
+      accept tokens issued before or after withdrawal until they expire,
+      subject to its other checks (Section 10.9).
+
+   *Propagation.* The table defines no propagation mechanism.  Cross-
+   system disablement needs a provisioning and signaling contract.
+   [AGENT-LIFECYCLE] profiles one such contract.  Conformance to this
+   document does not require that contract.
+
+   To propagate withdrawal to derived authorization, the IdP needs the
+   identifiers it retained for the ID-JAGs issued under the withdrawn
+   delegation, Identity Binding, or Client Association.  The agent
+   identity alone cannot identify that set.
+
+   The IdP can use "Grant-Derived Session Revocation" in
+   [AGENT-LIFECYCLE] or an equivalent signal.  Grant-derived revocation
+   names only ID-JAGs.  Revoking authorization derived from a WAG
+   remains deployment-specific.
 
 9.  Conformance and Metadata
 

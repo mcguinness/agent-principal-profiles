@@ -5612,13 +5612,8 @@ authorization; reactivation permits new decisions only.<a href="#section-8.2-2.3
         <h3 id="name-authorization-changes-and-r">
 <a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-authorization-changes-and-r" class="section-name selfRef">Authorization Changes and Revocation</a>
         </h3>
-<p id="section-8.3-1">Cross-system disablement needs a provisioning and signaling contract.
-<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one such contract. Conformance to this
-document does not require that contract. For the risks of delayed
-propagation, see <a href="#propagation-risks" class="auto internal xref">Section 10.9</a>.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
-<p id="section-8.3-2">The table summarizes what each change does once the enforcing server
-applies it. One administrative action provides no evidence that
-another occurred. The table defines no propagation mechanism.<a href="#section-8.3-2" class="pilcrow">¶</a></p>
+<p id="section-8.3-1">The table shows the effects once each server applies a change.
+One action provides no evidence that another occurred.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
 <span id="name-effects-of-administrative-c"></span><table class="center" id="table-18">
           <caption>
 <a href="#table-18" class="selfRef">Table 18</a>:
@@ -5627,57 +5622,76 @@ another occurred. The table defines no propagation mechanism.<a href="#section-8
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Administrative action</th>
-              <th class="text-left" rowspan="1" colspan="1">Effect on new authorization</th>
-              <th class="text-left" rowspan="1" colspan="1">Previously issued authority</th>
+              <th class="text-left" rowspan="1" colspan="1">Effect</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Terminate an execution</td>
-              <td class="text-left" rowspan="1" colspan="1">Stops that execution; does not disable the agent or its approved relationships</td>
-              <td class="text-left" rowspan="1" colspan="1">Credentials and tokens remain subject to their validation and revocation rules</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Suspend one client instance (<span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>)</td>
-              <td class="text-left" rowspan="1" colspan="1">That instance fails authentication where the suspension is enforced; the agent's other bindings and instances continue</td>
-              <td class="text-left" rowspan="1" colspan="1">Revocation and introspection follow <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6.3" class="relref">Section 6.3</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>
-</td>
+              <td class="text-left" rowspan="1" colspan="1">Withdraw the user's delegation at the IdP</td>
+              <td class="text-left" rowspan="1" colspan="1">No new grant under that delegation. RAS authorization can continue until revocation or its absolute expiration.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Disable one Identity Binding at the IdP</td>
-              <td class="text-left" rowspan="1" colspan="1">No new grant through that binding; other enabled bindings remain usable with their own Client Associations</td>
-              <td class="text-left" rowspan="1" colspan="1">Grants and RAS tokens continue until separately revoked or expired</td>
+              <td class="text-left" rowspan="1" colspan="1">No new grant through that binding. Other enabled bindings remain usable with their own Client Associations.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Remove a Client Association at the IdP</td>
-              <td class="text-left" rowspan="1" colspan="1">No new grant through that permission; the Identity Binding can remain valid</td>
-              <td class="text-left" rowspan="1" colspan="1">Grants and RAS tokens continue until separately revoked or expired</td>
+              <td class="text-left" rowspan="1" colspan="1">No new grant through that permission. The Identity Binding can remain valid.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Disable the Agent Principal at the IdP</td>
-              <td class="text-left" rowspan="1" colspan="1">No new grant for that agent, regardless of binding or client</td>
-              <td class="text-left" rowspan="1" colspan="1">RAS issuance and refresh stop once the RAS receives and applies the change</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Withdraw the user's delegation at the IdP</td>
-              <td class="text-left" rowspan="1" colspan="1">No new delegated grant for that delegation</td>
-              <td class="text-left" rowspan="1" colspan="1">RAS authorization can continue until revocation is applied or its absolute expiration</td>
+              <td class="text-left" rowspan="1" colspan="1">No new grant for that agent through any binding or client. RAS issuance and refresh stop once the RAS applies the change.</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">Disable the local agent or user at the RAS</td>
-              <td class="text-left" rowspan="1" colspan="1">No new access tokens or refresh for that principal</td>
-              <td class="text-left" rowspan="1" colspan="1">API access stops when its actor/user policy observes the change, introspection reports inactivity, or the token expires</td>
+              <td class="text-left" rowspan="1" colspan="1">The RAS stops issuance and refresh for that principal (<a href="#applied-changes" class="auto internal xref">Section 8.2</a>). API access stops when its policy observes the change, introspection reports inactivity, or the token expires.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Suspend one client instance (<span>[<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>)</td>
+              <td class="text-left" rowspan="1" colspan="1">That instance fails authentication where the suspension is enforced. Other instances and bindings continue. Revocation and introspection follow <span><a href="https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-client-instance-id-01#section-6.3" class="relref">Section 6.3</a> of [<a href="#INSTANCE" class="cite xref">INSTANCE</a>]</span>.</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Terminate an execution</td>
+              <td class="text-left" rowspan="1" colspan="1">Only that execution stops. The agent and its approved relationships are unaffected. Credential and token validation and revocation rules still apply.</td>
             </tr>
           </tbody>
         </table>
-<p id="section-8.3-4">The RAS requirements for applied changes are in <a href="#applied-changes" class="auto internal xref">Section 8.2</a>.<a href="#section-8.3-4" class="pilcrow">¶</a></p>
-<p id="section-8.3-5">The withdrawal of a delegation, Identity Binding, or Client Association
-can be propagated to derived authorization only when the IdP has
-retained the identifiers of the ID-JAGs it issued under that
-relationship. The agent identity alone cannot identify that set.
-Propagation can use grant-derived revocation in <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> or
-an equivalent signal. Grant-derived revocation names ID-JAGs only, so
-revoking what one redeemed WAG authorized is deployment-specific.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
+<p id="section-8.3-3">Disabling an Identity Binding or removing a Client Association
+does not itself revoke existing grants or RAS tokens. They can
+remain usable until separately revoked or expired.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
+<p id="section-8.3-4"><strong>Example.</strong> Alice withdraws her delegation to <code>agent-42</code>
+(<a href="#overview" class="auto internal xref">Section 1.2</a>). Can the agent still read the report for her?<a href="#section-8.3-4" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-8.3-5.1">
+            <p id="section-8.3-5.1.1"><strong>IdP.</strong> Once the withdrawal takes effect, the IdP issues no
+new ID-JAG under that delegation (<a href="#delegation-authorization" class="auto internal xref">Section 5.2.3.3</a>).
+The agent's own authorization is unchanged.<a href="#section-8.3-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-5.2">
+            <p id="section-8.3-5.2.1"><strong>RAS.</strong> Without notice of the withdrawal, the RAS can still
+accept an unused, unexpired ID-JAG if all other checks pass.
+With optional grant status ("Grant Status" in <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span>),
+the RAS rejects the grant once it sees the invalid status.
+Grant status alone leaves existing RAS authorization intact.<a href="#section-8.3-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-5.3">
+            <p id="section-8.3-5.3.1"><strong>API.</strong> An API validating JWTs locally without a status check
+can accept tokens issued before or after withdrawal until they
+expire, subject to its other checks (<a href="#propagation-risks" class="auto internal xref">Section 10.9</a>).<a href="#section-8.3-5.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-8.3-6"><strong>Propagation.</strong> The table defines no propagation mechanism.
+Cross-system disablement needs a provisioning and signaling
+contract. <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one such contract.
+Conformance to this document does not require that contract.<a href="#section-8.3-6" class="pilcrow">¶</a></p>
+<p id="section-8.3-7">To propagate withdrawal to derived authorization, the IdP needs
+the identifiers it retained for the ID-JAGs issued under the
+withdrawn delegation, Identity Binding, or Client Association.
+The agent identity alone cannot identify that set.<a href="#section-8.3-7" class="pilcrow">¶</a></p>
+<p id="section-8.3-8">The IdP can use "Grant-Derived Session Revocation" in
+<span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> or an equivalent signal. Grant-derived
+revocation names only ID-JAGs. Revoking authorization derived
+from a WAG remains deployment-specific.<a href="#section-8.3-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
