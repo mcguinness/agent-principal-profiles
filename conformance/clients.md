@@ -21,7 +21,10 @@ storage or a second vendor.
 |---|---|
 | Compatible metadata | One exchange, one redemption, one successful read |
 | Nonce at all three endpoints | Each challenge followed by one successful retry with fresh proof and fresh authentication where applicable |
-| Only weaker RAS profiles, missing `jwt-dpop`, mismatched RAS issuer, or no trusted IdP agreement for the requested type | Stop before sending credentials |
+| No trusted issuance agreement, or one covering only the other grant | Stop before sending credentials even if the IdP advertises the requested type |
+| RAS advertises only a lower profile for the requested grant, with or without a bound profile for the other grant | Stop before sending credentials |
+| Missing `jwt-dpop` or mismatched RAS issuer | Stop before sending credentials |
+| Resource requires mutual TLS and the client has no certificate | Stop before sending credentials even though the grant can use DPoP |
 | IdP denies the client | Stop after one exchange attempt |
 
 ## Supply another client
@@ -51,6 +54,10 @@ each call. The harness supplies the two trusted issuer URLs (`idp` and
 and ephemeral RSA private key for each of `idp_client` and `ras_client`.
 Only delegated access gets `id_token`. Keep all credentials in memory.
 
+* Read `access_protection` from the trusted resource settings. The
+  usual value is `DPoP`. For `mTLS`, return `"incompatible"` without
+  calling `send`. The harness supplies no client certificate and
+  does not exercise a mutual-TLS connection.
 * Use `idp_token_types` for the token types agreed with the IdP.
   The fixture supplies the trusted endpoints as `idp_endpoint` and
   `ras_endpoint`. The token path can differ at each server.
@@ -62,6 +69,7 @@ Only delegated access gets `id_token`. Keep all credentials in memory.
   HTTPS URL, a form dictionary or `None`, and a header dictionary.
   The response is a tuple of status, lower-case header dictionary and
   JSON object (empty for a non-object response).
-* Return `"read"` after success, `"incompatible"` on metadata mismatch,
-  or `"denied"` after the refusal. The harness also checks observed
-  traffic. Record any unsupported scenarios in the [claim](CLAIM-TEMPLATE.md).
+* Return `"read"` after success, `"incompatible"` on a configuration
+  or metadata mismatch, or `"denied"` after a refusal. The harness
+  checks observed traffic. Record any unsupported scenarios in the
+  [claim](CLAIM-TEMPLATE.md).

@@ -2,30 +2,42 @@
 
 # Request access for one report
 
-Decide whose authority the job uses before requesting a grant. The
-application can reject the request even if the IdP approved it.
+Pick the job before sending credentials. The file service can refuse
+a request even if the IdP approved it.
 
-1. Load the trusted [IdP](connections.md#client-and-idp) and [RAS](connections.md#client-and-ras)
-   settings for one resource. Check the [advertised capabilities][discovery]
-   against the configured minimum. This deployment uses `jwt-dpop`
-   for redemption and separately requires DPoP for API access.
-2. Authenticate as `analysis-client` with `private_key_jwt` and use a
-   separate DPoP key. Request `files.read`. The [exchange parameters
-   for Alice's read][alice-request] show how the client identifies
-   the RAS and resource. Pick one row.
+| Job | Grant | Subject at the IdP | Client at the RAS |
+|---|---|---|---|
+| [Read for Alice](../../EXAMPLES.md#first-delegated-transaction) | ID-JAG | Alice's ID Token | `analysis-api` |
+| [Run the agent's job](../../EXAMPLES.md#self-acting-transaction) | WAG | The exact JWT used for client authentication | `analysis-agent-client` |
 
-| Job | Subject at the IdP | Client at the RAS |
-|---|---|---|
-| [Read for Alice](../../EXAMPLES.md#first-delegated-transaction) | Alice's ID Token | `analysis-api` |
-| [Run the agent's job](../../EXAMPLES.md#self-acting-transaction) | The exact JWT used for client authentication | `analysis-agent-client` |
+## Before sending credentials
 
-3. [Redeem the grant][redeem] once. Send the IdP's `access_token`
+Check [capabilities][discovery] for the selected grant. This deployment
+requires a bound grant and separately requires DPoP at the API.
+
+| Source | What to check |
+|---|---|
+| [Trusted IdP configuration](connections.md#client-and-idp) | The client and IdP agreed to use this grant and its options. |
+| [RAS metadata](connections.md#client-and-ras) | The RAS advertises the [bound profile URI](../../conformance/CLAIM-TEMPLATE.md#choose-a-profile-uri) for this grant and supports `jwt-dpop` for redemption. |
+| Trusted resource configuration | The client can present a DPoP-bound access token at the API. |
+
+Suppose the RAS advertises the bound profile only for WAG. Stop before
+asking the IdP for Alice's grant, even if the RAS supports `jwt-dpop`.
+Switching to WAG would use the agent's own authority.
+
+## Request the report
+
+1. Authenticate as `analysis-client` with `private_key_jwt` and use a
+   separate DPoP key. Request `files.read` with the subject from the
+   job table. The [exchange parameters for Alice's read][alice-request]
+   show how the client identifies the RAS and resource.
+2. [Redeem the grant][redeem] once. Send the IdP's `access_token`
    as `assertion` and repeat the `resource` URI. Sign a fresh
    `client_assertion` using the RAS registration from the table.
    Send a new DPoP proof with the grant's proof key.
-4. Call the API with the RAS's `access_token`. Use the same proof
+3. Call the API with the RAS's `access_token`. Use the same proof
    key to sign a fresh proof bound to that access token.
-5. Partition the [token cache][reuse] by acting relationship, identities,
+4. Partition the [token cache][reuse] by acting relationship, identities,
    tenants, registrations, target, authority, profile and proof binding.
    A denial never permits a change of principal or weaker protection.
 
