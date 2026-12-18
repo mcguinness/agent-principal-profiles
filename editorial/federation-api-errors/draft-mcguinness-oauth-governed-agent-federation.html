@@ -5397,7 +5397,7 @@ the checks in.<a href="#section-7.7-2" class="pilcrow">¶</a></p>
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">1</td>
-              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding, or a token presented with protection the resource rejects</td>
+              <td class="text-left" rowspan="1" colspan="1">Missing or invalid access token, proof, or certificate binding, or a token presented in a form the resource's access-token protection rules reject</td>
               <td class="text-left" rowspan="1" colspan="1">HTTP 401 under the applicable token or proof specification</td>
             </tr>
             <tr>
@@ -5465,10 +5465,10 @@ covers missing, ambiguous, or conflicting tenant context in the
 token, including a mismatch with the requested operation's tenant.<a href="#section-7.7-8" class="pilcrow">¶</a></p>
 <p id="section-7.7-9"><strong>Arguments (row 3).</strong> This row applies only if the API can identify
 the operation, target, and tenant without the invalid argument.
-The API's protocol defines how it rejects a missing required
-argument or one it cannot parse (for example, <code>invalid_request</code>
-under <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>). A missing access token or
-proof falls under row 1.<a href="#section-7.7-9" class="pilcrow">¶</a></p>
+Row 3 includes a missing required argument or one the API cannot
+parse. The API's protocol defines the rejection, such as
+<code>invalid_request</code> under <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3.1" class="relref">Section 3.1</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span>. A missing
+access token or proof falls under row 1.<a href="#section-7.7-9" class="pilcrow">¶</a></p>
 <p id="section-7.7-10">The request itself establishes an argument failure, even if a
 policy check cannot complete. For a row-3 failure, the API <span class="bcp14">MUST NOT</span> perform the operation, and the response <span class="bcp14">MUST NOT</span> convey
 <code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.7-10" class="pilcrow">¶</a></p>
@@ -5483,9 +5483,10 @@ permissions, a self-acting agent's own permissions, and policy
 for the client or tenant.
 <span><a href="https://rfc-editor.org/rfc/rfc6750#section-3" class="relref">Section 3</a> of [<a href="#RFC6750" class="cite xref">RFC6750</a>]</span> requires a challenge when a token does not
 enable access. This profile specifies the row-6 response because
-neither error code offers a remedy. The challenge uses the selected
-scheme without an <code>error</code> attribute, and a <code>Bearer</code> challenge carries
-<code>realm</code>. A response body is application-specific but <span class="bcp14">MUST NOT</span> convey
+neither error code would offer a remedy that can succeed. The
+challenge uses the selected scheme without an <code>error</code> attribute,
+and a <code>Bearer</code> challenge carries <code>realm</code>. A response body is
+application-specific but <span class="bcp14">MUST NOT</span> convey
 <code>actor_unauthorized</code> or <code>insufficient_scope</code>.<a href="#section-7.7-12" class="pilcrow">¶</a></p>
 <p id="section-7.7-13"><strong>Client recovery.</strong> These notes add no requirements.<a href="#section-7.7-13" class="pilcrow">¶</a></p>
 <ul class="normal">
