@@ -903,7 +903,7 @@ class PendingIssuance:
 
 
 class IdP(Server):
-    """Grant Issuance at the IdP, delegated access with a dedicated or a shared client.
+    """Token Exchange at the IdP, delegated access with a dedicated or a shared client.
 
     The dedicated client resolves the agent from its own authentication. The
     shared client presents a platform JWT naming the agent's workload
@@ -1553,7 +1553,7 @@ class AccessRequestService:
 
 
 class RAS(Server):
-    """Grant Redemption at the RAS for an ID-JAG, issuing DPoP-bound JWT access tokens.
+    """Access Token Request at the RAS for an ID-JAG, issuing DPoP-bound JWT access tokens.
 
     With approval required by RAS policy, a redemption that opts in is
     deferred (oversight: Deferred Redemption) and completed by polling;
@@ -3188,7 +3188,7 @@ def _valid_act(act, namespaces):
 
 
 class API(Server):
-    """Access at the Resource Server for DPoP-bound access tokens.
+    """Protected Resource Access for DPoP-bound access tokens.
 
     JWT access tokens are validated under RFC 9068. An opaque token is
     introspected at the RAS (RFC 7662) with the API's own credential, and

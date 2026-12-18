@@ -80,7 +80,7 @@ implementation](adapters.md#running-against-another-implementation)).
 | Registration-free redemption | | core: Optional Registration-Free Redemption; Conformance Claims |
 | Just-in-time correlation | | core: Optional Just-in-Time Correlation |
 | RAS refresh tokens | | core: Optional RAS Refresh Tokens |
-| Opaque access tokens and introspection | | core: Optional Opaque Access Tokens and Introspection |
+| Opaque access tokens and introspection | | core: Issuing Opaque Access Tokens; Optional Opaque Access Tokens and Introspection |
 | Policy services | | core: Optional Policy Services |
 | DPoP nonces demanded (RFC 9449 Sections 8 and 9) | | RFC 9449 |
 

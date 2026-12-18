@@ -144,7 +144,7 @@ and exact `client_instance_id` ({{managed-installation}}).
 ## Grant Lifetime {#lifetime}
 
 Each input limits when the grant can expire under "Common Grant
-Claims, Lifetime, and Response" in {{FEDERATION}}.
+Claims and Lifetime" in {{FEDERATION}}.
 
 | Input | Lifetime bound on the grant |
 |---|---|

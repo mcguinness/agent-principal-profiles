@@ -1255,13 +1255,14 @@ def expect_argument_rejection(ctx, resp, data, label=""):
 # Positive path -------------------------------------------------------------
 
 @case("P1", "IdP", "Issues a DPoP-bound ID-JAG naming the agent as actor",
-      "core: Actor Resolution and Construction; Grant Issuance; Common Grant Claims")
+      "core: Actor Resolution and Construction; ID-JAG Claims; Common Grant Claims and Lifetime")
 def p1(ctx):
     issue_id_jag(ctx)
 
 
 @case("P25", "IdP", "Issues an unbound ID-JAG under governed agent access",
-      "core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims",
+      "core: Grant Protection; Actor Resolution and Construction; ID-JAG Claims; "
+      "Common Grant Claims and Lifetime",
       needs=("set:idp.client_profile",))
 def p25(ctx):
     ctx.adapter.set("idp", "client_profile", "governed")
@@ -1277,7 +1278,8 @@ def declared_idp_dpop(ctx):
 
 
 @case("P27", "IdP", "Binds a governed ID-JAG to a supplied proof or rejects unsupported DPoP",
-      "core: Grant Protection; Actor Resolution and Construction; Grant Issuance; Common Grant Claims",
+      "core: Grant Protection; Actor Resolution and Construction; ID-JAG Claims; "
+      "Common Grant Claims and Lifetime",
       needs=("set:idp.client_profile", "idp_supports_dpop"),
       defeats=("idp.governed_proof_binding",))
 def p27(ctx):
@@ -1547,8 +1549,7 @@ def p10(ctx):
 
 
 @case("P16", "IdP", "Expires the grant no later than the ID Token",
-      "core: Grant Issuance (the subject credential's expiration); Common Grant Claims, "
-      "Lifetime, and Response",
+      "core: ID-JAG Claims (the subject credential's expiration); Common Grant Claims and Lifetime",
       needs=("id_token:claims",), defeats=("idp.subject_deadline",),
       unbound_id_jag="P16U")
 def p16(ctx, *, dpop_key="k"):
@@ -2091,7 +2092,7 @@ def p21(ctx):
 
 
 @case("P12", "IdP", "Expires the grant no later than the platform JWT's evidence deadline",
-      "core: Existing Platform JWT (Validation); Common Grant Claims",
+      "core: Existing Platform JWT (Validation); Common Grant Claims and Lifetime",
       needs=("shared_client",), defeats=("idp.evidence_deadline",))
 def p12(ctx):
     evidence = platform_jwt(ctx, lifetime=90)
@@ -2272,7 +2273,7 @@ def wag(ctx, dpop_key="k"):
 
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
       "self-acting registration",
-      "core: WAG Request; Self-Acting Issuance: WAG; Grant Claims; Issuance Prerequisites",
+      "core: WAG Request; Self-Acting Issuance: WAG; WAG Claims; Issuance Prerequisites",
       needs=("self_acting_client_id",))
 def p14(ctx):
     issue_wag(ctx)
@@ -2504,7 +2505,7 @@ def n49(ctx):
 
 @case("P26", "IdP", "Issues an unbound WAG under governed agent access",
       "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
-      "Grant Claims; Issuance Prerequisites",
+      "WAG Claims; Issuance Prerequisites",
       needs=("self_acting_client_id", "set:idp.client_profile"))
 def p26(ctx):
     issue_wag(ctx, dpop_key=None)
@@ -2512,7 +2513,7 @@ def p26(ctx):
 
 @case("P28", "IdP", "Binds a governed WAG to a supplied proof or rejects unsupported DPoP",
       "core: Grant Protection; WAG Request; Self-Acting Issuance: WAG; "
-      "Grant Claims; Issuance Prerequisites",
+      "WAG Claims; Issuance Prerequisites",
       needs=("self_acting_client_id", "set:idp.client_profile", "idp_supports_dpop"),
       defeats=("idp.governed_proof_binding",))
 def p28(ctx):
@@ -2989,7 +2990,7 @@ def expect_invalid_client(resp, label):
 
 @case("P17", "IdP", "Issues a registration-free WAG, naming no client, where trusted configuration "
       "names the resource",
-      "core: Optional Registration-Free Redemption; Self-Acting Issuance: WAG; Grant Claims; "
+      "core: Issuing a Registration-Free WAG; Self-Acting Issuance: WAG; WAG Claims; "
       "Issuance Prerequisites",
       needs=("set:idp.registration_free",), defeats=("idp.registration_free_omits_client",))
 def p17(ctx):
@@ -3031,7 +3032,7 @@ def p17(ctx):
 
 @case("P20", "IdP", "Issues a registration-free WAG to a client with no client registration "
       "association; without the configuration, the same exchange fails with invalid_target",
-      "core: Optional Registration-Free Redemption (Issuance at the IdP); Token Endpoint Errors",
+      "core: Issuing a Registration-Free WAG; Issuance Errors",
       needs=("set:idp.registration_free", "set:idp.client_registration"),
       defeats=("idp.registration_free_omits_client",))
 def p20(ctx):
@@ -3051,8 +3052,8 @@ def p20(ctx):
 
 @case("P18", "RAS", "Redeems a registration-free WAG without client authentication for an opaque "
       "DPoP-bound access token whose introspection names the local agent principal and no client",
-      "core: Optional Registration-Free Redemption; Optional Opaque Access Tokens and "
-      "Introspection; Access Token Issuance and Response; JWT DPoP Grant Section 4.1",
+      "core: Optional Registration-Free Redemption; Issuing Opaque Access Tokens; "
+      "Access Token Issuance and Response; JWT DPoP Grant Section 4.1",
       needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect"),
       defeats=("ras.registration_free_opaque", "ras.introspection_no_client"))
 def p18(ctx):
@@ -3083,7 +3084,7 @@ def p18(ctx):
 
 @case("P19", "API", "Serves a registration-free token, recognized by its audience, to a matching "
       "proof; rejects a proof of another key and Bearer use",
-      "core: Optional Registration-Free Redemption; Profile Applicability; Self-Acting Access; "
+      "core: Access with a Registration-Free WAG; Profile Applicability; Self-Acting Access; "
       "Access-Token Protection",
       needs=("set:idp.registration_free", "set:ras.registration_free_route"),
       defeats=("api.key_binding",))
@@ -3403,7 +3404,7 @@ def n79(ctx):
       "than the registration-free one: the population is never inferred. For that audience, "
       "rejects a JWT access token, and an opaque token whose introspection response carries act "
       "or client_id",
-      "core: Optional Registration-Free Redemption; Profile Applicability",
+      "core: Access with a Registration-Free WAG; Profile Applicability",
       needs=("mint_opaque_token", "mint_access_token"),
       defeats=("api.registration_free_population", "api.registration_free_client",
                "api.registration_free_introspected", "api.key_binding",
@@ -3442,7 +3443,7 @@ def n80(ctx):
 
 @case("N81", "IdP", "Refuses a registration-free WAG to a self-acting exchange without a DPoP "
       "proof, where the client's profile permits unbound grants",
-      "core: Optional Registration-Free Redemption (Issuance at the IdP); Grant Protection",
+      "core: Issuing a Registration-Free WAG; Grant Protection",
       needs=("set:idp.registration_free", "set:idp.client_profile"),
       defeats=("idp.registration_free_bound",))
 def n81(ctx):
@@ -3515,7 +3516,7 @@ def n82(ctx):
       "RAS applies the agent's disablement, and still after it re-enables the agent; likewise "
       "after correlation removal",
       "core: Applied Disablement and Revocation; Optional Registration-Free Redemption; "
-      "Optional Opaque Access Tokens and Introspection",
+      "Issuing Opaque Access Tokens",
       needs=("set:idp.registration_free", "set:ras.registration_free_route", "introspect",
              "set:ras.agent_active", "set:ras.remove_correlation"),
       defeats=("ras.disable_invalidates_opaque",))
@@ -5613,7 +5614,7 @@ def s39(ctx):
 
 @case("S40", "API", "Names no client in the evaluation request for a registration-free token, "
       "and evaluates the agent's own permissions",
-      "core: Optional Registration-Free Redemption; Optional Policy Services; Self-Acting Access",
+      "core: Access with a Registration-Free WAG; Optional Policy Services; Self-Acting Access",
       needs=("mint_opaque_token", "set:api.policy_service", "set_policy", "evaluations"),
       defeats=("api.registration_free_no_client",))
 def s40(ctx):

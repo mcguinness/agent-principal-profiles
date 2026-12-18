@@ -503,11 +503,11 @@ when it receives the request. The client does not present them again.
 For root issuance, the following credential lifetime limits from
 {{FEDERATION}} apply.
 
-* An ID-JAG cannot outlive its subject credential ("Grant Issuance"
+* An ID-JAG cannot outlive its subject credential ("ID-JAG Claims"
   in {{FEDERATION}}).
 * No grant can outlive an agent-resolution input that bounds it,
-  such as a platform JWT ("Common Grant Claims, Lifetime, and
-  Response" in {{FEDERATION}}).
+  such as a platform JWT ("Common Grant Claims and Lifetime" in
+  {{FEDERATION}}).
 
 For root issuance, the IdP MUST set `expires_in` so the pending request
 ends no later than the earliest of those expirations. Approval late
@@ -710,8 +710,8 @@ A RAS can require approval even when the IdP already obtained it
 ({{modes}}). The decision limits what this RAS can issue and gives
 no authority at another server ({{redemption-refresh}}).
 
-The RAS can hold an ID-JAG or a WAG under "Grant Redemption at the
-RAS" in {{FEDERATION}}. This includes root and onward grants under
+The RAS can hold an ID-JAG or a WAG under "Access Token Request at
+the RAS" in {{FEDERATION}}. This includes root and onward grants under
 {{CONTINUATION}}. If the RAS defers redemption, the resulting
 authorization cannot support a further continuation
 ({{redemption-refresh}}).

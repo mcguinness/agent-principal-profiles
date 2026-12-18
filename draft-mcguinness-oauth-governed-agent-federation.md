@@ -180,8 +180,10 @@ agent as subject. The profile defines no new workload credential format.
 Alice can read a report. Can this agent read it for her? Two agents
 can use the same OAuth client to request the same scope for Alice.
 The file service may allow one agent to act for her and refuse the
-other ({{actor-authorization}}). Sharing a client is optional.
-{{interoperability}} starts with a dedicated client.
+other ({{actor-authorization}}). Sharing a client is optional and
+requires an input that distinguishes its agents
+({{client-assertion-input}}). The example uses a dedicated client
+({{interoperability}}).
 
 OAuth can authenticate the client and carry an actor in the `act`
 claim. This profile defines how the enterprise identity provider
@@ -243,7 +245,7 @@ Alice can still read it herself.
 
 The API can also rely on a validated RAS authorization for this
 check if its scope and freshness satisfy resource policy
-({{actor-authorization}}).
+({{api-delegated}}).
 
 **Can the agent update the ordinary report?** Suppose the update
 requires `files.write` and all other API checks pass. The read token
@@ -253,6 +255,12 @@ IdP for a new grant for `files.write` and only the delegation's
 scope excludes it, the IdP returns `invalid_scope`
 ({{issuance-errors}}). Alice's request to the agent does not itself
 change the delegation.
+
+**What if Alice withdraws the delegation?** The IdP stops issuing
+grants under that delegation. Disabling the agent at the IdP stops
+all new grants for the agent. In either case, existing access can
+continue until revocation or expiry ({{status-changes}}).
+{{AGENT-LIFECYCLE}} profiles one way to propagate those changes.
 
 **Who does the read token identify?** The grant names Alice as the
 subject (`sub`) and the agent as the actor (`act`). The RAS uses
@@ -293,8 +301,15 @@ It signs each fresh proof with the same DPoP key.
 
 The same Agent Principal can act for a user or on its own behalf.
 The grant identifies the agent as the actor in an ID-JAG
-({{delegated-flow}}) or the subject in a WAG ({{wag-flow}}). Each
-use requires separate authorization.
+({{delegated-flow}}) or the subject in a Workload Authorization
+Grant (WAG) {{WAG}} ({{wag-flow}}). Each grant path, called a
+*realization*, requires separate authorization.
+
+A client cannot switch to the other relationship to get around a
+denial ({{issuance-authorization}}, {{agent-authorization}}).
+The API determines the expected token form from trusted context.
+If a delegated token lacks `act`, the API returns HTTP 401 with
+`invalid_token` ({{api-applicability}}, {{resource-errors}}).
 
 ### Delegated and Self-Acting Access Compared {#wag-differences}
 
@@ -331,11 +346,6 @@ Companions cover asynchronous approval ({{OVERSIGHT}}), continuation
 through a gateway ({{CONTINUATION}}), and management of agents and
 their bindings at the IdP ({{AGENT-MANAGEMENT}}).
 
-Disabling an agent or withdrawing a delegation at the IdP stops new
-grants for that agent or delegation. Existing tokens can remain usable
-until revocation or expiry ({{status-changes}}). {{AGENT-LIFECYCLE}}
-profiles one way to propagate those changes.
-
 # Conventions and Terminology
 
 {::boilerplate bcp14-tagged-bcp14}
@@ -345,9 +355,6 @@ Client Attestation terminology follows {{ATTEST}}. Actor Profile refers
 to {{ACTOR-PROFILE}}.
 
 ## Roles
-
-For the messages in Alice's read, see {{walkthrough}}. For the
-checks behind each message, start with the role you implement.
 
 Agent Platform (the platform):
 : The environment that runs agents. It supplies verifiable workload
@@ -489,7 +496,7 @@ Target Tenant:
 Where the meaning is clear, this document uses agent as shorthand for
 Agent Principal.
 
-# Federation Model {#model}
+# Agent Principals {#model}
 
 The IdP makes three decisions before it issues a grant. Which agent
 does the credential identify? May this client use the agent? What
@@ -552,6 +559,12 @@ and preserves the actor ({{actor-preservation}}).
 
 A match alone grants no access. The RAS applies its own policy within
 the grant's limits ({{actor-authorization}}, {{redemption-common}}).
+
+The RAS and API MUST establish profile applicability through trusted
+issuer, client, and resource configuration or authoritative
+token-issuance context.
+See {{access-token-response}} for issuance constraints and
+{{api-applicability}} for the checks at the API.
 
 ## Authentication, Resolution, and Proof {#inputs}
 
@@ -752,27 +765,19 @@ assignment, consent policy, or other explicit rule can implement it.
 Local policy can also require the agent to hold independent
 permissions on each object.
 
-Every operation the API permits MUST be covered by an applicable
-actor-gate authorization. The API MAY evaluate the gate directly or rely
-on a validated RAS authorization whose scope and freshness satisfy
-resource policy.
-
-An ID-JAG issued under this profile asserts that the IdP authorized the
-specified delegation within the grant's constraints. It does not assert
-that the RAS's policy has been satisfied, and it does not convey the
-IdP's underlying approval records. The RAS MUST independently decide
-whether to accept that delegation under its local user, actor, client,
-tenant, and resource policy.
-
 The client identifier MUST NOT stand in for the actor in authorization.
 
-# Profiles and Common Rules {#common-rules}
+The RAS decides whether to accept the delegation
+({{accepting-delegation}}). The API can rely on that decision only
+within the scope and freshness limits in {{api-delegated}}.
+
+# Grants and Shared Validation {#common-rules}
 
 Two independent choices determine which rules apply.
 
 * **Who acts?** The transaction determines the acting relationship
-  ({{paths}}). Use {{delegated-flow}} for an agent acting for a
-  user or {{wag-flow}} for an agent acting on its own.
+  ({{paths}}). An ID-JAG names the agent as actor for a user.
+  A WAG names the agent as subject.
 * **How is the grant protected?** Trusted configuration sets the
   minimum profile for the client, issuer trust relationship and
   resource ({{discovery}}). {{adoption-profiles}} compares the
@@ -801,6 +806,26 @@ relationships open:
 
 {{base-differences}} summarizes how this profile addresses each
 relationship and points to the corresponding requirements.
+
+### Delegated Access with ID-JAG {#delegated-flow}
+
+This document profiles ID-JAG issuance and redemption through the actor
+extension point in {{Section 9.10 of ID-JAG}}. Where it is silent,
+ID-JAG applies unchanged. The client presents a user credential
+({{root-request}}). The IdP checks the delegation ({{exchange-request}})
+and names the agent in `act` ({{grant-issuance}}).
+
+### Self-Acting Access with WAG {#wag-flow}
+
+This profile adds rules for client binding, principal correlation,
+and grant protection to the base WAG protocol. The IdP checks the agent's
+own authority ({{wag-issuance}}) and names the agent as subject
+({{wag-claims}}). Support for base WAG alone does not establish
+conformance. This profile relies on {{WAG}} as a normative reference
+for the WAG token type, JWT type, and grant profile URI.
+
+For differences from WAG-02, see {{base-differences}}. The issuance
+and redemption rules remain subject to alignment as WAG evolves.
 
 ## Adoption Profiles {#adoption-profiles}
 
@@ -872,21 +897,33 @@ In both profiles:
   proof required by the agent-resolution input or client authentication
   method.
 
-## Common Grant Claims, Lifetime, and Response {#grant-common}
+## Common Grant Claims and Lifetime {#grant-common}
 
-Each grant carries these claims in addition to those of its own section
-({{grant-issuance}}, {{wag-claims}}):
+Both grants carry the following claims. The ID-JAG
+({{grant-issuance}}) and WAG ({{wag-claims}}) have additional
+requirements.
 
-| Claim | Required result |
-|---|---|
-| `client_id` | The client's registration identifier at the RAS, derived under {{flow-configuration}}; absent from a registration-free WAG ({{registration-free-idp}}) |
-| `resource` | The authorized resource URI, issued as a JSON string |
-| `scope` | Non-empty authorized scope string, no broader than the approved request |
-| `cnf.jkt` | Thumbprint of the grant proof key when DPoP is used at issuance; REQUIRED for bound governed agent access ({{grant-protection}}) |
-| `exp`, `iat`, `jti` | As in {{Section 3.1 of ID-JAG}}, within the lifetime limits below |
-{: title="Claims common to both grants"}
+`client_id`:
+: The client's registration identifier at the RAS, derived under
+  {{flow-configuration}}; absent from a registration-free WAG
+  ({{registration-free-idp}}).
 
-**Lifetime:** A grant has these limits:
+`resource`:
+: The authorized resource URI, issued as a JSON string.
+
+`scope`:
+: Non-empty authorized scope string, no broader than the approved
+  request.
+
+`cnf.jkt`:
+: Thumbprint of the grant proof key when DPoP is used at issuance;
+  REQUIRED for bound governed agent access ({{grant-protection}}).
+
+`exp`, `iat`, `jti`:
+: As in {{Section 3.1 of ID-JAG}}, within the lifetime limits
+  below.
+
+**Lifetime.** The following limits apply to each grant.
 
 * **Configured limit:** The grant lifetime SHOULD be at most five
   minutes and MUST NOT exceed the configured lifetime limit.
@@ -913,106 +950,53 @@ Each grant carries these claims in addition to those of its own section
 | Platform JWT | The effective evidence deadline in {{imported-jwt-input}} |
 {: title="Grant lifetime bound by agent-resolution input"}
 
-**Response:** The response follows {{Section 4.3.4 of ID-JAG}}; for a
-WAG, `issued_token_type` is the WAG token type. For a bound grant, the
-client MUST retain the DPoP key for redemption and SHOULD inspect
-the grant to confirm that `cnf.jkt` identifies that key
-({{Section 9.11.1.1 of ID-JAG}}).
+### ID-JAG Claims {#grant-issuance}
 
-### Delegated Access with ID-JAG {#delegated-flow}
-
-This document profiles ID-JAG issuance and redemption through the actor
-extension point in {{Section 9.10 of ID-JAG}}. Where it is silent,
-ID-JAG applies unchanged.
-
-For Alice's report ({{walkthrough}}), the client presents her ID Token.
-Follow these steps with the shared checks for each role:
-
-1. **Request an ID-JAG.** The client sends the common exchange
-   parameters ({{issuance-request}}) and Alice's credential
-   ({{root-request}}). At issuance ({{issuance}}), the IdP validates
-   the credential, resolves Alice and checks the delegation before
-   constructing `act`.
-2. **Redeem the grant.** At redemption ({{redemption}}), the RAS links
-   Alice to a local user, correlates the agent and checks both
-   permissions. It preserves the agent's issuer and identifier in the
-   access token.
-3. **Read the report.** The API validates the token and request
-   ({{api-processing}}). It enforces the actor gate
-   ({{actor-authorization}}) even if the token has the requested scope.
-
-#### Grant Issuance {#grant-issuance}
-
-**Claims:** The ID-JAG MUST use the format and claims of
+The ID-JAG MUST use the format and claims of
 {{Section 3.1 of ID-JAG}} and the common claims of {{grant-common}}, and
 additionally satisfy:
 
-| Claim | Required result |
-|---|---|
-| `sub` | Same user as the validated subject credential, expressed in the IdP's subject namespace for the RAS |
-| `act` | Agent Principal actor constructed under {{actor-construction}} |
-| `tenant` | At a multi-tenant issuer, the user's tenant ({{Section 6.1 of ID-JAG}}), which is also the agent's Governance Tenant ({{canonical-identity}}) |
-{: title="ID-JAG subject, actor, and tenant claims"}
+`sub`:
+: Same user as the validated subject credential, expressed in the
+  IdP's subject namespace for the RAS.
 
-**Unambiguous context:** The IdP MUST NOT issue a grant if it cannot
-determine an unambiguous user, actor, downstream client, or tenant
-relationship.
+`act`:
+: Agent Principal actor constructed under {{actor-construction}}.
+
+`tenant`:
+: At a multi-tenant issuer, the user's tenant
+  ({{Section 6.1 of ID-JAG}}), which is also the agent's
+  Governance Tenant ({{canonical-identity}}).
 
 **Lifetime:** The limits of {{grant-common}} apply. The grant's
 expiration also MUST NOT exceed the subject credential's expiration,
 which {{grant-common}} gives for each subject credential.
 
-### Self-Acting Access with WAG {#wag-flow}
-
-In {{wag-example}}, the agent reads the same report on its own authority.
-
-1. **Request a WAG.** The client sends the common exchange parameters
-   ({{issuance-request}}) and the agent-resolution input
-   ({{wag-request}}). At issuance ({{issuance}}), the IdP checks the
-   agent's own authorization. The agent is the grant subject.
-2. **Redeem the grant.** At redemption ({{redemption}}), the RAS
-   correlates the agent ({{agent-correlation}}) and uses its local
-   account as the token subject ({{access-token-response}}).
-   There is no refresh token.
-3. **Read the report.** The API validates the request
-   ({{api-processing}}). It determines the expected token form
-   from trusted context ({{api-applicability}}) before interpreting
-   the absence of `act`.
-
-This profile adds rules for client binding, principal correlation,
-and grant protection to the base WAG protocol. The IdP issues the
-WAG by token exchange ({{wag-issuance}}). The client redeems it at
-the RAS ({{redemption}}). Support for WAG alone does not establish
-conformance. This profile relies on {{WAG}} as a normative reference
-for the WAG token type, JWT type, and grant profile URI.
-
-For differences from WAG-02, see {{base-differences}}. The issuance
-and redemption rules remain subject to alignment as WAG evolves.
-
-#### Grant Claims {#wag-claims}
+### WAG Claims {#wag-claims}
 
 The `sub` claim identifies the Agent Principal, which can differ
 from the subject of the credential the IdP used to identify the
 agent. The WAG is a JWT with `typ` set to `oauth-wag+jwt`
 ({{Section 5.1 of WAG}}). Consistent with that section of WAG,
 the grant carries the common claims in {{grant-common}} and the
-claims in the following table.
+following claims.
 
-| Claim | Value |
-|---|---|
-| `iss` | The IdP issuer identifier |
-| `sub` | The Agent Principal identifier from the Identity Binding |
-| `aud` | The target RAS issuer identifier |
-| `tenant` | At a multi-tenant issuer, the agent's Governance Tenant ({{canonical-identity}}) |
-{: title="WAG issuer, subject, audience, and tenant claims"}
+`iss`:
+: The IdP issuer identifier.
+
+`sub`:
+: The Agent Principal identifier from the Identity Binding.
+
+`aud`:
+: The target RAS issuer identifier.
+
+`tenant`:
+: At a multi-tenant issuer, the agent's Governance Tenant
+  ({{canonical-identity}}).
 
 The WAG MUST NOT contain `act`. A `nickname` claim, if present, is for
 display only; it is not an input to agent correlation or authorization
 ({{Section 10 of WAG}}).
-
-**Unambiguous context.** The IdP MUST NOT issue a WAG unless the Agent
-Principal, the tenant, and any downstream client required by
-{{flow-configuration}} are unambiguous.
 
 **Lifetime:** The limits of {{grant-common}} apply.
 
@@ -1097,23 +1081,8 @@ Key lookup MUST retain the issuer or trust-domain association
 A fresh proof does not renew an expired credential; an unchanged
 identifier does not authorize a new proof key.
 
-An IdP that accepts {{WISE}} events from a credential authority it
-trusts MUST stop accepting, for agent resolution, the following from
-the time each event takes effect (Section 2.3 of {{WISE}}), within the
-credentials, trust material, and trust domains that its configuration
-trusts that authority for:
-
-* a credential that `credential-revoked` or `credential-compromised`
-  identifies;
-* trust material that `trust-anchor-revoked` identifies; and
-* credentials from a trust domain that `trust-domain-federation-revoked`
-  names.
-
-A {{WISE}} event affects only the trust delegated to its sender. For
-example, if an authority ends its federation with a trust domain,
-the IdP can still trust that domain directly. IdP policy determines
-whether to disable the Identity Binding or the Agent Principal
-({{status-changes}}). The agent can have other valid bindings.
+For agent resolution, trusted credential revocation events can also
+end acceptance of an otherwise valid credential ({{credential-events}}).
 
 ## Token Endpoint Errors {#errors}
 
@@ -1123,15 +1092,13 @@ MUST validate client authentication, credentials, and proofs before
 authorization. Proof, grant-binding, grant-claim, and
 authorization-detail failures use the errors specified in
 {{grant-protection}}, {{redemption-common}}, {{issuance-request}}, and
-the applicable input profile. {{issuance-errors}} and
-{{redemption-common}} list the failures specific to each server.
+the applicable input profile. The table applies at both token
+endpoints. For failures specific to issuance or redemption, see
+{{issuance-errors}} and {{redemption-errors}}.
 
 | Failure | Error |
 |---|---|
 | Unacceptable `resource` parameter at exchange, redemption, or refresh, including multiple values or a target outside the grant or retained authorization | `invalid_target` under RFC 8707 |
-| At the IdP, Target Tenant cannot be resolved for the requested resource | `invalid_target` |
-| At the RAS, the grant's resource has no Target Tenant that can be determined unambiguously, or is not a resource governed for it | `invalid_grant` ({{Section 4.4.1 of ID-JAG}}) |
-| No client registration association exists for the requested RAS ({{flow-configuration}}), and no registration-free configuration applies to a self-acting request ({{registration-free-idp}}) | `invalid_target` |
 | Unacceptable requested scope, invalid scope reduction, or no non-empty scope can be issued, except where {{issuance-errors}} assigns `actor_unauthorized` | `invalid_scope` |
 | User cannot be resolved, user or required link is disabled, or subject identifiers conflict | `invalid_grant`; no token or automatic linking fallback |
 {: title="Target, authority, and user-resolution errors"}
@@ -1143,99 +1110,42 @@ Error descriptions SHOULD NOT reveal identity, binding, or policy
 details beyond those disclosed by the error category
 ({{security-errors}}).
 
-**Client recovery:** These notes add no requirements. Apart from the
-`invalid_client`, `invalid_request`, and `invalid_grant` attempts below
-and a 503, a client does not retry the unchanged request automatically.
-A later change in policy or authorization makes a new request a new
-decision. After a denial in one acting relationship, a client does not
-request the other, or broader authority ({{agent-authorization}},
-{{issuance-authorization}}). {{discovery}} forbids retrying at a lower
-profile, {{actor-inputs}} forbids falling back from rejected evidence
-to authentication context, and {{issuance-authorization}} forbids
-falling back from delegated to self-acting access. An error
-establishes only what the sections that assign it define:
+**Client recovery.** These notes add no requirements. A client
+does not automatically repeat an unchanged request except after
+HTTP 503 or as described here, at issuance ({{issuance-errors}}) or
+at redemption ({{redemption-errors}}). A later change in policy or
+authorization makes a new request a new decision.
+
+A client does not retry at a lower profile ({{discovery}}), fall
+back from rejected evidence to authentication context
+({{actor-inputs}}), or seek broader authority or a different acting
+relationship after denial ({{agent-authorization}},
+{{issuance-authorization}}). The error category alone gives the
+client limited information.
 
 * `invalid_client`: a consumed client assertion is replaced by one
   with a fresh `jti`, as the retry rule of {{client-assertion-input}}
   requires. An unknown client, a wrong key, or an unsupported method
   needs configuration, not a retry.
-* `invalid_request` at the IdP: a malformed request needs correction.
-  An invalid subject credential or agent-resolution input gets the
-  same code, so a client whose unchanged request previously succeeded
-  can make one recovery attempt with a fresh subject credential and
-  agent-resolution input of the same identity, client, and credential
-  class ({{Section 4.3.4.3 of ID-JAG}}).
-* `invalid_grant` at the IdP: a valid credential resolved no user, or
-  no active Identity Binding, Agent Principal, or Governance Tenant;
-  renewal cannot repair it.
-* `invalid_grant` at the RAS: a rejected request does not consume
-  the grant ({{redemption-common}}). After correcting what it can
-  detect itself, such as a missing proof, including one that the
-  resource's access-token protection requires, or a grant addressed to
-  another server, a client can present the same grant again.
-  Otherwise it can make one recovery attempt with a new grant for the
-  same identity and client ({{Section 4.4.4 of ID-JAG}}). The
-  code does not say which check failed ({{security-errors}}), and
-  renewal cannot repair a disabled agent, a missing proof, a resource
-  the RAS does not govern, or a malformed grant.
 * `invalid_scope`: the client corrects the requested scope using
   authority it knows is permitted. Reducing a request helps only if
   what remains is permitted.
-* `access_denied` at the RAS: the grant is valid, but RAS policy other
-  than the actor gate refuses it; a new grant does not help
-  ({{Section 4.4.3 of ID-JAG}}).
-* `invalid_target`: covers an unresolved target, or a tenant
-  unresolved at the IdP, a missing
-  client registration association, and the refusals of self-acting
-  issuance, including an unenforceable approval condition.
+* `invalid_target`: the target may be unacceptable, the IdP may be
+  unable to resolve the tenant, or the client registration
+  association may be missing.
+  The IdP also uses this code for self-acting refusals such as an
+  unenforceable approval condition ({{issuance-errors}}).
 * `actor_unauthorized`: another actor credential or grant path might
   succeed ({{Section 9 of ACTOR-PROFILE}}); the same request will not.
   Self-acting access in place of a refused delegation is not such a
   path ({{issuance-authorization}}, {{security-authorized-misuse}}).
-* At an API, `insufficient_scope` calls for a token with more
-  authority, which can need a new governed grant; a 403 whose
-  challenge has no `error` attribute has no token-level remedy; a 503
-  can be retried after any `Retry-After` interval; and the rejection
-  of an invalid argument calls for a corrected request
-  ({{resource-errors}}).
 
-# Grant Issuance at the IdP {#issuance}
+# Token Exchange at the IdP {#issuance}
 
-The IdP makes five decisions for each token exchange.
-
-1. **Can the IdP trust the request?** Authenticate the client
-   ({{algorithms}}). Check the request ({{issuance-request}}) and
-   grant proof ({{grant-protection}}). Use trusted configuration to
-   select the resolution mode. Validate its input ({{evidence}},
-   {{actor-inputs}}). For delegated access, also validate the
-   subject token ({{subject-token-validation}}).
-2. **Which agent is this?** Use an enabled Identity Binding
-   ({{identity-binding}}) to resolve one active Agent Principal and
-   its Governance Tenant ({{canonical-identity}}).
-3. **May this client use that binding?** Check that the Client
-   Association permits this client to use the binding with the
-   selected credential class for the requested acting relationship
-   ({{client-association}}).
-4. **May the agent make this request?** For delegated access,
-   resolve one user ({{idp-subject-resolution}}). Determine the
-   Target Tenant from the resource ({{issuance-request}}). Apply
-   the downstream client rules of {{flow-configuration}}. Check the
-   acting relationship, target, and requested authority
-   ({{issuance-authorization}}).
-5. **Which grant does the client receive?** Apply the grant
-   protection rules ({{grant-protection}}). Issue an ID-JAG
-   ({{actor-construction}}, {{grant-issuance}}) or a WAG
-   ({{wag-claims}}) with the required claims and lifetime
-   ({{grant-common}}).
-
-These steps describe processing order. {{errors}} and
-{{issuance-errors}} determine which failure the IdP reports.
-
-The client supplies the parameters and credentials in
-{{issuance-request}}. The IdP uses the same agent resolution
-procedure ({{identity}}) for both grants. The remaining issuance
-rules depend on the requested grant, ID-JAG ({{exchange-request}})
-or WAG ({{wag-issuance}}).
+The client requests an ID-JAG to act for a user or a WAG to act
+on the agent's own behalf. Both requests use the IdP token endpoint.
+The requested grant determines the subject credential and the
+authorization the IdP checks.
 
 ## Token Exchange Request {#issuance-request}
 
@@ -1243,19 +1153,29 @@ The client sends a token exchange request ({{RFC8693}}) to the IdP
 token endpoint. It authenticates as the configured client and supplies
 any proof required by {{grant-protection}}.
 
-**What does every request contain?** The following seven parameters
-are REQUIRED for both grants.
+The following seven parameters are REQUIRED for both grants.
 
-| Parameter | Value |
-|---|---|
-| `grant_type` | `urn:ietf:params:oauth:grant-type:token-exchange` |
-| `audience` | One target RAS issuer identifier |
-| `resource` | Exactly one resource URI under {{RFC8707}}, served by the RAS named in `audience` |
-| `scope` | Non-empty scope string for the requested resource |
-| `requested_token_type` | Token type URI for the requested grant |
-| `subject_token` | Credential from the row for the grant and resolution mode below |
-| `subject_token_type` | Token type URI for that credential |
-{: title="Token exchange parameters common to both grants"}
+`grant_type`:
+: `urn:ietf:params:oauth:grant-type:token-exchange`
+
+`audience`:
+: One target RAS issuer identifier.
+
+`resource`:
+: Exactly one resource URI under {{RFC8707}}, served by the RAS
+  named in `audience`.
+
+`scope`:
+: Non-empty scope string for the requested resource.
+
+`requested_token_type`:
+: Token type URI for the requested grant.
+
+`subject_token`:
+: Credential for the grant and resolution mode in the table below.
+
+`subject_token_type`:
+: Token type URI for that credential.
 
 **Resource:** A client requiring access to multiple resources MUST
 obtain a separate grant for each resource. The IdP MUST reject multiple
@@ -1272,13 +1192,8 @@ the IdP MUST reject the request with `invalid_authorization_details`
 under {{Section 6 of RFC9396}} rather than authorize additional
 resources.
 
-**Which grant does the client request?** For delegated access, the
-client requests an ID-JAG with the user as subject ({{root-request}}).
-For self-acting access, it requests a WAG with the agent as subject
-({{wag-request}}).
-
-**Which credential identifies the agent?** Trusted configuration for
-the client, profile, and target selects the resolution mode
+**Credentials.** Trusted configuration for the client, profile, and
+target selects the resolution mode
 ({{actor-inputs}}). In authentication-context mode, the IdP uses the
 identity it validates during client authentication. In presented-evidence
 mode, the client authenticates separately and supplies a workload
@@ -1346,7 +1261,41 @@ token even when client authentication identifies the agent.
   that needs self-acting access can authenticate with a JWT-SVID
   ({{INPUTS}}).
 
-## Issuance Prerequisites {#flow-configuration}
+## Processing Rules {#exchange-processing}
+
+The IdP makes five decisions for each token exchange.
+
+1. **Can the IdP trust the request?** Authenticate the client
+   ({{algorithms}}). Check the request ({{issuance-request}}) and
+   grant proof ({{grant-protection}}). Use trusted configuration to
+   select the resolution mode. Validate its input ({{evidence}},
+   {{actor-inputs}}). For delegated access, also validate the
+   subject token ({{subject-token-validation}}).
+2. **Which agent is this?** Use an enabled Identity Binding
+   ({{identity-binding}}) to resolve one active Agent Principal and
+   its Governance Tenant ({{canonical-identity}}).
+3. **May this client use that binding?** Check that the Client
+   Association permits this client to use the binding with the
+   selected credential class for the requested acting relationship
+   ({{client-association}}).
+4. **May the agent make this request?** For delegated access,
+   resolve one user ({{idp-subject-resolution}}). Determine the
+   Target Tenant from the resource ({{issuance-request}}). Apply
+   the downstream client rules of {{flow-configuration}}. Check the
+   acting relationship, target, and requested authority
+   ({{issuance-authorization}}).
+5. **Which grant does the client receive?** Apply the grant
+   protection rules ({{grant-protection}}). Issue an ID-JAG
+   ({{actor-construction}}, {{grant-issuance}}) or a WAG
+   ({{wag-claims}}) with the required claims and lifetime
+   ({{grant-common}}).
+
+These steps describe processing order. {{errors}} and
+{{issuance-errors}} determine which failure the IdP reports. The
+rules below apply to both grants unless they identify a particular
+grant, input or configuration.
+
+### Issuance Prerequisites {#flow-configuration}
 
 **Relationships:** The IdP MUST issue a grant only under the applicable
 identity, client, delegation, and target relationships ({{model}});
@@ -1384,7 +1333,7 @@ for its own. The client still holds both acting relationships at the
 IdP; {{security-authorized-misuse}} describes the separation that
 limits an agent refused for a user.
 
-## Agent Resolution {#identity}
+### Agent Resolution {#identity}
 
 In {{walkthrough}}, the IdP authenticates `analysis-client`.
 An enabled Identity Binding maps that client to `agent-42`. A
@@ -1396,7 +1345,7 @@ If the binding is enabled but the Client Association is missing,
 the IdP identifies the agent and denies the delegated request
 with `actor_unauthorized` ({{issuance-errors}}).
 
-### Agent Resolution Inputs {#evidence}
+#### Agent Resolution Inputs {#evidence}
 
 The IdP selects the mode from trusted configuration ({{actor-inputs}})
 and validates the credential ({{inputs}}). It looks up the binding by
@@ -1425,7 +1374,7 @@ Credential acquisition is outside this profile.
 For WIMSE WIT and WIC, {{INPUTS}} defines only the SPIFFE forms; no
 general WIT or WIC input is defined.
 
-### Agent Resolution Input Validation {#actor-inputs}
+#### Agent Resolution Input Validation {#actor-inputs}
 
 **Mode selection:** After client authentication, the IdP MUST determine
 the resolution mode from trusted configuration for the authenticated
@@ -1465,7 +1414,7 @@ relationship, the IdP MUST reject an agent-resolution JWT or ID Token
 containing `act`, and a refresh-token subject whose retained
 authorization contains an actor chain.
 
-### Dedicated Client Identity {#client-assertion-input}
+#### Dedicated Client Identity {#client-assertion-input}
 
 In this explicitly configured mode, the IdP uses the authenticated
 client identity to look up the binding. The client needs no separate
@@ -1516,7 +1465,7 @@ as a platform JWT ({{imported-jwt-input}}).
   enough, because the server may already have consumed the previous
   assertion during authentication.
 
-### Existing Platform JWT {#imported-jwt-input}
+#### Existing Platform JWT {#imported-jwt-input}
 
 This common shared-client input accepts existing signed platform JWTs as
 issued, with no new media type or reissuance; {{WIMSE-PRACTICES}}
@@ -1602,7 +1551,27 @@ the delegation ({{issuance-authorization}}). At redemption the RAS
 matches Alice and the agent to local accounts ({{subject-resolution}},
 {{agent-correlation}}).
 
-### Identity Binding {#identity-binding}
+#### Credential Revocation Events {#credential-events}
+
+An IdP that accepts {{WISE}} events from a credential authority it
+trusts MUST stop accepting, for agent resolution, the following from
+the time each event takes effect (Section 2.3 of {{WISE}}), within the
+credentials, trust material, and trust domains that its configuration
+trusts that authority for:
+
+* a credential that `credential-revoked` or `credential-compromised`
+  identifies;
+* trust material that `trust-anchor-revoked` identifies; and
+* credentials from a trust domain that `trust-domain-federation-revoked`
+  names.
+
+A {{WISE}} event affects only the trust delegated to its sender. For
+example, if an authority ends its federation with a trust domain,
+the IdP can still trust that domain directly. IdP policy determines
+whether to disable the Identity Binding or the Agent Principal
+({{status-changes}}). The agent can have other valid bindings.
+
+#### Identity Binding {#identity-binding}
 
 **Resolution.** After validating the configured resolution input, the
 IdP MUST:
@@ -1640,7 +1609,7 @@ input profile defines with all of the following:
 
 {{INPUTS}} defines such resolution for Client Attestation.
 
-### Client Association {#client-association}
+#### Client Association {#client-association}
 
 Before issuing a governed grant, the IdP MUST verify that a Client
 Association permits the authenticated client to use the selected
@@ -1659,7 +1628,7 @@ client's identity for the resolved actor.
 Policy representation and evaluation mechanisms are outside this
 profile ({{GUIDE}}).
 
-### Bearer Evidence Limits {#credential-requirements}
+#### Bearer Evidence Limits {#credential-requirements}
 
 Where issuer endorsement of the proof key is required, the deployment
 needs a supported input that cryptographically binds the key, such as
@@ -1669,12 +1638,12 @@ establishes possession only. DPoP MUST NOT substitute for a credential
 proof that the selected input requires. {{security-bearer-evidence}}
 describes what bearer evidence still exposes.
 
-## Delegated Issuance: ID-JAG {#exchange-request}
+### Delegated Issuance: ID-JAG {#exchange-request}
 
-The IdP validates the user's credential from {{root-request}} and
-resolves the user and agent separately.
+For an ID-JAG, the IdP validates the user's credential from
+{{root-request}} and resolves the user and agent separately.
 
-### Subject Token Validation {#subject-token-validation}
+#### Subject Token Validation {#subject-token-validation}
 
 Every subject input requires a current validated agent-resolution
 input and delegation authorization under {{delegation-authorization}}.
@@ -1703,7 +1672,7 @@ one needs eligibility, audience, resolution, sender-constraint, and
 authority rules coordinated with ID-JAG. JWT encoding alone does
 not make an access token an ID Token.
 
-### Subject Resolution {#idp-subject-resolution}
+#### Subject Resolution {#idp-subject-resolution}
 
 Subject identifiers, tenant relationships, `aud_sub`, `aud_tenant`, and
 `sub_id` follow Sections 3.1, 5, and 6 of {{ID-JAG}}, with these
@@ -1726,7 +1695,7 @@ The IdP MUST:
 * Reject issuance for a disabled user or missing, ambiguous, or
   conflicting resolution ({{errors}}).
 
-### Delegation Authorization {#delegation-authorization}
+#### Delegation Authorization {#delegation-authorization}
 
 Before constructing `act`, the IdP MUST authorize the resolved Agent
 Principal to act for the user in the requested client, tenant, RAS,
@@ -1735,7 +1704,7 @@ expired, or insufficient delegation authorization. Valid credentials,
 user sign-in, or a shared client MUST NOT imply that authorization or
 permit one agent to use another agent's.
 
-### Actor Resolution and Construction {#actor-construction}
+#### Actor Resolution and Construction {#actor-construction}
 
 In delegated issuance, both resolution modes proceed through this
 section, and a governed request MUST result in the required governed
@@ -1761,10 +1730,14 @@ The object MUST follow {{Section 3.4 of ACTOR-PROFILE}}, including its
 Being an Agent Principal does not itself establish the `ai_agent`
 classification of {{ENTITY-PROFILES}}.
 
-## Self-Acting Issuance: WAG {#wag-issuance}
+**Unambiguous context:** The IdP MUST NOT issue a grant if it cannot
+determine an unambiguous user, actor, downstream client, or tenant
+relationship.
+
+### Self-Acting Issuance: WAG {#wag-issuance}
 
 For a WAG request ({{wag-request}}), the IdP MUST follow the five
-steps in {{issuance}}. The client authentication and algorithm rules
+steps in {{exchange-processing}}. The client authentication and algorithm rules
 of {{algorithms}} and the prerequisites of {{flow-configuration}}
 apply. No user is involved. The IdP MUST verify that the Client
 Association permits self-acting issuance through the selected Identity
@@ -1776,13 +1749,11 @@ the requested RAS, resource, and authority under
 {{grant-protection}} and {{wag-claims}}. {{issuance-errors}} specifies
 the errors.
 
-In the token exchange response, `issued_token_type` ({{RFC8693}})
-identifies the WAG as an assertion for another token endpoint. The
-client presents the WAG in a redemption request
-({{redemption-request}}). The RAS processes the request under
-{{redemption}}. See {{wag-example}} for the messages.
+**Unambiguous context.** The IdP MUST NOT issue a WAG unless the Agent
+Principal, the tenant, and any downstream client required by
+{{flow-configuration}} are unambiguous.
 
-### Agent Authorization {#agent-authorization}
+#### Agent Authorization {#agent-authorization}
 
 For self-acting access, the IdP MUST authorize the resolved Agent
 Principal to access the requested RAS, resource, and authority on
@@ -1798,7 +1769,7 @@ A client MUST NOT fall back to delegated access, or to a broader
 authority, after self-acting access is denied; the IdP evaluates
 each request under its own authorization.
 
-## Issuance Authorization {#issuance-authorization}
+### Issuance Authorization {#issuance-authorization}
 
 Validated identity does not grant authority. After resolution under
 {{inputs}}, {{identity}}, and, for delegated access,
@@ -1839,7 +1810,7 @@ under {{issuance-errors}}. It MUST NOT discard that condition or treat
 a shorter grant lifetime as enforcing it. Revocation follows
 {{status-changes}}.
 
-## Issuance at the IdP {#registration-free-idp}
+### Issuing a Registration-Free WAG {#registration-free-idp}
 
 Nothing in the request selects registration-free issuance. When
 trusted configuration for the authenticated client, target RAS, and
@@ -1855,12 +1826,25 @@ changes.
   MUST NOT defer the request ({{OVERSIGHT}}). It MUST reject it with
   `invalid_target`.
 
+## Token Exchange Response {#exchange-response}
+
+The response follows {{Section 4.3.4 of ID-JAG}}. For a WAG,
+`issued_token_type` ({{RFC8693}}) is the WAG token type. It identifies
+the WAG as an assertion for another token endpoint ({{wag-example}}).
+
+For a bound grant, the client MUST retain the DPoP key for
+redemption and SHOULD inspect the grant to confirm that `cnf.jkt`
+identifies that key
+({{Section 9.11.1.1 of ID-JAG}}).
+
 ## Issuance Errors {#issuance-errors}
 
 In addition to {{errors}}, the IdP uses these errors:
 
 | Failure | Error |
 |---|---|
+| At the IdP, Target Tenant cannot be resolved for the requested resource | `invalid_target` |
+| No client registration association exists for the requested RAS ({{flow-configuration}}), and no registration-free configuration applies to a self-acting request ({{registration-free-idp}}) | `invalid_target` |
 | Unsupported or invalid requested authorization details | `invalid_authorization_details` ({{Section 8 of RFC9396}}) |
 | Unsupported input combination, ambiguous credential classification, or unsupported `actor_token_type` in presented-evidence mode | `invalid_request` |
 | No unambiguous configured resolution mode, or missing actor-token parameters in presented-evidence mode for delegated issuance | `invalid_request`; no mode fallback |
@@ -1908,16 +1892,24 @@ returns HTTP 400 under Actor Profile.
   RAS or resource. When no scope can be granted, it MUST return
   `invalid_scope`.
 
-# Grant Redemption at the RAS {#redemption}
+**Client recovery.** In addition to {{errors}}, the following guidance
+applies at the IdP. It adds no requirements.
+
+* `invalid_request` at the IdP: a malformed request needs correction.
+  An invalid subject credential or agent-resolution input gets the
+  same code, so a client whose unchanged request previously succeeded
+  can make one recovery attempt with a fresh subject credential and
+  agent-resolution input of the same identity, client, and credential
+  class ({{Section 4.3.4.3 of ID-JAG}}).
+* `invalid_grant` at the IdP: a valid credential resolved no user, or
+  no active Identity Binding, Agent Principal, or Governance Tenant;
+  renewal cannot repair it.
+
+# Access Token Request at the RAS {#redemption}
 
 The client presents a signed grant to the RAS and asks for an access
 token for one resource. The grant limits what the RAS can issue.
 The RAS can refuse the request or grant less access.
-
-The RAS authenticates the client where required, applies the proof
-requirements, and validates the grant and request. For an ID-JAG, it
-resolves the user ({{subject-resolution}}). For either grant, it
-matches the agent to a local principal ({{agent-correlation}}).
 
 * **ID-JAG.** May this agent act for this user here? The RAS applies
   this check (the actor gate) as well as its other local policy. The
@@ -1926,12 +1918,9 @@ matches the agent to a local principal ({{agent-correlation}}).
   the local agent as subject and carries no `act`. The RAS issues no
   refresh token.
 
-The RAS accepts a grant only once. Acceptance occurs when the RAS
-issues an access token or records an eligible request as pending
-approval ({{OVERSIGHT}}). See {{redemption-request}} for the
-request, {{redemption-common}} for checks in error reporting order,
-{{access-token-response}} for the response, and
-{{optional-capabilities}} for optional paths.
+The RAS accepts a grant only once, when it issues a token or
+records an eligible request as pending approval ({{OVERSIGHT}}).
+Step 3 of {{redemption-common}} defines that acceptance point.
 
 ## Redemption Request {#redemption-request}
 
@@ -1947,11 +1936,19 @@ required by {{grant-protection}} and the applicable access-token
 protection. These additional parameters are REQUIRED unless marked
 OPTIONAL:
 
-| Parameter | Value |
-|---|---|
-| `resource` | Exactly one parameter whose value equals the grant's resource URI |
-| `scope` | OPTIONAL subset of the grant's scope; if omitted, the grant's scope is the upper bound |
-{: title="Redemption request parameters"}
+`resource`:
+: Exactly one parameter whose value equals the grant's resource URI.
+
+`scope`:
+: OPTIONAL subset of the grant's scope; if omitted, the grant's
+  scope is the upper bound.
+
+### Request with a Registration-Free WAG {#registration-free-client}
+
+Trusted configuration ({{capability-discovery}}) tells the client
+when a target accepts its WAGs without registration. The client uses
+the `jwt-dpop` grant type and proves possession of the grant proof
+key with DPoP. It sends no client credentials.
 
 ## Redemption Checks {#redemption-common}
 
@@ -2027,7 +2024,7 @@ The RAS MUST apply these checks:
      array with `invalid_grant`. This check also fails with
      `invalid_grant` if the RAS cannot determine one Target Tenant for
      the grant's resource or does not govern that resource for the
-     tenant ({{errors}}).
+     tenant ({{redemption-errors}}).
    * **Scope claim:** Require the grant's `scope` claim to be a
      non-empty string. Reject a missing, empty, or non-string claim with
      `invalid_grant`.
@@ -2214,6 +2211,15 @@ Deleting a record that never became eligible revokes nothing. The
 RAS can create it again. The rules for removing a correlation
 ({{applied-changes}}) do not apply to this cleanup.
 
+### Accepting a Delegation {#accepting-delegation}
+
+An ID-JAG issued under this profile asserts that the IdP authorized the
+specified delegation within the grant's constraints. It does not assert
+that the RAS's policy has been satisfied, and it does not convey the
+IdP's underlying approval records. The RAS MUST independently decide
+whether to accept that delegation under its local user, actor, client,
+tenant, and resource policy.
+
 ### Actor Preservation {#actor-preservation}
 
 For an ID-JAG, the RAS MUST preserve the complete validated `act`
@@ -2246,12 +2252,9 @@ refuse the request. Deferred issuance under {{OVERSIGHT}} needs a
 target registration, and deferred redemption binds the deferral code
 to the authenticated client.
 
-### Redemption by the Client {#registration-free-client}
-
-Trusted configuration ({{capability-discovery}}) tells the client
-when a target accepts its WAGs without registration. The client uses
-the `jwt-dpop` grant type and proves possession of the grant proof
-key with DPoP. It sends no client credentials.
+The IdP selects the mode at issuance ({{registration-free-idp}}).
+See {{registration-free-client}} for the request and
+{{registration-free-api}} for the API checks.
 
 ### Redemption at the RAS {#registration-free-ras}
 
@@ -2304,7 +2307,7 @@ the remaining WAG checks with these changes.
 On success, {{access-token-response}} applies with these changes.
 
 * **Access token:** The RAS MUST issue an opaque access token
-  ({{introspection}}), bound to the grant proof key under
+  ({{opaque-tokens}}), bound to the grant proof key under
   {{access-token-protection}}, and no refresh token. Its introspection
   response MUST NOT carry `client_id` and, as for any self-acting
   token, carries no `act`. The RAS MUST NOT issue a JWT access token:
@@ -2328,12 +2331,20 @@ or not a route for it is enabled.
 
 ## Access Token Issuance and Response {#access-token-response}
 
-For each client and resource, the RAS can issue only token forms
-that the API can distinguish ({{api-applicability}}).
+For each client and resource, the RAS applies the agreement in
+{{sp-contract}} so that the API can determine which rules apply
+({{api-applicability}}).
+
+* The RAS MUST NOT issue governed and ordinary tokens for the same
+  client and resource unless the API can distinguish them through
+  validated claims or authenticated introspection context.
+* The RAS MUST issue tokens such that the API can determine, from
+  trusted token context, whether this profile governs them and which
+  acting relationship authorized them.
 
 After validation and authorization, the RAS MUST issue an access token
 with these claims under {{RFC9068}}, or equivalent context through
-{{introspection}}:
+{{opaque-tokens}}:
 
 * **Identity:** For delegated access, the resolved user as subject and
   the validated `act` unchanged under {{actor-preservation}}. For
@@ -2427,6 +2438,58 @@ token whose binding will not be enforced. Clients and APIs MUST NOT
 treat a constrained token as an unconstrained bearer token or bypass an
 unrecognized confirmation method.
 
+### Issuing Opaque Access Tokens {#opaque-tokens}
+
+The RAS MAY issue an opaque access token instead of a JWT when the API
+obtains equivalent context through token introspection {{RFC7662}}.
+For an active token:
+
+* **Identity and authority:** The response MUST carry `sub`, `aud`,
+  `scope`, `client_id` except for a registration-free WAG
+  ({{registration-free}}), and, for delegated access, the validated
+  `act` object unchanged, as the `act` introspection member registered
+  by {{Section 7.5 of RFC8693}}.
+* **Context:** The response MUST preserve the Target Tenant
+  representation and any effective `authorization_details` required by
+  {{access-token-response}}.
+* **Protection:** For a bound token, the response MUST carry `cnf` with
+  `jkt` under {{Section 6.2 of RFC9449}} or `x5t#S256` under
+  {{Section 3.2 of RFC8705}}.
+
+The API checks the response under {{introspection}}.
+
+## Redemption Errors {#redemption-errors}
+
+For a new redemption, {{redemption-common}} determines which failure
+to report and when an incomplete check calls for HTTP 503. The
+shared errors in {{errors}} apply unless a step assigns a specific
+error. {{OVERSIGHT}} covers recovery and polling for a pending
+redemption.
+
+The location of an invalid resource matters. If the RAS cannot
+determine a unique Target Tenant for the grant's resource or does
+not govern that resource for the tenant, the grant fails step 2 with
+`invalid_grant` ({{Section 4.4.1 of ID-JAG}}). An unacceptable
+`resource` request parameter gives `invalid_target` when the request
+reaches that check.
+
+**Client recovery.** In addition to {{errors}}, the following guidance
+applies at the RAS. It adds no requirements.
+
+* `invalid_grant` at the RAS: a rejected request does not consume
+  the grant ({{redemption-common}}). After correcting what it can
+  detect itself, such as a missing proof, including one that the
+  resource's access-token protection requires, or a grant addressed to
+  another server, a client can present the same grant again.
+  Otherwise it can make one recovery attempt with a new grant for the
+  same identity and client ({{Section 4.4.4 of ID-JAG}}). The
+  code does not say which check failed ({{security-errors}}), and
+  renewal cannot repair a disabled agent, a missing proof, a resource
+  the RAS does not govern, or a malformed grant.
+* `access_denied` at the RAS: the grant is valid, but RAS policy other
+  than the actor gate refuses it; a new grant does not help
+  ({{Section 4.4.3 of ID-JAG}}).
+
 ## Optional RAS Refresh Tokens {#ras-refresh}
 
 **Issuance:** {{access-token-response}} sets whether the RAS issues a
@@ -2515,15 +2578,15 @@ inactivity limit to the client with the token response parameters of
 token in place (step 4). For a refresh after a deferred redemption,
 {{OVERSIGHT}} adds the approval expiry and any enforcement deadline.
 
-# Access at the Resource Server {#api-processing}
+# Protected Resource Access {#api-processing}
 
-The API checks which token form applies ({{api-applicability}}) and
-validates the token ({{api-validation}}). For delegated access,
-check the user's permissions and the agent's authority to act for
-that user ({{api-delegated}}). For self-acting access, check the
-agent's own permissions ({{wag-api}}). See {{resource-errors}} for
-error precedence and {{security-errors}} for disclosure risks when
-routing fails.
+The client presents the access token and any proof the resource
+requires ({{access-token-protection}}). The API determines the
+expected token form, validates the token and checks the requested
+operation. For delegated access, it checks both the user's permissions
+and the agent's authority to act for that user. For self-acting
+access, it checks the agent's own permissions. {{resource-errors}}
+gives the order for reporting failures.
 
 ## Profile Applicability {#api-applicability}
 
@@ -2532,18 +2595,9 @@ In {{walkthrough}}, the API expects a delegated token for client
 `act`, the API rejects it. Treating it as self-acting would let a
 malformed token change whose permissions the API checks.
 
-How does the API know which form to expect? This profile defines no
-in-band discriminator.
-
-* The RAS and API MUST establish profile applicability through trusted
-  issuer, client, and resource configuration or authoritative
-  token-issuance context.
-* The RAS MUST NOT issue governed and ordinary tokens for the same
-  client and resource unless the API can distinguish them through
-  validated claims or authenticated introspection context.
-* The RAS MUST issue tokens such that the API can determine, from
-  trusted token context, whether this profile governs them and which
-  acting relationship authorized them.
+The RAS and API establish the expected form under {{sp-contract}}.
+The RAS issues distinguishable tokens ({{access-token-response}}).
+This profile defines no in-band discriminator.
 
 The API MUST reject ambiguous applicability, reject missing or malformed
 `act` for a configured governed delegated population, and reject a token
@@ -2603,21 +2657,8 @@ request to an instance requires the sender constraint of
 
 ### Optional Opaque Access Tokens and Introspection {#introspection}
 
-The RAS MAY issue an opaque access token instead of a JWT when the API
-obtains equivalent context through token introspection {{RFC7662}}.
-For an active token:
-
-* **Identity and authority:** The response MUST carry `sub`, `aud`,
-  `scope`, `client_id` except for a registration-free WAG
-  ({{registration-free}}), and, for delegated access, the validated
-  `act` object unchanged, as the `act` introspection member registered
-  by {{Section 7.5 of RFC8693}}.
-* **Context:** The response MUST preserve the Target Tenant
-  representation and any effective `authorization_details` required by
-  {{access-token-response}}.
-* **Protection:** For a bound token, the response MUST carry `cnf` with
-  `jkt` under {{Section 6.2 of RFC9449}} or `x5t#S256` under
-  {{Section 3.2 of RFC8705}}.
+For an opaque token ({{opaque-tokens}}), the API uses introspection
+to obtain the context required by {{api-validation}}.
 
 The API distinguishes an incomplete introspection check from an
 invalid token ({{resource-errors}}).
@@ -2645,13 +2686,18 @@ For delegated tokens, the API MUST also:
 * **Authority:** Enforce user permissions and the actor gate under
   {{actor-authorization}} and {{Section 8 of ACTOR-PROFILE}}.
 
+Every operation the API permits MUST be covered by an applicable
+actor-gate authorization. The API MAY evaluate the gate directly or rely
+on a validated RAS authorization whose scope and freshness satisfy
+resource policy.
+
 ## Self-Acting Access {#wag-api}
 
 For self-acting tokens, the API enforces the agent's own permissions
 together with the requirements of {{api-validation}}. No actor gate
 applies, and a governed self-acting token has no `act`.
 
-## Access at the API {#registration-free-api}
+## Access with a Registration-Free WAG {#registration-free-api}
 
 Tokens from registration-free WAGs name no client. The API MUST
 recognize them from trusted configuration: an audience dedicated to
@@ -2767,7 +2813,14 @@ attribute, and a `Bearer` challenge carries `realm`. A response body is
 application-specific but MUST NOT convey `actor_unauthorized` or
 `insufficient_scope`.
 
-# Continuing Access and Authorization Changes {#continuing-access}
+**Client recovery.** These notes add no requirements. At an API,
+`insufficient_scope` calls for a token with more
+authority, which can need a new governed grant; a 403 whose
+challenge has no `error` attribute has no token-level remedy; a 503
+can be retried after any `Retry-After` interval; and the rejection
+of an invalid argument calls for a corrected request.
+
+# Authorization Changes and Continuing Access {#continuing-access}
 
 The RAS checks locally applied restrictions at every redemption and
 refresh ({{applied-changes}}). A client reusing a cached grant or
@@ -2822,22 +2875,8 @@ is applied at the RAS, the RAS MUST:
 ## Authorization Changes and Revocation {#status-changes}
 
 Cross-system disablement needs a provisioning and signaling contract.
-{{AGENT-LIFECYCLE}} profiles one; conformance to this document does not
-require it. Issued authority can outlast disablement:
-
-* Without a signal or online check, issued tokens remain usable until
-  expiration.
-* Without a bound on propagation, the remaining lifetime of existing
-  grants, refresh authorizations, and access tokens determines the
-  possible continuation window. The five-minute ID-JAG recommendation is
-  not a global stopping guarantee.
-* Even after disablement is applied, cached introspection results or
-  offline JWTs can remain usable until their acceptance limits.
-* Current active state alone cannot recover a missed
-  disable-and-reenable transition or invalidate every old grant.
-
-Deployments benefit from documenting their maximum disablement delay,
-including propagation and cache freshness.
+{{AGENT-LIFECYCLE}} profiles one. For the risks of delayed
+propagation, see {{propagation-risks}}.
 
 The table summarizes what each change does once the enforcing server
 applies it. One administrative action provides no evidence that
@@ -2864,20 +2903,13 @@ Propagation can use grant-derived revocation in {{AGENT-LIFECYCLE}} or
 an equivalent signal. Grant-derived revocation names ID-JAGs only, so
 revoking what one redeemed WAG authorized is deployment-specific.
 
-Account-linking errors can grant access to another user's account.
-{{idp-subject-resolution}} and {{subject-resolution}} state the checks
-required before authorization.
-Proof of key possession does not establish account ownership, and link
-removal does not revoke outstanding tokens.
-
-# Conformance and Capability Advertisement {#conformance-metadata}
+# Conformance and Metadata {#conformance-metadata}
 
 ## Interoperability by Role {#interoperability}
 
 An implementation can support delegated access with ID-JAG,
-self-acting access with WAG, or both. This profile calls each grant
-path a *realization*. The table lists the common requirements for
-each role in the realizations it supports ({{scope}}).
+self-acting access with WAG, or both. The table lists the common
+requirements for each role in the realizations it supports ({{scope}}).
 
 | Role | Mandatory interoperability path |
 |---|---|
@@ -2887,49 +2919,18 @@ each role in the realizations it supports ({{scope}}).
 | API | Apply {{api-processing}}, including {{wag-api}} for self-acting access. |
 {: #mandatory-role-path title="Mandatory interoperability path by role"}
 
-Start with the chapter for the grant you support, ID-JAG
-({{delegated-flow}}) or WAG ({{wag-flow}}), and the common procedure
-for your role. Both grants use the same trust model ({{model}}) and
-protection rules ({{common-rules}}). See {{optional-capabilities}}
-for extensions by role.
-
-The IdP combines the shared issuance checks ({{issuance}}) with the
-rules for the requested ID-JAG ({{exchange-request}}) or WAG
-({{wag-issuance}}). The client and IdP can deploy other inputs they
-both support. See the proof requirements for each profile
-({{grant-protection}}) and the configuration guide ({{GUIDE}}).
-
-**What if agents share a client?** The mandatory path uses a dedicated
-client. A shared client needs an input that distinguishes its agents
-({{client-assertion-input}}). A platform JWT is one option
-({{imported-jwt-input}}). The generic shared-client claim requires
-client and IdP support for that option ({{scope}}). The RAS and API
-still use `act` for Alice's request and apply the same checks.
-
-**What if the agent acts on its own behalf?** The client uses Token
-Exchange to obtain a Workload Authorization Grant (WAG) {{WAG}}
-under a separate authorization. The agent is the grant's subject.
-The access token names the agent's local account as subject and
-carries no `act`. The API checks the agent's own permissions
-({{wag-example}}).
-
-**What if `act` is missing?** Trusted configuration or authoritative
-issuance context tells the API which token form to expect
-({{api-applicability}}). For delegated access, a missing actor means
-HTTP 401 with `invalid_token` ({{resource-errors}}).
-
 ## Optional Capabilities {#optional-capabilities}
 
 The first read in {{walkthrough}} can use preconfigured accounts
 and a JWT access token without any of these capabilities. Each
-section gives the changes to the common procedures for the roles
-involved. {{mandatory-role-path}} lists the support each role needs
-regardless of these choices.
+option changes only the specified steps for the roles involved.
+{{mandatory-role-path}} lists the support each role needs regardless
+of these choices.
 
 | Deployment choice | Roles | Rules |
 |---|---|---|
 | Create an agent record at redemption | RAS | {{jit-correlation}} |
-| Validate a token by introspection | RAS and API | {{introspection}} |
+| Validate a token by introspection | RAS and API | {{opaque-tokens}}, {{introspection}} |
 | Redeem a WAG without a client registration at the RAS | Client, IdP, RAS and API | {{registration-free}} |
 | Ask a policy service to evaluate an API request | API | {{policy-services}} |
 | Refresh delegated access at the RAS | Client and RAS | {{ras-refresh}} |
@@ -2984,10 +2985,10 @@ sections that apply to its claimed role:
 
 * {{model}}, {{common-rules}}, {{identity}}, {{conformance-metadata}},
   and {{security}}; and
-* the parts of {{delegated-flow}}, {{wag-flow}}, {{issuance}},
-  {{redemption}}, {{api-processing}},
-  {{continuing-access}}, and {{optional-capabilities}} that apply to
-  each supported realization.
+* the parts of {{issuance}}, {{redemption}}, {{api-processing}}, and
+  {{continuing-access}} that apply to each supported realization,
+  including the rules for any optional capabilities used
+  ({{optional-capabilities}}).
 
 An implementation that claims an input from another profile, such as
 {{INPUTS}}, also follows that profile's rules for the input.
@@ -3321,6 +3322,31 @@ with its own Client Association for self-acting work. Separate RAS
 registrations for a single IdP client ({{flow-configuration}})
 distinguish token forms but leave both kinds of authority with that
 client.
+
+## Delayed Revocation and Account Linking {#propagation-risks}
+
+Conformance to this document does not require {{AGENT-LIFECYCLE}}.
+Issued authority can outlast disablement ({{status-changes}}):
+
+* Without a signal or online check, issued tokens remain usable until
+  expiration.
+* Without a bound on propagation, the remaining lifetime of existing
+  grants, refresh authorizations, and access tokens determines the
+  possible continuation window. The five-minute ID-JAG recommendation is
+  not a global stopping guarantee.
+* Even after disablement is applied, cached introspection results or
+  offline JWTs can remain usable until their acceptance limits.
+* Current active state alone cannot recover a missed
+  disable-and-reenable transition or invalidate every old grant.
+
+Deployments benefit from documenting their maximum disablement delay,
+including propagation and cache freshness.
+
+Account-linking errors can grant access to another user's account.
+{{idp-subject-resolution}} and {{subject-resolution}} state the checks
+required before authorization.
+Proof of key possession does not establish account ownership, and link
+removal does not revoke outstanding tokens.
 
 ## External Approval {#external-approval}
 

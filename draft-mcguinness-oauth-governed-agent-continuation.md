@@ -343,8 +343,8 @@ agent's own permissions for self-acting access ({{FEDERATION}}).
 
 To continue a request, a gateway:
 
-1. processes the incoming access token as the API ("Access at the
-   Resource Server" in {{FEDERATION}}), including the actor gate;
+1. processes the incoming access token as the API ("Protected
+   Resource Access" in {{FEDERATION}}), including the actor gate;
 2. obtains an assertion from the CAI with that request's own token, as
    below ({{walkthrough-assertion}} shows the request);
 3. verifies the target's capabilities and requests the chain's grant
@@ -538,8 +538,8 @@ cannot confirm it refuses temporarily ({{continuation-errors}}).
 
 # Root Redemption at the Gateway's RAS {#root-redemption}
 
-The gateway's RAS processes the root grant under "Grant Redemption
-at the RAS" in {{FEDERATION}}. For either grant type, a
+The gateway's RAS processes the root grant under "Access Token
+Request at the RAS" in {{FEDERATION}}. For either grant type, a
 continuation-aware RAS also binds the handle
 ({{Section 5.2 of ICA}}) and makes it available to the CAI
 through a carrier ({{Section 5.3 of ICA}}).
@@ -571,8 +571,8 @@ authorization from the redemption of a registration-free WAG
 which this document defines no continuation.
 
 The CAI attests that the RAS accepted the hop. The gateway decides
-separately whether to authorize the incoming request under "Access
-at the Resource Server" in {{FEDERATION}}.
+separately whether to authorize the incoming request under "Protected
+Resource Access" in {{FEDERATION}}.
 
 # Assertion Issuance {#assertion-issuance}
 
@@ -621,8 +621,8 @@ The following parameters are REQUIRED:
 The client sets `grant_type` to the token exchange grant type for
 both chains. It selects `requested_token_type` based on the acting
 relationship it established when processing the incoming access
-token as an API ("Profile Applicability" under "Access at the
-Resource Server" in {{FEDERATION}}).
+token as an API ("Profile Applicability" under "Protected
+Resource Access" in {{FEDERATION}}).
 
 ## Continuation Association {#continuation-association}
 
@@ -830,12 +830,12 @@ The IdP returns the response defined in
 {{Section 5.5.4 of ICA}} without a refresh token. It sets
 `issued_token_type` to the value of `requested_token_type` in the
 request. Every onward grant carries the common claims of "Common
-Grant Claims, Lifetime, and Response" in {{FEDERATION}}, a fresh
+Grant Claims and Lifetime" in {{FEDERATION}}, a fresh
 child handle under {{Section 4 of ICA}}, and `cnf.jkt` for the
 key proven in the request ({{Section 5.5.2 of ICA}}).
 
-The configured grant lifetime limit of "Common Grant Claims,
-Lifetime, and Response" in {{FEDERATION}} applies. The lifetime
+The configured grant lifetime limit of "Common Grant Claims
+and Lifetime" in {{FEDERATION}} applies. The lifetime
 bounds that {{FEDERATION}} derives from a subject credential and an
 agent-resolution input do not apply to continuation, and the
 assertion's expiration does not cap the onward grant. An onward WAG
@@ -863,7 +863,7 @@ and self-acting access at the target RAS ("Issuance Prerequisites"
 in {{FEDERATION}}). In that case, the IdP selects the registration
 for the chain's acting relationship. The target can use that
 registration to distinguish token forms ("Profile Applicability"
-under "Access at the Resource Server" in {{FEDERATION}}).
+under "Protected Resource Access" in {{FEDERATION}}).
 
 The continuing client MUST NOT appear in the onward grant's `act`; it
 appears as the grant's client and in `continuation_via`, which disclose
@@ -962,7 +962,7 @@ actor-lineage depth limit.
 
 ### Self-Acting: WAG {#onward-wag}
 
-The onward WAG uses the JWT type and claims of "Grant Claims" in
+The onward WAG uses the JWT type and claims of "WAG Claims" in
 {{FEDERATION}}, including its prohibition of `act`, with these values:
 
 | Claim | Value |
@@ -1049,8 +1049,8 @@ client named in the grant, and proves possession of the key
 identified by `cnf` with DPoP ("Redemption Request" in
 {{FEDERATION}}, {{Section 5.5.5 of ICA}}).
 
-The target RAS and API follow "Grant Redemption at the RAS" and
-"Access at the Resource Server" in {{FEDERATION}}. The Agent
+The target RAS and API follow "Access Token Request at the RAS" and
+"Protected Resource Access" in {{FEDERATION}}. The Agent
 Principal stays the same. For delegated access, the user and actor
 gate also stay the same. Only `client_id` and `continuation_via`
 identify continuing clients. Resource policy can allow or deny a
@@ -1073,7 +1073,7 @@ the relationship is restored.
 | Disable the Agent Principal | Every chain for the agent ends |
 | Disable the user | The user's delegated chains end |
 | Disable the root Identity Binding or remove the root Client Association, or change either so that it no longer permits the root grant's issuance, such as its acting relationship or credential class | Chains rooted through it end, even when the agent has other enabled bindings |
-| Revoke the credential or trust material through which the root resolved the agent, including through the workload-credential revocation events (WISE) of "Time, Replay, and Key Validation" in {{FEDERATION}}; routine rotation is not revocation | Chains rooted through it end |
+| Revoke the credential or trust material through which the root resolved the agent, including through the workload-credential revocation events (WISE) of "Credential Revocation Events" in {{FEDERATION}}; routine rotation is not revocation | Chains rooted through it end |
 | Withdraw or let expire, as a whole, the Delegation Authorization or Agent Authorization under which the root grant was issued, or withdraw its permission to continue | Chains rooted under it end |
 | End the user's IdP session or the agent session | Chains anchored to it end |
 | Remove a Continuation Association | Only that client stops continuing the agent's chains |

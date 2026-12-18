@@ -1236,7 +1236,7 @@ registered, and the IdP MUST reject an event about any other agent.
   {{AGENT-MANAGEMENT}}. Where the IdP trusts the platform as the
   authority for a credential, `credential-revoked` and
   `credential-compromised` also end that credential's use for agent
-  resolution ("Time, Replay, and Key Validation" in {{FEDERATION}}).
+  resolution ("Credential Revocation Events" in {{FEDERATION}}).
 
 A platform's own `workload-disabled`, `workload-enabled`, or
 `workload-purged` reports its local control of the agent. It does not
