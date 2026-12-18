@@ -1,29 +1,69 @@
 # Conformance Claim Template
 
-A form for stating what an implementation of the Agent Principal Profiles
-claims. It adds no requirement: each line points to the draft text that
-defines the claim. The core's Conformance Claims section requires a
-claim to identify the profile by its URI, the realization, the role,
-the supported inputs, any claim of generic shared-client
-interoperability, and any claim of registration-free redemption
-(Part 1). The rest records optional capabilities,
-companion claims, the configuration a peer must agree on, and the
-evidence offered.
+Use Part 1 to state what the implementation supports under
+[Federation's conformance rules][scope]. Parts 2–5 record optional
+capabilities, companion claims, configuration and test evidence.
+This form adds no requirements.
 
-Copy it, fill in each line, and delete the guidance in italics.
+Copy the tables for Parts 1–5. Fill in the applicable rows and remove
+the guidance in italics. Omit the example and case lists.
+
+**Implementation and version** ____________________
 
 ## Part 1. What the core requires a claim to state
 
 | Item | Value | Draft text |
 |---|---|---|
-| Implementation and version | | |
 | Role | IdP / RAS / API / client | core: Conformance Claims |
 | Realization | Delegated (ID-JAG) / self-acting (WAG) / both | core: Conformance Claims |
-| Profile URIs | `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent`, `...:id-jag-agent-federation`, `...:wag-governed-agent`, `...:wag-agent-federation` (list each) | core: Authorization Server and Client Metadata |
+| Profile URIs | *Copy the full URI for each supported combination from the [table below](#choose-a-profile-uri).* | core: Authorization Server and Client Metadata |
 | Agent-resolution inputs | Dedicated client with `private_key_jwt` (mandatory for the IdP and client); existing platform JWT; inputs of the input profiles companion (name each) | core: Conformance Claims; Agent Resolution |
 | User subject tokens, for delegated access | ID Tokens (mandatory for the IdP and client); SAML subjects; IdP refresh-token subjects | core: Conformance Claims; Subject Token Validation |
 | Registration-free redemption | Claimed / not claimed, for each role. *Optional for the IdP, client, RAS, and API; the mandatory path is unchanged.* | core: Conformance Claims; Optional Registration-Free Redemption |
 | Generic shared-client interoperability | Claimed / not claimed. *A claim requires the existing platform JWT input: an IdP accepts it, a client presents it. For an IdP, the suite's P11, P12 and N36 to N39 test the claim when `Config.shared_client` is set.* | core: Conformance Claims; Existing Platform JWT |
+
+### Choose a profile URI
+
+Choose the grant, then the protection required for that grant.
+`bound` requires DPoP at issuance and redemption. `governed` permits
+unbound grants only under explicit policy. Both profiles enforce
+any grant binding. Registration-free WAG redemption always requires
+a bound grant. Access-token protection is a separate choice.
+
+| Grant | `--realization` | `--profile` | [Profile URI][metadata] |
+|---|---|---|---|
+| ID-JAG | `delegated` | `governed` | `urn:ietf:params:oauth:grant-profile:id-jag-governed-agent` |
+| ID-JAG | `delegated` | `bound` | `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation` |
+| WAG | `self-acting` | `governed` | `urn:ietf:params:oauth:grant-profile:wag-governed-agent` |
+| WAG | `self-acting` | `bound` | `urn:ietf:params:oauth:grant-profile:wag-agent-federation` |
+
+### Example claim for Alice's IdP
+
+An IdP that supports only the configuration in
+[Alice's walkthrough][walkthrough] could fill in Part 1 this way.
+
+> We implement bound governed agent access as an IdP for delegated
+> access (ID-JAG) under
+> `urn:ietf:params:oauth:grant-profile:id-jag-agent-federation`.
+> We resolve the agent from a dedicated client's `private_key_jwt`
+> authentication and accept ID Tokens as user subject tokens.
+> We claim neither generic shared-client interoperability nor
+> registration-free redemption.
+
+After [setup](README.md#setup), run the corresponding selection from
+the repository root against the reference servers.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --role idp --realization delegated --profile bound
+```
+
+For evidence about your own IdP, run the selection through
+[your adapter](adapters.md#running-against-another-implementation)
+and record the results in Part 5.
+
+[scope]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#scope
+[metadata]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#metadata
+[walkthrough]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#walkthrough
 
 ### Cases that test each claim
 
@@ -120,7 +160,7 @@ the values this deployment uses, or how a peer obtains them.*
 | Item | Value |
 |---|---|
 | Suite revision run (repository commit) | |
-| Mode | Full / RAS-only (`suite.SigningAdapter`) |
+| Mode | Full / RAS-only (`suite.SigningAdapter`) / selected cases (record the role, realization, profile and capabilities) |
 | Cases passed | |
 | Cases failed, with reasons | |
 | Cases not run, with reasons (IdP cases in RAS-only mode; missing test-control capability) | |

@@ -223,10 +223,13 @@ cases and runs P15, N46, N86 and N18.
 
 ## Test a claim
 
-Pick the role you implement, one grant and its protection. Run from the
-repository root after [setup](#setup). The first command lists the cases,
-sources and adapter hooks without starting servers. The next runs that
-same selection against the reference.
+Pick the role you implement. Use the
+[profile URI table](CLAIM-TEMPLATE.md#choose-a-profile-uri) to find
+the matching `--realization` and `--profile` values.
+
+Run from the repository root after [setup](#setup). The first command
+lists the cases, sources and adapter hooks without starting servers.
+The next runs that same selection against the reference.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile bound --list
