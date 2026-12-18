@@ -6245,10 +6245,9 @@ across components widens its exposure (<span>[<a href="#GUIDE" class="cite xref"
         <h3 id="name-misuse-by-an-authorized-age">
 <a href="#section-10.8" class="section-number selfRef">10.8. </a><a href="#name-misuse-by-an-authorized-age" class="section-name selfRef">Misuse by an Authorized Agent</a>
         </h3>
-<p id="section-10.8-1">An authorized agent can misuse its authority. For example, a
-document, tool result, or another agent's output can contain
-instructions that induce the agent to act against its user's or
-owner's intent (prompt injection). The request can pass every
+<p id="section-10.8-1"><strong>Acting on untrusted instructions.</strong> A document, tool result, or
+another agent's output can induce an agent to act against its user's
+or owner's intent (prompt injection). The request can pass every
 authentication and authorization check.<a href="#section-10.8-1" class="pilcrow">¶</a></p>
 <p id="section-10.8-2">This profile cannot distinguish an induced request from an intended
 one. The agent's runtime, its platform, and resource policy govern
@@ -6285,19 +6284,24 @@ and the continuing client's Continuation Association, and
 sensitive authority issues.<a href="#section-10.8-4.4.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-10.8-5">A client with both kinds of Client Association can use the agent's
-own authority to serve a user whose delegated request failed at the
-IdP, RAS, or API. The rule against fallback
-(<a href="#issuance-authorization" class="auto internal xref">Section 5.2.5</a>) constrains compliant clients. The IdP
-evaluates each request independently and cannot link a later
-self-acting request to a refusal elsewhere. A self-acting token
-identifies no user whose permissions the API could check.<a href="#section-10.8-5" class="pilcrow">¶</a></p>
-<p id="section-10.8-6">To separate these authorities at the IdP, give the client that acts
-for users no self-acting Client Association. Use another IdP client
-with its own Client Association for self-acting work. Separate RAS
-registrations for a single IdP client (<a href="#flow-configuration" class="auto internal xref">Section 5.2.1</a>)
-distinguish token forms but leave both kinds of authority with that
-client.<a href="#section-10.8-6" class="pilcrow">¶</a></p>
+<p id="section-10.8-5"><strong>Switching authority after a denial.</strong> Suppose the API refuses to
+let <code>agent-42</code> read a report for Alice. The same agent can read it
+on its own authority for a scheduled job.
+A client that holds both kinds of Client Association could use the
+job's authority to serve Alice.<a href="#section-10.8-5" class="pilcrow">¶</a></p>
+<p id="section-10.8-6">After a delegated denial at the IdP, RAS, or API, the client must
+not retry on the agent's own authority (<a href="#issuance-authorization" class="auto internal xref">Section 5.2.5</a>).
+After a self-acting denial, it must not retry on delegated or broader
+authority (<a href="#agent-authorization" class="auto internal xref">Section 5.2.4.1</a>).<a href="#section-10.8-6" class="pilcrow">¶</a></p>
+<p id="section-10.8-7">The IdP evaluates each request independently. It cannot link a new
+WAG request to a refusal elsewhere. A self-acting token identifies
+no user whose permissions the API could check.<a href="#section-10.8-7" class="pilcrow">¶</a></p>
+<p id="section-10.8-8"><strong>Separating authority.</strong> In <a href="#wag-example" class="auto internal xref">Appendix A.1.6</a>, the two registrations
+at the RAS let the API distinguish the token forms. The same IdP
+client can still request both grants (<a href="#flow-configuration" class="auto internal xref">Section 5.2.1</a>).
+To separate the authorities at issuance, give the client that acts
+for users no self-acting Client Association. Use a different IdP
+client with its own Client Association for the scheduled job.<a href="#section-10.8-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="propagation-risks">
