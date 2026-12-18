@@ -72,24 +72,36 @@ After [setup](../../conformance/README.md#setup), run from the repository root.
 .venv-conformance/bin/python conformance/withdrawal.py
 ```
 
-The runner changes only Alice's delegation at first. It compares two
-local deployments after the simulated publication and cache delays.
-Grant status tells the RAS whether an unused grant is still valid.
-This API validates access tokens locally.
+**Can the agent still read after Alice withdraws permission?**
+Start with one access token and a second, unused grant. The runner
+withdraws Alice's delegation at the IdP, leaving her own permissions
+unchanged. It repeats the exercise with [grant status][grant-status]
+enabled and waits out the simulated publication and cache delays
+before testing the unused grant in both runs.
 
-| Check | No grant status | With grant status |
+| Request | No grant status | With grant status |
 |---|---|---|
-| Read before the change | 200 | 200 |
-| Ask the IdP for another grant | 400 `actor_unauthorized` | 400 `actor_unauthorized` |
-| Redeem an unused grant before it expires | 200 | 400 `invalid_grant` |
+| Read before withdrawal | 200 | 200 |
+| Ask the IdP for another grant after withdrawal | 400 `actor_unauthorized` | 400 `actor_unauthorized` |
+| Redeem the unused grant before it expires | 200 | 400 `invalid_grant` |
 | Read with the original access token | 200 | 200 |
-| Have the API bar the agent for Alice, then repeat that read | 403 `actor_unauthorized` | 403 `actor_unauthorized` |
-| Read with the agent's separate authorization | 200 | 200 |
+| Read with the token issued after withdrawal | 200 | No token issued |
+| Bar the agent for Alice at the API and repeat the reads | 403 `actor_unauthorized` for both tokens | 403 `actor_unauthorized` for the original token |
+| Run a separate job under the agent's own authorization | 200 | 200 |
 
-This API checks the agent's permission on every read. For an API that
-relies on a previous RAS decision, account for how long it can rely on
-that decision. The local run checks outcomes. Measure elapsed time in
-your own deployment.
+Grant status lets the RAS reject the unused grant. It does not
+revoke the original access token. This API validates tokens locally
+and checks the agent's permission on every read. An API that relies
+on a previous RAS decision can keep accepting a token while that
+decision meets its policy for scope and freshness.
+
+The last read tests a separately authorized job. After a denial,
+the client must not retry Alice's request under the agent's own
+authority. This exercise checks [which requests succeed][changes].
+Measure the delay in your own deployment.
+
+[grant-status]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-lifecycle.html#grant-status
+[changes]: https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#status-changes
 
 ## Verify your deployment
 
