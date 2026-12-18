@@ -1678,13 +1678,49 @@ grants under that delegation. Disabling the agent at the IdP stops
 all new grants for the agent. In either case, existing access can
 continue until revocation or expiry (<a href="#status-changes" class="auto internal xref">Section 8.3</a>).
 <span>[<a href="#AGENT-LIFECYCLE" class="cite xref">AGENT-LIFECYCLE</a>]</span> profiles one way to propagate those changes.<a href="#section-1.2-6" class="pilcrow">¶</a></p>
-<p id="section-1.2-7"><strong>Who does the read token identify?</strong> The grant names Alice as the
-subject (<code>sub</code>) and the agent as the actor (<code>act</code>). The RAS uses
-Alice's local account in the access token. It preserves the actor's
-identity.<a href="#section-1.2-7" class="pilcrow">¶</a></p>
-<span id="name-alice-the-agent-and-the-cli"></span><div id="example-identities">
+<div id="following-a-request">
+<section id="section-1.2.1">
+          <h4 id="name-following-a-request">
+<a href="#section-1.2.1" class="section-number selfRef">1.2.1. </a><a href="#name-following-a-request" class="section-name selfRef">Following a Request</a>
+          </h4>
+<p id="section-1.2.1-1">The client requests an ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span> at
+<code>https://idp.example/token</code>. These seven Token Exchange parameters
+(<span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>, <a href="#issuance-request" class="auto internal xref">Section 5.1</a>) show the values before form
+encoding. The ID Token is a placeholder. The full request
+(<a href="#walkthrough" class="auto internal xref">Appendix A.1</a>) also includes client authentication fields and a
+Demonstrating Proof of Possession (DPoP) header <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.<a href="#section-1.2.1-1" class="pilcrow">¶</a></p>
+<span id="name-token-exchange-parameters-f"></span><div id="example-exchange-fields">
 <figure id="figure-1">
-          <div class="alignLeft art-text artwork" id="section-1.2-8.1">
+            <div class="alignLeft art-text artwork" id="section-1.2.1-2.1">
+<pre>
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+requested_token_type=urn:ietf:params:oauth:token-type:id-jag
+subject_token=ALICE_ID_TOKEN_FOR_ANALYSIS_CLIENT
+subject_token_type=urn:ietf:params:oauth:token-type:id_token
+audience=https://ras.example/
+resource=https://api.example/tenants/acme-data/
+scope=files.read
+</pre>
+</div>
+<figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
+<a href="#name-token-exchange-parameters-f" class="selfRef">Token exchange parameters for Alice's read</a>
+            </figcaption></figure>
+</div>
+<p id="section-1.2.1-3"><strong>Where does <code>agent-42</code> come from?</strong> This dedicated client
+authenticates as <code>analysis-client</code> with <code>private_key_jwt</code> and sends
+no <code>actor_token</code>. The IdP resolves the agent through the Identity
+Binding. After authorization, it names Alice as subject (<code>sub</code>) and
+<code>agent-42</code> as actor (<code>act</code>) in the grant (<span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>,
+<a href="#actor-construction" class="auto internal xref">Section 5.2.3.4</a>).<a href="#section-1.2.1-3" class="pilcrow">¶</a></p>
+<p id="section-1.2.1-4"><strong>Which token goes where?</strong> The IdP returns the grant in
+<code>access_token</code> with <code>token_type</code> set to <code>N_A</code>. The client sends that
+grant as <code>assertion</code> to the RAS named by <code>audience</code>
+(<a href="#redemption-request" class="auto internal xref">Section 6.1</a>). The RAS returns the access token for the
+API identified by <code>resource</code>. It maps Alice to her local account
+and preserves the agent's identity.<a href="#section-1.2.1-4" class="pilcrow">¶</a></p>
+<span id="name-alice-the-agent-and-the-cli"></span><div id="example-identities">
+<figure id="figure-2">
+            <div class="alignLeft art-text artwork" id="section-1.2.1-5.1">
 <pre>
 Field        Grant from the IdP      Access token from the RAS
 sub          alice-ras               user-108
@@ -1693,36 +1729,21 @@ act.sub      agent-42                agent-42
 client_id    analysis-api            analysis-api
 </pre>
 </div>
-<figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
+<figcaption><a href="#figure-2" class="selfRef">Figure 2</a>:
 <a href="#name-alice-the-agent-and-the-cli" class="selfRef">Alice, the agent, and the client in the two tokens</a>
-          </figcaption></figure>
+            </figcaption></figure>
 </div>
-<p id="section-1.2-9">Why do both tokens name <code>analysis-api</code>? The same client has two
-registrations. It authenticates as <code>analysis-client</code> at the IdP. The
-grant and access token identify the client by its registration at
-the RAS, <code>analysis-api</code> (<a href="#flow-configuration" class="auto internal xref">Section 5.2.1</a>).<a href="#section-1.2-9" class="pilcrow">¶</a></p>
-<div id="following-a-request">
-<section id="section-1.2.1">
-          <h4 id="name-following-a-request">
-<a href="#section-1.2.1" class="section-number selfRef">1.2.1. </a><a href="#name-following-a-request" class="section-name selfRef">Following a Request</a>
-          </h4>
-<p id="section-1.2.1-1">The messages for Alice's request are in <a href="#walkthrough" class="auto internal xref">Appendix A.1</a>. The client
-uses OAuth Token Exchange <span>[<a href="#RFC8693" class="cite xref">RFC8693</a>]</span> to obtain an ID-JAG <span>[<a href="#ID-JAG" class="cite xref">ID-JAG</a>]</span>.
-The actor claim follows <span><a href="https://rfc-editor.org/rfc/rfc8693#section-4.1" class="relref">Section 4.1</a> of [<a href="#RFC8693" class="cite xref">RFC8693</a>]</span>.<a href="#section-1.2.1-1" class="pilcrow">¶</a></p>
-<p id="section-1.2.1-2">Here the client uses <code>private_key_jwt</code> at both token endpoints and a
-separate key for Demonstrating Proof of Possession (DPoP) <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>.
-It signs each fresh proof with the same DPoP key.<a href="#section-1.2.1-2" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-1.2.1-3.1">
-              <p id="section-1.2.1-3.1.1"><strong>Grant.</strong> Bound governed agent access requires the IdP to bind the
-grant to the DPoP key at issuance and the RAS to verify possession
-of that key at redemption (<a href="#adoption-profiles" class="auto internal xref">Section 4.2</a>).<a href="#section-1.2.1-3.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-1.2.1-3.2">
-              <p id="section-1.2.1-3.2.1"><strong>Access token.</strong> The file service independently chooses DPoP-bound
-JWT access tokens (<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-1.2.1-3.2.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
+<p id="section-1.2.1-6"><strong>Why do both tokens name <code>analysis-api</code>?</strong> The client has two
+registrations. Both tokens use its identifier at the RAS,
+<code>analysis-api</code> (<a href="#flow-configuration" class="auto internal xref">Section 5.2.1</a>). The client authenticates
+there with a fresh <code>private_key_jwt</code> assertion.<a href="#section-1.2.1-6" class="pilcrow">¶</a></p>
+<p id="section-1.2.1-7">The client signs a fresh proof for each of the three requests
+with the same DPoP key, separate from its authentication key.
+For bound governed agent access, the IdP binds the grant to that
+key and the RAS verifies possession at redemption
+(<a href="#grant-protection" class="auto internal xref">Section 4.3</a>).
+The file service independently chooses DPoP-bound JWT access tokens
+(<a href="#access-token-protection" class="auto internal xref">Section 6.4.2</a>).<a href="#section-1.2.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2047,9 +2068,9 @@ Agent Principal.<a href="#section-2.2-4" class="pilcrow">¶</a></p>
 <p id="section-3-1">The IdP makes three decisions before it issues a grant. Which agent
 does the credential identify? May this client use the agent? What
 may the agent request, for a user or on its own behalf? The resource
-domain then decides what access to allow (<a href="#overview-figure" class="auto internal xref">Figure 2</a>).<a href="#section-3-1" class="pilcrow">¶</a></p>
+domain then decides what access to allow (<a href="#overview-figure" class="auto internal xref">Figure 3</a>).<a href="#section-3-1" class="pilcrow">¶</a></p>
 <span id="name-one-governed-transaction"></span><div id="overview-figure">
-<figure id="figure-2">
+<figure id="figure-3">
         <div class="alignLeft art-text artwork" id="section-3-2.1">
 <pre>
  Client authentication or workload evidence
@@ -2077,7 +2098,7 @@ domain then decides what access to allow (<a href="#overview-figure" class="auto
  RAS and API: resource authorization; actor gate if delegated
 </pre>
 </div>
-<figcaption><a href="#figure-2" class="selfRef">Figure 2</a>:
+<figcaption><a href="#figure-3" class="selfRef">Figure 3</a>:
 <a href="#name-one-governed-transaction" class="selfRef">One governed transaction</a>
         </figcaption></figure>
 </div>
