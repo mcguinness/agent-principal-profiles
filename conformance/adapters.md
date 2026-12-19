@@ -32,8 +32,9 @@ another IdP, RAS or API:
    `set:ras.tenant_trust`.
 
    The self-acting registration's private key (`self_acting_client_key`)
-   is required for P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63,
-   N82, N90 and L03. N74 uses it only when available.
+   is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
+   N61, N63, N82, N90, N95, N95U and L03. N74 uses it only when
+   available. See [WAG redemption](#wag-redemption-at-the-ras).
 
    N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
    `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
@@ -218,7 +219,7 @@ N22U also use fixed assertions but send no proof.
 
 ## Unbound ID-JAG redemption
 
-For the [RAS cases ending in `U`](README.md#id-jag-redemption-by-profile),
+For the [ID-JAG redemption cases ending in `U`](README.md#id-jag-redemption-by-profile),
 set up the same identities and controls as for the corresponding bound
 cases. The runner also calls `set("ras", "client_profile", "governed")`
 after reset. N13U and N40U apply the setting to the second registration
@@ -276,6 +277,23 @@ N44 and N93 remove the Client Association with
 `set("idp", "tenant_pair", [governance_tenant, tenant, False])`
 to withdraw permission for the target tenant.
 
+## WAG redemption at the RAS
+
+For [both selections](README.md#wag-redemption-by-profile), configure
+the self-acting registration and its key. P15 and P15U read the report
+with a JWT access token. They report `not run` for opaque tokens.
+For P15U, use a resource that supports DPoP-bound access tokens.
+
+P15U and N95U use the profile settings of N51. Allow unbound grants at
+the IdP and set `client_profile` at the RAS to
+`[self_acting_client_id, "governed"]`. In RAS-only mode the suite signs
+the grants and needs no IdP control.
+
+In N95 and N95U, `set("ras", "agent_active", False)` must take effect
+before it returns. Leave the registration enabled. The client already
+holds an unused WAG. If that WAG expires before the client receives
+the refusal, the runner reports `not run`.
+
 ## RAS-only mode
 
 A RAS and API can be tested without a governed IdP. Wrap the adapter in
@@ -284,7 +302,7 @@ signs ID-JAGs itself, for `issuer` and the RAS issuer `audience`, with a
 private key whose public key the RAS trusts for that issuer. The grants
 carry the claims the reference IdP issues (the user's subject in the
 RAS namespace, the RAS registration as `client_id`, `resource`,
-`scope`, `act`, `cnf.jkt` for the client's key, `tenant` where
+`scope`, `act`, `cnf.jkt` for a bound grant, `tenant` where
 `multi_tenant_issuer` is set, 300 s). IdP cases, and
 any case that needs an ID Token, are reported as not run; `mint_grant`
 needs no IdP test control. The suite signs WAGs the same way, including

@@ -446,6 +446,74 @@ class FirstExchange(unittest.TestCase):
                         else:
                             issue(ctx)
 
+    def test_registered_wag_redemption(self):
+        send, issue = suite.http, suite.wag
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            set_value = adapter.set
+
+            def record_issue(*args, **kwargs):
+                grant = issue(*args, **kwargs)
+                events.append("issue")
+                return grant
+
+            def record_change(role, what, value):
+                if what == "agent_active":
+                    self.assertEqual((role, value), ("ras", False))
+                    events.append("disable")
+                set_value(role, what, value)
+
+            def record_request(method, url, form=None, headers=None, **kwargs):
+                response = send(method, url, form, headers, **kwargs)
+                if url == cfg.idp.transport + "/token":
+                    self.assertFalse(ras_only)
+                    self.assertEqual("DPoP" in headers, bound)
+                if url == cfg.ras.transport + "/token":
+                    grant = jws.decode(form["assertion"])[1]
+                    self.assertEqual("cnf" in grant, bound)
+                    expected_type = suite.JWT_DPOP if bound else suite.JWT_BEARER
+                    self.assertEqual(form["grant_type"], expected_type)
+                    self.assertEqual(form["client_id"], cfg.self_acting_client_id)
+                    self.assertIn("DPoP", headers)
+                    self.assertNotIn(grant["jti"], seen)
+                    seen.add(grant["jti"])
+                    events.append(response.status)
+                if url == cfg.api_transport + cfg.read_path:
+                    events.append("read")
+                return response
+
+            for case in suite.CASES:
+                if case.id not in ("P15", "P15U", "N95", "N95U"):
+                    continue
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    bound = not case.id.endswith("U")
+                    seen, events = set(), []
+                    with mock.patch.object(suite, "http", record_request), \
+                            mock.patch.object(suite, "wag", record_issue), \
+                            mock.patch.object(adapter, "set", record_change):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    if case.id.startswith("P"):
+                        self.assertEqual(events, ["issue", 200, "read"])
+                    else:
+                        self.assertEqual(events, ["issue", 200, "issue", "disable", 400])
+
+    def test_wag_disablement_requires_a_fresh_unexpired_grant(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        for case in (c for c in suite.CASES if c.id in ("N95", "N95U")):
+            with self.subTest(case=case.id):
+                adapter.reset()
+                ctx = suite.Context(cfg, adapter)
+                grant = suite.wag(ctx, dpop_key="k" if case.id == "N95" else None)
+                with mock.patch.object(suite, "wag", return_value=grant):
+                    with self.assertRaisesRegex(AssertionError, "fresh WAG"):
+                        case.run(ctx)
+                for times in ([float("inf")], [0, float("inf")]):
+                    adapter.reset()
+                    with mock.patch.object(ctx, "now", side_effect=times):
+                        with self.assertRaisesRegex(suite.NotRun, "expired"):
+                            case.run(ctx)
+
     def test_wag_issuance_without_ras_keys(self):
         cfg, adapter, servers = run.reference_config()
         for server in servers:

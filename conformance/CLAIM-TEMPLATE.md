@@ -87,8 +87,8 @@ implementation](adapters.md#running-against-another-implementation)).
 | RAS: delegated access | Use the [redemption cases for the selected profile](README.md#id-jag-redemption-by-profile). Additional configurations include P5, P7, P22, P23, N42, N43, N55, N66, N68, N88 and N89. |
 | API: delegated access | P3, P4, N17 to N20, N24, N35, N53; reference-implementation tests: S32, S33, S35, S36, S41 to S43 |
 | Generic shared-client interoperability (IdP) | P11 to P13 (P13 with a second IdP client), P21 (with a second workload behind the shared client, and the RAS and API), N36 to N39 |
-| Self-acting access | P14, P26, P28, N44, N45, N91 to N94 (IdP); P15, P24, N46 to N49, N51, N52, N54, N56, N61, N63, N90 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
-| Governed access with unbound grants | P25, P16U, N01U, N02U, N04U to N09U, N21U, N22U, N25U, N28U and N31U to N33U (IdP, delegated), P26 and N92 to N94 (IdP, self-acting), [unbound ID-JAG redemption](README.md#id-jag-redemption-by-profile) (RAS, delegated), N51 and N61 (RAS, self-acting) |
+| Self-acting access | P14, P26, P28, N44, N45, N91 to N94 (IdP); [registered WAG redemption](README.md#wag-redemption-by-profile), P24, N46 to N49, N52, N54, N56 and N63 (RAS); N86 (API); reference-implementation tests with minted tokens: S08 and S09 (API) |
+| Governed access with unbound grants | P25, P16U, N01U, N02U, N04U to N09U, N21U, N22U, N25U, N28U and N31U to N33U (IdP, delegated), P26 and N92 to N94 (IdP, self-acting), [unbound ID-JAG redemption](README.md#id-jag-redemption-by-profile) (RAS, delegated), [unbound WAG redemption](README.md#wag-redemption-by-profile) (RAS, self-acting) |
 | Governed IdP with a supplied proof | [P27 (ID-JAG) and P28 (WAG)](README.md#when-dpop-is-optional). Record whether the IdP token endpoint supports DPoP and which grant types you tested. |
 | Bearer access tokens | P5 to P7, P22, N35; reference-implementation tests: S38, S39 |
 | DPoP nonces | P8 (IdP), P9 (RAS), P10 (API) |

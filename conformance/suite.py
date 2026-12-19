@@ -2324,14 +2324,20 @@ def wag(ctx, dpop_key="k"):
     if getattr(ctx.adapter, "signs_grants", False):
         claims = wag_claims(ctx)
         if dpop_key:
-            claims["cnf"] = {"jkt": jws.thumbprint(jws.public_jwk(getattr(ctx.client,
-                                                                          dpop_key)))}
+            claims["cnf"] = {"jkt": key_jkt(ctx, dpop_key)}
         else:
             claims.pop("cnf")
-        return ctx.adapter.mint_wag(claims)
-    resp = ctx.client.wag_exchange(dpop_key=dpop_key)
-    check(resp.status == 200, f"self-acting exchange failed: {resp}")
-    return resp.json()["access_token"]
+        grant = ctx.adapter.mint_wag(claims)
+    else:
+        resp = ctx.client.wag_exchange(dpop_key=dpop_key)
+        check(resp.status == 200, f"self-acting exchange failed: {resp}")
+        grant = resp.json()["access_token"]
+    claims = jws.decode(grant)[1]
+    if dpop_key is None:
+        check("cnf" not in claims, "setup: the WAG carries cnf")
+    else:
+        check(jkt(claims) == key_jkt(ctx, dpop_key), "setup: wrong WAG proof key")
+    return grant
 
 
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
@@ -2386,6 +2392,18 @@ def p15(ctx):
     redeem_wag_and_read(ctx, wag(ctx))
 
 
+@case("P15U", "RAS", "Redeems an unbound WAG for the local agent and reads with the "
+      "DPoP-bound access token",
+      "core: Access Token Issuance and Response; Agent Principal Correlation; Self-Acting Access; "
+      "Access-Token Protection",
+      needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile"))
+def p15u(ctx):
+    cfg = self_acting(ctx)
+    unbound_profile(ctx, cfg.self_acting_client_id)
+    access, _ = redeem_wag_and_read(ctx, wag(ctx, dpop_key=None))
+    check(jkt(access) == key_jkt(ctx), "access token bound to the redemption proof key")
+
+
 def redeem_wag_and_read(ctx, grant):
     """Run P15 on the supplied WAG and return the access token claims and read response."""
     cfg = self_acting(ctx)
@@ -2399,6 +2417,43 @@ def redeem_wag_and_read(ctx, grant):
     resp = ctx.client.get(cfg.read_path, body["access_token"])
     check(resp.status == 200, f"the API refused the self-acting token: {resp}")
     return claims, resp
+
+
+@case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",
+      "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
+      needs=("self_acting", "set:ras.agent_active"), defeats=("ras.agent_eligibility",))
+def n95(ctx):
+    self_acting(ctx)
+    reject_disabled_wag(ctx, dpop_key="k")
+
+
+@case("N95U", "RAS", "Rejects an unused unbound WAG after the RAS disables the agent",
+      "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
+      needs=("self_acting", "set:ras.agent_active", "set:idp.client_profile",
+             "set:ras.client_profile"), defeats=("ras.agent_eligibility",))
+def n95u(ctx):
+    cfg = self_acting(ctx)
+    unbound_profile(ctx, cfg.self_acting_client_id)
+    reject_disabled_wag(ctx, dpop_key=None)
+
+
+def reject_disabled_wag(ctx, *, dpop_key):
+    """Distinguish disablement from blanket refusal, replay and expiry."""
+    first = wag(ctx, dpop_key=dpop_key)
+    expect_token_response(ctx.client.redeem(first, as_self_acting=True))
+    unused = wag(ctx, dpop_key=dpop_key)
+    used, pending = jws.decode(first)[1], jws.decode(unused)[1]
+    check(used["jti"] != pending["jti"], "setup: expected a fresh WAG")
+    check(pending["sub"] == ctx.cfg.expect["agent"], "setup: WAG names another agent")
+    for name in ("iss", "sub", "client_id", "resource", "scope", "tenant"):
+        check(used.get(name) == pending.get(name), f"setup: WAG {name} changed")
+    ctx.adapter.set("ras", "agent_active", False)
+    if ctx.now() >= pending["exp"]:
+        raise NotRun("the unused WAG expired before redemption")
+    response = ctx.client.redeem(unused, as_self_acting=True)
+    expect_error(response, 400, "invalid_grant")
+    if ctx.now() >= pending["exp"]:
+        raise NotRun("the WAG expired before the RAS response arrived")
 
 
 @case("N91", "IdP", "Rejects a WAG subject token with the same claims but different bytes",
@@ -2636,10 +2691,8 @@ def n50(ctx):
       defeats=("ras.grant_replay",))
 def n51(ctx):
     cfg = self_acting(ctx)
-    ctx.adapter.set("idp", "client_profile", "governed")
-    ctx.adapter.set("ras", "client_profile", [cfg.self_acting_client_id, "governed"])
+    unbound_profile(ctx, cfg.self_acting_client_id)
     grant = wag(ctx, dpop_key=None)
-    check("cnf" not in jws.decode(grant)[1], "setup: the WAG carries cnf")
     expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
     expect_error(ctx.client.redeem(grant, as_self_acting=True), 400, "invalid_grant")
 
@@ -2868,7 +2921,6 @@ def n61(ctx):
     cfg = self_acting(ctx)
     unbound_profile(ctx, cfg.self_acting_client_id)
     grant = wag(ctx, dpop_key=None)
-    check("cnf" not in jws.decode(grant)[1], "setup: the WAG carries cnf")
     expect_proof_required(ctx, "a WAG", grant, as_self_acting=True)
 
 
