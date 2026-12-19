@@ -3993,7 +3993,7 @@ Table of Contents
 
 13.1.  Conformance Reference Implementation
 
-   *  *Organization:* the document author.
+   *  *Organization:* The document author.
 
    *  *Description:* The test suite (https://github.com/mcguinness/
       agent-principal-profiles/tree/main/conformance) acts as the client
@@ -4013,17 +4013,17 @@ Table of Contents
       agent-principal-profiles/blob/main/conformance/coverage.md) vary
       by role and profile.
 
-   *  *Version compatibility:* the editor's copy of this document and
-      its companions; no revision has been submitted.
+   *  *Version compatibility:* The editor's copy of this document and
+      its companions.  No revision has been submitted.
 
-   *  *Licensing:* a Contribution under BCP 78, BCP 79, and the IETF
-      Trust Legal Provisions; see the repository's LICENSE.md.
+   *  *Licensing:* A Contribution under BCP 78, BCP 79, and the IETF
+      Trust Legal Provisions.  See the repository's LICENSE.md.
 
    *  *Interoperability:* Not yet tested with another implementation.
       In RAS-only mode, the suite signs the grants itself to test the
       RAS and API without an IdP.
 
-   *  *Contact:* the document author.
+   *  *Contact:* The document author.
 
    *  *Last update:* December 2026.
 
