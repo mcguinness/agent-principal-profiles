@@ -30,8 +30,9 @@ Trace the direct read from the API back to Alice's delegation.
 1. **Find the request at the API.** Check the time, result and local
    decision for `GET /tenants/acme-data/files/report-7`. One token can
    authorize many reads. Take the token's issuer and `jti` from this
-   request's record (`https://ras.example/`, `access-1`). The DPoP
-   proof has its own `jti`, `api-proof-1`.
+   request's record (`https://ras.example/`, `access-1`). The API can
+   use the DPoP proof's `jti` (`api-proof-1`) to detect replay of that
+   proof. Use the token's own `jti` for the RAS lookup.
 2. **Look up the token at the RAS.** Verify the subject, actor,
    client, scope, tenant and expiry. The RAS's issuance record links
    the token to the redeemed grant (`https://idp.example/`, `grant-1`).
@@ -65,6 +66,9 @@ No grant claim proves approval. The IdP can include `txn` to link the
 grant to that record. The RAS and API use it only for correlation.
 
 ## Verify the links before deployment
+
+The links below are deployment conventions unless the text cites a
+requirement from the drafts.
 
 * **API to RAS.** A JWT access token carries `jti`. For an opaque
   token, introspection may omit a token identifier. In the

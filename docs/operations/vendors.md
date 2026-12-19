@@ -59,7 +59,7 @@ are for the evaluator.
 | RAS: deferred redemption, with DPoP on every deferred redemption, one approval request for each pending redemption, recovery with the same grant and key, every refresh evaluated again with the approval, and no continuation from the resulting authorization | Approval before redemption | The oversight profile's deferred-redemption negative tests; the conformance suite's deferral cases against the reference | | | |
 | IdP: supervised issuance for each target, with overseer notices and a documented intervention bound; measuring the bound is a deployment requirement | Supervised issuance | Step 4's supervised-issuance check | | | |
 | API or MCP server: per-action oversight, with the decision bound to the call and made by the server, not the client | Approval of actions | Step 4's per-action check | | | |
-| RAS and API: a shared token identifier, not itself a credential, retained at both | Opaque access tokens | Trace one opaque-token action back to its exact grant ([audit evidence](audit.md#audit-evidence)) | | | |
+| RAS and API: a shared token identifier, not itself a credential, retained at both | Opaque access tokens | Trace one opaque-token action back to its exact grant ([audit evidence](audit.md#verify-the-links-before-deployment)) | | | |
 
 ## Interoperability
 
