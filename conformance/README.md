@@ -307,9 +307,43 @@ Both expect HTTP 400 `actor_unauthorized`.
 | Valid DPoP proof | P1 | P27 |
 
 Each profile has 18 cases using a dedicated client and ID Tokens.
-Under `governed`, P25 and the `U` cases omit DPoP throughout.
+Under `governed`, P25 and the IdP's `U` cases omit the issuance proof.
 [P27 adds a proof](#when-dpop-is-optional). Each refusal case first
 checks that the IdP can issue a grant under the selected profile.
+
+### ID-JAG redemption by profile
+
+Can the client still redeem Alice's grant after the RAS disables
+`agent-42`? N15 and N15U both expect HTTP 400 `invalid_grant`.
+N40 and N40U check that the disablement follows the agent to another
+client.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile bound
+.venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile governed
+```
+
+Compare P2 and P2U. P2 redeems a bound grant with `jwt-dpop`. P2U
+redeems an unbound grant with `jwt-bearer`. Both requests include a
+DPoP proof for the access token. Both tokens keep Alice as the local
+subject and preserve the grant's `act`.
+
+| What the RAS checks | `bound` | `governed` with unbound grants |
+|---|---|---|
+| Access token and actor | P2 | P2U |
+| Registered client and requested resource | N13, N14 | N13U, N14U |
+| Disabled agent, actor gate and missing correlation | N15, N16, N27, N40 | N15U, N16U, N27U, N40U |
+| Grant time and scope, request scope | N23, N26, N87 | N23U, N26U, N87U |
+| Retry after a refused request | N57, N58 | N57U, N58U |
+| Which error comes first | N62, N64, N65, N67 | N62U, N64U, N65U, N67U |
+| Grant type and proof requirements | N10, N11, N12, N29, N69 | N30, N60 |
+| Replay and single use | N85 | N50, N59 |
+
+Each negative RAS case ending in `U` first redeems a valid unbound
+grant, then tests the refusal with a fresh grant. In N13U, both clients
+redeem their own grants before the second tries one issued to the first.
+See the [adapter settings](adapters.md#unbound-id-jag-redemption) and
+[coverage limits](coverage.md#what-a-passing-selection-means).
 
 ### WAG issuance by profile
 

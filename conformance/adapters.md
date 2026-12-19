@@ -16,12 +16,13 @@ another IdP, RAS or API:
    With the default `analysis-agent-client`, the suite attempts
    [WAG issuance](#wag-issuance-at-the-idp) even without the RAS key.
 
-   N13 needs a second client registered at the RAS;
+   N13, N40 and their `U` variants need a second client at the RAS.
    N17 needs a second tenant in which the user and the agent also have
-   rights. N27 needs `uncorrelated_agent`, an agent the RAS has no
-   correlation for; N34 uses it too, with just-in-time correlation
-   turned on (`set:ras.jit`). N33 needs `governance_tenant`, the tenant
-   of the user and the agent at the IdP, and `set:idp.tenant_pair`.
+   rights. N27, N62 and their `U` variants need
+   `uncorrelated_agent`, an agent the RAS has no correlation for. N34
+   uses it too, with just-in-time correlation turned on (`set:ras.jit`).
+   N33 needs `governance_tenant`, the tenant of the user and the agent
+   at the IdP, and `set:idp.tenant_pair`.
    N41 to N43 run only where `multi_tenant_issuer` is set, and use
    `other_governance_tenant`, another tenant of the IdP's issuer: N41
    needs `set:idp.agent_governance_tenant`; N42 and N43 need
@@ -194,7 +195,7 @@ for case in claims.select("ras", "delegated", "bound"):
 ```
 
 For [unbound ID-JAG issuance](README.md#id-jag-issuance-by-profile),
-P25 and every case ending in `U` call
+P25 and every IdP case ending in `U` call
 `set("idp", "client_profile", "governed")` after reset. They send no
 DPoP proof. Each `U` case uses the other controls of its bound
 counterpart. For example, N09U needs the same `delegation` control
@@ -214,6 +215,28 @@ proof and fresh client authentication. N01 and N22 send a fixed client
 assertion and D18 a fixed proof. They do not retry and can fail
 against a server that demands a nonce on every request. N01U and
 N22U also use fixed assertions but send no proof.
+
+## Unbound ID-JAG redemption
+
+For the [RAS cases ending in `U`](README.md#id-jag-redemption-by-profile),
+set up the same identities and controls as for the corresponding bound
+cases. The runner also calls `set("ras", "client_profile", "governed")`
+after reset. N13U and N40U apply the setting to the second registration
+as well, with `[other_ras_client_id, "governed"]`.
+
+N13U first verifies that each client can redeem an unbound grant issued
+to it. Otherwise, a second registration that rejects every unbound grant
+could appear to enforce the client ID check. Outside RAS-only mode,
+N13U needs `mint_grant` to name each registration. Without that control,
+the runner reports `not run`.
+
+Cases using `mint_grant` omit `cnf` in the supplied claims. The other
+cases set the IdP client profile to `governed` and request the grant
+without a proof. In [RAS-only mode](#ras-only-mode) the suite signs
+both kinds of grant and needs no IdP controls. All these `U` cases
+redeem with `jwt-bearer` and send a DPoP proof for the access token.
+Use a resource that supports DPoP-bound access tokens. P2U and N87U
+read JWT access-token claims and report `not run` for opaque tokens.
 
 ## DPoP at the IdP token endpoint
 

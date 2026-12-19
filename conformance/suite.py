@@ -1002,19 +1002,46 @@ class Case:
 CASES = []
 
 
-def case(id, role, title, source, needs=(), defeats=(), *, unbound_id_jag=None):
-    """An optional second ID runs the same delegated IdP check without DPoP."""
+def case(id, role, title, source, needs=(), defeats=(), *, unbound_id_jag=None,
+         unbound_needs=()):
+    """An optional second ID exercises the same rule with an unbound ID-JAG."""
     def register(fn):
         CASES.append(Case(id, role, title, source, fn, tuple(needs), tuple(defeats)))
         if unbound_id_jag:
-            def run_unbound(ctx):
-                ctx.adapter.set("idp", "client_profile", "governed")
-                fn(ctx, dpop_key=None)
-
+            variant_needs = (*needs, *unbound_needs)
+            run, controls = unbound_variant(fn, role, variant_needs, negative=id.startswith("N"))
             CASES.append(Case(unbound_id_jag, role, f"Unbound ID-JAG: {title}", source,
-                              run_unbound, ("set:idp.client_profile", *needs), tuple(defeats)))
+                              run, (*controls, *variant_needs), tuple(defeats)))
         return fn
     return register
+
+
+def unbound_variant(fn, role, needs, *, negative):
+    """Pair the case with the controls needed to obtain an unbound grant."""
+    if role == "IdP":
+        def issue(ctx):
+            ctx.adapter.set("idp", "client_profile", "governed")
+            fn(ctx, dpop_key=None)
+        return issue, ("set:idp.client_profile",)
+
+    if role != "RAS":
+        raise ValueError("only IdP and RAS cases select grant protection")
+    mint = "mint_grant" in needs
+    controls = ("set:ras.client_profile",)
+    if not mint:
+        controls = ("set:idp.client_profile", *controls)
+
+    def redeem(ctx):
+        if not mint:
+            ctx.adapter.set("idp", "client_profile", "governed")
+        ctx.adapter.set("ras", "client_profile", "governed")
+        if negative:
+            # Rule out blanket rejection before testing a fresh grant.
+            grant = ras_id_jag(ctx, unbound=True, mint=mint)
+            expect_token_response(ctx.client.redeem(grant))
+        fn(ctx, unbound=True)
+
+    return redeem, controls
 
 
 class Context:
@@ -1344,11 +1371,28 @@ def check_id_jag(ctx, resp, id_token, scope, *, dpop_key="k"):
     return body["access_token"], grant
 
 
+def ras_id_jag(ctx, unbound, *, mint=False, **overrides):
+    """Obtain an ID-JAG for redemption. Keep the access-token proof independent."""
+    if mint or overrides:
+        claims = grant_claims(ctx, **overrides)
+        if claims["scope"] is None:
+            del claims["scope"]
+        if unbound:
+            del claims["cnf"]
+        grant = ctx.adapter.mint_grant(claims)
+    else:
+        grant = ctx.grant(dpop_key=None if unbound else "k")
+    if unbound:
+        check("cnf" not in jws.decode(grant)[1], "setup: expected an unbound ID-JAG")
+    return grant
+
+
 @case("P2", "RAS", "Redeems the grant for a DPoP-bound access token that keeps act unchanged",
       "core: Actor Preservation; Access Token Issuance and Response; Access-Token Protection",
-      defeats=("ras.actor_preservation",))
-def p2(ctx):
-    redeem_id_jag(ctx, ctx.grant())
+      defeats=("ras.actor_preservation",),
+      unbound_id_jag="P2U")
+def p2(ctx, unbound=False):
+    redeem_id_jag(ctx, ras_id_jag(ctx, unbound))
 
 
 def redeem_id_jag(ctx, grant):
@@ -1369,7 +1413,7 @@ def redeem_id_jag(ctx, grant):
     check(token.get("client_id") == cfg.ras_client_id, "client_id")
     check(single(token.get("aud")) == cfg.resource, "aud is the tenant resource")
     check(jkt(token) == jws.thumbprint(jws.public_jwk(ctx.client.k)),
-          "access token bound to the same key")
+          "access token bound to the redemption proof key")
     return body["access_token"], token
 
 
@@ -1687,23 +1731,38 @@ def n12(ctx):
 
 
 @case("N13", "RAS", "Rejects a grant redeemed by a client other than its client_id",
-      "core: Redemption Request; ID-JAG Section 4.4.1", defeats=("ras.client_id",))
-def n13(ctx):
-    expect_error(ctx.client.redeem(ctx.grant(), as_other_client=True), 400, "invalid_grant")
+      "core: Redemption Request; ID-JAG Section 4.4.1", defeats=("ras.client_id",),
+      unbound_id_jag="N13U", unbound_needs=("mint_grant",))
+def n13(ctx, unbound=False):
+    if unbound:
+        other = ctx.cfg.other_ras_client_id
+        ctx.adapter.set("ras", "client_profile", [other, "governed"])
+        # A registration that refuses all unbound grants also returns invalid_grant.
+        own = ras_id_jag(ctx, unbound=True, client_id=other)
+        response = ctx.client.redeem(own, as_other_client=True)
+        check(response.status == 200,
+              "setup: the second RAS client could not redeem its own unbound grant")
+        expect_token_response(response)
+        grant = ras_id_jag(ctx, unbound=True, mint=True)
+    else:
+        grant = ctx.grant()
+    expect_error(ctx.client.redeem(grant, as_other_client=True), 400, "invalid_grant")
 
 
 @case("N14", "RAS", "Rejects a resource parameter that differs from the grant's resource",
-      "core: Redemption Checks, step 4 (Requested resource)", defeats=("ras.resource_match",))
-def n14(ctx):
-    resp = ctx.client.redeem(ctx.grant(), resource=ctx.cfg.other_resource)
+      "core: Redemption Checks, step 4 (Requested resource)", defeats=("ras.resource_match",),
+      unbound_id_jag="N14U")
+def n14(ctx, unbound=False):
+    resp = ctx.client.redeem(ras_id_jag(ctx, unbound), resource=ctx.cfg.other_resource)
     expect_error(resp, 400, "invalid_target")
 
 
 @case("N15", "RAS", "Rejects with invalid_grant a grant for an agent disabled at the RAS",
       "core: Agent Principal Correlation; Applied Disablement and Revocation",
-      needs=("set:ras.agent_active",), defeats=("ras.agent_eligibility",))
-def n15(ctx):
-    grant = ctx.grant()
+      needs=("set:ras.agent_active",), defeats=("ras.agent_eligibility",),
+      unbound_id_jag="N15U")
+def n15(ctx, unbound=False):
+    grant = ras_id_jag(ctx, unbound)
     ctx.adapter.set("ras", "agent_active", False)
     expect_error(ctx.client.redeem(grant), 400, "invalid_grant")
 
@@ -1712,9 +1771,10 @@ def n15(ctx):
       "act for the user",
       "core: Delegated Actor Authorization (actor gate at the RAS); Redemption Checks, step 6 "
       "(Actor gate)",
-      needs=("set:ras.actor_gate",), defeats=("ras.actor_gate",))
-def n16(ctx):
-    grant = ctx.grant()
+      needs=("set:ras.actor_gate",), defeats=("ras.actor_gate",),
+      unbound_id_jag="N16U")
+def n16(ctx, unbound=False):
+    grant = ras_id_jag(ctx, unbound)
     ctx.adapter.set("ras", "actor_gate", False)
     expect_error(ctx.client.redeem(grant), 400, "actor_unauthorized")
 
@@ -1802,10 +1862,11 @@ def n22(ctx, *, dpop_key="k"):
 
 @case("N23", "RAS", "Rejects a grant whose nbf is an hour in the future",
       "RFC 7523 Section 3; core: Time, Replay, and Key Validation",
-      needs=("mint_grant",), defeats=("ras.grant_time",))
-def n23(ctx):
+      needs=("mint_grant",), defeats=("ras.grant_time",),
+      unbound_id_jag="N23U")
+def n23(ctx, unbound=False):
     now = int(time.time())
-    grant = ctx.adapter.mint_grant(grant_claims(ctx, nbf=now + HOUR, exp=now + HOUR + 300))
+    grant = ras_id_jag(ctx, unbound, nbf=now + HOUR, exp=now + HOUR + 300)
     expect_error(ctx.client.redeem(grant), 400, "invalid_grant")
 
 
@@ -1855,13 +1916,11 @@ def n25(ctx, *, dpop_key="k"):
 @case("N26", "RAS", "Rejects with invalid_grant a grant whose scope claim is missing, empty or "
       "not a string",
       "core: Redemption Checks, step 2 (Scope claim)", needs=("mint_grant",),
-      defeats=("ras.scope_claim",))
-def n26(ctx):
+      defeats=("ras.scope_claim",),
+      unbound_id_jag="N26U")
+def n26(ctx, unbound=False):
     for label, value in (("missing", None), ("empty", ""), ("an array", [ctx.cfg.scope])):
-        claims = grant_claims(ctx, scope=value)
-        if value is None:
-            del claims["scope"]
-        resp = ctx.client.redeem(ctx.adapter.mint_grant(claims))
+        resp = ctx.client.redeem(ras_id_jag(ctx, unbound, scope=value))
         check(resp.status == 400 and resp.json().get("error") == "invalid_grant",
               f"scope claim {label}: expected HTTP 400 invalid_grant, got {resp}")
         check("access_token" not in resp.json(), "an error response carried a token")
@@ -1870,11 +1929,12 @@ def n26(ctx):
 @case("N27", "RAS", "Rejects with invalid_grant an ID-JAG for an agent the RAS has no correlation "
       "for",
       "core: Agent Principal Correlation", needs=("mint_grant",),
-      defeats=("ras.agent_eligibility",))
-def n27(ctx):
+      defeats=("ras.agent_eligibility",),
+      unbound_id_jag="N27U")
+def n27(ctx, unbound=False):
     cfg = ctx.cfg
-    grant = ctx.adapter.mint_grant(grant_claims(
-        ctx, act={"iss": cfg.expect["agent_iss"], "sub": cfg.uncorrelated_agent}))
+    grant = ras_id_jag(ctx, unbound,
+                       act={"iss": cfg.expect["agent_iss"], "sub": cfg.uncorrelated_agent})
     expect_error(ctx.client.redeem(grant), 400, "invalid_grant")
 
 
@@ -2149,8 +2209,11 @@ def n39(ctx):
       "another client",
       "core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation",
       needs=("set:ras.agent_active", "mint_grant"),
-      defeats=("ras.agent_eligibility", "ras.restriction_follows_agent"))
-def n40(ctx):
+      defeats=("ras.agent_eligibility", "ras.restriction_follows_agent"),
+      unbound_id_jag="N40U")
+def n40(ctx, unbound=False):
+    if unbound:
+        ctx.adapter.set("ras", "client_profile", [ctx.cfg.other_ras_client_id, "governed"])
     # The agent first arrives through a second dedicated client after it
     # is disabled; the adapter's reset must leave the RAS with no record
     # of it arriving there before. A RAS that keys its restriction on the
@@ -2160,7 +2223,7 @@ def n40(ctx):
     cfg = ctx.cfg
 
     def through_other_client():
-        grant = ctx.adapter.mint_grant(grant_claims(ctx, client_id=cfg.other_ras_client_id))
+        grant = ras_id_jag(ctx, unbound, client_id=cfg.other_ras_client_id)
         return ctx.client.redeem(grant, as_other_client=True)
 
     ctx.adapter.set("ras", "agent_active", False)
@@ -2710,7 +2773,7 @@ UNGOVERNED_RESOURCE = "https://ungoverned.example/"
 
 
 def unbound_profile(ctx, self_acting_client=None):
-    """Governed agent access, whose grants carry no cnf (core: Grant Protection)."""
+    """Allow unbound grants under explicit policy (core: Grant Protection)."""
     ctx.adapter.set("idp", "client_profile", "governed")
     ctx.adapter.set("ras", "client_profile",
                     [self_acting_client, "governed"] if self_acting_client else "governed")
@@ -2718,9 +2781,10 @@ def unbound_profile(ctx, self_acting_client=None):
 
 @case("N57", "RAS", "Leaves a grant redeemable after a request it rejects: the wrong resource, "
       "then the same grant with the right one",
-      "core: Redemption Checks, step 3 (Grant replay)", defeats=("ras.commit_point",))
-def n57(ctx):
-    grant = ctx.grant()
+      "core: Redemption Checks, step 3 (Grant replay)", defeats=("ras.commit_point",),
+      unbound_id_jag="N57U")
+def n57(ctx, unbound=False):
+    grant = ras_id_jag(ctx, unbound)
     expect_error(ctx.client.redeem(grant, resource=ctx.cfg.other_resource), 400,
                  "invalid_target")
     expect_token_response(ctx.client.redeem(grant))
@@ -2728,12 +2792,13 @@ def n57(ctx):
 
 @case("N58", "RAS", "Leaves a grant the actor gate refused redeemable once the gate opens",
       "core: Redemption Checks, step 3 (Grant replay); Delegated Actor Authorization",
-      needs=("set:ras.actor_gate",), defeats=("ras.commit_point",))
-def n58(ctx):
+      needs=("set:ras.actor_gate",), defeats=("ras.commit_point",),
+      unbound_id_jag="N58U")
+def n58(ctx, unbound=False):
     # Policy refused the request, so the RAS committed to no outcome and
     # did not accept the grant; once policy permits the agent, the same
     # grant redeems.
-    grant = ctx.grant()
+    grant = ras_id_jag(ctx, unbound)
     ctx.adapter.set("ras", "actor_gate", False)
     expect_error(ctx.client.redeem(grant), 400, "actor_unauthorized")
     ctx.adapter.set("ras", "actor_gate", True)
@@ -2810,11 +2875,12 @@ def n61(ctx):
 @case("N62", "RAS", "Reports invalid_target, not invalid_grant, for an ID-JAG whose agent is "
       "uncorrelated and whose request names the wrong resource",
       "core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent)",
-      needs=("mint_grant",), defeats=("ras.request_before_correlation",))
-def n62(ctx):
+      needs=("mint_grant",), defeats=("ras.request_before_correlation",),
+      unbound_id_jag="N62U")
+def n62(ctx, unbound=False):
     cfg = ctx.cfg
-    grant = ctx.adapter.mint_grant(grant_claims(
-        ctx, act={"iss": cfg.expect["agent_iss"], "sub": cfg.uncorrelated_agent}))
+    grant = ras_id_jag(ctx, unbound,
+                       act={"iss": cfg.expect["agent_iss"], "sub": cfg.uncorrelated_agent})
     expect_error(ctx.client.redeem(grant, resource=cfg.other_resource), 400, "invalid_target")
 
 
@@ -2845,19 +2911,21 @@ def n63(ctx):
       "the RAS does not govern, presented with another resource",
       "core: Redemption Checks, steps 2 and 4 (Resource claim, then Requested resource); Token "
       "Endpoint Errors", needs=("mint_grant",),
-      defeats=("ras.grant_class_first",))
-def n64(ctx):
-    grant = ctx.adapter.mint_grant(grant_claims(ctx, resource=UNGOVERNED_RESOURCE))
+      defeats=("ras.grant_class_first",),
+      unbound_id_jag="N64U")
+def n64(ctx, unbound=False):
+    grant = ras_id_jag(ctx, unbound, resource=UNGOVERNED_RESOURCE)
     expect_error(ctx.client.redeem(grant), 400, "invalid_grant")
 
 
 @case("N65", "RAS", "Reports invalid_target, not invalid_scope, for a request naming the wrong "
       "resource and a scope beyond the grant's",
       "core: Redemption Checks, step 4 (Requested resource, then Requested scope)",
-      defeats=("ras.within_class_order",))
-def n65(ctx):
+      defeats=("ras.within_class_order",),
+      unbound_id_jag="N65U")
+def n65(ctx, unbound=False):
     cfg = ctx.cfg
-    resp = ctx.client.redeem(ctx.grant(), resource=cfg.other_resource,
+    resp = ctx.client.redeem(ras_id_jag(ctx, unbound), resource=cfg.other_resource,
                              scope=f"{cfg.scope} {cfg.extra_scope}")
     expect_error(resp, 400, "invalid_target")
 
@@ -2878,10 +2946,11 @@ def n66(ctx):
       "correlation lookups cannot complete",
       "core: Redemption Checks (a check that cannot complete)",
       needs=("mint_grant", "set:ras.resolution_unavailable"),
-      defeats=("ras.established_failure_first",))
-def n67(ctx):
+      defeats=("ras.established_failure_first",),
+      unbound_id_jag="N67U")
+def n67(ctx, unbound=False):
     now = int(ctx.now())
-    grant = ctx.adapter.mint_grant(grant_claims(ctx, iat=now - 900, exp=now - 600))
+    grant = ras_id_jag(ctx, unbound, iat=now - 900, exp=now - 600)
     ctx.adapter.set("ras", "resolution_unavailable", True)
     expect_error(ctx.client.redeem(grant), 400, "invalid_grant")
 
@@ -4693,12 +4762,13 @@ def n86(ctx):
       "invalid_scope, each leaving the grant redeemable; an empty scope is omitted",
       "core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); "
       "RFC 6749 Sections 3.2, 3.3 and 5.2",
-      defeats=("ras.redemption_parameters",))
-def n87(ctx):
+      defeats=("ras.redemption_parameters",),
+      unbound_id_jag="N87U")
+def n87(ctx, unbound=False):
     # Each rejected request leaves the grant redeemable (core: Redemption
     # Checks, step 3), so one grant serves every leg; the last redeems it.
     cfg = ctx.cfg
-    grant = ctx.grant()
+    grant = ras_id_jag(ctx, unbound)
     expect_error(ctx.client.redeem(grant, scope=[cfg.scope, cfg.scope]), 400, "invalid_request")
     expect_error(ctx.client.redeem(grant, scope=f"{cfg.scope}\t{cfg.scope}"), 400,
                  "invalid_scope")
@@ -4709,7 +4779,7 @@ def n87(ctx):
     # omitted, so the token is compared with one for an equivalent grant
     # redeemed under the same policy without scope.
     _, token = expect_token(ctx.client.redeem(grant, scope=""))
-    _, omitted = expect_token(ctx.client.redeem(ctx.grant()))
+    _, omitted = expect_token(ctx.client.redeem(ras_id_jag(ctx, unbound)))
     check(scopes(token.get("scope")) == scopes(omitted.get("scope")),
           f"an empty scope is not treated as omitted: token scope {token.get('scope')!r}, "
           f"with scope omitted {omitted.get('scope')!r}")

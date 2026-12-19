@@ -2,15 +2,17 @@
 
 # Cases
 
-A `U` suffix marks an [unbound ID-JAG case](README.md#id-jag-issuance-by-profile).
-It uses the same rules and controls as the row above, sets the IdP
-client profile to `governed` and sends no DPoP proof. Each refusal
-in that selection starts with a successful unbound exchange.
+A `U` suffix marks an unbound ID-JAG variant of the preceding case.
+The [IdP cases](README.md#id-jag-issuance-by-profile) omit the issuance
+proof. The [RAS cases](README.md#id-jag-redemption-by-profile) use
+`jwt-bearer` and send a DPoP proof for the access token. Each negative
+`U` case first checks that the selected server accepts a valid request.
 
 | Case | Role | Checks that | Source | Test control |
 |---|---|---|---|---|
 | P1 | IdP | The ID-JAG names the user in the RAS namespace, the agent in `act`, the RAS registration as `client_id`, the grant key in `cnf.jkt`, and, at a multi-tenant issuer, the user's tenant in `tenant`, lives no longer than the configured limit (`max_grant_lifetime`, 300 s by default) or the ID Token, and is noted if it exceeds the recommended 300 s | core: Actor Resolution and Construction; ID-JAG Claims; Common Grant Claims and Lifetime | None |
 | P2 | RAS | The access token is DPoP-bound to the same key, names the local user, and carries `act` unchanged; a refresh token is noted, not failed | core: Actor Preservation; Access Token Issuance and Response | None |
+| P2U | RAS | The access token is bound to the redemption proof key, names the local user and preserves `act` as in P2 | As P2 | As P2 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | P3 | API | A read with the access token and a fresh proof succeeds | core: Token Validation; Delegated Access | None |
 | P4 | API | An access token typed `application/at+jwt`, with a one-element `aud` array, is accepted | RFC 9068 Sections 2.1 and 4; core: Token Validation | Mint an access token |
 | P5 | RAS | With unbound grants and a resource that permits DPoP or bearer, a redemption with no proof gets `token_type` Bearer and an access token without `cnf` | core: Access-Token Protection | Let the IdP issue, and the RAS accept, unbound grants; permit bearer for the resource |
@@ -59,9 +61,13 @@ in that selection starts with a successful unbound exchange.
 | N11 | RAS | A bound grant redeemed without a proof fails with `invalid_grant` or `invalid_dpop_proof`, at the DPoP-only resource and again where the resource permits bearer tokens | core: Renewal and Negative Tests, redemption omits the proof; Redemption Checks, step 2 (Proof for access-token protection) | Permit bearer for the resource |
 | N12 | RAS | A redemption proven with another key fails with `invalid_grant` | core: Grant Protection | None |
 | N13 | RAS | A grant redeemed by a client other than its `client_id` fails with `invalid_grant` | core: Redemption Request; ID-JAG Section 4.4.1 | None; needs a second RAS client |
+| N13U | RAS | Both clients redeem their own unbound grants. The second gets `invalid_grant` for a fresh grant naming the first | As N13 | `mint_grant` and `set:ras.client_profile` for both RAS registrations |
 | N14 | RAS | A `resource` parameter other than the grant's fails with `invalid_target` | core: Redemption Checks, step 4 (Requested resource) | None |
+| N14U | RAS | A resource mismatch gives `invalid_target` | As N14 | As N14 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N15 | RAS | A grant for an agent disabled at the RAS fails with `invalid_grant` | core: Agent Principal Correlation; Applied Disablement and Revocation | Disable the agent at the RAS |
+| N15U | RAS | A disabled agent gets `invalid_grant` | As N15 | As N15 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N16 | RAS | An agent the RAS's policy does not let act for the user fails with `actor_unauthorized` | core: Delegated Actor Authorization; Redemption Checks, step 6 (Actor gate) | Close the actor gate at the RAS |
+| N16U | RAS | A closed actor gate gives `actor_unauthorized` | As N16 | As N16 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N17 | API | An access token used in another tenant, with a fresh proof, fails with 401 `invalid_token` | core: Renewal and Negative Tests, another tenant | None; needs a second tenant |
 | N18 | API | A delegated-population token without `act` fails with 401 `invalid_token` | core: Renewal and Negative Tests, missing act; Profile Applicability | Mint an access token |
 | N19 | API | A request proven with another key fails with 401 `invalid_token` | core: Token Validation; RFC 9449 Section 7.1 | None |
@@ -71,11 +77,14 @@ in that selection starts with a successful unbound exchange.
 | N22 | IdP | A client assertion whose `nbf` is an hour ahead fails with `invalid_client` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | None |
 | N22U | IdP | A future client assertion `nbf` gives `invalid_client` | As N22 | As N22 plus `set:idp.client_profile` |
 | N23 | RAS | A grant whose `nbf` is an hour ahead fails with `invalid_grant` | RFC 7523 Section 3; core: Time, Replay, and Key Validation | Mint a grant |
+| N23U | RAS | A future `nbf` gives `invalid_grant` | As N23 | As N23 plus `set:ras.client_profile` |
 | N24 | API | An access token whose `iat` is an hour ahead fails with 401 `invalid_token` | core: Time, Replay, and Key Validation; RFC 9068 Section 4 | Mint an access token |
 | N25 | IdP | A request for `files.write`, when the delegation permits only `files.read`, fails with `invalid_scope` | core: Issuance Authorization; Issuance Errors | Set the delegation's scope |
 | N25U | IdP | Exceeding the delegation's scope gives `invalid_scope` | As N25 | As N25 plus `set:idp.client_profile` |
 | N26 | RAS | A grant whose `scope` claim is missing, empty or an array fails with `invalid_grant` | core: Redemption Checks, step 2 (Scope claim) | Mint a grant |
+| N26U | RAS | Each invalid `scope` claim gives `invalid_grant` | As N26 | As N26 plus `set:ras.client_profile` |
 | N27 | RAS | A grant whose `act` names `agent-99`, which the RAS has no correlation for, fails with `invalid_grant` | core: Agent Principal Correlation | Mint a grant |
+| N27U | RAS | Missing agent correlation gives `invalid_grant` | As N27 | As N27 plus `set:ras.client_profile` |
 | N28 | IdP | A request for `files.write`, which the delegation permits but policy categorically prohibits for the agent, fails with `actor_unauthorized` | core: Issuance Authorization; Issuance Errors | Set the delegation's scope; prohibit a scope for the agent |
 | N28U | IdP | A categorically prohibited scope gives `actor_unauthorized` | As N28 | As N28 plus `set:idp.client_profile` |
 | N29 | RAS | A bound grant presented with `jwt-bearer` and a valid proof fails with `invalid_grant` | core: Redemption Checks, step 2 (Binding); JWT DPoP Grant Section 5.2 | None |
@@ -93,6 +102,7 @@ in that selection starts with a successful unbound exchange.
 | N38 | IdP | A valid platform JWT for `workload-43-shadow`, which only begins with the bound `workload-43`, fails with `invalid_grant` | core: Existing Platform JWT (Resolution); Issuance Errors | A shared client configured |
 | N39 | IdP | A platform JWT whose `cnf.jkt` names another key than the one the request proves fails with `invalid_request`: the reference supports no platform JWT binding, and an unsupported binding never gets bearer treatment | core: Existing Platform JWT (Proof); Issuance Errors | A shared client configured |
 | N40 | RAS | With `agent-42` disabled at the RAS, its first grant through the second RAS client fails with `invalid_grant`, and after it is re-enabled the next such grant succeeds: the restriction follows the agent, not the clients the RAS already knows it through | core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation | Disable and re-enable the agent at the RAS; mint a grant; needs a second RAS client, and a reset that clears which clients the agent arrived through |
+| N40U | RAS | Disablement follows the agent to the other client and re-enabling restores access | As N40 | As N40 plus `set:ras.client_profile` for both RAS registrations |
 | N41 | IdP | At a multi-tenant issuer, with `agent-42` moved to `beta` and (`beta`, `acme-data`) authorized, Alice's exchange fails with `actor_unauthorized`, since the agent is not in the user's tenant | core: Canonical Identity and Tenant Boundaries; Issuance Errors | Set the agent's Governance Tenant and a tenant pair; a multi-tenant issuer |
 | N42 | RAS | A grant from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, fails with `invalid_grant` even for a `beta` subject linked to the user, and so does a grant naming no tenant | ID-JAG Section 4.4.1; core: Canonical Identity and Tenant Boundaries | Mint a grant; link a user; a multi-tenant issuer |
 | N43 | RAS | With the RAS also trusting `beta` for `acme-data` and linking `beta`'s `bob-ras` to `user-108`, a `beta` grant for `bob-ras` redeems, and a `beta` grant for `alice-ras`, `acme`'s subject, fails with `invalid_grant`: a subject is resolved within its issuer tenant | ID-JAG Section 6.3; core: User Resolution and Linking | Set the RAS's tenant trust; link a user; a multi-tenant issuer |
@@ -114,16 +124,22 @@ in that selection starts with a successful unbound exchange.
 | N55 | RAS | With the RAS configured to treat `https://idp.example/` as single-tenant, trusting it with no tenant, an ID-JAG naming `beta` and one whose `tenant` is null each fail with `invalid_grant`: a grant that carries `tenant` is from a multi-tenant issuer, so the RAS must trust that tenant | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, ID-JAG) | Treat the issuer as single-tenant at the RAS; mint ID-JAGs; a multi-tenant issuer |
 | N56 | RAS | The same for a WAG naming `beta` and one whose `tenant` is null | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | As N55, minting WAGs for the self-acting registration |
 | N57 | RAS | A grant presented with the wrong `resource` fails with `invalid_target`; the same grant with the right `resource` then redeems: a rejected request does not consume it | core: Redemption Checks, step 3 (Grant replay) | None |
+| N57U | RAS | A resource mismatch leaves the grant redeemable | As N57 | As N57 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N58 | RAS | With the actor gate closed, a grant fails with `actor_unauthorized`; once the gate opens, the same grant redeems | core: Redemption Checks, step 3 (Grant replay); Delegated Actor Authorization | Close and reopen the RAS's actor gate |
+| N58U | RAS | An actor gate refusal leaves the grant redeemable | As N58 | As N58 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N59 | RAS | With unbound grants, two [concurrent redemptions](#concurrent-redemption) of one ID-JAG yield one token, and the other fails with `invalid_grant` | core: Redemption Checks, step 3 (Grant replay) | As N50 |
 | N60 | RAS | With unbound grants and a resource that permits only DPoP, an ID-JAG redeemed without a proof fails with `invalid_grant`, also when the request names the wrong `resource`; with a proof, the same grant then redeems for a DPoP-bound token | core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested resource); Redemption Checks, step 3 (Grant replay); ID-JAG Section 9.11.1.2.4 | As N50; permit only DPoP for the resource |
 | N61 | RAS | The same for a WAG | core: Redemption Checks, steps 2 and 4 (Proof for access-token protection, then Requested resource); Redemption Checks, step 3 (Grant replay) | As N51; permit only DPoP for the resource |
 | N62 | RAS | An ID-JAG for `agent-99`, which the RAS has not seen, presented with the wrong `resource`, fails with `invalid_target`, not `invalid_grant`: the request's resource comes before correlation | core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent) | Mint an ID-JAG |
+| N62U | RAS | The wrong requested resource takes precedence over missing correlation | As N62 | As N62 plus `set:ras.client_profile` |
 | N63 | RAS | The same for a WAG, with just-in-time correlation off and then on; with it then off again and a self-acting rule set, a correct WAG for `agent-99` fails with `invalid_grant`, so the rejected requests created no record | core: Redemption Checks, steps 4 and 5 (Requested resource, then Agent, with the just-in-time record guard); Optional Just-in-Time Correlation | The controls of N47 except `agent_record` |
 | N64 | RAS | A grant naming a resource the RAS does not govern, presented with the governed `resource`, fails with `invalid_grant`, not `invalid_target` | core: Redemption Checks, steps 2 and 4 (Resource claim, then Requested resource) | Mint an ID-JAG |
+| N64U | RAS | An invalid grant resource takes precedence over the request mismatch | As N64 | As N64 plus `set:ras.client_profile` |
 | N65 | RAS | A request with the wrong `resource` and a scope beyond the grant's fails with `invalid_target`, not `invalid_scope` | core: Redemption Checks, step 4 (Requested resource, then Requested scope) | None |
+| N65U | RAS | A resource mismatch takes precedence over excessive scope | As N65 | As N65 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N66 | RAS | With the actor gate closed and approval required, a redemption without the opt-in fails with `actor_unauthorized`, not `access_denied` | core: Redemption Checks, steps 6 and 7 (Actor gate, then Approval); oversight: Redemption Opt-In | Close the RAS's actor gate; require approval |
 | N67 | RAS | While correlation lookups cannot complete, an expired grant fails with `invalid_grant`, not HTTP 503 | core: Redemption Checks (a check that cannot complete) | Mint an ID-JAG; make resolution's lookups unavailable |
+| N67U | RAS | An expired grant takes precedence over an unavailable lookup | As N67 | As N67 plus `set:ras.client_profile` |
 | N68 | RAS | While correlation lookups cannot complete, a redemption that approval would refuse gets HTTP 503 without an `error` and no token; once they can, the same grant redeems | core: Redemption Checks (a check that cannot complete) | Require approval; make resolution's lookups unavailable |
 | N69 | RAS | A `jwt-dpop` request with neither a DPoP proof nor an `assertion` fails with `invalid_dpop_proof` (or `use_dpop_nonce`), not `invalid_request`: the proof the grant type requires comes first. With a proof, the same request fails with `invalid_request` | core: Redemption Checks, step 1 (DPoP proof, then Malformed request); JWT DPoP Grant Section 5 | None |
 | N70 | RAS | Before the RAS enables registration-free redemption, P18's WAG presented without client authentication fails with `invalid_client`; once it is enabled, a request without client authentication and with no `assertion`, or with two, fails with `invalid_client`, and then the WAG redeems | core: Optional Registration-Free Redemption; Redemption Checks, step 1 (Client authentication); RFC 7523 Section 3.1 | As P19 |
@@ -145,6 +161,7 @@ in that selection starts with a successful unbound exchange.
 | N85 | RAS | A bound ID-JAG redeems once; presented again with a fresh proof of its key, it fails with `invalid_grant`: every grant is accepted once | core: Redemption Checks, step 3 (Grant replay) | None |
 | N86 | API | A JWT access token naming `analysis-agent-client`, the self-acting registration, for `https://api.example/tenants/acme-data/` with `act` naming `agent-42`, or with a null `act`, fails with 401 `invalid_token`; the same token without `act` is served | core: Profile Applicability; Self-Acting Access | Mint an access token |
 | N87 | RAS | One grant: a redemption with `scope` sent twice fails with `invalid_request`, and one whose scope tokens a tab or two spaces separate fails with `invalid_scope`, each leaving the grant redeemable; a redemption with an empty `scope` then redeems it, with the scope an equivalent grant redeemed without `scope` gets | core: Redemption Checks (step 1, Malformed request; step 4, Requested scope); RFC 6749 Sections 3.2, 3.3 and 5.2 | None |
+| N87U | RAS | Repeated, malformed and empty `scope` parameters have the same outcomes as in N87 | As N87 | As N87 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N88 | RAS | With approval required and the redemption opting in to deferral, a grant carrying `grant_authorization_detail` with its `locations` changed to name `https://api.example/tenants/beta-data/`, alone or beside the grant's resource, or beside the unchanged detail, fails with `invalid_grant` and opens no access request; a grant carrying the unchanged detail is deferred | core: Redemption Checks, step 2 (Authorization details); RFC 9396 Section 2.2 | Require approval; mint a grant; `grant_authorization_detail` |
 | N89 | RAS | With approval required and the redemption opting in to deferral, a grant whose `authorization_details` carry one detail of a type the RAS does not support, with no `locations`, fails with `invalid_grant` and opens no access request; the same grant without `authorization_details` is deferred | core: Redemption Checks, step 2 (Authorization details); ID-JAG Section 4.4.1; RFC 9396 Section 5 | Require approval; mint a grant |
 | I01 | IdP | Without opt-in a write needing approval gets `actor_unauthorized` and no deferral code | oversight: Client Opt-In | Require approval at issuance and allow the scope |
@@ -281,6 +298,9 @@ recommendation the suite notes, so a note from it is a regression.
 Another implementation's notes are reported and fail nothing. S32 to
 S34 fail only if a path is served; their other checks are notes, since
 validating the token before saying whether a path exists is a SHOULD.
+
+Each `U` case cites the same reference checks as its bound counterpart.
+Where a case has a check to disable, the same failure applies to both.
 
 Every case names the reference checks it exercises (`CHECKS` in
 [reference.py](reference.py)) except N32, N32U, P1, P3 to P6, P11, P14, P15,
