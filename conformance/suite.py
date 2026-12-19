@@ -1774,16 +1774,16 @@ def n15u(ctx):
 
 
 def reject_disabled_id_jag(ctx, *, unbound, other_client=False):
-    """Redeem once, then present a fresh grant after the RAS disables the same agent."""
+    """N15 disables after a successful redemption. N40 disables before the first."""
     cfg = ctx.cfg
+    client = cfg.other_ras_client_id if other_client else cfg.ras_client_id
     if other_client:
         check(cfg.other_ras_client_id != cfg.ras_client_id, "setup: expected two RAS clients")
     seen = set()
 
-    def issue(client_id):
-        # N40 mints all its grants so it can name either registration.
+    def issue():
         if other_client:
-            grant = ras_id_jag(ctx, unbound, client_id=client_id)
+            grant = ras_id_jag(ctx, unbound, client_id=client)
         else:
             grant = ras_id_jag(ctx, unbound)
         claims = jws.decode(grant)[1]
@@ -1794,19 +1794,19 @@ def reject_disabled_id_jag(ctx, *, unbound, other_client=False):
         actor = claims.get("act")
         check(isinstance(actor, dict) and actor.get("iss") == cfg.expect["agent_iss"]
               and actor.get("sub") == cfg.expect["agent"], "setup: ID-JAG names another agent")
-        check(claims.get("client_id") == client_id, "setup: unexpected ID-JAG client")
+        check(claims.get("client_id") == client, "setup: unexpected ID-JAG client")
         if not unbound:
             check(jkt(claims) == key_jkt(ctx), "setup: wrong ID-JAG proof key")
         return grant
 
-    expect_token_response(ctx.client.redeem(issue(cfg.ras_client_id)))
-    # N40 first presents the agent through the other registration after disablement.
-    client = cfg.other_ras_client_id if other_client else cfg.ras_client_id
-    expect_disabled_agent(ctx, issue(client), as_other_client=other_client)
     if other_client:
-        # Rule out a second registration that refuses the agent in all cases.
+        # Keep the agent's first redemption attempt on the second registration.
+        expect_disabled_agent(ctx, issue(), as_other_client=True)
         ctx.adapter.set("ras", "agent_active", True)
-        expect_token_response(ctx.client.redeem(issue(client), as_other_client=True))
+        expect_token_response(ctx.client.redeem(issue(), as_other_client=True))
+    else:
+        expect_token_response(ctx.client.redeem(issue()))
+        expect_disabled_agent(ctx, issue())
 
 
 def expect_disabled_agent(ctx, grant, **registration):
@@ -2260,7 +2260,7 @@ def n39(ctx):
                  "invalid_request")
 
 
-@case("N40", "RAS", "Applies disablement to a bound ID-JAG through a second client",
+@case("N40", "RAS", "Rejects a disabled agent's first bound ID-JAG through a second client",
       "core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation",
       needs=("set:ras.agent_active", "mint_grant"),
       defeats=("ras.agent_eligibility", "ras.restriction_follows_agent"))
@@ -2268,7 +2268,7 @@ def n40(ctx):
     reject_disabled_id_jag(ctx, unbound=False, other_client=True)
 
 
-@case("N40U", "RAS", "Applies disablement to an unbound ID-JAG through a second client",
+@case("N40U", "RAS", "Rejects a disabled agent's first unbound ID-JAG through a second client",
       "core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation",
       needs=("set:ras.client_profile", "set:ras.agent_active", "mint_grant"),
       defeats=("ras.agent_eligibility", "ras.restriction_follows_agent"))

@@ -310,6 +310,10 @@ class FirstExchange(unittest.TestCase):
                         self.assertEqual(form["grant_type"], suite.JWT_BEARER)
                         self.assertNotIn("cnf", jws.decode(form["assertion"])[1])
                         self.assertIn("DPoP", headers)
+                    if case.id == "N40U":
+                        # First redemption while disabled, then a fresh grant after re-enablement.
+                        self.assertEqual([status for _, _, status in redemptions], [400, 200])
+                        continue
                     self.assertEqual(redemptions[0][2], 200)
                     if case.id == "N13U":
                         main, other = cfg.ras_client_id, cfg.other_ras_client_id
@@ -326,7 +330,7 @@ class FirstExchange(unittest.TestCase):
                                         "expected a fresh grant after the successful redemption")
                         self.assertEqual(second[2], 400)
 
-    def test_id_jag_disablement_after_success(self):
+    def test_id_jag_disablement_before_and_after_first_redemption(self):
         send = suite.http
         for ras_only in (False, True):
             cfg, adapter = self.access_fixture(ras_only=ras_only)
@@ -361,11 +365,10 @@ class FirstExchange(unittest.TestCase):
                             mock.patch.object(adapter, "set", record_change):
                         passed, detail, _ = suite.run_case(case, cfg, adapter)
                     self.assertTrue(passed, detail)
-                    expected = [(main, 200), "disable"]
                     if case.id.startswith("N40"):
-                        expected.extend([(other, 400), "enable", (other, 200)])
+                        expected = ["disable", (other, 400), "enable", (other, 200)]
                     else:
-                        expected.append((main, 400))
+                        expected = [(main, 200), "disable", (main, 400)]
                     self.assertEqual(events, expected)
 
     def test_id_jag_disablement_requires_a_fresh_unexpired_grant(self):

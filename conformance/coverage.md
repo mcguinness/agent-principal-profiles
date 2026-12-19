@@ -8,11 +8,10 @@ The RAS disabled `agent-42`. Can the client still redeem an unused
 grant? Can it still read with a token issued earlier?
 
 The [delegated RAS selections](README.md#id-jag-redemption-by-profile)
-test the first question after a successful redemption. The RAS must
-check the agent again whether the same client presents the next grant
-(N15, N15U) or another client does (N40, N40U). For
-[self-acting access](README.md#wag-redemption-by-profile), N95 and N95U
-check an unused WAG after a successful redemption.
+test disablement before any redemption (N40, N40U) and after a
+successful redemption (N15, N15U). The [self-acting selections](README.md#wag-redemption-by-profile)
+test only the latter (N95, N95U). They leave disablement before the
+first WAG redemption untested.
 
 To see whether the API still accepts an existing token, run the
 [disablement exercise](../docs/architecture/changes.md#how-long-can-access-continue).

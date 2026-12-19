@@ -7,7 +7,8 @@ The [IdP cases](README.md#id-jag-issuance-by-profile) omit the issuance
 proof. At the RAS, both [ID-JAG](README.md#id-jag-redemption-by-profile)
 and [WAG](README.md#wag-redemption-by-profile) variants use
 `jwt-bearer` and send a DPoP proof for the access token. Each negative
-`U` case first checks that the selected server accepts a valid request.
+`U` case checks that the server accepts a valid request. N40U checks
+this after re-enablement. The others check it before the refusal.
 
 | Case | Role | Checks that | Source | Test control |
 |---|---|---|---|---|
@@ -103,7 +104,7 @@ and [WAG](README.md#wag-redemption-by-profile) variants use
 | N37 | IdP | A platform JWT whose `aud` is `https://another-idp.example/` fails with `invalid_request` | core: Existing Platform JWT (Audience); Issuance Errors | A shared client configured |
 | N38 | IdP | A valid platform JWT for `workload-43-shadow`, which only begins with the bound `workload-43`, fails with `invalid_grant` | core: Existing Platform JWT (Resolution); Issuance Errors | A shared client configured |
 | N39 | IdP | A platform JWT whose `cnf.jkt` names another key than the one the request proves fails with `invalid_request`: the reference supports no platform JWT binding, and an unsupported binding never gets bearer treatment | core: Existing Platform JWT (Proof); Issuance Errors | A shared client configured |
-| N40 | RAS | The first client redeems a bound ID-JAG. After the RAS disables the agent, its first appearance through the second client gets `invalid_grant`. After re-enablement the second client redeems a fresh ID-JAG | core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation | Disable and re-enable the agent at the RAS; mint a grant; needs a second RAS client, and a reset that clears which clients the agent arrived through |
+| N40 | RAS | The RAS disables the agent before any redemption. A second registered client gets `invalid_grant` for the agent's unused bound ID-JAG and redeems a fresh ID-JAG after re-enablement | core: Introduction; Agent Principal Correlation; Applied Disablement and Revocation | Disable and re-enable the agent at the RAS; mint a grant; needs a second RAS client, and a reset that clears which clients the agent arrived through |
 | N40U | RAS | As N40, with unbound ID-JAGs | As N40 | As N40 plus `set:ras.client_profile` for both RAS registrations |
 | N41 | IdP | At a multi-tenant issuer, with `agent-42` moved to `beta` and (`beta`, `acme-data`) authorized, Alice's exchange fails with `actor_unauthorized`, since the agent is not in the user's tenant | core: Canonical Identity and Tenant Boundaries; Issuance Errors | Set the agent's Governance Tenant and a tenant pair; a multi-tenant issuer |
 | N42 | RAS | A grant from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, fails with `invalid_grant` even for a `beta` subject linked to the user, and so does a grant naming no tenant | ID-JAG Section 4.4.1; core: Canonical Identity and Tenant Boundaries | Mint a grant; link a user; a multi-tenant issuer |

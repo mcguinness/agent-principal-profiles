@@ -313,14 +313,17 @@ checks that the IdP can issue a grant under the selected profile.
 
 ### ID-JAG redemption by profile
 
-The RAS has already issued a token for `agent-42` acting for Alice.
-Does it check the agent again when the next grant arrives?
+After the RAS disables `agent-42`, can a client redeem an unused
+ID-JAG for that agent? Both profiles require the RAS to return
+HTTP 400 `invalid_grant` in either case below.
 
-N15 and N15U redeem one ID-JAG, obtain another and disable the agent
-at the RAS. The same client presents the unused grant and expects
-HTTP 400 `invalid_grant`. In N40 and N40U, a second client presents
-the unused grant and gets the same refusal. After re-enablement,
-that client redeems a fresh grant successfully.
+* **Before the first redemption (N40, N40U).** The RAS disables the
+  agent before any client redeems a grant for it. A second registered
+  client gets the refusal. After the RAS re-enables the agent, that
+  client redeems a fresh grant successfully.
+* **After a successful redemption (N15, N15U).** The client redeems
+  one grant for Alice and obtains another. The RAS disables the agent
+  before the same client presents the second grant.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile bound
@@ -343,9 +346,10 @@ subject and preserve the grant's `act`.
 | Grant type and proof requirements | N10, N11, N12, N29, N69 | N30, N60 |
 | Replay and single use | N85 | N50, N59 |
 
-Each negative RAS case ending in `U` first redeems a valid unbound
-grant, then tests the refusal with a fresh grant. In N13U, both clients
-redeem their own grants before the second tries one issued to the first.
+Each refusal case ending in `U` in this table also checks for a
+successful redemption. N40U checks success after re-enablement.
+The others check it first. In N13U, both clients redeem their own
+grants before the second tries one issued to the first.
 See the [adapter settings](adapters.md#unbound-id-jag-redemption) and
 [coverage limits](coverage.md#what-a-passing-selection-means).
 
