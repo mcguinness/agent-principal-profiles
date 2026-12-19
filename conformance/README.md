@@ -313,10 +313,14 @@ checks that the IdP can issue a grant under the selected profile.
 
 ### ID-JAG redemption by profile
 
-Can the client still redeem Alice's grant after the RAS disables
-`agent-42`? N15 and N15U both expect HTTP 400 `invalid_grant`.
-N40 and N40U check that the disablement follows the agent to another
-client.
+The RAS has already issued a token for `agent-42` acting for Alice.
+Does it check the agent again when the next grant arrives?
+
+N15 and N15U redeem one ID-JAG, obtain another and disable the agent
+at the RAS. The same client presents the unused grant and expects
+HTTP 400 `invalid_grant`. In N40 and N40U, a second client presents
+the unused grant and gets the same refusal. After re-enablement,
+that client redeems a fresh grant successfully.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile bound

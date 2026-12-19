@@ -326,6 +326,68 @@ class FirstExchange(unittest.TestCase):
                                         "expected a fresh grant after the successful redemption")
                         self.assertEqual(second[2], 400)
 
+    def test_id_jag_disablement_after_success(self):
+        send = suite.http
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            main, other = cfg.ras_client_id, cfg.other_ras_client_id
+            set_value = adapter.set
+
+            def record_change(role, what, value):
+                if what == "agent_active":
+                    self.assertEqual(role, "ras")
+                    events.append("enable" if value else "disable")
+                set_value(role, what, value)
+
+            def record_request(method, url, form=None, headers=None, **kwargs):
+                response = send(method, url, form, headers, **kwargs)
+                if url == cfg.ras.transport + "/token":
+                    grant = jws.decode(form["assertion"])[1]
+                    self.assertEqual(grant["client_id"], form["client_id"])
+                    self.assertEqual(grant["act"]["sub"], cfg.expect["agent"])
+                    self.assertEqual("cnf" in grant, bound)
+                    self.assertNotIn(grant["jti"], seen)
+                    seen.add(grant["jti"])
+                    events.append((form["client_id"], response.status))
+                return response
+
+            for case in suite.CASES:
+                if case.id not in ("N15", "N15U", "N40", "N40U"):
+                    continue
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    bound = not case.id.endswith("U")
+                    events, seen = [], set()
+                    with mock.patch.object(suite, "http", record_request), \
+                            mock.patch.object(adapter, "set", record_change):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    expected = [(main, 200), "disable"]
+                    if case.id.startswith("N40"):
+                        expected.extend([(other, 400), "enable", (other, 200)])
+                    else:
+                        expected.append((main, 400))
+                    self.assertEqual(events, expected)
+
+    def test_id_jag_disablement_requires_a_fresh_unexpired_grant(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        mint = adapter.mint_grant
+
+        def repeat_id(claims):
+            # Keep the correct client and proof key, but repeat the grant identifier.
+            return mint(dict(claims, jti="repeated"))
+
+        for case in (c for c in suite.CASES if c.id in ("N15", "N15U", "N40", "N40U")):
+            with self.subTest(case=case.id):
+                with mock.patch.object(adapter, "mint_grant", repeat_id):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("fresh ID-JAG", detail)
+                for times in ([float("inf")], [0, float("inf")]):
+                    with mock.patch.object(suite.Context, "now", side_effect=times):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIsNone(passed)
+                    self.assertIn("expired", detail)
+
     def test_n13u_rejects_a_bound_only_second_registration(self):
         cfg, adapter = self.access_fixture()
         case = next(c for c in suite.CASES if c.id == "N13U")
