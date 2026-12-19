@@ -3925,8 +3925,8 @@ Table of Contents
    behalf of different users.  In Appendix A.1, the access token's sub
    identifies Alice as user-108.  If the same agent acts for another
    user at the file service, sub changes.  The RAS preserves the same
-   act.iss (https://idp.example/) and act.sub (agent-42) in both tokens
-   (Section 6.4.1).
+   act.iss (https://idp.example/) and act.sub (agent-42) in both access
+   tokens (Section 6.4.1).
 
    Issuers SHOULD disclose only the agent attributes needed for the
    authorized purpose.  User and agent context remain separate when the
