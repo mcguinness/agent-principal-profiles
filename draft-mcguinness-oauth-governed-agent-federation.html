@@ -1064,7 +1064,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 21 June 2027</td>
+<td class="center">Expires 22 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1077,12 +1077,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-oauth-governed-agent-federation-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-18" class="published">18 December 2026</time>
+<time datetime="2026-12-19" class="published">19 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Standards Track</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-22">22 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1147,7 +1147,7 @@ agent as subject. The profile defines no new workload credential format.<a href=
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 22 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -6309,34 +6309,40 @@ client with its own Client Association for the scheduled job.<a href="#section-1
         <h3 id="name-delayed-revocation-and-acco">
 <a href="#section-10.9" class="section-number selfRef">10.9. </a><a href="#name-delayed-revocation-and-acco" class="section-name selfRef">Delayed Revocation and Account Linking</a>
         </h3>
-<p id="section-10.9-1">Issued authority can outlast disablement (<a href="#status-changes" class="auto internal xref">Section 8.3</a>):<a href="#section-10.9-1" class="pilcrow">¶</a></p>
+<p id="section-10.9-1"><strong>Delayed revocation.</strong> The recommended five-minute limit for a
+grant (<a href="#grant-common" class="auto internal xref">Section 4.4</a>) does not guarantee that access stops within
+five minutes. Suppose the IdP disables an agent just after issuing a
+five-minute grant (<a href="#status-changes" class="auto internal xref">Section 8.3</a>).<a href="#section-10.9-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-10.9-2.1">
-            <p id="section-10.9-2.1.1">Without a signal or online check, issued tokens remain usable until
-expiration.<a href="#section-10.9-2.1.1" class="pilcrow">¶</a></p>
+            <p id="section-10.9-2.1.1">Three minutes later, the RAS has yet to learn of the change. It
+accepts the unused grant and issues a JWT access token under its
+local lifetime policy (<a href="#authorization-lifetime" class="auto internal xref">Section 3.5.1</a>).<a href="#section-10.9-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-10.9-2.2">
-            <p id="section-10.9-2.2.1">Without a bound on propagation, the remaining lifetime of existing
-grants, refresh authorizations, and access tokens determines the
-possible continuation window. The five-minute ID-JAG recommendation is
-not a global stopping guarantee.<a href="#section-10.9-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-10.9-2.2.1">At minute four, the RAS applies the change. It stops redemption
+and refresh and revokes the agent's sessions and the access token
+issued at minute three (<a href="#applied-changes" class="auto internal xref">Section 8.2</a>).<a href="#section-10.9-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-10.9-2.3">
-            <p id="section-10.9-2.3.1">Even after disablement is applied, cached introspection results or
-offline JWTs can remain usable until their acceptance limits.<a href="#section-10.9-2.3.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-10.9-2.4">
-            <p id="section-10.9-2.4.1">Current active state alone cannot recover a missed
-disable-and-reenable transition or invalidate every old grant.<a href="#section-10.9-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-10.9-2.3.1">At minute seven, the grant has expired. An API validating the JWT
+locally without a signal or status check can still accept the
+revoked token until it expires if all other checks pass.<a href="#section-10.9-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-10.9-3">Deployments benefit from documenting their maximum disablement delay,
-including propagation and cache freshness.<a href="#section-10.9-3" class="pilcrow">¶</a></p>
-<p id="section-10.9-4">Account-linking errors can grant access to another user's account.
-<a href="#idp-subject-resolution" class="auto internal xref">Section 5.2.3.2</a> and <a href="#subject-resolution" class="auto internal xref">Section 6.2.1</a> state the checks
-required before authorization.
-Proof of key possession does not establish account ownership, and link
-removal does not revoke outstanding tokens.<a href="#section-10.9-4" class="pilcrow">¶</a></p>
+<p id="section-10.9-3">Cached introspection results can also remain usable until their
+acceptance limits. Without a bound on propagation, the remaining
+lifetimes of grants, refresh authorizations, and access tokens
+determine how long access can continue. Deployments benefit from
+documenting their maximum disablement delay, including propagation
+and cache freshness.<a href="#section-10.9-3" class="pilcrow">¶</a></p>
+<p id="section-10.9-4">Current active state alone cannot reveal a missed disablement
+followed by reactivation or invalidate every old grant.<a href="#section-10.9-4" class="pilcrow">¶</a></p>
+<p id="section-10.9-5"><strong>Account linking.</strong> An incorrect link can give access to another
+user's account. <a href="#idp-subject-resolution" class="auto internal xref">Section 5.2.3.2</a> and <a href="#subject-resolution" class="auto internal xref">Section 6.2.1</a>
+state the checks required before authorization. Proof of key
+possession does not establish account ownership, and link removal
+does not revoke outstanding tokens.<a href="#section-10.9-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="external-approval">
