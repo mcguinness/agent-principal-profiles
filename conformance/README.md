@@ -367,6 +367,30 @@ It then changes just the condition in its row. All nine cases stop at
 the IdP. [An independent test](adapters.md#wag-issuance-at-the-idp)
 needs the downstream client identifier but no RAS private key.
 
+### WAG redemption by profile
+
+Can the client redeem a WAG it already holds when the RAS disables the
+agent? N95 and N95U first redeem one WAG successfully. The client gets
+a second WAG before the RAS disables the agent, then presents it before
+it expires. Both profiles require HTTP 400 `invalid_grant`.
+
+```sh
+.venv-conformance/bin/python conformance/run.py --role ras --realization self-acting --profile bound
+.venv-conformance/bin/python conformance/run.py --role ras --realization self-acting --profile governed
+```
+
+| What the client tries | Bound WAG | Unbound WAG |
+|---|---|---|
+| Redeem a WAG and read the report as the agent | P15 | P15U |
+| Redeem an unused WAG after disablement | N95 | N95U |
+| Redeem the same WAG again | N90 | N51 |
+| Omit the access-token proof for a DPoP-only resource | — | N61 |
+
+These cases use a [registered client](adapters.md#wag-redemption-at-the-ras).
+P15U redeems with `jwt-bearer` and sends a DPoP proof to bind the
+access token. As in P15, the token names the local agent in `sub`,
+omits `act` and comes without a refresh token.
+
 ## Full suite
 
 [Run the server cases](#run) to test the IdP, RAS and API. The suite

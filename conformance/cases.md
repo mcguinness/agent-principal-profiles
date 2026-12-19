@@ -2,9 +2,10 @@
 
 # Cases
 
-A `U` suffix marks an unbound ID-JAG variant of the preceding case.
+A `U` suffix marks a variant of the preceding case with an unbound grant.
 The [IdP cases](README.md#id-jag-issuance-by-profile) omit the issuance
-proof. The [RAS cases](README.md#id-jag-redemption-by-profile) use
+proof. At the RAS, both [ID-JAG](README.md#id-jag-redemption-by-profile)
+and [WAG](README.md#wag-redemption-by-profile) variants use
 `jwt-bearer` and send a DPoP proof for the access token. Each negative
 `U` case first checks that the selected server accepts a valid request.
 
@@ -36,6 +37,7 @@ proof. The [RAS cases](README.md#id-jag-redemption-by-profile) use
 | P21 | IdP | The one shared client `platform-client` presents platform JWTs for `workload-43` and `workload-44`; both grants name its RAS registration, `platform-api`, as `client_id`, and name `agent-43` and `agent-44` in `act`. After `agent-43` is disabled at the RAS, its grant fails with `invalid_grant`, while `agent-44`'s, redeemed with the same registration's credential, yields an access token the API serves; once `agent-43` is re-enabled, its next grant is redeemed | core: Introduction; Existing Platform JWT; Agent Principal Correlation; Applied Disablement and Revocation | A shared client with a second workload configured; disable and re-enable an agent at the RAS; a reset that clears which clients the agent arrived through |
 | P14 | IdP | `analysis-client`'s self-acting exchange, its assertion repeated as the subject token, returns a WAG with `typ` `oauth-wag+jwt` naming `agent-42` as `sub`, with no `act`, the self-acting registration `analysis-agent-client` as `client_id`, `tenant` `acme`, and the grant key in `cnf.jkt` | core: WAG Request; Self-Acting Issuance: WAG; WAG Claims; Issuance Prerequisites | `self_acting_client_id` |
 | P15 | RAS | Redeemed under `analysis-agent-client`, the WAG yields an access token naming `service-principal-42` as `sub`, with no `act` and no refresh token, and the API serves the read | core: Access Token Issuance and Response; Agent Principal Correlation; Self-Acting Access | The self-acting registration's key |
+| P15U | RAS | As P15, with an unbound WAG and an access token bound to the redemption proof key | As P15 and core: Access-Token Protection | As P15 plus `set:idp.client_profile` and `set:ras.client_profile` for self-acting access |
 | P17 | IdP | With trusted configuration making `analysis-client`'s self-acting grants for the dedicated audience `https://api.example/registration-free/acme-data/` registration-free, its self-acting exchange for that resource returns a WAG with `typ` `oauth-wag+jwt` naming `agent-42` as `sub`, with no `act`, no `client_id`, `tenant` `acme`, and the grant key in `cnf.jkt`; the same exchange without the configuration gets a WAG naming `analysis-agent-client` | core: Issuing a Registration-Free WAG; Self-Acting Issuance: WAG; WAG Claims; Issuance Prerequisites | Configure registration-free WAGs at the IdP |
 | P20 | IdP | With `analysis-client`'s client registration associations removed, its self-acting exchange for the dedicated audience still returns a WAG with no `client_id` under P17's configuration, and fails with `invalid_target` without it | core: Issuing a Registration-Free WAG; Issuance Errors | Configure registration-free WAGs at the IdP; remove the client registration association |
 | P18 | RAS | With registration-free redemption enabled at the RAS for (`https://idp.example/`, `acme`, the dedicated audience), that WAG redeemed with `jwt-dpop`, a fresh proof and no client authentication yields `token_type` DPoP, no refresh token, and an opaque access token whose introspection response is active, names `service-principal-42` as `sub`, the dedicated audience as `aud` and the grant key in `cnf.jkt`, and carries no `client_id` and no `act` | core: Optional Registration-Free Redemption; Issuing Opaque Access Tokens; Access Token Issuance and Response; JWT DPoP Grant Section 4.1 | As P17; enable registration-free redemption at the RAS; introspect a token |
@@ -112,6 +114,8 @@ proof. The [RAS cases](README.md#id-jag-redemption-by-profile) use
 | N93 | IdP | After P26 succeeds, removing the self-acting Client Association gives `unauthorized_client` | core: Self-Acting Issuance: WAG; Issuance Errors | As P26, remove the self-acting Client Association |
 | N45 | IdP | After P14 succeeds, withdrawing permission for the tenant pair (`acme`, `acme-data`) gives `invalid_target` | core: Issuance Authorization; Issuance Errors | As P14, set a tenant pair |
 | N94 | IdP | After P26 succeeds, withdrawing permission for the tenant pair gives `invalid_target` | core: Issuance Authorization; Issuance Errors | As P26, set a tenant pair |
+| N95 | RAS | After one successful redemption, the RAS disables the agent and rejects a second, unused bound WAG with `invalid_grant` | core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation | `self_acting` and `set:ras.agent_active` |
+| N95U | RAS | As N95, with two unbound WAGs | As N95 | As N95 plus the profile settings of P15U |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |
@@ -304,7 +308,7 @@ Where a case has a check to disable, the same failure applies to both.
 
 Every case names the reference checks it exercises (`CHECKS` in
 [reference.py](reference.py)) except N32, N32U, P1, P3 to P6, P11, P14, P15,
-P25, P26, S01, S08 and S10. With `--vacuity`, each case that names checks runs
+P15U, P25, P26, S01, S08 and S10. With `--vacuity`, each case that names checks runs
 once for each of them, with that check switched off, and every run
 fails; the run reports the totals. Most N cases, N11 among them, fail
 because the server then accepts the request, and N53 because the API
