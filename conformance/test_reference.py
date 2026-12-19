@@ -446,6 +446,20 @@ class FirstExchange(unittest.TestCase):
                         else:
                             issue(ctx)
 
+    def test_wag_setup_rejects_a_different_binding(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        ctx = suite.Context(cfg, adapter)
+        bound = suite.wag(ctx, dpop_key="k2")
+        unbound = suite.wag(ctx, dpop_key=None)
+        for label, grant, requested, error in (
+                ("wrong key", bound, "k", "wrong WAG proof key"),
+                ("missing binding", unbound, "k", "wrong WAG proof key"),
+                ("unexpected binding", bound, None, "WAG carries cnf")):
+            with self.subTest(label=label):
+                with mock.patch.object(adapter, "mint_wag", return_value=grant):
+                    with self.assertRaisesRegex(AssertionError, error):
+                        suite.wag(ctx, dpop_key=requested)
+
     def test_registered_wag_redemption(self):
         send, issue = suite.http, suite.wag
         for ras_only in (False, True):

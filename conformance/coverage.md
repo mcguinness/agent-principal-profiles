@@ -44,10 +44,10 @@ run separately.
   omit rejection of an untrusted tenant and just-in-time correlation
   with an unbound ID-JAG. The [four self-acting cases](README.md#wag-redemption-by-profile)
   check successful redemption, disablement, replay and proof requirements.
-  They omit tenant trust and just-in-time correlation with an unbound WAG.
-  Other cases use unbound grants for access-token protection (P5 to P7,
-  P22),
-  refusal under the bound profile (N10),
+  For unbound WAGs, tenant trust and just-in-time correlation remain
+  untested. See [self-acting access](#self-acting-access) for gaps
+  across both profiles. Other cases use unbound grants for access-token
+  protection (P5 to P7, P22), refusal under the bound profile (N10),
   deferred redemption recovery (D08) and refresh (D21). N73 rejects
   a registration-free WAG without a binding.
 * **Error order.** N62 to N69, their unbound variants where listed,
@@ -65,9 +65,16 @@ run separately.
   N54, N56, N61, N63, N86, N90 to N95 and N95U. N91 and N92 test a
   subject token mismatch only with `private_key_jwt` in
   authentication-context mode.
-  Gaps include presented evidence, the Agent Authorization's scope
-  ceiling, deferred WAG redemption and other redemption failures.
-  S08 and S09 use tokens minted through test control.
+  Presented evidence and the Agent Authorization's scope ceiling
+  remain untested. S08 and S09 use tokens minted through test control.
+* **Redemption by a registered client.** Neither profile tests a client
+  redeeming another client's WAG, a future `nbf`, a malformed `scope`
+  claim or request parameter, or deferred WAG redemption. N61 retries
+  an unbound WAG after a missing proof. N63 checks that a resource
+  mismatch takes precedence over failed agent correlation. Neither
+  tests retrying the same WAG after correcting the resource. Only
+  registration-free redemption (N77) tests a bound WAG with a missing
+  proof or a proof signed with another key.
 * **Registration-free redemption.** P17 to P20, N70 to N84, S40 and
   D30 cover selected cases. N81 tests the proof requirement at
   issuance. Client authentication tests use `private_key_jwt` except
