@@ -50,8 +50,6 @@ class Selection(unittest.TestCase):
         own = claims.select("ras", "self-acting", "bound", ["multi-tenant", "jit"])
         self.assertEqual({c.id for c in own},
                          {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63", "N90"})
-        unbound = claims.select("ras", "delegated", "governed")
-        self.assertEqual({c.id for c in unbound}, {"N30", "N50", "N59", "N60"})
         for name, (grant, profile, ids) in claims.EXTRAS.items():
             for role in {c.role.lower() for c in suite.CASES if c.id in ids.split()}:
                 added = claims.select(role, grant, profile, [name])
@@ -69,6 +67,23 @@ class Selection(unittest.TestCase):
             self.assertEqual(unbound.source, original.source)
             self.assertEqual(unbound.defeats, original.defeats)
             self.assertEqual(unbound.needs, ("set:idp.client_profile", *original.needs))
+
+    def test_delegated_ras_profiles(self):
+        bound = {c.id: c for c in claims.select("ras", "delegated", "bound")}
+        governed = {c.id: c for c in claims.select("ras", "delegated", "governed")}
+        # Grant protection and replay have their own cases in each profile.
+        paired = bound.keys() - {"N10", "N11", "N12", "N29", "N69", "N85"}
+        self.assertEqual(len(paired), 16)
+        self.assertEqual(set(governed), {"N30", "N50", "N59", "N60"}
+                         | {name + "U" for name in paired})
+        for name in paired:
+            original, unbound = bound[name], governed[name + "U"]
+            self.assertEqual(unbound.source, original.source)
+            self.assertEqual(unbound.defeats, original.defeats)
+            controls = ("set:ras.client_profile",)
+            if "mint_grant" not in original.needs:
+                controls = ("set:idp.client_profile", *controls)
+            self.assertEqual(unbound.needs, (*controls, *original.needs))
 
     def test_approval_is_selected_by_role(self):
         for role, extra in (("idp", {f"I{i:02}" for i in range(1, 11)}),

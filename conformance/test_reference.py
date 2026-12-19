@@ -49,8 +49,8 @@ class FirstExchange(unittest.TestCase):
         expected = ["P1", "P2", "P3", "N06", "N08", "N09", "N12", "N85", "N18", "N20"]
         self.assertEqual(passed, expected)
 
-    def access_fixture(self):
-        cfg, adapter, servers = run.reference_config()
+    def access_fixture(self, ras_only=False):
+        cfg, adapter, servers = run.reference_config(ras_only=ras_only)
         for server in servers:
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -279,6 +279,50 @@ class FirstExchange(unittest.TestCase):
                         for sent_proof, refused in exchanges[1:]:
                             self.assertEqual(sent_proof, proof and case.id != "N03")
                             self.assertEqual(refused.status, 400)
+
+    def test_unbound_id_jag_redemption_on_the_wire(self):
+        send = suite.http
+        cases = claims.select("ras", "delegated", "governed")
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+
+            def record(method, url, form=None, headers=None, **kwargs):
+                response = send(method, url, form, headers, **kwargs)
+                if url == cfg.idp.transport + "/token":
+                    exchanges.append(headers)
+                if url == cfg.ras.transport + "/token":
+                    redemptions.append((form, headers, response.status))
+                return response
+
+            for case in cases:
+                if not case.id.endswith("U"):
+                    continue
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    exchanges, redemptions = [], []
+                    with mock.patch.object(suite, "http", record):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    expects_exchange = not ras_only and "mint_grant" not in case.needs
+                    self.assertEqual(bool(exchanges), expects_exchange)
+                    for headers in exchanges:
+                        self.assertNotIn("DPoP", headers)
+                    for form, headers, _ in redemptions:
+                        self.assertEqual(form["grant_type"], suite.JWT_BEARER)
+                        self.assertNotIn("cnf", jws.decode(form["assertion"])[1])
+                        self.assertIn("DPoP", headers)
+                    self.assertEqual(redemptions[0][2], 200)
+                    if case.id.startswith("N"):
+                        self.assertGreaterEqual(len(redemptions), 2)
+                        first, second = redemptions[:2]
+                        self.assertTrue(first[0]["assertion"] != second[0]["assertion"],
+                                        "expected a fresh grant after the successful redemption")
+                        self.assertEqual(second[2], 400)
+
+    def test_unbound_redemption_refuses_a_bound_setup_grant(self):
+        ctx = mock.Mock()
+        with mock.patch.object(jws, "decode", return_value=({}, {"cnf": {}}, None, None)):
+            with self.assertRaisesRegex(AssertionError, "expected an unbound ID-JAG"):
+                suite.ras_id_jag(ctx, unbound=True)
 
     def test_idp_dpop_declaration_matches_bound_issuance(self):
         cfg, adapter, servers = run.reference_config()

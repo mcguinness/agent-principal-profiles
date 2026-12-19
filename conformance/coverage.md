@@ -4,31 +4,15 @@
 
 ## What a passing selection means
 
-Did the RAS refuse a grant for a disabled agent? After [setup](README.md#setup),
-run the delegated RAS selection for `governed` from the repository root.
+The RAS disabled `agent-42`. Can the client still redeem an unused
+grant? Can it still read with a token issued earlier?
 
-```sh
-.venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile governed
-```
-
-The result **4 of 4 cases passed** leaves that question open. The
-run covers the wrong grant type (N30), repeat and concurrent
-redemption (N50, N59) and a missing proof at a DPoP-only resource
-followed by a successful retry (N60).
-
-Both profiles require the RAS to reject a grant for a disabled agent.
-The `bound` selection tests that rule in N15. The `governed` run
-omits N15 and other checks that apply to unbound grants. The
-[case list](cases.md) includes these examples.
-
-| What else to verify with unbound ID-JAGs | Cases in the bound selection |
-|---|---|
-| Disabled agent using another client, failed actor gate or missing agent correlation | N40, N16, N27 |
-| Client or resource mismatch | N13, N14 |
-| Future `nbf`, invalid `scope` claim and redemption `scope` parsing | N23, N26, N87 |
-| Retry after a resource mismatch or an actor gate refusal | N57, N58 |
-| Which error takes precedence when checks fail together | N62, N64, N65, N67 |
-| Preservation of the grant's `act` in the access token | P2 |
+The [delegated RAS selections](README.md#id-jag-redemption-by-profile)
+answer the first question. N15 and N15U check that the RAS refuses a
+bound and an unbound grant, respectively. N40 and N40U repeat the
+check through another client. Neither selection tests whether the
+API still accepts an existing token. For that, run the
+[disablement exercise](../docs/architecture/changes.md#how-long-can-access-continue).
 
 In [Part 5 of the claim](CLAIM-TEMPLATE.md#part-5-evidence), record
 all applicable requirements outside the selection and any separate
@@ -43,7 +27,7 @@ run separately.
   [withdrawal exercise](../docs/architects/adoption.md#test-a-change-of-access).
 * **Optional DPoP.** The dedicated client's [ID-JAG](README.md#id-jag-issuance-by-profile)
   and [WAG](README.md#wag-issuance-by-profile) cases cover issuance
-  without a proof (P25 and the `U` cases, P26 and N92 to N94).
+  without a proof (P25 and the IdP's `U` cases, P26 and N92 to N94).
   [P27 and P28](README.md#when-dpop-is-optional) add a valid proof.
   The client must be allowed to obtain unbound grants and the
   adapter must declare whether the IdP supports DPoP. Malformed and
@@ -55,14 +39,17 @@ run separately.
 
 ## Redemption at the RAS
 
-* **Unbound grants.** Beyond the four delegated cases above, see
-  N51 and N61 for WAG replay and proof requirements, P5 to P7 and P22
-  for access-token protection and N10 for refusal under the bound
-  profile. D08 and D21 use unbound grants for deferred redemption
-  recovery and refresh. N73 rejects a registration-free WAG without
-  a binding. Other unbound redemption scenarios remain untested.
-* **Error order.** N62 to N69 and the registration-free cases N73
-  and N77 test selected combinations. Failed client authentication
+* **Unbound grants.** The [20 delegated cases](README.md#id-jag-redemption-by-profile)
+  omit rejection of an untrusted tenant and just-in-time correlation
+  with an unbound ID-JAG. The `governed` self-acting selection checks
+  only WAG replay and proof requirements (N51, N61). Other cases use
+  unbound grants for access-token protection (P5 to P7, P22),
+  refusal under the bound profile (N10),
+  deferred redemption recovery (D08) and refresh (D21). N73 rejects
+  a registration-free WAG without a binding.
+* **Error order.** N62 to N69, their unbound variants where listed,
+  and the registration-free cases N73 and N77 test selected
+  combinations. Failed client authentication
   together with an invalid DPoP proof remains untested.
 * **Refresh.** Only deferred redemption issues refresh tokens in the
   reference. The suite omits refresh without a retained DPoP key when

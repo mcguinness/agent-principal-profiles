@@ -20,7 +20,9 @@ BOUND = {
 GOVERNED = {
     "delegated": """
         P25 P27 P16U N01U N02U N04U N05U N06U N07U N08U N09U N21U N22U N25U N28U
-        N31U N32U N33U N30 N50 N59 N60""",
+        N31U N32U N33U
+        P2U N13U N14U N15U N16U N23U N26U N27U N40U N57U N58U N62U N64U N65U
+        N67U N87U N30 N50 N59 N60""",
     "self-acting": "P26 P28 N92 N93 N94 N51 N61",
 }
 # These test the access token independently of protection of the grant.
