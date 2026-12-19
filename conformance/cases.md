@@ -7,8 +7,8 @@ The [IdP cases](README.md#id-jag-issuance-by-profile) omit the issuance
 proof. At the RAS, both [ID-JAG](README.md#id-jag-redemption-by-profile)
 and [WAG](README.md#wag-redemption-by-profile) variants use
 `jwt-bearer` and send a DPoP proof for the access token. Each negative
-`U` case checks that the server accepts a valid request. N40U checks
-this after re-enablement. The others check it before the refusal.
+`U` case checks that the server accepts a valid request. N40U and N96U
+check this after re-enablement. The others check it before the refusal.
 
 | Case | Role | Checks that | Source | Test control |
 |---|---|---|---|---|
@@ -117,6 +117,8 @@ this after re-enablement. The others check it before the refusal.
 | N94 | IdP | After P26 succeeds, withdrawing permission for the tenant pair gives `invalid_target` | core: Issuance Authorization; Issuance Errors | As P26, set a tenant pair |
 | N95 | RAS | After one successful redemption, the RAS disables the agent and rejects a second, unused bound WAG with `invalid_grant` | core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation | `self_acting` and `set:ras.agent_active` |
 | N95U | RAS | As N95, with two unbound WAGs | As N95 | As N95 plus the profile settings of P15U |
+| N96 | RAS | The RAS disables the agent before any redemption. The self-acting client gets `invalid_grant` for an unused bound WAG and redeems a fresh WAG after re-enablement | core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation | As N95, reset to an agent with no redemption history and re-enable it after the refusal |
+| N96U | RAS | As N96, with unbound WAGs | As N96 | As N96 plus the profile settings of P15U |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |

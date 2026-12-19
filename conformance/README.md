@@ -377,10 +377,10 @@ needs the downstream client identifier but no RAS private key.
 
 ### WAG redemption by profile
 
-Can the client redeem a WAG it already holds when the RAS disables the
-agent? N95 and N95U first redeem one WAG successfully. The client gets
-a second WAG before the RAS disables the agent, then presents it before
-it expires. Both profiles require HTTP 400 `invalid_grant`.
+Can a client redeem an unused WAG after the RAS disables the agent?
+Both profiles require HTTP 400 `invalid_grant`, even on the agent's
+first redemption attempt. Each disablement case also verifies that
+the same client can redeem another WAG while the agent is active.
 
 ```sh
 .venv-conformance/bin/python conformance/run.py --role ras --realization self-acting --profile bound
@@ -390,7 +390,8 @@ it expires. Both profiles require HTTP 400 `invalid_grant`.
 | What the client tries | Bound WAG | Unbound WAG |
 |---|---|---|
 | Redeem a WAG and read the report as the agent | P15 | P15U |
-| Redeem an unused WAG after disablement | N95 | N95U |
+| Present the first WAG while the agent is disabled, then redeem a fresh one after re-enablement | N96 | N96U |
+| Redeem once, then present a second WAG after disablement | N95 | N95U |
 | Redeem the same WAG again | N90 | N51 |
 | Omit the access-token proof for a DPoP-only resource | — | N61 |
 

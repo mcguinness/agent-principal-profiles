@@ -34,8 +34,8 @@ another IdP, RAS or API:
 
    The self-acting registration's private key (`self_acting_client_key`)
    is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
-   N61, N63, N82, N90, N95, N95U and L03. N74 uses it only when
-   available. See [WAG redemption](#wag-redemption-at-the-ras).
+   N61, N63, N82, N90, N95, N95U, N96, N96U and L03. N74 uses it only
+   when available. See [WAG redemption](#wag-redemption-at-the-ras).
 
    N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
    `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
@@ -224,12 +224,12 @@ Apply `set("ras", "agent_active", False)` before the call returns
 and leave the client registrations enabled. The runner reports
 `not run` if the unused grant expires before the refusal arrives.
 
-* **N40 and N40U.** Reset the RAS to a provisioned agent with no
-  redemption history through any client. Use two distinct registrations.
-  The runner mints both grants for `other_ras_client_id`. That client
+* **N40, N96 and their unbound variants.** Reset the RAS to a provisioned
+  agent with no redemption history through any client. The client
   presents the first grant after disablement and a fresh grant after
-  re-enablement. This verifies that the registration works without
-  giving the agent a successful redemption before disablement.
+  re-enablement. N40 and N40U require two distinct registrations and
+  use `other_ras_client_id` for both grants. N96 and N96U use
+  `self_acting_client_id` for both WAGs.
 * **N15, N95 and their unbound variants.** The same client redeems one
   grant successfully before the RAS disables the agent.
 
@@ -300,12 +300,13 @@ the self-acting registration and its key. P15 and P15U read the report
 with a JWT access token. They report `not run` for opaque tokens.
 For P15U, use a resource that supports DPoP-bound access tokens.
 
-P15U and N95U use the profile settings of N51. Allow unbound grants at
-the IdP and set `client_profile` at the RAS to
+P15U, N95U and N96U use the profile settings of N51. Allow unbound
+grants at the IdP and set `client_profile` at the RAS to
 `[self_acting_client_id, "governed"]`. In RAS-only mode the suite signs
 the grants and needs no IdP control.
 
-For N95 and N95U, see [Disablement at the RAS](#disablement-at-the-ras).
+For N95, N96 and their unbound variants, see
+[Disablement at the RAS](#disablement-at-the-ras).
 
 ## RAS-only mode
 

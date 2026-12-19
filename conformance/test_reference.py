@@ -538,8 +538,8 @@ class FirstExchange(unittest.TestCase):
 
             def record_change(role, what, value):
                 if what == "agent_active":
-                    self.assertEqual((role, value), ("ras", False))
-                    events.append("disable")
+                    self.assertEqual(role, "ras")
+                    events.append("enable" if value else "disable")
                 set_value(role, what, value)
 
             def record_request(method, url, form=None, headers=None, **kwargs):
@@ -561,8 +561,14 @@ class FirstExchange(unittest.TestCase):
                     events.append("read")
                 return response
 
+            sequences = {
+                "P15": ["issue", 200, "read"],
+                "N95": ["issue", 200, "issue", "disable", 400],
+                "N96": ["issue", "disable", 400, "enable", "issue", 200],
+            }
             for case in suite.CASES:
-                if case.id not in ("P15", "P15U", "N95", "N95U"):
+                name = case.id.rstrip("U")
+                if name not in sequences:
                     continue
                 with self.subTest(case=case.id, ras_only=ras_only):
                     bound = not case.id.endswith("U")
@@ -572,18 +578,15 @@ class FirstExchange(unittest.TestCase):
                             mock.patch.object(adapter, "set", record_change):
                         passed, detail, _ = suite.run_case(case, cfg, adapter)
                     self.assertTrue(passed, detail)
-                    if case.id.startswith("P"):
-                        self.assertEqual(events, ["issue", 200, "read"])
-                    else:
-                        self.assertEqual(events, ["issue", 200, "issue", "disable", 400])
+                    self.assertEqual(events, sequences[name])
 
     def test_wag_disablement_requires_a_fresh_unexpired_grant(self):
         cfg, adapter = self.access_fixture(ras_only=True)
-        for case in (c for c in suite.CASES if c.id in ("N95", "N95U")):
+        for case in (c for c in suite.CASES if c.id in ("N95", "N95U", "N96", "N96U")):
             with self.subTest(case=case.id):
                 adapter.reset()
                 ctx = suite.Context(cfg, adapter)
-                grant = suite.wag(ctx, dpop_key="k" if case.id == "N95" else None)
+                grant = suite.wag(ctx, dpop_key=None if case.id.endswith("U") else "k")
                 with mock.patch.object(suite, "wag", return_value=grant):
                     with self.assertRaisesRegex(AssertionError, "fresh WAG"):
                         case.run(ctx)
@@ -592,6 +595,21 @@ class FirstExchange(unittest.TestCase):
                     with mock.patch.object(ctx, "now", side_effect=times):
                         with self.assertRaisesRegex(suite.NotRun, "expired"):
                             case.run(ctx)
+
+    def test_first_wag_refusal_needs_a_successful_redemption_after_reenable(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        set_value = adapter.set
+
+        def keep_disabled(role, what, value):
+            if (role, what, value) != ("ras", "agent_active", True):
+                set_value(role, what, value)
+
+        for case in (c for c in suite.CASES if c.id in ("N96", "N96U")):
+            with self.subTest(case=case.id):
+                with mock.patch.object(adapter, "set", keep_disabled):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("expected a token response", detail)
 
     def test_wag_issuance_without_ras_keys(self):
         cfg, adapter, servers = run.reference_config()
