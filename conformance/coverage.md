@@ -65,19 +65,19 @@ run separately.
 ## Self-acting access
 
 * **WAG.** See P14, P15, P15U, P24, P26, P28, N44 to N49, N51, N52,
-  N54, N56, N61, N63, N86, N90 to N96, N95U and N96U. N91 and N92
+  N54, N56, N61, N63, N86, N90 to N99, N95U and N96U. N91 and N92
   test a subject token mismatch only with `private_key_jwt` in
   authentication-context mode.
   Presented evidence and the Agent Authorization's scope ceiling
   remain untested. S08 and S09 use tokens minted through test control.
 * **Redemption by a registered client.** Neither profile tests a client
   redeeming another client's WAG, a future `nbf`, a malformed `scope`
-  claim or request parameter, or deferred WAG redemption. N61 retries
-  an unbound WAG after a missing proof. N63 checks that a resource
-  mismatch takes precedence over failed agent correlation. Neither
-  tests retrying the same WAG after correcting the resource. Only
-  registration-free redemption (N77) tests a bound WAG with a missing
-  proof or a proof signed with another key.
+  claim or request parameter, or deferred WAG redemption. N97 to N99
+  retry the same bound WAG after a missing proof or a proof signed
+  with another key. N61 retries an unbound WAG after a missing proof.
+  N63 checks that a resource mismatch takes precedence over failed
+  agent correlation. Retrying a registered client's WAG after
+  correcting the resource remains untested.
 * **Registration-free redemption.** P17 to P20, N70 to N84, S40 and
   D30 cover selected cases. N81 tests the proof requirement at
   issuance. Client authentication tests use `private_key_jwt` except

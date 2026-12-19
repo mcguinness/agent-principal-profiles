@@ -119,6 +119,9 @@ check this after re-enablement. The others check it before the refusal.
 | N95U | RAS | As N95, with two unbound WAGs | As N95 | As N95 plus the profile settings of P15U |
 | N96 | RAS | The RAS disables the agent before any redemption. The self-acting client gets `invalid_grant` for an unused bound WAG and redeems a fresh WAG after re-enablement | core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation | Reset the RAS to a provisioned agent with no redemption history through any client. Use `self_acting` and `set:ras.agent_active` as in N95. |
 | N96U | RAS | As N96, with unbound WAGs | As N96 | As N96 plus the profile settings of P15U |
+| N97 | RAS | A registered client presents a bound WAG without a proof and gets `invalid_grant` or `invalid_dpop_proof`. It then redeems the same WAG with the correct proof | core: Grant Protection; Redemption Checks, steps 2 and 3 | `self_acting` |
+| N98 | RAS | The client signs the proof with another key and gets `invalid_grant`. It then redeems the same bound WAG with the correct key | As N97 | `self_acting` |
+| N99 | RAS | As N97, where the resource also permits bearer tokens | As N97 | `self_acting` and `set:ras.resource_protection` |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |
@@ -354,13 +357,17 @@ fail without `idp.governed_proof_binding` because the IdP then omits
 
 N36 fails because the IdP then falls back to the
 shared client's own authentication, which resolves no agent
-(`invalid_grant`). N11 requires `invalid_grant` or `invalid_dpop_proof`,
-the two codes Grant Protection permits whatever protection the resource
-requires. Its second step makes the resource permit bearer tokens, so
-only Grant Protection can refuse the bound grant. N27 fails because the
-RAS's actor gate then refuses the uncorrelated agent with
-`actor_unauthorized`, the code Redemption Checks keeps for an actor-gate
-refusal of a valid ID-JAG's agent. N31 fails because the IdP then looks
+(`invalid_grant`). N11, N97 and N99 require `invalid_grant` or
+`invalid_dpop_proof`, the two codes Grant Protection permits for a
+missing proof. In N11's second step and in N99 the resource also
+permits bearer tokens, so only Grant Protection can refuse the bound
+grant.
+
+N27 fails because the RAS's actor gate then refuses the uncorrelated
+agent with `actor_unauthorized`, the code Redemption Checks keeps for
+an actor-gate refusal of a valid ID-JAG's agent.
+
+N31 fails because the IdP then looks
 the malformed `sub` up as a user and reports `invalid_grant`, the code
 for a valid credential that resolves no user. N32 and N32U name no check because
 the reference resolves users in two steps, and with both removed the request

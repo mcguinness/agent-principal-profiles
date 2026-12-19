@@ -393,12 +393,19 @@ the same client can redeem another WAG while the agent is active.
 | Present the first WAG while the agent is disabled, then redeem a fresh one after re-enablement | N96 | N96U |
 | Redeem once, then present a second WAG after disablement | N95 | N95U |
 | Redeem the same WAG again | N90 | N51 |
-| Omit the access-token proof for a DPoP-only resource | — | N61 |
+| Omit the proof at a DPoP-only resource | N97 | N61 |
+| Omit the proof where the resource also permits bearer tokens | N99 | — |
+| Sign the proof with a different key | N98 | — |
 
 These cases use a [registered client](adapters.md#wag-redemption-at-the-ras).
-P15U redeems with `jwt-bearer` and sends a DPoP proof to bind the
-access token. As in P15, the token names the local agent in `sub`,
-omits `act` and comes without a refresh token.
+A bound WAG requires proof of its own key even where the resource
+accepts bearer tokens. In N97 to N99 the client corrects the proof
+after the refusal and redeems the same WAG.
+
+For an unbound WAG, the resource can still require a proof to protect
+the access token (N61). P15U redeems with `jwt-bearer` and sends a
+DPoP proof to bind the access token. As in P15, the token names the
+local agent in `sub`, omits `act` and comes without a refresh token.
 
 ## Full suite
 
