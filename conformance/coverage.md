@@ -11,19 +11,30 @@ run the delegated RAS selection for `governed` from the repository root.
 .venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile governed
 ```
 
-The result **4 of 4 cases passed** leaves that question open. It covers the
-wrong grant type (N30), repeat and concurrent redemption (N50, N59)
-and a missing proof at a DPoP-only resource (N60).
+The result **4 of 4 cases passed** leaves that question open. The
+run covers the wrong grant type (N30), repeat and concurrent
+redemption (N50, N59) and a missing proof at a DPoP-only resource
+followed by a successful retry (N60).
 
-Both profiles require the RAS to check for a disabled agent (N15),
-a failed actor gate (N16) and missing agent correlation (N27). The
-suite tests those checks only with bound grants.
+Both profiles require the RAS to reject a grant for a disabled agent.
+The `bound` selection tests that rule in N15. The `governed` run
+omits N15 and other checks that apply to unbound grants. The
+[case list](cases.md) includes these examples.
+
+| What else to verify with unbound ID-JAGs | Cases in the bound selection |
+|---|---|
+| Disabled agent using another client, failed actor gate or missing agent correlation | N40, N16, N27 |
+| Client or resource mismatch | N13, N14 |
+| Future `nbf`, invalid `scope` claim and redemption `scope` parsing | N23, N26, N87 |
+| Retry after a resource mismatch or an actor gate refusal | N57, N58 |
+| Which error takes precedence when checks fail together | N62, N64, N65, N67 |
+| Preservation of the grant's `act` in the access token | P2 |
 
 In [Part 5 of the claim](CLAIM-TEMPLATE.md#part-5-evidence), record
-any separate evidence for those requirements with unbound grants.
-List cases that could not run separately. Use the
-[case list](cases.md) to check the role, source and controls for each
-case. The [client tests](clients.md) run separately.
+all applicable requirements outside the selection and any separate
+evidence for them. Use the **Cases not run** row for selected cases
+that could not run and explain why. The [client tests](clients.md)
+run separately.
 
 ## Issuance at the IdP
 
@@ -46,8 +57,10 @@ case. The [client tests](clients.md) run separately.
 
 * **Unbound grants.** Beyond the four delegated cases above, see
   N51 and N61 for WAG replay and proof requirements, P5 to P7 and P22
-  for access-token protection, and N10 and D08 for cases that use
-  unbound grants as setup.
+  for access-token protection and N10 for refusal under the bound
+  profile. D08 and D21 use unbound grants for deferred redemption
+  recovery and refresh. N73 rejects a registration-free WAG without
+  a binding. Other unbound redemption scenarios remain untested.
 * **Error order.** N62 to N69 and the registration-free cases N73
   and N77 test selected combinations. Failed client authentication
   together with an invalid DPoP proof remains untested.
@@ -75,15 +88,15 @@ case. The [client tests](clients.md) run separately.
 API selections test access tokens independently of grant protection.
 
 * **Introspection.** S10 to S13 test API processing. The RAS's own
-  responses are tested for registration-free tokens (P18, N79, N84).
+  responses are checked directly only for tokens from registration-free
+  redemption (P18, N79, N84).
   N84 checks disablement. Opaque tokens minted through test control
   lack an agent association, so disablement has no effect on their
   introspection responses. S42 and S43 test scope and
-  `authorization_details` at the API with minted tokens. Gaps include
-  introspection of RAS-issued tokens with authorization details,
-  caching, freshness and certificate binding. If another redemption
-  returns an opaque token, cases that need JWT claims report
-  `not run`.
+  `authorization_details` at the API with minted tokens. Caching,
+  freshness and certificate binding remain untested. If another
+  redemption returns an opaque token, cases that need JWT claims
+  report `not run`.
 * **Policy.** The [policy service](policy.md) is a test fixture.
   The suite omits a real policy decision point, decisions the API
   cannot interpret and policy services at the IdP or RAS. For local API
@@ -117,7 +130,8 @@ API selections test access tokens independently of grant protection.
   refusal before approval. I03 to I09 simulate decisions. Gaps include
   approver authentication and display, narrower approvals, cancellation,
   outages, polling rate limits, WAGs, shared clients and continuation.
-  The local walkthrough adds a write and read-back.
+  Only the local walkthrough writes to the API and reads the file
+  back. The deferred issuance cases stop before those requests.
 * **[Deferred redemption](deferred.md)** omits `slow_down` and
   cancellation by revoking the deferral code. While a request is
   pending, the suite does not test grant-derived revocation or

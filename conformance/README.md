@@ -351,7 +351,8 @@ also runs separately.
 | Actor checks, introspection and error order | [Policy services at the API](policy.md#policy-services-at-the-api) |
 | Grant and access-token status | [Token status lists](status.md#token-status-lists) |
 
-A pass is evidence only for the cases that ran. Check the
+Passing the suite does not establish conformance. A pass supplies
+evidence only for the cases that ran. Check the
 [coverage limits](coverage.md#what-the-suite-does-not-cover) and
 [reference configuration](reference.md#configuration-the-reference-assumes)
 before recording the result in the [claim template](CLAIM-TEMPLATE.md#part-5-evidence).

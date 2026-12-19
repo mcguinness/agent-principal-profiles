@@ -3561,7 +3561,7 @@ fit".
 
 ## Conformance Reference Implementation
 
-* **Organization:** the document author.
+* **Organization:** The document author.
 * **Description:** The [test suite](https://github.com/mcguinness/agent-principal-profiles/tree/main/conformance)
   acts as the client in positive and negative tests of an IdP, a RAS,
   and an API. A separate harness tests a client by supplying metadata
@@ -3575,14 +3575,14 @@ fit".
   capabilities, including the platform JWT input and registration-free
   WAG redemption. The [coverage limits](https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/coverage.md)
   vary by role and profile.
-* **Version compatibility:** the editor's copy of this document and its
-  companions; no revision has been submitted.
-* **Licensing:** a Contribution under BCP 78, BCP 79, and the IETF
-  Trust Legal Provisions; see the repository's LICENSE.md.
+* **Version compatibility:** The editor's copy of this document and its
+  companions. No revision has been submitted.
+* **Licensing:** A Contribution under BCP 78, BCP 79, and the IETF
+  Trust Legal Provisions. See the repository's LICENSE.md.
 * **Interoperability:** Not yet tested with another implementation.
   In RAS-only mode, the suite signs the grants itself to test the RAS
   and API without an IdP.
-* **Contact:** the document author.
+* **Contact:** The document author.
 * **Last update:** December 2026.
 
 --- back
