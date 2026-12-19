@@ -80,6 +80,10 @@ class Selection(unittest.TestCase):
             original, unbound = bound[name], governed[name + "U"]
             self.assertEqual(unbound.source, original.source)
             self.assertEqual(unbound.defeats, original.defeats)
+            if name == "N13":
+                self.assertEqual(original.needs, ())
+                self.assertEqual(unbound.needs, ("set:ras.client_profile", "mint_grant"))
+                continue
             controls = ("set:ras.client_profile",)
             if "mint_grant" not in original.needs:
                 controls = ("set:idp.client_profile", *controls)

@@ -61,7 +61,7 @@ proof. The [RAS cases](README.md#id-jag-redemption-by-profile) use
 | N11 | RAS | A bound grant redeemed without a proof fails with `invalid_grant` or `invalid_dpop_proof`, at the DPoP-only resource and again where the resource permits bearer tokens | core: Renewal and Negative Tests, redemption omits the proof; Redemption Checks, step 2 (Proof for access-token protection) | Permit bearer for the resource |
 | N12 | RAS | A redemption proven with another key fails with `invalid_grant` | core: Grant Protection | None |
 | N13 | RAS | A grant redeemed by a client other than its `client_id` fails with `invalid_grant` | core: Redemption Request; ID-JAG Section 4.4.1 | None; needs a second RAS client |
-| N13U | RAS | Redemption by the other client fails with `invalid_grant` | As N13 | As N13 plus `set:idp.client_profile` at issuance and `set:ras.client_profile` for both RAS registrations |
+| N13U | RAS | Both clients redeem their own unbound grants. The second gets `invalid_grant` for a fresh grant naming the first | As N13 | `mint_grant` and `set:ras.client_profile` for both RAS registrations |
 | N14 | RAS | A `resource` parameter other than the grant's fails with `invalid_target` | core: Redemption Checks, step 4 (Requested resource) | None |
 | N14U | RAS | A resource mismatch gives `invalid_target` | As N14 | As N14 plus `set:idp.client_profile` and `set:ras.client_profile` |
 | N15 | RAS | A grant for an agent disabled at the RAS fails with `invalid_grant` | core: Agent Principal Correlation; Applied Disablement and Revocation | Disable the agent at the RAS |

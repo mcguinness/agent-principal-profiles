@@ -1002,14 +1002,16 @@ class Case:
 CASES = []
 
 
-def case(id, role, title, source, needs=(), defeats=(), *, unbound_id_jag=None):
+def case(id, role, title, source, needs=(), defeats=(), *, unbound_id_jag=None,
+         unbound_needs=()):
     """An optional second ID exercises the same rule with an unbound ID-JAG."""
     def register(fn):
         CASES.append(Case(id, role, title, source, fn, tuple(needs), tuple(defeats)))
         if unbound_id_jag:
-            run, controls = unbound_variant(fn, role, needs, negative=id.startswith("N"))
+            variant_needs = (*needs, *unbound_needs)
+            run, controls = unbound_variant(fn, role, variant_needs, negative=id.startswith("N"))
             CASES.append(Case(unbound_id_jag, role, f"Unbound ID-JAG: {title}", source,
-                              run, (*controls, *needs), tuple(defeats)))
+                              run, (*controls, *variant_needs), tuple(defeats)))
         return fn
     return register
 
@@ -1730,11 +1732,20 @@ def n12(ctx):
 
 @case("N13", "RAS", "Rejects a grant redeemed by a client other than its client_id",
       "core: Redemption Request; ID-JAG Section 4.4.1", defeats=("ras.client_id",),
-      unbound_id_jag="N13U")
+      unbound_id_jag="N13U", unbound_needs=("mint_grant",))
 def n13(ctx, unbound=False):
     if unbound:
-        ctx.adapter.set("ras", "client_profile", [ctx.cfg.other_ras_client_id, "governed"])
-    grant = ras_id_jag(ctx, unbound)
+        other = ctx.cfg.other_ras_client_id
+        ctx.adapter.set("ras", "client_profile", [other, "governed"])
+        # A registration that refuses all unbound grants also returns invalid_grant.
+        own = ras_id_jag(ctx, unbound=True, client_id=other)
+        response = ctx.client.redeem(own, as_other_client=True)
+        check(response.status == 200,
+              "setup: the second RAS client could not redeem its own unbound grant")
+        expect_token_response(response)
+        grant = ras_id_jag(ctx, unbound=True, mint=True)
+    else:
+        grant = ctx.grant()
     expect_error(ctx.client.redeem(grant, as_other_client=True), 400, "invalid_grant")
 
 

@@ -224,6 +224,12 @@ cases. The runner also calls `set("ras", "client_profile", "governed")`
 after reset. N13U and N40U apply the setting to the second registration
 as well, with `[other_ras_client_id, "governed"]`.
 
+N13U first verifies that each client can redeem an unbound grant issued
+to it. Otherwise, a second registration that rejects every unbound grant
+could appear to enforce the client ID check. Outside RAS-only mode,
+N13U needs `mint_grant` to name each registration. Without that control,
+the runner reports `not run`.
+
 Cases using `mint_grant` omit `cnf` in the supplied claims. The other
 cases set the IdP client profile to `governed` and request the grant
 without a proof. In [RAS-only mode](#ras-only-mode) the suite signs

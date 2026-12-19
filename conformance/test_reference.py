@@ -311,12 +311,45 @@ class FirstExchange(unittest.TestCase):
                         self.assertNotIn("cnf", jws.decode(form["assertion"])[1])
                         self.assertIn("DPoP", headers)
                     self.assertEqual(redemptions[0][2], 200)
-                    if case.id.startswith("N"):
+                    if case.id == "N13U":
+                        main, other = cfg.ras_client_id, cfg.other_ras_client_id
+                        grants = [jws.decode(form["assertion"])[1] for form, _, _ in redemptions]
+                        self.assertEqual(len({grant["jti"] for grant in grants}), 3)
+                        self.assertEqual(
+                            [(grant["client_id"], form["client_id"], status)
+                             for grant, (form, _, status) in zip(grants, redemptions)],
+                            [(main, main, 200), (other, other, 200), (main, other, 400)])
+                    elif case.id.startswith("N"):
                         self.assertGreaterEqual(len(redemptions), 2)
                         first, second = redemptions[:2]
                         self.assertTrue(first[0]["assertion"] != second[0]["assertion"],
                                         "expected a fresh grant after the successful redemption")
                         self.assertEqual(second[2], 400)
+
+    def test_n13u_rejects_a_bound_only_second_registration(self):
+        cfg, adapter = self.access_fixture()
+        case = next(c for c in suite.CASES if c.id == "N13U")
+        set_value = adapter.set
+
+        def leave_other_bound(role, what, value):
+            if (role, what) == ("ras", "client_profile") and value == [
+                    cfg.other_ras_client_id, "governed"]:
+                return
+            set_value(role, what, value)
+
+        # A blanket refusal would mask the missing client_id check.
+        with mock.patch.object(adapter, "set", side_effect=leave_other_bound):
+            passed, detail, _ = suite.run_case(case, cfg, adapter, disable=("ras.client_id",))
+        self.assertIs(passed, False)
+        self.assertIn("second RAS client", detail)
+
+    def test_n13u_without_grant_minting(self):
+        cfg, adapter = self.access_fixture()
+        case = next(c for c in suite.CASES if c.id == "N13U")
+        with mock.patch.object(adapter, "mint_grant", side_effect=suite.NotRun("no mint_grant")):
+            passed, detail, _ = suite.run_case(case, cfg, adapter)
+        self.assertIsNone(passed)
+        self.assertIn("mint_grant", detail)
 
     def test_unbound_redemption_refuses_a_bound_setup_grant(self):
         ctx = mock.Mock()

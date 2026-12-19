@@ -340,8 +340,9 @@ subject and preserve the grant's `act`.
 | Replay and single use | N85 | N50, N59 |
 
 Each negative RAS case ending in `U` first redeems a valid unbound
-grant, then tests the refusal with a fresh grant. See the
-[adapter settings](adapters.md#unbound-id-jag-redemption) and
+grant, then tests the refusal with a fresh grant. In N13U, both clients
+redeem their own grants before the second tries one issued to the first.
+See the [adapter settings](adapters.md#unbound-id-jag-redemption) and
 [coverage limits](coverage.md#what-a-passing-selection-means).
 
 ### WAG issuance by profile
