@@ -15,7 +15,7 @@ BOUND = {
         P1 P2 P16 N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15
         N16 N21 N22 N23 N25 N26 N27 N28 N29 N31 N32 N33 N40 N57 N58 N62
         N64 N65 N67 N69 N85 N87""",
-    "self-acting": "P14 P15 N91 N44 N45 N90 N95",
+    "self-acting": "P14 P15 N91 N44 N45 N90 N95 N96",
 }
 GOVERNED = {
     "delegated": """
@@ -23,7 +23,7 @@ GOVERNED = {
         N31U N32U N33U
         P2U N13U N14U N15U N16U N23U N26U N27U N40U N57U N58U N62U N64U N65U
         N67U N87U N30 N50 N59 N60""",
-    "self-acting": "P26 P28 N92 N93 N94 P15U N51 N61 N95U",
+    "self-acting": "P26 P28 N92 N93 N94 P15U N51 N61 N95U N96U",
 }
 # These test the access token independently of protection of the grant.
 API = {"delegated": "P3 P4 N17 N18 N19 N20 N24 N53", "self-acting": "N86"}

@@ -7,11 +7,13 @@
 The RAS disabled `agent-42`. Can the client still redeem an unused
 grant? Can it still read with a token issued earlier?
 
-The [delegated RAS selections](README.md#id-jag-redemption-by-profile)
-test disablement before any redemption (N40, N40U) and after a
-successful redemption (N15, N15U). The [self-acting selections](README.md#wag-redemption-by-profile)
-test only the latter (N95, N95U). They leave disablement before the
-first WAG redemption untested.
+The RAS must refuse the unused grant whether or not it has already
+issued a token for the agent. These cases test that refusal.
+
+| When the RAS disables the agent | [ID-JAG](README.md#id-jag-redemption-by-profile) | [WAG](README.md#wag-redemption-by-profile) |
+|---|---|---|
+| Before any redemption | N40, N40U | N96, N96U |
+| After a successful redemption | N15, N15U | N95, N95U |
 
 To see whether the API still accepts an existing token, run the
 [disablement exercise](../docs/architecture/changes.md#how-long-can-access-continue).
@@ -43,7 +45,7 @@ run separately.
 
 * **Unbound grants.** The [20 delegated cases](README.md#id-jag-redemption-by-profile)
   omit rejection of an untrusted tenant and just-in-time correlation
-  with an unbound ID-JAG. The [four self-acting cases](README.md#wag-redemption-by-profile)
+  with an unbound ID-JAG. The [five self-acting cases](README.md#wag-redemption-by-profile)
   check successful redemption, disablement, replay and proof requirements.
   For unbound WAGs, tenant trust and just-in-time correlation remain
   untested. See [self-acting access](#self-acting-access) for gaps
@@ -63,8 +65,8 @@ run separately.
 ## Self-acting access
 
 * **WAG.** See P14, P15, P15U, P24, P26, P28, N44 to N49, N51, N52,
-  N54, N56, N61, N63, N86, N90 to N95 and N95U. N91 and N92 test a
-  subject token mismatch only with `private_key_jwt` in
+  N54, N56, N61, N63, N86, N90 to N96, N95U and N96U. N91 and N92
+  test a subject token mismatch only with `private_key_jwt` in
   authentication-context mode.
   Presented evidence and the Agent Authorization's scope ceiling
   remain untested. S08 and S09 use tokens minted through test control.

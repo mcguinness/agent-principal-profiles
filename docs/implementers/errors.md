@@ -44,7 +44,7 @@ ending in `U` expect the same errors as their bound counterparts.
 
 [Redemption Checks][redemption-common]; cases N10 to N16, N23, N26,
 N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, N85, N87 to
-N90, N95 and N95U. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-redemption-by-profile)
+N90, N95, N95U, N96 and N96U. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-redemption-by-profile)
 expect the same errors as their bound counterparts.
 
 * `invalid_grant`:
@@ -64,8 +64,8 @@ expect the same errors as their bound counterparts.
     redemption, so a request it rejects leaves the grant redeemable once
     the client corrects it;
   * an `act` agent, or a WAG's subject, that is uncorrelated, disabled,
-    or restricted. [N95 and N95U](../../conformance/README.md#wag-redemption-by-profile)
-    check disablement with an unused WAG;
+    or restricted. The [disablement cases](../../conformance/coverage.md#what-a-passing-selection-means)
+    check both grants before and after the first successful redemption;
   * a grant whose resource has no Target Tenant that the RAS can
     determine unambiguously, or is not governed for it;
   * a grant from a multi-tenant issuer without a `tenant` the RAS

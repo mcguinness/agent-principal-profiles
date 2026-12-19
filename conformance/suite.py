@@ -1799,14 +1799,18 @@ def reject_disabled_id_jag(ctx, *, unbound, other_client=False):
             check(jkt(claims) == key_jkt(ctx), "setup: wrong ID-JAG proof key")
         return grant
 
-    if other_client:
-        # Keep the agent's first redemption attempt on the second registration.
-        expect_disabled_agent(ctx, issue(), as_other_client=True)
+    check_agent_disablement(ctx, issue, first_redemption=other_client, as_other_client=other_client)
+
+
+def check_agent_disablement(ctx, issue, *, first_redemption, **registration):
+    """Use the same registration for the refusal and the successful redemption."""
+    if first_redemption:
+        expect_disabled_agent(ctx, issue(), **registration)
         ctx.adapter.set("ras", "agent_active", True)
-        expect_token_response(ctx.client.redeem(issue(), as_other_client=True))
+        expect_token_response(ctx.client.redeem(issue(), **registration))
     else:
-        expect_token_response(ctx.client.redeem(issue()))
-        expect_disabled_agent(ctx, issue())
+        expect_token_response(ctx.client.redeem(issue(), **registration))
+        expect_disabled_agent(ctx, issue(), **registration)
 
 
 def expect_disabled_agent(ctx, grant, **registration):
@@ -2483,17 +2487,48 @@ def n95u(ctx):
     reject_disabled_wag(ctx, dpop_key=None)
 
 
-def reject_disabled_wag(ctx, *, dpop_key):
-    """Distinguish disablement from blanket refusal, replay and expiry."""
-    first = wag(ctx, dpop_key=dpop_key)
-    expect_token_response(ctx.client.redeem(first, as_self_acting=True))
-    unused = wag(ctx, dpop_key=dpop_key)
-    used, pending = jws.decode(first)[1], jws.decode(unused)[1]
-    check(used["jti"] != pending["jti"], "setup: expected a fresh WAG")
-    check(pending["sub"] == ctx.cfg.expect["agent"], "setup: WAG names another agent")
-    for name in ("iss", "sub", "client_id", "resource", "scope", "tenant"):
-        check(used.get(name) == pending.get(name), f"setup: WAG {name} changed")
-    expect_disabled_agent(ctx, unused, as_self_acting=True)
+@case("N96", "RAS", "Rejects a disabled agent's first bound WAG and accepts a fresh one "
+      "after re-enablement",
+      "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
+      needs=("self_acting", "set:ras.agent_active"), defeats=("ras.agent_eligibility",))
+def n96(ctx):
+    self_acting(ctx)
+    reject_disabled_wag(ctx, dpop_key="k", first_redemption=True)
+
+
+@case("N96U", "RAS", "Rejects a disabled agent's first unbound WAG and accepts a fresh one "
+      "after re-enablement",
+      "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
+      needs=("self_acting", "set:ras.agent_active", "set:idp.client_profile",
+             "set:ras.client_profile"), defeats=("ras.agent_eligibility",))
+def n96u(ctx):
+    cfg = self_acting(ctx)
+    unbound_profile(ctx, cfg.self_acting_client_id)
+    reject_disabled_wag(ctx, dpop_key=None, first_redemption=True)
+
+
+def reject_disabled_wag(ctx, *, dpop_key, first_redemption=False):
+    """N96 disables before any redemption. N95 disables after a successful one."""
+    cfg = ctx.cfg
+    first = None
+
+    def issue():
+        nonlocal first
+        grant = wag(ctx, dpop_key=dpop_key)
+        claims = jws.decode(grant)[1]
+        check(claims.get("iss") == cfg.idp.issuer and claims.get("sub") == cfg.expect["agent"],
+              "setup: WAG names another agent")
+        check(claims.get("client_id") == cfg.self_acting_client_id, "setup: unexpected WAG client")
+        check(isinstance(claims.get("jti"), str) and claims["jti"], "setup: missing WAG jti")
+        if first is None:
+            first = claims
+        else:
+            check(first["jti"] != claims["jti"], "setup: expected a fresh WAG")
+            for name in ("resource", "scope", "tenant"):
+                check(first.get(name) == claims.get(name), f"setup: WAG {name} changed")
+        return grant
+
+    check_agent_disablement(ctx, issue, first_redemption=first_redemption, as_self_acting=True)
 
 
 @case("N91", "IdP", "Rejects a WAG subject token with the same claims but different bytes",
