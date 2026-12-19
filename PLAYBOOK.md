@@ -68,4 +68,5 @@ and check what remains usable.
 * <a id="roll-back-an-onboarding"></a>[Roll back an onboarding](docs/operations/rollback.md)
 * <a id="audit-evidence"></a>[Audit evidence](docs/operations/audit.md)
   * <a id="a-worked-trace"></a>[A worked trace](docs/operations/audit.md#a-worked-trace)
+  * <a id="verify-the-links-before-deployment"></a>[Verify the links before deployment](docs/operations/audit.md#verify-the-links-before-deployment)
   * <a id="where-security-tooling-plugs-in"></a>[Where security tooling plugs in](docs/operations/audit.md#where-security-tooling-plugs-in)

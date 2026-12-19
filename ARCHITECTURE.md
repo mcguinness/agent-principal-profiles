@@ -199,6 +199,7 @@ receive the same grant at the same time. Can both issue a token?
   * <a id="one-deployment-end-to-end"></a>[One deployment, end to end](docs/architecture/flows.md#one-deployment-end-to-end)
   * <a id="what-each-choice-costs"></a>[What each choice costs](docs/architecture/flows.md#what-each-choice-costs)
 * <a id="changes-failures-and-recovery"></a>[Changes, failures, and recovery](docs/architecture/changes.md)
+  * <a id="how-long-can-access-continue"></a>[How long can access continue?](docs/architecture/changes.md#how-long-can-access-continue)
   * <a id="kill-switch"></a>[Kill switch](docs/architecture/changes.md#kill-switch)
   * <a id="failures"></a>[Failures](docs/architecture/changes.md#failures)
 * <a id="optional-integrations-and-boundaries"></a>[Optional integrations and boundaries](docs/architecture/integrations.md)

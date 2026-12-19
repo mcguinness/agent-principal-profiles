@@ -3488,9 +3488,12 @@ protection window.
 # Privacy Considerations {#privacy}
 
 A stable agent identifier supports auditing across resources, users,
-and instances. Preserving the same issuer-qualified actor also lets
-a resource domain link the agent's activity on behalf of different
-users.
+and instances. It also lets a resource domain link requests made on
+behalf of different users. In {{walkthrough}}, the access token's
+`sub` identifies Alice as `user-108`. If the same agent acts for
+another user at the file service, `sub` changes. The RAS preserves
+the same `act.iss` (`https://idp.example/`) and `act.sub`
+(`agent-42`) in both access tokens ({{actor-preservation}}).
 
 Issuers SHOULD disclose only the agent attributes needed for the
 authorized purpose. User and agent context remain separate when the
