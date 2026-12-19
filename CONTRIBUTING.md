@@ -119,6 +119,7 @@ the repository root.
 ```sh
 python3 tools/check_examples.py
 python3 tools/check_citations.py
+python3 tools/test_check_docs.py
 python3 tools/test_check_family_refs.py
 python3 tools/check_family_refs.py
 ```
@@ -126,8 +127,15 @@ python3 tools/check_family_refs.py
 These checks compare copied examples with draft text, look up cited
 sections in the records for pinned revisions of external specifications,
 and check section titles and anchors across the draft family and the reader guides.
-Changes under `docs/` also trigger these checks. To check only local
-links, run `python3 tools/check_docs.py`.
+Changes under `docs/` also trigger these checks.
+
+When adding a section to a guide listed in the contents of
+[Architecture](ARCHITECTURE.md#explore-the-architecture), the
+[Implementer's Guide](IMPLEMENTERS-GUIDE.md#configuration-and-extensions)
+or the [Playbook](PLAYBOOK.md#runbooks-and-procedures), update its
+index. Run `python3 tools/check_docs.py` to check local links and find
+missing entries for `#` and `##` headings. A link to the page covers
+its title. Deeper headings are optional.
 
 After changing a pin or citing a new section, run
 `python3 tools/check_citations.py --fetch --update` and review what it

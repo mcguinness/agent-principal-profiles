@@ -177,7 +177,10 @@ receive the same grant at the same time. Can both issue a token?
 ## Explore the architecture
 
 * <a id="design-review-for-iam-architects"></a>[Design review for IAM architects](docs/architects/adoption.md)
+  * <a id="who-decides-what-the-agent-can-do"></a>[Who decides what the agent can do?](docs/architects/adoption.md#who-decides-what-the-agent-can-do)
+  * <a id="choose-the-first-integration"></a>[Choose the first integration](docs/architects/adoption.md#choose-the-first-integration)
   * <a id="test-a-change-of-access"></a>[Test a change of access](docs/architects/adoption.md#test-a-change-of-access)
+  * <a id="verify-your-deployment"></a>[Verify your deployment](docs/architects/adoption.md#verify-your-deployment)
 * <a id="identity-authority-and-responsibility"></a>[Identity, authority, and responsibility](docs/architecture/identity.md)
   * <a id="issuers-tenants-and-executions"></a>[Issuers, tenants, and executions](docs/architecture/identity.md#issuers-tenants-and-executions)
   * <a id="sub-agents-and-orchestrators"></a>[Sub-agents and orchestrators](docs/architecture/identity.md#sub-agents-and-orchestrators)
