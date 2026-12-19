@@ -335,36 +335,29 @@ needs the downstream client identifier but no RAS private key.
 
 ## Full suite
 
-The full suite tests self-acting issuance and redemption (P14,
-P15, P26, P28, N44 to N49, N51, N52, N54, N90 to N94), including
-registration-free WAGs, which name no client (P17 to P20, N70 to N84, S40, D30), the existing platform JWT
-input for a shared client (P11 to P13, P21, N36 to N39), and just-in-time
-correlation (N34, N47 to N49, N54), and the RAS's acceptance point,
-missing proof and error precedence (N57 to N69). It also holds tests of the oversight companion's
-[deferred issuance at the IdP](#approval-at-issuance) and
-deferred redemption at the reference RAS ([Deferred redemption at the
-RAS](deferred.md#deferred-redemption-at-the-ras)), and of the core's Optional
-Policy Services, error selection order, self-acting access and
-introspection at the reference API ([Policy services at the
-API](policy.md#policy-services-at-the-api)), and of the lifecycle profile's
-token status capabilities ([Token status lists](status.md#token-status-lists)).
+[Run the server cases](#run) to test the IdP, RAS and API. The suite
+acts as the client. To check what a client sends, use the separate
+[client tests](clients.md). The [gateway exercise](#gateway-continuation)
+also runs separately.
 
-The drafts define every requirement. The suite tests a subset of them,
-and passing it is evidence for that subset only, not a conformance claim.
-[CLAIM-TEMPLATE.md](CLAIM-TEMPLATE.md) is a form for stating a claim:
-what the core requires a claim to name, optional capabilities,
-companion claims, the configuration a peer must agree on, and the
-suite results offered as evidence.
+| What do you want to check? | Where to look |
+|---|---|
+| Delegated and self-acting exchanges | [First exchange](#first-exchange) and [self-acting access](#self-acting-access), with [WAG coverage limits](coverage.md#self-acting-access) |
+| Two agents behind one client | Platform JWT cases P11 to P13, P21 and N36 to N39 in the [case list](cases.md#cases) |
+| WAG redemption without a client registration | P17 to P20, N70 to N84, S40 and D30 |
+| Just-in-time agent correlation | N34, N47 to N49, N52, N54 and N63 |
+| When the RAS accepts a grant and which error it returns | N57 to N69, including [concurrent redemption](cases.md#concurrent-redemption) |
+| Approval before issuing a grant or redeeming it | [IdP issuance](#approval-at-issuance) and [RAS redemption](deferred.md#deferred-redemption-at-the-ras) |
+| Actor checks, introspection and error order | [Policy services at the API](policy.md#policy-services-at-the-api) |
+| Grant and access-token status | [Token status lists](status.md#token-status-lists) |
 
-* [Run](#run)
-* [Cases](cases.md#cases)
-* [Deferred redemption at the RAS](deferred.md#deferred-redemption-at-the-ras)
-* [Policy services at the API](policy.md#policy-services-at-the-api)
-* [Token status lists](status.md#token-status-lists)
-* [What the suite does not cover](coverage.md#what-the-suite-does-not-cover)
-* [Running against another implementation](adapters.md#running-against-another-implementation)
-* [Configuration the reference assumes](reference.md#configuration-the-reference-assumes)
-* [Draft questions found while implementing](questions.md#draft-questions-found-while-implementing)
+A pass is evidence only for the cases that ran. Check the
+[coverage limits](coverage.md#what-the-suite-does-not-cover) and
+[reference configuration](reference.md#configuration-the-reference-assumes)
+before recording the result in the [claim template](CLAIM-TEMPLATE.md#part-5-evidence).
+To test [another implementation](adapters.md#running-against-another-implementation),
+check which controls it can supply for each case. See also
+[draft questions found while implementing](questions.md#draft-questions-found-while-implementing).
 
 ## Run
 
@@ -378,10 +371,14 @@ check that each cited reference check affects the result.
 `run.py` starts the reference IdP, RAS and API on localhost ports, plays
 the client, and prints one line per case. `--vacuity` then runs every
 case that cites reference checks once for each check, with that check
-switched off, prints why the case failed, and fails if it still passes. `--list` prints each case's source and
-the test-control capabilities it needs. `--ras-only` runs the suite in
-RAS-only mode ([below](adapters.md#ras-only-mode)). The exit status is non-zero
-on any failure. [test_reference.py](test_reference.py) checks reference
+switched off. It prints why the case failed and fails the run if the
+case still passes. The exit status is non-zero on any failure.
+
+Use `--list` to see each case's source and required controls. With
+[`--ras-only`](adapters.md#ras-only-mode), the suite signs grants to
+test the RAS and API. It reports IdP cases as `not run`.
+
+[test_reference.py](test_reference.py) checks reference
 behavior that test control does not return, such as the
 `authorization_details` of the access request a deferred redemption
 opens, and behavior that depends on the reference's own authorization

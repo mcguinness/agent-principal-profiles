@@ -2,105 +2,133 @@
 
 # What the suite does not cover
 
-A passing selection shows which examples worked. The dedicated client
-tests withdrawal at the IdP with DPoP (N09) and without it (N09U).
-These cases cover new grants only. See the
-[withdrawal exercise](../docs/architects/adoption.md#test-a-change-of-access)
-for grants and tokens already issued. API cases test access tokens
-independently of the grant profile. Record untested requirements in
-the [claim template](CLAIM-TEMPLATE.md).
+## What a passing selection means
 
-The delegated RAS selection for `governed` runs N30, N50, N59 and N60.
-It omits checks that the suite exercises only with bound grants,
-including a disabled agent (N15), a failed actor gate (N16) and a
-missing agent correlation (N27). Both profiles require those checks.
+Did the RAS refuse a grant for a disabled agent? After [setup](README.md#setup),
+run the delegated RAS selection for `governed` from the repository root.
 
-The [server cases](cases.md) and [client checks](clients.md) cover a
-subset of the profiles. Record these limits when reporting results.
-The server suite leaves the following areas untested or partly tested.
+```sh
+.venv-conformance/bin/python conformance/run.py --role ras --realization delegated --profile governed
+```
 
-* malformed or replayed proofs at issuance under `governed`.
-  [P27 and P28](README.md#when-dpop-is-optional) test a valid proof.
-  They require a client permitted to obtain unbound grants and a
-  declaration of IdP DPoP support.
-* governed agent access with unbound grants, except the dedicated client's
-  [ID-JAG cases](README.md#id-jag-issuance-by-profile) (P25 and the `U` cases),
-  [WAG cases](README.md#wag-issuance-by-profile) (P26 and N92 to N94),
-  bearer issuance (P5 to P7, P22), single use (N50, N51, N59), the
-  proof a DPoP-only resource requires (N60, N61), and as the setup for
-  N10, N30, and D08;
-* the RAS's error precedence beyond the pairs N62 to N69 test, and
-  N73 and N77 for registration-free WAGs, including client
-  authentication against an invalid DPoP proof;
-* the existing platform JWT input beyond P11 to P13, P21 and N36 to N39: JSON
-  Pointer selectors, the binding of key-bound platform JWTs (which the
-  reference refuses, N39), a configured maximum age, and self-acting
-  presentation; and the inputs of the inputs draft;
-* WAG issuance and redemption beyond P14, P15, P24, P26, P28, N44 to N49,
-  N51, N52, N54, N90 to N94, and the registration-free cases P17 to P20
-  and N70 to N84:
-  presented evidence, the Agent Authorization's scope ceiling, deferred
-  WAG redemption, and the other WAG failures of Redemption Checks.
-  N91 and N92 test a subject token mismatch only with `private_key_jwt`
-  in authentication-context mode. S08 and S09 use minted self-acting tokens.
-* introspection beyond the API's processing in S10 to S13: the RAS's
-  own introspection responses other than for registration-free tokens
-  (P18, N79), caching and freshness limits,
-  `authorization_details`, certificate-bound tokens, and opaque tokens
-  issued by a redemption other than a registration-free one, for which
-  a case that reads the access token's claims is reported as not run;
-* applied disablement in introspection beyond N84: opaque tokens minted
-  through test control carry no agent association, so the reference's
-  introspection responses do not reflect an applied disablement for
-  them;
-* grant status and access-token status for registration-free WAGs and
-  their access tokens;
-* in registration-free redemption, client authentication methods other
-  than `private_key_jwt`, apart from N83's failing `client_secret`, and
-  issuers other than the IdP's, apart from N72's untrusted one;
-* a real policy decision point, and policy services at the IdP or the
-  RAS;
-* the error selection order under the API's own evaluation, except the
-  actor gate (N20), the actor gate beside a missing scope (N53), and an
-  invalid argument beside the API's own actor
-  gate or scope (S25, S28), and a policy decision the API cannot
-  interpret; the
-  S cases test the order through the policy service, S17 an
-  unreachable one, S18 and S19 one condition that cannot complete, and
-  S20 and S21 an introspection call that cannot complete;
-* argument contracts other than the read's one declared argument, and
-  the precedence of a request whose operation, target or tenant cannot
-  be identified, which Error Responses leaves outside its order; S32 to
-  S34 test only Error Disclosure's recommendation to validate the token
-  first;
-* RAS refresh tokens other than those from a deferred redemption, so
-  not a refresh token with no retained DPoP key at a resource that now
-  requires DPoP (core: Optional RAS Refresh Tokens, Output);
-* Client ID Metadata Documents, including the rejection of a document
-  that lists no authentication method, other than `none`, that a server
-  accepts (core: Client Metadata);
-* mutual TLS, including the refusal to defer for a resource configured
-  for mutual-TLS access tokens, and the refresh of a DPoP-bound grant
-  whose access tokens are certificate-bound, which keeps the grant's
-  DPoP binding (Optional RAS Refresh Tokens) and has no worked example
-  in the core; bearer access tokens only as P5 to P7, P22, D31 to D33,
-  N35, S38 and S39 test them; and DPoP nonces only as P8 to P10 do;
-* continuation in the server suite. The separate [gateway exercise](README.md#gateway-continuation)
-  tests one delegated hop against the local reference only. It checks
-  that the CAI refuses a bearer token without explicit permission.
-  It omits continuation from an eligible bearer token, self-acting and
-  multi-hop chains, continuation by the root client, optional restrictions,
-  deferred redemption, refresh, retries and downstream token reuse;
-* in deferred issuance, everything beyond the [dedicated client's
-  delegated ID-JAG cases](README.md#approval-at-issuance). I01, I02
-  and I10 test refusal before approval. I03 to I09 simulate decisions
-  through test control. These cases do not test approver
-  authentication or display, narrower approvals, cancellation, outages,
-  polling rate limits, WAGs, shared clients or continuation. The API
-  write and read-back are part of the local walkthrough only.
-* in deferred redemption: grant-derived revocation while pending,
-  cancellation by revoking the deferral code, a change of the user's
-  account link while pending, a grant status change while pending, and
-  `slow_down`;
-* other oversight, lifecycle propagation (the token status capabilities
-  only as L01 to L11 test them), and SCIM management.
+The result **4 of 4 cases passed** leaves that question open. It covers the
+wrong grant type (N30), repeat and concurrent redemption (N50, N59)
+and a missing proof at a DPoP-only resource (N60).
+
+Both profiles require the RAS to check for a disabled agent (N15),
+a failed actor gate (N16) and missing agent correlation (N27). The
+suite tests those checks only with bound grants.
+
+In [Part 5 of the claim](CLAIM-TEMPLATE.md#part-5-evidence), record
+any separate evidence for those requirements with unbound grants.
+List cases that could not run separately. Use the
+[case list](cases.md) to check the role, source and controls for each
+case. The [client tests](clients.md) run separately.
+
+## Issuance at the IdP
+
+* **Delegation withdrawal.** N09 and N09U test new grants with and
+  without DPoP. For existing grants and tokens, use the
+  [withdrawal exercise](../docs/architects/adoption.md#test-a-change-of-access).
+* **Optional DPoP.** The dedicated client's [ID-JAG](README.md#id-jag-issuance-by-profile)
+  and [WAG](README.md#wag-issuance-by-profile) cases cover issuance
+  without a proof (P25 and the `U` cases, P26 and N92 to N94).
+  [P27 and P28](README.md#when-dpop-is-optional) add a valid proof.
+  The client must be allowed to obtain unbound grants and the
+  adapter must declare whether the IdP supports DPoP. Malformed and
+  replayed proofs under `governed` remain untested.
+* **Platform JWT.** P11 to P13, P21 and N36 to N39 omit JSON Pointer
+  selectors, a configured maximum age and self-acting presentation.
+  N39 tests refusal of a key-bound JWT. The reference cannot verify
+  its binding. The suite omits the Inputs companion's credentials.
+
+## Redemption at the RAS
+
+* **Unbound grants.** Beyond the four delegated cases above, see
+  N51 and N61 for WAG replay and proof requirements, P5 to P7 and P22
+  for access-token protection, and N10 and D08 for cases that use
+  unbound grants as setup.
+* **Error order.** N62 to N69 and the registration-free cases N73
+  and N77 test selected combinations. Failed client authentication
+  together with an invalid DPoP proof remains untested.
+* **Refresh.** Only deferred redemption issues refresh tokens in the
+  reference. The suite omits refresh without a retained DPoP key when
+  the resource now requires DPoP (core: Optional RAS Refresh Tokens,
+  Output).
+
+## Self-acting access
+
+* **WAG.** See P14, P15, P24, P26, P28, N44 to N49, N51, N52, N54,
+  N56, N61, N63, N86 and N90 to N94. N91 and N92 test a subject token
+  mismatch only with `private_key_jwt` in authentication-context mode.
+  Gaps include presented evidence, the Agent Authorization's scope
+  ceiling, deferred WAG redemption and other redemption failures.
+  S08 and S09 use tokens minted through test control.
+* **Registration-free redemption.** P17 to P20, N70 to N84, S40 and
+  D30 cover selected cases. N81 tests the proof requirement at
+  issuance. Client authentication tests use `private_key_jwt` except
+  for N83's failing `client_secret`. Only N72 tries another issuer,
+  an untrusted one. Grant and access-token status remain untested here.
+
+## Access at the API
+
+API selections test access tokens independently of grant protection.
+
+* **Introspection.** S10 to S13 test API processing. The RAS's own
+  responses are tested for registration-free tokens (P18, N79, N84).
+  N84 checks disablement. Opaque tokens minted through test control
+  lack an agent association, so disablement has no effect on their
+  introspection responses. S42 and S43 test scope and
+  `authorization_details` at the API with minted tokens. Gaps include
+  introspection of RAS-issued tokens with authorization details,
+  caching, freshness and certificate binding. If another redemption
+  returns an opaque token, cases that need JWT claims report
+  `not run`.
+* **Policy.** The [policy service](policy.md) is a test fixture.
+  The suite omits a real policy decision point, decisions the API
+  cannot interpret and policy services at the IdP or RAS. For local API
+  decisions, see N20 and N53 for the actor gate and S25 and S28 for
+  invalid arguments alongside actor or scope failures. Most error
+  ordering tests use the fixture. S17 covers an unreachable service,
+  S18 and S19 an incomplete evaluation, and S20 and S21 incomplete
+  introspection.
+* **Arguments.** Only the read's `version` argument is tested. When
+  the operation, target or tenant cannot be identified, Error Responses
+  specifies no order. S32 to S34 test only Error Disclosure's
+  recommendation to validate the token first.
+
+## Client authentication and token protection
+
+* **Client ID Metadata Documents** are untested, including rejection
+  when no listed authentication method other than `none` is acceptable
+  (core: Client Metadata).
+* **Mutual TLS** is untested, including refusal to defer for a resource
+  requiring certificate-bound tokens and refresh of those tokens
+  while retaining the grant's DPoP binding (Optional RAS Refresh Tokens).
+  The core has no worked example of that refresh.
+* **Bearer access tokens** have limited coverage in P5 to P7, P22,
+  D31 to D33, N35, S38, S39 and S41. For DPoP nonce challenges see P8 to
+  P10 and N77.
+
+## Approval and continuation
+
+* **[Deferred issuance](README.md#approval-at-issuance)** covers only
+  the dedicated client's bound ID-JAG. I01, I02 and I10 check
+  refusal before approval. I03 to I09 simulate decisions. Gaps include
+  approver authentication and display, narrower approvals, cancellation,
+  outages, polling rate limits, WAGs, shared clients and continuation.
+  The local walkthrough adds a write and read-back.
+* **[Deferred redemption](deferred.md)** omits `slow_down` and
+  cancellation by revoking the deferral code. While a request is
+  pending, the suite does not test grant-derived revocation or
+  changes to the user's account link or grant status.
+* **Continuation** runs only in the separate local
+  [gateway exercise](README.md#gateway-continuation). It tests one
+  delegated hop and refusal of a bearer token by the CAI without
+  explicit permission. It omits eligible bearer tokens, self-acting
+  and multi-hop chains, continuation by the root client, optional
+  restrictions, deferred redemption, refresh, retries and downstream
+  token reuse.
+
+The server suite omits other oversight, SCIM management and lifecycle
+propagation. L01 to L11 cover selected [token status checks](status.md).

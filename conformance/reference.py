@@ -1,11 +1,11 @@
-"""Reference IdP, RAS and API for the mandatory delegated path (EXAMPLES, first transaction).
+"""Reference IdP, RAS and API for delegated and self-acting access.
 
-Test-only. State is in memory, keys are generated at start, there is no
-TLS, and nothing persists. The servers exist so the conformance suite has
-a first implementation to run against; they implement only what that transaction
-exercises: a dedicated client using private_key_jwt, an ID Token subject,
-bound governed agent access (DPoP at both token endpoints), and JWT access
-tokens validated at the API.
+Test-only. State is in memory, keys are generated at start, and there
+is no TLS. The first delegated and self-acting transactions in
+EXAMPLES.md use a dedicated client with private_key_jwt, DPoP-bound
+grants and JWT access tokens. For delegated access the client presents
+an ID Token. For self-acting access it repeats its authentication JWT.
+See reference.md for the configuration and coverage.md for test limits.
 
 For the dedicated client the IdP can hold a grant request for Alice's
 decision, supplied by test control. The API accepts CSV updates to existing
@@ -29,15 +29,16 @@ defer a WAG.
 
 For the core's Optional Policy Services, the API can hand its
 authorization decision to a test-controlled policy service, in place of
-its own user-permission and actor-gate evaluation. Either way, it reports
-a valid token's denial under the core's Error Responses: the actor gate
-first, then token authority, then any other denial, and HTTP 503 for an
-evaluation that could not complete. It also accepts
-self-acting tokens for a separate client registration, which the RAS
-mints only through test control, and opaque tokens, which it introspects
-at the RAS over HTTP with its own credential. The RAS mints opaque
-tokens through test control, and issues one for each registration-free
-redemption. Nothing caches an introspection response.
+its own user-permission and actor-gate evaluation. In either mode the
+API follows the core's Error Responses, including the precedence rules
+for incomplete checks.
+
+The API accepts self-acting tokens for a separate client registration.
+P15 obtains one by redeeming a WAG. S08 and S09 mint them through
+test control. The API introspects opaque tokens at the RAS over HTTP
+with its own credential. The RAS mints opaque tokens through test
+control and issues one for each registration-free redemption. Nothing
+caches an introspection response.
 
 Registration-free redemption (core: Optional Registration-Free
 Redemption) is off until test control turns it on. The IdP then issues
