@@ -3561,24 +3561,28 @@ fit".
 
 ## Conformance Reference Implementation
 
-* **Organization:** the document author.
-* **Description:** a test-only IdP, RAS, and API, with an executable
-  suite of positive and negative cases that plays the client:
-  <https://github.com/mcguinness/agent-principal-profiles/tree/main/conformance>.
-* **Maturity:** prototype. State is in memory, there is no TLS, and keys
-  are generated at start; it exists to run the suite.
-* **Coverage:** delegated access on the mandatory interoperability path
-  ({{mandatory-role-path}}), and the further capabilities that the
-  suite's README lists with what the suite does not cover:
-  <https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/README.md>.
-* **Version compatibility:** the editor's copy of this document and its
-  companions; no revision has been submitted.
-* **Licensing:** a Contribution under BCP 78, BCP 79, and the IETF
-  Trust Legal Provisions; see the repository's LICENSE.md.
-* **Interoperability:** not yet tested with another implementation. The
-  suite can test a RAS and API without a governed IdP, signing grants
-  itself.
-* **Contact:** the document author.
+* **Organization:** The document author.
+* **Description:** The [test suite](https://github.com/mcguinness/agent-principal-profiles/tree/main/conformance)
+  acts as the client in positive and negative tests of an IdP, a RAS,
+  and an API. A separate harness tests a client by supplying metadata
+  and observing its requests to the reference servers.
+* **Maturity:** Test prototype. The servers run on localhost without
+  TLS and keep state in memory. The runner generates test keys at
+  startup.
+* **Coverage:** The suite exercises the dedicated-client path
+  ({{mandatory-role-path}}) for both delegated access with ID-JAG and
+  self-acting access with WAG. It also tests selected optional
+  capabilities, including the platform JWT input and registration-free
+  WAG redemption. The [coverage limits](https://github.com/mcguinness/agent-principal-profiles/blob/main/conformance/coverage.md)
+  vary by role and profile.
+* **Version compatibility:** The editor's copy of this document and its
+  companions. No revision has been submitted.
+* **Licensing:** A Contribution under BCP 78, BCP 79, and the IETF
+  Trust Legal Provisions. See the repository's LICENSE.md.
+* **Interoperability:** Not yet tested with another implementation.
+  In RAS-only mode, the suite signs the grants itself to test the RAS
+  and API without an IdP.
+* **Contact:** The document author.
 * **Last update:** December 2026.
 
 --- back

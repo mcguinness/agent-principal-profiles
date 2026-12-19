@@ -70,7 +70,7 @@ and record the results in Part 5.
 [Select evidence](README.md#test-a-claim) for a server or
 [test a client](clients.md). Each selection covers only part of a
 claim. For a `governed` RAS, record separate evidence for the
-[governance checks the selection omits](coverage.md). The rows below
+[governance checks the selection omits](coverage.md#what-a-passing-selection-means). The rows below
 include additional cases that depend on optional features or a
 second configuration.
 
@@ -98,7 +98,7 @@ implementation](adapters.md#running-against-another-implementation)).
 | Opaque access tokens and introspection | Reference-implementation tests: S10 to S13, S20, S21, S31, S34, S38, S42, S43 |
 | Policy services | Reference-implementation tests: S01 to S11, S14 to S19, S26, S27, S29, S30, S37, S43 |
 | The API's error selection order | N20, N53; reference-implementation tests: S14 to S31, S41, S42 |
-| Deferred governed issuance (IdP) | Bound delegated ID-JAG only. I01, I02 and I10 need policy settings. Reference tests I03 to I09 also simulate a decision and advance clocks. See [coverage](coverage.md) |
+| Deferred governed issuance (IdP) | Bound delegated ID-JAG only. I01, I02 and I10 need policy settings. Reference tests I03 to I09 also simulate a decision and advance clocks. See [coverage](coverage.md#approval-and-continuation) |
 | Deferred redemption (RAS) | D01, D03, D07, D08, D18, D31, D37 (configuration only); reference-implementation tests: D02, D04 to D06, D09 to D17, D19 to D30, D32 to D36, D38 to D40 |
 | Lifecycle access-token status (RAS) | L01 (the suite reads the RAS's Status List Token), L06 |
 | Lifecycle access-token status (API) | L01, L06, L07, L09 (where the API caches), L11 |
@@ -164,6 +164,7 @@ the values this deployment uses, or how a peer obtains them.*
 | Cases passed | |
 | Cases failed, with reasons | |
 | Cases not run, with reasons (IdP cases in RAS-only mode; missing test-control capability) | |
+| Requirements outside the selected cases and any separate evidence ([coverage limits](coverage.md)) | |
 | Notes reported (SHOULD-level departures) | |
 | Interoperability tested with (implementation, version, roles) | |
 
