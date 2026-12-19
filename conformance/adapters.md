@@ -17,6 +17,7 @@ another IdP, RAS or API:
    [WAG issuance](#wag-issuance-at-the-idp) even without the RAS key.
 
    N13, N40 and their `U` variants need a second client at the RAS.
+   See [Disablement at the RAS](#disablement-at-the-ras) for N15 and N40.
    N17 needs a second tenant in which the user and the agent also have
    rights. N27, N62 and their `U` variants need
    `uncorrelated_agent`, an agent the RAS has no correlation for. N34
@@ -217,6 +218,21 @@ assertion and D18 a fixed proof. They do not retry and can fail
 against a server that demands a nonce on every request. N01U and
 N22U also use fixed assertions but send no proof.
 
+## Disablement at the RAS
+
+Apply `set("ras", "agent_active", False)` before the call returns
+and leave the client registrations enabled. The runner reports
+`not run` if the unused grant expires before the refusal arrives.
+
+* **N40 and N40U.** Reset the RAS to a provisioned agent with no
+  redemption history through any client. Use two distinct registrations.
+  The runner mints both grants for `other_ras_client_id`. That client
+  presents the first grant after disablement and a fresh grant after
+  re-enablement. This verifies that the registration works without
+  giving the agent a successful redemption before disablement.
+* **N15, N95 and their unbound variants.** The same client redeems one
+  grant successfully before the RAS disables the agent.
+
 ## Unbound ID-JAG redemption
 
 For the [ID-JAG redemption cases ending in `U`](README.md#id-jag-redemption-by-profile),
@@ -289,10 +305,7 @@ the IdP and set `client_profile` at the RAS to
 `[self_acting_client_id, "governed"]`. In RAS-only mode the suite signs
 the grants and needs no IdP control.
 
-In N95 and N95U, `set("ras", "agent_active", False)` must take effect
-before it returns. Leave the registration enabled. The client already
-holds an unused WAG. If that WAG expires before the client receives
-the refusal, the runner reports `not run`.
+For N95 and N95U, see [Disablement at the RAS](#disablement-at-the-ras).
 
 ## RAS-only mode
 
