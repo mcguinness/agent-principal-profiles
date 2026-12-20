@@ -2505,6 +2505,33 @@ def retry_wag_proof(ctx, *, dpop_key):
     expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
 
 
+@case("N100", "RAS", "Rejects a bound WAG presented with jwt-bearer and a valid proof, "
+      "then accepts the same WAG with jwt-dpop",
+      "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2",
+      needs=("self_acting",), defeats=("ras.grant_type_binding",))
+def n100(ctx):
+    self_acting(ctx)
+    retry_wag_grant_type(ctx, wag(ctx), JWT_BEARER)
+
+
+@case("N100U", "RAS", "Rejects an unbound WAG presented with jwt-dpop and a valid proof, "
+      "then accepts the same WAG with jwt-bearer",
+      "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5",
+      needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile"),
+      defeats=("ras.grant_type_binding",))
+def n100u(ctx):
+    cfg = self_acting(ctx)
+    unbound_profile(ctx, cfg.self_acting_client_id)
+    retry_wag_grant_type(ctx, wag(ctx, dpop_key=None), JWT_DPOP)
+
+
+def retry_wag_grant_type(ctx, grant, wrong_type):
+    # Both requests prove the same key. Only the WAG's binding determines the grant type.
+    response = ctx.client.redeem(grant, as_self_acting=True, grant_type=wrong_type)
+    expect_error(response, 400, "invalid_grant")
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+
+
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",
       "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
       needs=("self_acting", "set:ras.agent_active"), defeats=("ras.agent_eligibility",))

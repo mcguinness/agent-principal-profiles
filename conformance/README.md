@@ -396,16 +396,22 @@ the same client can redeem another WAG while the agent is active.
 | Omit the proof at a DPoP-only resource | N97 | N61 |
 | Omit the proof where the resource also permits bearer tokens | N99 | — |
 | Sign the proof with a different key | N98 | — |
+| Send a valid proof with the wrong grant type, then correct the grant type | N100 | N100U |
 
 These cases use a [registered client](adapters.md#wag-redemption-at-the-ras).
 A bound WAG requires proof of its own key even where the resource
 accepts bearer tokens. In N97 to N99 the client corrects the proof
 after the refusal and redeems the same WAG.
 
+The WAG determines the grant type. Use `jwt-dpop` when the WAG
+contains `cnf` (N100) and `jwt-bearer` when it omits `cnf` (N100U).
+Both cases expect HTTP 400 `invalid_grant` for the wrong type and
+retry the same WAG with the correct type and a fresh proof.
+
 For an unbound WAG, the resource can still require a proof to protect
-the access token (N61). P15U redeems with `jwt-bearer` and sends a
-DPoP proof to bind the access token. As in P15, the token names the
-local agent in `sub`, omits `act` and comes without a refresh token.
+the access token (N61). P15U sends that proof. As in P15, the token
+names the local agent in `sub`, omits `act` and comes without a
+refresh token.
 
 ## Full suite
 

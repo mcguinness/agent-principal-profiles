@@ -296,7 +296,7 @@ def main():
     if args.list:
         for c in selected:
             needs = ", ".join(c.needs) or "ID Token only"
-            print(f"{c.id:4} {c.role:4} {c.title}\n           source: {c.source}\n"
+            print(f"{c.id:5} {c.role:4} {c.title}\n           source: {c.source}\n"
                   f"           adapter: {needs}")
         return 0
 
@@ -329,12 +329,12 @@ def run_cases(selected, cfg, adapter, vacuity):
         if passed is None:
             not_run += 1
             skipped.add(c.id)
-            print(f"NOT RUN {c.id:4} {c.role:4} {c.title}  ({detail})")
+            print(f"NOT RUN {c.id:5} {c.role:4} {c.title}  ({detail})")
             continue
         if passed and notes:
             passed, detail = False, "the reference produced a note"
         failures += not passed
-        print(f"{'PASS' if passed else 'FAIL'}  {c.id:4} {c.role:4} {c.title}")
+        print(f"{'PASS' if passed else 'FAIL'}  {c.id:5} {c.role:4} {c.title}")
         for note in notes:
             print(f"            note: {note}")
         if not passed:
@@ -355,7 +355,7 @@ def run_cases(selected, cfg, adapter, vacuity):
                     passed, detail = False, "note: " + notes[0]
                 vacuous += passed
                 checked += 1
-                print(f"{'VACUOUS' if passed else 'ok':7} {c.id:4} without {name}")
+                print(f"{'VACUOUS' if passed else 'ok':7} {c.id:5} without {name}")
                 if not passed:
                     print(f"            {detail[:120]}{'...' if len(detail) > 120 else ''}")
         cases = sum(1 for c in selected if c.defeats and c.id not in skipped)
