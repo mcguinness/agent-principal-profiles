@@ -53,6 +53,10 @@ run separately.
   protection (P5 to P7, P22), refusal under the bound profile (N10),
   deferred redemption recovery (D08) and refresh (D21). N73 rejects
   a registration-free WAG without a binding.
+* **Grant type.** N30 and N100U check that the RAS rejects an unbound
+  grant presented with `jwt-dpop`. If the RAS lacks that grant type,
+  [configure the adapter](adapters.md#grant-type-support-at-the-ras)
+  to report these cases as **not run**.
 * **Error order.** N62 to N69, their unbound variants where listed,
   and the registration-free cases N73 and N77 test selected
   combinations. Failed client authentication

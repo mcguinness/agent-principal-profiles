@@ -582,6 +582,33 @@ class FirstExchange(unittest.TestCase):
                             with self.assertRaises(AssertionError):
                                 case(ctx)
 
+    def test_unbound_grant_type_requires_ras_support(self):
+        cases = [case for case in suite.CASES if case.id in ("N30", "N100U")]
+        unsupported = suite.Response(400, b'{"error":"unsupported_grant_type"}', {})
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            self.assertIs(cfg.ras_supports_jwt_dpop, True)
+            for case in cases:
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    # Decide before changing profiles or requesting the unbound grant.
+                    with mock.patch.object(adapter, "set") as configure, \
+                            mock.patch.object(suite.Context, "grant") as id_jag, \
+                            mock.patch.object(suite, "wag") as wag:
+                        for value, expected in ((False, None), ("False", False)):
+                            config = replace(cfg, ras_supports_jwt_dpop=value)
+                            passed, detail, _ = suite.run_case(case, config, adapter)
+                            self.assertIs(passed, expected, detail)
+                            self.assertIn("ras_supports_jwt_dpop", detail)
+                        configure.assert_not_called()
+                        id_jag.assert_not_called()
+                        wag.assert_not_called()
+
+                    # A RAS that claims support must reject the grant for its binding.
+                    with mock.patch.object(suite.Client, "redeem", return_value=unsupported):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, False)
+                    self.assertIn("expected HTTP 400 invalid_grant", detail)
+
     def test_registered_wag_grant_type_retry(self):
         send = suite.http
         for ras_only in (False, True):
@@ -625,6 +652,7 @@ class FirstExchange(unittest.TestCase):
             for first, retry in ((proof, ok), (invalid, invalid)):
                 with self.subTest(case=case.__name__, first=first, retry=retry):
                     ctx = mock.Mock()
+                    ctx.cfg.ras_supports_jwt_dpop = True
                     ctx.client.redeem.side_effect = [first, retry]
                     with mock.patch.object(suite, "wag", return_value="grant"):
                         with self.assertRaises(AssertionError):

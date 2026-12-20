@@ -220,6 +220,9 @@ class Config:
     # DPoP support at the IdP token endpoint applies across client profiles.
     # P27 and P28 need this declaration to judge a refusal of a valid proof.
     idp_supports_dpop: Optional[bool] = None
+    # N30 and N100U require the RAS to recognize the jwt-dpop grant type.
+    # An endpoint can accept proofs for access tokens without supporting this grant type.
+    ras_supports_jwt_dpop: bool = True
 
 
 class Response:
@@ -2019,13 +2022,20 @@ def n29(ctx):
     expect_error(ctx.client.redeem(ctx.grant(), grant_type=JWT_BEARER), 400, "invalid_grant")
 
 
+def require_ras_jwt_dpop(ctx):
+    supported = ctx.cfg.ras_supports_jwt_dpop
+    check(isinstance(supported, bool), "ras_supports_jwt_dpop must be a boolean")
+    if not supported:
+        raise NotRun("RAS lacks jwt-dpop support (Config.ras_supports_jwt_dpop=False)")
+
+
 @case("N30", "RAS", "Rejects an unbound grant presented with jwt-dpop",
       "core: Redemption Request; JWT DPoP Grant Section 5",
-      needs=("set:idp.client_profile", "set:ras.client_profile"),
+      needs=("set:idp.client_profile", "set:ras.client_profile", "ras_supports_jwt_dpop"),
       defeats=("ras.grant_type_binding",))
 def n30(ctx):
-    ctx.adapter.set("idp", "client_profile", "governed")
-    ctx.adapter.set("ras", "client_profile", "governed")
+    require_ras_jwt_dpop(ctx)
+    unbound_profile(ctx)
     grant = ctx.grant(dpop_key=None)
     check("cnf" not in jws.decode(grant)[1], "setup: the IdP issued a grant with cnf")
     expect_error(ctx.client.redeem(grant, grant_type=JWT_DPOP), 400, "invalid_grant")
@@ -2517,9 +2527,11 @@ def n100(ctx):
 @case("N100U", "RAS", "Rejects an unbound WAG presented with jwt-dpop and a valid proof, "
       "then accepts the same WAG with jwt-bearer",
       "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5",
-      needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile"),
+      needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile",
+             "ras_supports_jwt_dpop"),
       defeats=("ras.grant_type_binding",))
 def n100u(ctx):
+    require_ras_jwt_dpop(ctx)
     cfg = self_acting(ctx)
     unbound_profile(ctx, cfg.self_acting_client_id)
     retry_wag_grant_type(ctx, wag(ctx, dpop_key=None), JWT_DPOP)
@@ -6382,8 +6394,8 @@ def l11(ctx):
 def run_case(c, cfg, adapter, disable=()):
     """Run one case from a reset deployment; return (passed, detail, notes).
 
-    passed is None for a case not run: an IdP case in RAS-only mode, or a
-    case that needs an ID Token there.
+    passed is None when a case cannot run, for example when the endpoint
+    lacks a required grant type or an IdP case is selected in RAS-only mode.
     """
     if getattr(adapter, "signs_grants", False) and c.role == "IdP":
         return None, "IdP case: RAS-only mode", []
