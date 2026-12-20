@@ -525,6 +525,63 @@ class FirstExchange(unittest.TestCase):
                     with self.assertRaisesRegex(AssertionError, error):
                         suite.wag(ctx, dpop_key=requested)
 
+    def test_registered_wag_proof_retry(self):
+        send = suite.http
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+
+            def record(method, url, form=None, headers=None, **kwargs):
+                response = send(method, url, form, headers, **kwargs)
+                if url == cfg.ras.transport + "/token":
+                    self.assertEqual(form["client_id"], cfg.self_acting_client_id)
+                    self.assertEqual(form["grant_type"], suite.JWT_DPOP)
+                    key = None
+                    if "DPoP" in headers:
+                        key = jws.thumbprint(jws.decode(headers["DPoP"])[0]["jwk"])
+                    attempts.append((form, key, response.status))
+                return response
+
+            for case in (c for c in suite.CASES if c.id in ("N97", "N98", "N99")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    attempts = []
+                    with mock.patch.object(suite, "http", record), \
+                            mock.patch.object(adapter, "set", wraps=adapter.set) as setting:
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    if case.id == "N99":
+                        setting.assert_called_once_with(
+                            "ras", "resource_protection", "dpop_or_bearer")
+                    else:
+                        setting.assert_not_called()
+                    self.assertEqual([status for _, _, status in attempts], [400, 200])
+                    (first, key, _), (retry, correct, _) = attempts
+                    self.assertEqual(first["assertion"], retry["assertion"])
+                    self.assertNotEqual(first["client_assertion"], retry["client_assertion"])
+                    self.assertEqual(correct, suite.jkt(jws.decode(first["assertion"])[1]))
+                    if case.id == "N98":
+                        self.assertIsNotNone(key)
+                        self.assertNotEqual(key, correct)
+                    else:
+                        self.assertIsNone(key)
+
+    def test_registered_wag_proof_errors(self):
+        invalid = suite.Response(400, b'{"error":"invalid_grant"}', {})
+        proof = suite.Response(400, b'{"error":"invalid_dpop_proof"}', {})
+        other = suite.Response(400, b'{"error":"invalid_request"}', {})
+        ok = suite.Response(200, b'{"access_token":"opaque"}', {})
+        for case in (suite.n97, suite.n98, suite.n99):
+            for first, retry, passes in ((invalid, ok, True), (proof, ok, case != suite.n98),
+                                         (other, ok, False), (invalid, invalid, False)):
+                with self.subTest(case=case.__name__, first=first, retry=retry):
+                    ctx = mock.Mock()
+                    ctx.client.redeem.side_effect = [first, retry]
+                    with mock.patch.object(suite, "wag", return_value="grant"):
+                        if passes:
+                            case(ctx)
+                        else:
+                            with self.assertRaises(AssertionError):
+                                case(ctx)
+
     def test_registered_wag_redemption(self):
         send, issue = suite.http, suite.wag
         for ras_only in (False, True):

@@ -2469,6 +2469,42 @@ def redeem_wag_and_read(ctx, grant):
     return claims, resp
 
 
+@case("N97", "RAS", "Rejects a registered client's bound WAG without a proof, then accepts "
+      "the same WAG with its proof",
+      "core: Grant Protection; Redemption Checks, steps 2 and 3",
+      needs=("self_acting",), defeats=("ras.require_proof",))
+def n97(ctx):
+    self_acting(ctx)
+    retry_wag_proof(ctx, dpop_key=None)
+
+
+@case("N98", "RAS", "Rejects a registered client's bound WAG proven with another key, then "
+      "accepts the same WAG with the correct key",
+      "core: Grant Protection; Redemption Checks, steps 2 and 3",
+      needs=("self_acting",), defeats=("ras.proof_key_match",))
+def n98(ctx):
+    self_acting(ctx)
+    retry_wag_proof(ctx, dpop_key="k2")
+
+
+@case("N99", "RAS", "Requires the registered client's bound WAG proof even where the resource "
+      "permits bearer tokens, then accepts the corrected request",
+      "core: Grant Protection; Redemption Checks, steps 2 and 3",
+      needs=("self_acting", "set:ras.resource_protection"), defeats=("ras.require_proof",))
+def n99(ctx):
+    self_acting(ctx)
+    ctx.adapter.set("ras", "resource_protection", "dpop_or_bearer")
+    retry_wag_proof(ctx, dpop_key=None)
+
+
+def retry_wag_proof(ctx, *, dpop_key):
+    grant = wag(ctx)
+    error = ("invalid_grant", "invalid_dpop_proof") if dpop_key is None else "invalid_grant"
+    expect_error(ctx.client.redeem(grant, as_self_acting=True, dpop_key=dpop_key), 400, error)
+    # The refusal must leave this grant usable, even if the access token is opaque.
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+
+
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",
       "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
       needs=("self_acting", "set:ras.agent_active"), defeats=("ras.agent_eligibility",))
