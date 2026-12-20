@@ -4,11 +4,13 @@
 
 A `U` suffix marks a variant of the preceding case with an unbound grant.
 The [IdP cases](README.md#id-jag-issuance-by-profile) omit the issuance
-proof. At the RAS, both [ID-JAG](README.md#id-jag-redemption-by-profile)
-and [WAG](README.md#wag-redemption-by-profile) variants use
-`jwt-bearer` and send a DPoP proof for the access token. Each negative
-`U` case checks that the server accepts a valid request. N40U and N96U
-check this after re-enablement. The others check it before the refusal.
+proof. At the RAS, successful [ID-JAG](README.md#id-jag-redemption-by-profile)
+and [WAG](README.md#wag-redemption-by-profile) redemptions in these
+variants use `jwt-bearer` and send a DPoP proof for the access token.
+
+Each negative `U` case checks that the server accepts a valid request.
+N40U and N96U check this after re-enablement, and N100U after correcting
+the grant type. The others check it before the refusal.
 
 | Case | Role | Checks that | Source | Test control |
 |---|---|---|---|---|
@@ -122,6 +124,8 @@ check this after re-enablement. The others check it before the refusal.
 | N97 | RAS | A registered client presents a bound WAG without a proof and gets `invalid_grant` or `invalid_dpop_proof`. It then redeems the same WAG with the correct proof | core: Grant Protection; Redemption Checks, steps 2 and 3 | `self_acting` |
 | N98 | RAS | The client signs the proof with another key and gets `invalid_grant`. It then redeems the same bound WAG with the correct key | As N97 | `self_acting` |
 | N99 | RAS | As N97, where the resource also permits bearer tokens | As N97 | `self_acting` and `set:ras.resource_protection` |
+| N100 | RAS | A registered client presents a bound WAG with `jwt-bearer` and a valid proof, gets `invalid_grant`, then redeems the same WAG with `jwt-dpop` | core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2 | `self_acting` |
+| N100U | RAS | An unbound WAG with `jwt-dpop` and a valid proof gets `invalid_grant`. The client then redeems the same WAG with `jwt-bearer` and a fresh proof | core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5 | As N100 plus the profile settings of P15U |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |

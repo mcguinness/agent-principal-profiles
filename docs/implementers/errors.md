@@ -44,7 +44,8 @@ ending in `U` expect the same errors as their bound counterparts.
 
 [Redemption Checks][redemption-common]; cases N10 to N16, N23, N26,
 N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, N85, N87 to
-N90, N95 to N99, N95U and N96U. The [unbound ID-JAG cases](../../conformance/README.md#id-jag-redemption-by-profile)
+N90, N95 to N100, N95U, N96U and N100U. The
+[unbound ID-JAG cases](../../conformance/README.md#id-jag-redemption-by-profile)
 expect the same errors as their bound counterparts.
 
 * `invalid_grant`:

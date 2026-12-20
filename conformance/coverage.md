@@ -45,8 +45,8 @@ run separately.
 
 * **Unbound grants.** The [20 delegated cases](README.md#id-jag-redemption-by-profile)
   omit rejection of an untrusted tenant and just-in-time correlation
-  with an unbound ID-JAG. The [five self-acting cases](README.md#wag-redemption-by-profile)
-  check successful redemption, disablement, replay and proof requirements.
+  with an unbound ID-JAG. The [six self-acting cases](README.md#wag-redemption-by-profile)
+  check redemption, disablement, replay, proofs and grant type.
   For unbound WAGs, tenant trust and just-in-time correlation remain
   untested. See [self-acting access](#self-acting-access) for gaps
   across both profiles. Other cases use unbound grants for access-token
@@ -65,7 +65,7 @@ run separately.
 ## Self-acting access
 
 * **WAG.** See P14, P15, P15U, P24, P26, P28, N44 to N49, N51, N52,
-  N54, N56, N61, N63, N86, N90 to N99, N95U and N96U. N91 and N92
+  N54, N56, N61, N63, N86, N90 to N100, N95U, N96U and N100U. N91 and N92
   test a subject token mismatch only with `private_key_jwt` in
   authentication-context mode.
   Presented evidence and the Agent Authorization's scope ceiling
@@ -75,6 +75,7 @@ run separately.
   claim or request parameter, or deferred WAG redemption. N97 to N99
   retry the same bound WAG after a missing proof or a proof signed
   with another key. N61 retries an unbound WAG after a missing proof.
+  N100 and N100U retry after correcting the grant type.
   N63 checks that a resource mismatch takes precedence over failed
   agent correlation. Retrying a registered client's WAG after
   correcting the resource remains untested.
