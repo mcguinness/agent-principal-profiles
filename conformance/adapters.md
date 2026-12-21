@@ -16,6 +16,10 @@ another IdP, RAS or API:
    With the default `analysis-agent-client`, the suite attempts
    [WAG issuance](#wag-issuance-at-the-idp) even without the RAS key.
 
+   If the RAS does not support the `jwt-dpop` grant type, set
+   [`ras_supports_jwt_dpop=False`](#grant-type-support-at-the-ras)
+   for N30 and N100U.
+
    N13, N40 and their `U` variants need a second client at the RAS.
    See [Disablement at the RAS](#disablement-at-the-ras) for N15 and N40.
    N17 needs a second tenant in which the user and the agent also have
@@ -233,6 +237,21 @@ and leave the client registrations enabled. The runner reports
 * **N15, N95 and their unbound variants.** The same client redeems one
   grant successfully before the RAS disables the agent.
 
+## Grant type support at the RAS
+
+N30 (ID-JAG) and N100U (WAG) present an unbound grant with
+`jwt-dpop`. Check `grant_types_supported` at the RAS for
+`urn:ietf:params:oauth:grant-type:jwt-dpop`. A RAS can accept DPoP
+proofs for access tokens while supporting only `jwt-bearer` for grants.
+
+| `Config.ras_supports_jwt_dpop` | Result for N30 and N100U |
+|---|---|
+| `True` (default) | Require HTTP 400 `invalid_grant`. A response of `unsupported_grant_type` fails the case. |
+| `False` | Report **not run** before requesting a grant. Record the reason in the claim's **Cases not run** row. |
+
+This setting affects only these two cases. Bound grants require
+`jwt-dpop`.
+
 ## Unbound ID-JAG redemption
 
 For the [ID-JAG redemption cases ending in `U`](README.md#id-jag-redemption-by-profile),
@@ -313,10 +332,9 @@ N97 and N98 use the default DPoP-only resource. N99 sets
 cannot accept bearer tokens, report N99 as `not run`. The other two
 cases need no policy change.
 
-For N100 and N100U, use a RAS that supports both `jwt-dpop` and
-`jwt-bearer`. Both requests carry a fresh proof from the same key.
-The test checks whether the RAS enforces the grant type for the
-WAG's binding. An unsupported grant type cannot establish that.
+N100 and N100U use both grant types. The client signs each request's
+proof with the same key. For N100U, check
+[grant type support at the RAS](#grant-type-support-at-the-ras).
 
 ## RAS-only mode
 

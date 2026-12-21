@@ -75,13 +75,16 @@ class Selection(unittest.TestCase):
         self.assertEqual(set(bound), {"P15", "N90", "N95", "N96", "N97", "N98", "N99", "N100"})
         self.assertEqual(set(governed), {"P15U", "N51", "N61", "N95U", "N96U", "N100U"})
         for name in ("P15", "N95", "N96", "N100"):
-            self.assertEqual(governed[name + "U"].needs,
-                             (*bound[name].needs, "set:idp.client_profile", "set:ras.client_profile"))
+            controls = (*bound[name].needs, "set:idp.client_profile", "set:ras.client_profile")
+            if name == "N100":
+                controls += ("ras_supports_jwt_dpop",)
+            self.assertEqual(governed[name + "U"].needs, controls)
             self.assertEqual(bound[name].defeats, governed[name + "U"].defeats)
 
     def test_delegated_ras_profiles(self):
         bound = {c.id: c for c in claims.select("ras", "delegated", "bound")}
         governed = {c.id: c for c in claims.select("ras", "delegated", "governed")}
+        self.assertIn("ras_supports_jwt_dpop", governed["N30"].needs)
         # Grant protection and replay have their own cases in each profile.
         paired = bound.keys() - {"N10", "N11", "N12", "N29", "N69", "N85"}
         self.assertEqual(len(paired), 16)
