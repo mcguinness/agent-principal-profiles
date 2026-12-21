@@ -582,6 +582,38 @@ class FirstExchange(unittest.TestCase):
                             with self.assertRaises(AssertionError):
                                 case(ctx)
 
+    def test_ras_grant_type_setting_matches_redemption(self):
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            cfg = replace(cfg, ras_supports_jwt_dpop=False)
+            for case in (c for c in suite.CASES if c.id in ("P2", "P15", "P2U", "P15U")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    if case.id.endswith("U"):
+                        # Both access tokens are DPoP-bound, but the grants used jwt-bearer.
+                        self.assertTrue(passed, detail)
+                    else:
+                        self.assertIs(passed, False)
+                        self.assertIn("Config.ras_supports_jwt_dpop=False", detail)
+                        self.assertIn("True", detail)
+
+    def test_ras_grant_type_setting_with_opaque_token_or_refusal(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        cfg = replace(cfg, ras_supports_jwt_dpop=False)
+        opaque = suite.Response(200, b'{"access_token":"opaque","token_type":"DPoP"}', {})
+        refused = suite.Response(400, b'{"error":"unsupported_grant_type"}', {})
+        for case in (c for c in suite.CASES if c.id in ("P2", "P15")):
+            with self.subTest(case=case.id):
+                with mock.patch.object(suite.Client, "redeem", return_value=opaque):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("Config.ras_supports_jwt_dpop=False", detail)
+                with mock.patch.object(suite.Client, "redeem", return_value=refused):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("unsupported_grant_type", detail)
+                self.assertNotIn("ras_supports_jwt_dpop", detail)
+
     def test_unbound_grant_type_requires_ras_support(self):
         cases = [case for case in suite.CASES if case.id in ("N30", "N100U")]
         unsupported = suite.Response(400, b'{"error":"unsupported_grant_type"}', {})
@@ -608,6 +640,17 @@ class FirstExchange(unittest.TestCase):
                         passed, detail, _ = suite.run_case(case, cfg, adapter)
                     self.assertIs(passed, False)
                     self.assertIn("expected HTTP 400 invalid_grant", detail)
+                    self.assertIn("unsupported_grant_type", detail)
+                    self.assertIn("Config.ras_supports_jwt_dpop=False", detail)
+
+            # The reverse mismatch sends jwt-bearer. Disabling jwt-dpop cannot help.
+            for case in (c for c in suite.CASES if c.id in ("N29", "N100")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    with mock.patch.object(suite.Client, "redeem", return_value=unsupported):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, False)
+                    self.assertIn("unsupported_grant_type", detail)
+                    self.assertNotIn("ras_supports_jwt_dpop", detail)
 
     def test_registered_wag_grant_type_retry(self):
         send = suite.http

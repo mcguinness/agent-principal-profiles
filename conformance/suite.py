@@ -1398,12 +1398,21 @@ def p2(ctx, unbound=False):
     redeem_id_jag(ctx, ras_id_jag(ctx, unbound))
 
 
+def redeem_for_access(ctx, grant, *, as_self_acting=False):
+    """Check the RAS grant type setting on the successful paths in P2 and P15."""
+    response = ctx.client.redeem(grant, as_self_acting=as_self_acting)
+    body = expect_token_response(response)
+    # Client.redeem selects jwt-dpop from the grant, even for an opaque access token.
+    if ctx.cfg.ras_supports_jwt_dpop is False and "cnf" in jws.decode(grant)[1]:
+        raise AssertionError("setup: the RAS accepted jwt-dpop despite "
+                             "Config.ras_supports_jwt_dpop=False. Set it to True.")
+    return body
+
+
 def redeem_id_jag(ctx, grant):
     """Run P2 on the supplied grant and return the checked access token and claims."""
     cfg = ctx.cfg
-    resp = ctx.client.redeem(grant)
-    check(resp.status == 200, f"redemption failed: {resp}")
-    body = resp.json()
+    body = redeem_for_access(ctx, grant)
     check(str(body.get("token_type", "")).lower() == "dpop", "token_type DPoP")
     if "refresh_token" in body:
         ctx.notes.append("a refresh token was issued; the core permits one only under "
@@ -2029,6 +2038,16 @@ def require_ras_jwt_dpop(ctx):
         raise NotRun("RAS lacks jwt-dpop support (Config.ras_supports_jwt_dpop=False)")
 
 
+def reject_grant_type(ctx, grant, grant_type, *, as_self_acting=False):
+    response = ctx.client.redeem(grant, grant_type=grant_type, as_self_acting=as_self_acting)
+    if (grant_type == JWT_DPOP and response.status == 400
+            and response.json().get("error") == "unsupported_grant_type"):
+        raise AssertionError("expected HTTP 400 invalid_grant, got HTTP 400 unsupported_grant_type. "
+                             "Check grant_types_supported. If the RAS lacks jwt-dpop, set "
+                             "Config.ras_supports_jwt_dpop=False.")
+    expect_error(response, 400, "invalid_grant")
+
+
 @case("N30", "RAS", "Rejects an unbound grant presented with jwt-dpop",
       "core: Redemption Request; JWT DPoP Grant Section 5",
       needs=("set:idp.client_profile", "set:ras.client_profile", "ras_supports_jwt_dpop"),
@@ -2038,7 +2057,7 @@ def n30(ctx):
     unbound_profile(ctx)
     grant = ctx.grant(dpop_key=None)
     check("cnf" not in jws.decode(grant)[1], "setup: the IdP issued a grant with cnf")
-    expect_error(ctx.client.redeem(grant, grant_type=JWT_DPOP), 400, "invalid_grant")
+    reject_grant_type(ctx, grant, JWT_DPOP)
 
 
 @case("N31", "IdP", "Rejects with invalid_request an ID Token whose sub is not a string",
@@ -2467,7 +2486,8 @@ def p15u(ctx):
 def redeem_wag_and_read(ctx, grant):
     """Run P15 on the supplied WAG and return the access token claims and read response."""
     cfg = self_acting(ctx)
-    body, claims = expect_token(ctx.client.redeem(grant, as_self_acting=True))
+    body = redeem_for_access(ctx, grant, as_self_acting=True)
+    _, claims = access_token_jwt(body["access_token"])
     check(claims.get("sub") == cfg.self_acting_sub,
           f"sub {claims.get('sub')!r} is not the local agent principal {cfg.self_acting_sub}")
     check("act" not in claims, f"a self-acting token carries act: {claims.get('act')}")
@@ -2539,8 +2559,7 @@ def n100u(ctx):
 
 def retry_wag_grant_type(ctx, grant, wrong_type):
     # Both requests prove the same key. Only the WAG's binding determines the grant type.
-    response = ctx.client.redeem(grant, as_self_acting=True, grant_type=wrong_type)
-    expect_error(response, 400, "invalid_grant")
+    reject_grant_type(ctx, grant, wrong_type, as_self_acting=True)
     expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
 
 
