@@ -1974,6 +1974,9 @@ class RAS(Server):
         # with cnf, jwt-bearer otherwise.
         if (cnf is not None) != (grant_type == JWT_DPOP) and \
                 self.on("ras.grant_type_binding"):
+            if not self.on("ras.commit_point"):
+                # Non-conforming: a grant-type refusal consumes the grant.
+                self.accepted_grants[claims["iss"], claims["jti"]] = claims["exp"] + SKEW
             raise OAuthError("invalid_grant", description="grant type does not match the "
                              "grant's binding")
         # The grant's own claims, then its resource and tenant, then a proof its
