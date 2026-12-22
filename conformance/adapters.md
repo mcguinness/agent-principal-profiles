@@ -38,8 +38,8 @@ another IdP, RAS or API:
 
    The self-acting registration's private key (`self_acting_client_key`)
    is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
-   N61, N63, N82, N90, N95 to N101, N95U, N96U, N100U, N101U and L03.
-   N74 uses it only when available. See
+   N61, N63, N82, N90, N95 to N102, N95U, N96U, N100U to N102U
+   and L03. N74 uses it only when available. See
    [WAG redemption](#wag-redemption-at-the-ras).
 
    N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
@@ -348,6 +348,19 @@ For N101 and N101U, set `other_resource` to a URI distinct from
 serves and the client can access with its own grant. Otherwise the
 RAS might reject an unknown target with `invalid_target` even if it
 never compares the request with the WAG.
+
+N102 and N102U need a second self-acting registration at the RAS.
+Set `other_self_acting_client_id` and `other_self_acting_client_key`
+for a different client authorized for the same agent, resource and
+scope. Both clients sign fresh proofs with the same test key so that
+only client authentication distinguishes them. The second client
+must first redeem its own WAG.
+
+Both cases use `mint_wag` for each registration. In RAS-only mode
+the suite signs both WAGs. N102U sets `client_profile` to
+`[client_id, "governed"]` at the RAS for each registration.
+Neither case needs an IdP profile change. Without a second
+registration, its key or grant minting, report `not run`.
 
 ## RAS-only mode
 

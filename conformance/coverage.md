@@ -45,8 +45,9 @@ run separately.
 
 * **Unbound grants.** The [20 delegated cases](README.md#id-jag-redemption-by-profile)
   omit rejection of an untrusted tenant and just-in-time correlation
-  with an unbound ID-JAG. The [seven self-acting cases](README.md#wag-redemption-by-profile)
-  check redemption, disablement, replay, proofs, grant type and resource.
+  with an unbound ID-JAG. The [eight self-acting cases](README.md#wag-redemption-by-profile)
+  check redemption, disablement, replay, proofs, grant type, resource
+  and client registration.
   For unbound WAGs, tenant trust and just-in-time correlation remain
   untested. See [self-acting access](#self-acting-access) for gaps
   across both profiles. Other cases use unbound grants for access-token
@@ -71,13 +72,15 @@ run separately.
 ## Self-acting access
 
 * **WAG.** See P14, P15, P15U, P24, P26, P28, N44 to N49, N51, N52,
-  N54, N56, N61, N63, N86, N90 to N101, N95U, N96U, N100U and N101U.
+  N54, N56, N61, N63, N86, N90 to N102, N95U, N96U and N100U to N102U.
   N91 and N92 test a subject token mismatch only with `private_key_jwt` in
   authentication-context mode.
   Presented evidence and the Agent Authorization's scope ceiling
   remain untested. S08 and S09 use tokens minted through test control.
-* **Redemption by a registered client.** Neither profile tests a client
-  redeeming another client's WAG, a future `nbf`, a malformed `scope`
+* **Redemption by a registered client.** N102 and N102U check that
+  only the client named in the WAG can redeem it, even when both
+  clients use the same proof key. These cases use test control for
+  issuance. Neither profile tests a future `nbf`, a malformed `scope`
   claim or request parameter, or deferred WAG redemption. N97 to N99
   retry the same bound WAG after a missing proof or a proof signed
   with another key. N61 retries an unbound WAG after a missing proof.
