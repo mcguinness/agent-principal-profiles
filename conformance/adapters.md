@@ -249,8 +249,10 @@ proofs for access tokens while supporting only `jwt-bearer` for grants.
 | `True` (default) | Require HTTP 400 `invalid_grant`. A response of `unsupported_grant_type` fails the case. |
 | `False` | Report **not run** before requesting a grant. Record the reason in the claim's **Cases not run** row. |
 
-This setting affects only these two cases. Bound grants require
-`jwt-dpop`.
+If the RAS passes a bound selection, keep `True` for that endpoint
+even when testing unbound grants. P2 and P15 report a setup error if
+the RAS issues a token for `jwt-dpop` while the setting is `False`.
+They can detect this even with an opaque access token.
 
 ## Unbound ID-JAG redemption
 

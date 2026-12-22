@@ -56,7 +56,8 @@ run separately.
 * **Grant type.** N30 and N100U check that the RAS rejects an unbound
   grant presented with `jwt-dpop`. If the RAS lacks that grant type,
   [configure the adapter](adapters.md#grant-type-support-at-the-ras)
-  to report these cases as **not run**.
+  to report these cases as **not run**. A RAS that redeems bound
+  grants in P2 or P15 supports `jwt-dpop`.
 * **Error order.** N62 to N69, their unbound variants where listed,
   and the registration-free cases N73 and N77 test selected
   combinations. Failed client authentication
