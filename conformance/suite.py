@@ -2024,13 +2024,6 @@ def n28(ctx, *, dpop_key="k"):
     expect_error(resp, 400, "actor_unauthorized")
 
 
-@case("N29", "RAS", "Rejects a bound grant presented with jwt-bearer and a valid proof",
-      "core: Redemption Checks, step 2 (Binding); JWT DPoP Grant Section 5.2",
-      defeats=("ras.grant_type_binding",))
-def n29(ctx):
-    expect_error(ctx.client.redeem(ctx.grant(), grant_type=JWT_BEARER), 400, "invalid_grant")
-
-
 def require_ras_jwt_dpop(ctx):
     supported = ctx.cfg.ras_supports_jwt_dpop
     check(isinstance(supported, bool), "ras_supports_jwt_dpop must be a boolean")
@@ -2038,26 +2031,37 @@ def require_ras_jwt_dpop(ctx):
         raise NotRun("RAS lacks jwt-dpop support (Config.ras_supports_jwt_dpop=False)")
 
 
-def reject_grant_type(ctx, grant, grant_type, *, as_self_acting=False):
-    response = ctx.client.redeem(grant, grant_type=grant_type, as_self_acting=as_self_acting)
-    if (grant_type == JWT_DPOP and response.status == 400
+def retry_grant_type(ctx, grant, wrong_type, *, as_self_acting=False):
+    """Prove the same key twice. A grant type mismatch must leave the grant usable."""
+    response = ctx.client.redeem(grant, grant_type=wrong_type, as_self_acting=as_self_acting)
+    if (wrong_type == JWT_DPOP and response.status == 400
             and response.json().get("error") == "unsupported_grant_type"):
         raise AssertionError("expected HTTP 400 invalid_grant, got HTTP 400 unsupported_grant_type. "
                              "Check grant_types_supported. If the RAS lacks jwt-dpop, set "
                              "Config.ras_supports_jwt_dpop=False.")
     expect_error(response, 400, "invalid_grant")
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=as_self_acting))
 
 
-@case("N30", "RAS", "Rejects an unbound grant presented with jwt-dpop",
-      "core: Redemption Request; JWT DPoP Grant Section 5",
+@case("N29", "RAS", "Rejects a bound ID-JAG presented with jwt-bearer and a valid proof, "
+      "then accepts the same ID-JAG with jwt-dpop",
+      "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2",
+      defeats=("ras.grant_type_binding",))
+def n29(ctx):
+    grant = ctx.grant()
+    check(jkt(jws.decode(grant)[1]) == key_jkt(ctx), "setup: wrong ID-JAG proof key")
+    retry_grant_type(ctx, grant, JWT_BEARER)
+
+
+@case("N30", "RAS", "Rejects an unbound ID-JAG presented with jwt-dpop and a valid proof, "
+      "then accepts the same ID-JAG with jwt-bearer",
+      "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5",
       needs=("set:idp.client_profile", "set:ras.client_profile", "ras_supports_jwt_dpop"),
       defeats=("ras.grant_type_binding",))
 def n30(ctx):
     require_ras_jwt_dpop(ctx)
     unbound_profile(ctx)
-    grant = ctx.grant(dpop_key=None)
-    check("cnf" not in jws.decode(grant)[1], "setup: the IdP issued a grant with cnf")
-    reject_grant_type(ctx, grant, JWT_DPOP)
+    retry_grant_type(ctx, ras_id_jag(ctx, unbound=True), JWT_DPOP)
 
 
 @case("N31", "IdP", "Rejects with invalid_request an ID Token whose sub is not a string",
@@ -2541,7 +2545,7 @@ def retry_wag_proof(ctx, *, dpop_key):
       needs=("self_acting",), defeats=("ras.grant_type_binding",))
 def n100(ctx):
     self_acting(ctx)
-    retry_wag_grant_type(ctx, wag(ctx), JWT_BEARER)
+    retry_grant_type(ctx, wag(ctx), JWT_BEARER, as_self_acting=True)
 
 
 @case("N100U", "RAS", "Rejects an unbound WAG presented with jwt-dpop and a valid proof, "
@@ -2554,13 +2558,7 @@ def n100u(ctx):
     require_ras_jwt_dpop(ctx)
     cfg = self_acting(ctx)
     unbound_profile(ctx, cfg.self_acting_client_id)
-    retry_wag_grant_type(ctx, wag(ctx, dpop_key=None), JWT_DPOP)
-
-
-def retry_wag_grant_type(ctx, grant, wrong_type):
-    # Both requests prove the same key. Only the WAG's binding determines the grant type.
-    reject_grant_type(ctx, grant, wrong_type, as_self_acting=True)
-    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+    retry_grant_type(ctx, wag(ctx, dpop_key=None), JWT_DPOP, as_self_acting=True)
 
 
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",

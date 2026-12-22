@@ -53,10 +53,11 @@ run separately.
   protection (P5 to P7, P22), refusal under the bound profile (N10),
   deferred redemption recovery (D08) and refresh (D21). N73 rejects
   a registration-free WAG without a binding.
-* **Grant type.** N30 and N100U check that the RAS rejects an unbound
-  grant presented with `jwt-dpop`. If the RAS lacks that grant type,
+* **Grant type.** N29 and N30 retry the same ID-JAG after correcting
+  the grant type. N100 and N100U do the same for a registered
+  client's WAG. If the RAS lacks `jwt-dpop`,
   [configure the adapter](adapters.md#grant-type-support-at-the-ras)
-  to report these cases as **not run**. A RAS that redeems bound
+  to report N30 and N100U as **not run**. A RAS that redeems bound
   grants in P2 or P15 supports `jwt-dpop`.
 * **Error order.** N62 to N69, their unbound variants where listed,
   and the registration-free cases N73 and N77 test selected
@@ -80,7 +81,6 @@ run separately.
   claim or request parameter, or deferred WAG redemption. N97 to N99
   retry the same bound WAG after a missing proof or a proof signed
   with another key. N61 retries an unbound WAG after a missing proof.
-  N100 and N100U retry after correcting the grant type.
   N63 checks that a resource mismatch takes precedence over failed
   agent correlation. Retrying a registered client's WAG after
   correcting the resource remains untested.

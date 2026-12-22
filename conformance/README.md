@@ -335,15 +335,20 @@ redeems an unbound grant with `jwt-bearer`. Both requests include a
 DPoP proof for the access token. Both tokens keep Alice as the local
 subject and preserve the grant's `act`.
 
+N29 and N30 reverse those grant types. The RAS must return HTTP 400
+`invalid_grant` and leave the ID-JAG usable. The client retries with
+the same ID-JAG, the correct grant type and a fresh proof.
+
 | What the RAS checks | `bound` | `governed` with unbound grants |
 |---|---|---|
 | Access token and actor | P2 | P2U |
 | Registered client and requested resource | N13, N14 | N13U, N14U |
 | Disabled agent, actor gate and missing correlation | N15, N16, N27, N40 | N15U, N16U, N27U, N40U |
 | Grant time and scope, request scope | N23, N26, N87 | N23U, N26U, N87U |
-| Retry after a refused request | N57, N58 | N57U, N58U |
+| Retry after correcting the resource or opening the actor gate | N57, N58 | N57U, N58U |
+| Retry after correcting the grant type | N29 | N30 |
 | Which error comes first | N62, N64, N65, N67 | N62U, N64U, N65U, N67U |
-| Grant type and proof requirements | N10, N11, N12, N29, N69 | N30, N60 |
+| Grant binding and proof requirements | N10, N11, N12, N69 | N60 |
 | Replay and single use | N85 | N50, N59 |
 
 Each refusal case ending in `U` in this table also checks for a
