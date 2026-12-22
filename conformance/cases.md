@@ -92,8 +92,8 @@ the grant type. The others check it before the refusal.
 | N27U | RAS | Missing agent correlation gives `invalid_grant` | As N27 | As N27 plus `set:ras.client_profile` |
 | N28 | IdP | A request for `files.write`, which the delegation permits but policy categorically prohibits for the agent, fails with `actor_unauthorized` | core: Issuance Authorization; Issuance Errors | Set the delegation's scope; prohibit a scope for the agent |
 | N28U | IdP | A categorically prohibited scope gives `actor_unauthorized` | As N28 | As N28 plus `set:idp.client_profile` |
-| N29 | RAS | A bound grant presented with `jwt-bearer` and a valid proof fails with `invalid_grant` | core: Redemption Checks, step 2 (Binding); JWT DPoP Grant Section 5.2 | None |
-| N30 | RAS | An unbound grant presented with `jwt-dpop` fails with `invalid_grant` | core: Redemption Request; JWT DPoP Grant Section 5 | Allow unbound grants and set [`ras_supports_jwt_dpop`](adapters.md#grant-type-support-at-the-ras) |
+| N29 | RAS | A bound ID-JAG with `jwt-bearer` and a valid proof gets `invalid_grant`. The client then redeems the same ID-JAG with `jwt-dpop` and a fresh proof | core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2 | None |
+| N30 | RAS | An unbound ID-JAG with `jwt-dpop` and a valid proof gets `invalid_grant`. The client then redeems the same ID-JAG with `jwt-bearer` and a fresh proof | core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5 | Allow unbound grants and set [`ras_supports_jwt_dpop`](adapters.md#grant-type-support-at-the-ras) |
 | N31 | IdP | An ID Token whose `sub` is `null` or the number 123 fails with `invalid_request`, as an invalid subject credential | core: Issuance Errors; RFC 8693 Section 2.2.2 | ID Token with chosen claims |
 | N31U | IdP | A null or numeric ID Token subject gives `invalid_request` | As N31 | As N31 plus `set:idp.client_profile` |
 | N32 | IdP | A valid ID Token whose `sub` is `carol`, a user the IdP has no record of, fails with `invalid_grant`, as a user resolution failure | core: Subject Resolution; Issuance Errors | ID Token with chosen claims |

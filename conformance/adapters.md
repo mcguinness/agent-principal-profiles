@@ -239,8 +239,13 @@ and leave the client registrations enabled. The runner reports
 
 ## Grant type support at the RAS
 
-N30 (ID-JAG) and N100U (WAG) present an unbound grant with
-`jwt-dpop`. Check `grant_types_supported` at the RAS for
+N29 (ID-JAG) and N100 (WAG) present a bound grant with `jwt-bearer`.
+N30 and N100U present an unbound grant with `jwt-dpop`. Each case
+requires a refusal followed by successful redemption of the same
+grant with the correct grant type. Both requests use fresh proofs
+signed with the same key.
+
+Check `grant_types_supported` at the RAS for
 `urn:ietf:params:oauth:grant-type:jwt-dpop`. A RAS can accept DPoP
 proofs for access tokens while supporting only `jwt-bearer` for grants.
 
@@ -334,8 +339,7 @@ N97 and N98 use the default DPoP-only resource. N99 sets
 cannot accept bearer tokens, report N99 as `not run`. The other two
 cases need no policy change.
 
-N100 and N100U use both grant types. The client signs each request's
-proof with the same key. For N100U, check
+For N100 and N100U, check
 [grant type support at the RAS](#grant-type-support-at-the-ras).
 
 ## RAS-only mode
