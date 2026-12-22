@@ -50,7 +50,7 @@ class Selection(unittest.TestCase):
         own = claims.select("ras", "self-acting", "bound", ["multi-tenant", "jit"])
         self.assertEqual({c.id for c in own},
                          {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63",
-                          "N90", "N95", "N96", "N97", "N98", "N99", "N100"})
+                          "N90", "N95", "N96", "N97", "N98", "N99", "N100", "N101"})
         for name, (grant, profile, ids) in claims.EXTRAS.items():
             for role in {c.role.lower() for c in suite.CASES if c.id in ids.split()}:
                 added = claims.select(role, grant, profile, [name])
@@ -72,9 +72,12 @@ class Selection(unittest.TestCase):
     def test_self_acting_ras_profiles(self):
         bound = {c.id: c for c in claims.select("ras", "self-acting", "bound")}
         governed = {c.id: c for c in claims.select("ras", "self-acting", "governed")}
-        self.assertEqual(set(bound), {"P15", "N90", "N95", "N96", "N97", "N98", "N99", "N100"})
-        self.assertEqual(set(governed), {"P15U", "N51", "N61", "N95U", "N96U", "N100U"})
-        for name in ("P15", "N95", "N96", "N100"):
+        self.assertEqual(set(bound),
+                         {"P15", "N90", "N95", "N96", "N97", "N98", "N99", "N100", "N101"})
+        self.assertEqual(set(governed),
+                         {"P15U", "N51", "N61", "N95U", "N96U", "N100U", "N101U"})
+        self.assertEqual(bound["N101"].defeats, ("ras.resource_match", "ras.commit_point"))
+        for name in ("P15", "N95", "N96", "N100", "N101"):
             controls = (*bound[name].needs, "set:idp.client_profile", "set:ras.client_profile")
             if name == "N100":
                 controls += ("ras_supports_jwt_dpop",)

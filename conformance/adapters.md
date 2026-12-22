@@ -38,8 +38,9 @@ another IdP, RAS or API:
 
    The self-acting registration's private key (`self_acting_client_key`)
    is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
-   N61, N63, N82, N90, N95 to N100, N95U, N96U, N100U and L03. N74 uses
-   it only when available. See [WAG redemption](#wag-redemption-at-the-ras).
+   N61, N63, N82, N90, N95 to N101, N95U, N96U, N100U, N101U and L03.
+   N74 uses it only when available. See
+   [WAG redemption](#wag-redemption-at-the-ras).
 
    N46 also needs `mint_wag` and `multi_tenant_issuer`. N47 to N49 need
    `mint_wag`, `uncorrelated_agent`, `agent_record`, `set:ras.jit`,
@@ -326,8 +327,8 @@ the self-acting registration and its key. P15 and P15U read the report
 with a JWT access token. They report `not run` for opaque tokens.
 For P15U, use a resource that supports DPoP-bound access tokens.
 
-P15U, N95U, N96U and N100U use the profile settings of N51. Allow
-unbound grants at the IdP and set `client_profile` at the RAS to
+P15U, N95U, N96U, N100U and N101U use the profile settings of N51.
+Allow unbound grants at the IdP and set `client_profile` at the RAS to
 `[self_acting_client_id, "governed"]`. In RAS-only mode the suite signs
 the grants and needs no IdP control.
 
@@ -341,6 +342,12 @@ cases need no policy change.
 
 For N100 and N100U, check
 [grant type support at the RAS](#grant-type-support-at-the-ras).
+
+For N101 and N101U, set `other_resource` to a URI distinct from
+`resource`. Where possible, choose a second resource the same RAS
+serves and the client can access with its own grant. Otherwise the
+RAS might reject an unknown target with `invalid_target` even if it
+never compares the request with the WAG.
 
 ## RAS-only mode
 

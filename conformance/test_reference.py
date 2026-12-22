@@ -652,7 +652,7 @@ class FirstExchange(unittest.TestCase):
                     self.assertIn("unsupported_grant_type", detail)
                     self.assertNotIn("ras_supports_jwt_dpop", detail)
 
-    def test_registered_grant_type_retry(self):
+    def test_registered_grant_type_and_resource_retries(self):
         send = suite.http
         for ras_only in (False, True):
             cfg, adapter = self.access_fixture(ras_only=ras_only)
@@ -664,7 +664,8 @@ class FirstExchange(unittest.TestCase):
                 return response
 
             clients = {"N29": cfg.ras_client_id, "N30": cfg.ras_client_id,
-                       "N100": cfg.self_acting_client_id, "N100U": cfg.self_acting_client_id}
+                       "N100": cfg.self_acting_client_id, "N100U": cfg.self_acting_client_id,
+                       "N101": cfg.self_acting_client_id, "N101U": cfg.self_acting_client_id}
             for case in (c for c in suite.CASES if c.id in clients):
                 with self.subTest(case=case.id, ras_only=ras_only):
                     attempts = []
@@ -681,23 +682,50 @@ class FirstExchange(unittest.TestCase):
                     key = jws.thumbprint(jws.decode(proof)[0]["jwk"])
                     self.assertEqual(key, jws.thumbprint(jws.decode(fresh)[0]["jwk"]))
                     grant = jws.decode(first["assertion"])[1]
-                    types = first["grant_type"], retry["grant_type"]
-                    if case.id in ("N29", "N100"):
+                    self.assertEqual(suite.single(grant["resource"]), cfg.resource)
+                    self.assertEqual(retry["resource"], cfg.resource)
+                    if case.id in ("N29", "N100", "N101"):
                         self.assertEqual(suite.jkt(grant), key)
-                        self.assertEqual(types, (suite.JWT_BEARER, suite.JWT_DPOP))
+                        correct, wrong = suite.JWT_DPOP, suite.JWT_BEARER
                     else:
                         self.assertNotIn("cnf", grant)
-                        self.assertEqual(types, (suite.JWT_DPOP, suite.JWT_BEARER))
+                        correct, wrong = suite.JWT_BEARER, suite.JWT_DPOP
+                    self.assertEqual(retry["grant_type"], correct)
+                    if case.id in ("N101", "N101U"):
+                        self.assertEqual(first["resource"], cfg.other_resource)
+                        self.assertEqual(first["grant_type"], correct)
+                    else:
+                        self.assertEqual(first["resource"], cfg.resource)
+                        self.assertEqual(first["grant_type"], wrong)
+
+    def test_resource_retry_setup(self):
+        cfg, adapter = self.access_fixture(ras_only=True)
+        grant = suite.wag(suite.Context(cfg, adapter))
+        for config, message in ((replace(cfg, other_resource=cfg.resource), "distinct other_resource"),
+                                (replace(cfg, resource=cfg.resource + "other"), "grant does not name")):
+            with self.subTest(message=message):
+                ctx = suite.Context(config, adapter)
+                with mock.patch.object(ctx.client, "redeem") as redeem:
+                    with self.assertRaisesRegex(AssertionError, message):
+                        suite.retry_resource(ctx, grant, as_self_acting=True)
+                    redeem.assert_not_called()
+
+    def test_wag_resource_requires_invalid_target_and_successful_retry(self):
+        self.check_retry_responses((suite.n101, suite.n101u), "invalid_target", "invalid_grant")
 
     def test_grant_type_requires_invalid_grant_and_successful_retry(self):
+        self.check_retry_responses((suite.n29, suite.n30, suite.n100, suite.n100u),
+                                   "invalid_grant", "invalid_dpop_proof")
+
+    def check_retry_responses(self, cases, expected, other):
         cfg, adapter = self.access_fixture(ras_only=True)
-        invalid = suite.Response(400, b'{"error":"invalid_grant"}', {})
-        proof = suite.Response(400, b'{"error":"invalid_dpop_proof"}', {})
+        refusal = suite.Response(400, json.dumps({"error": expected}).encode(), {})
+        wrong = suite.Response(400, json.dumps({"error": other}).encode(), {})
         ok = suite.Response(200, b'{"access_token":"opaque"}', {})
-        for case in (suite.n29, suite.n30, suite.n100, suite.n100u):
-            for first, retry, error in ((proof, ok, "expected HTTP 400 invalid_grant"),
-                                        (invalid, invalid, "expected a token response"),
-                                        (invalid, ok, None)):
+        for case in cases:
+            for first, retry, error in ((wrong, ok, f"expected HTTP 400 {expected}"),
+                                        (refusal, refusal, "expected a token response"),
+                                        (refusal, ok, None)):
                 with self.subTest(case=case.__name__, first=first, retry=retry):
                     adapter.reset()
                     ctx = suite.Context(cfg, adapter)
