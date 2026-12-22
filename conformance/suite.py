@@ -2561,6 +2561,26 @@ def n100u(ctx):
     retry_grant_type(ctx, wag(ctx, dpop_key=None), JWT_DPOP, as_self_acting=True)
 
 
+@case("N101", "RAS", "Rejects a different resource, then accepts the same bound WAG "
+      "for its own resource",
+      "core: Redemption Checks, steps 3 and 4", needs=("self_acting", "other_resource"),
+      defeats=("ras.resource_match", "ras.commit_point"))
+def n101(ctx):
+    self_acting(ctx)
+    retry_resource(ctx, wag(ctx), as_self_acting=True)
+
+
+@case("N101U", "RAS", "Rejects a different resource, then accepts the same unbound WAG "
+      "for its own resource",
+      "core: Redemption Checks, steps 3 and 4",
+      needs=("self_acting", "other_resource", "set:idp.client_profile", "set:ras.client_profile"),
+      defeats=("ras.resource_match", "ras.commit_point"))
+def n101u(ctx):
+    cfg = self_acting(ctx)
+    unbound_profile(ctx, cfg.self_acting_client_id)
+    retry_resource(ctx, wag(ctx, dpop_key=None), as_self_acting=True)
+
+
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",
       "core: Redemption Checks, step 5 (Agent); Applied Disablement and Revocation",
       needs=("self_acting", "set:ras.agent_active"), defeats=("ras.agent_eligibility",))
@@ -3004,10 +3024,18 @@ def unbound_profile(ctx, self_acting_client=None):
       "core: Redemption Checks, step 3 (Grant replay)", defeats=("ras.commit_point",),
       unbound_id_jag="N57U")
 def n57(ctx, unbound=False):
-    grant = ras_id_jag(ctx, unbound)
-    expect_error(ctx.client.redeem(grant, resource=ctx.cfg.other_resource), 400,
-                 "invalid_target")
-    expect_token_response(ctx.client.redeem(grant))
+    retry_resource(ctx, ras_id_jag(ctx, unbound))
+
+
+def retry_resource(ctx, grant, *, as_self_acting=False):
+    """Correct only the resource, keeping the grant and client registration."""
+    wrong = ctx.cfg.other_resource
+    check(wrong and wrong != ctx.cfg.resource, "setup: configure a distinct other_resource")
+    check(single(jws.decode(grant)[1].get("resource")) == ctx.cfg.resource,
+          "setup: grant does not name the configured resource")
+    response = ctx.client.redeem(grant, resource=wrong, as_self_acting=as_self_acting)
+    expect_error(response, 400, "invalid_target")
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=as_self_acting))
 
 
 @case("N58", "RAS", "Leaves a grant the actor gate refused redeemable once the gate opens",
