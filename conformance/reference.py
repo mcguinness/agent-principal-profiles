@@ -150,7 +150,8 @@ REGISTRATION_FREE_RESOURCE = "https://api.example/registration-free/acme-data/"
 # step 2).
 AUTHORIZATION_DETAILS_TYPE = "file_access"
 AUTHORIZATION_DETAILS_FIELDS = {"type", "actions", "locations"}
-SELF_ACTING_CLIENT = "analysis-agent-client"   # the self-acting population's registration
+SELF_ACTING_CLIENT = "analysis-agent-client"
+OTHER_SELF_ACTING_CLIENT = "other-agent-client"   # second WAG registration for N102 and N102U
 INTROSPECTION_CLIENT = "api-introspector"      # the API's credential at the RAS
 
 # Query parameters on GET /tenants/{t}/files/{name}. They stand in for a tool
@@ -1893,6 +1894,12 @@ class RAS(Server):
             raise OAuthError("unsupported_grant_type")
         return body
 
+    def reject_mismatch(self, claims, reason):
+        if not self.on("ras.commit_point"):
+            # Non-conforming: a client or grant-type mismatch consumes the grant.
+            self.accepted_grants[claims["iss"], claims["jti"]] = claims["exp"] + SKEW
+        raise OAuthError("invalid_grant", description=reason)
+
     def redeem(self, environ, form, grant_type=JWT_BEARER):
         # Client authentication, or for a request that carries no client
         # credentials, a registration-free route established from the
@@ -1944,7 +1951,7 @@ class RAS(Server):
             raise OAuthError(None, 503, headers=[("Retry-After", str(RETRY_AFTER))])
         claims, wag = self.validate_grant(assertion)
         if claims.get("client_id") != client_id and self.on("ras.client_id"):
-            raise OAuthError("invalid_grant", description="client_id mismatch")
+            self.reject_mismatch(claims, "client_id mismatch")
         if wag:
             # A WAG names the agent as its subject and contains no act (core:
             # Redemption Checks, step 2, WAG validation).
@@ -1974,11 +1981,7 @@ class RAS(Server):
         # with cnf, jwt-bearer otherwise.
         if (cnf is not None) != (grant_type == JWT_DPOP) and \
                 self.on("ras.grant_type_binding"):
-            if not self.on("ras.commit_point"):
-                # Non-conforming: a grant-type refusal consumes the grant.
-                self.accepted_grants[claims["iss"], claims["jti"]] = claims["exp"] + SKEW
-            raise OAuthError("invalid_grant", description="grant type does not match the "
-                             "grant's binding")
+            self.reject_mismatch(claims, "grant type does not match the grant's binding")
         # The grant's own claims, then its resource and tenant, then a proof its
         # resource's protection requires: step 2 of Redemption Checks (core),
         # reported before replay and the request's checks.
@@ -3225,7 +3228,8 @@ class API(Server):
         self.populations = {("analysis-api", RESOURCE): "delegated",
                             ("analysis-api", OTHER_RESOURCE): "delegated",
                             ("platform-api", RESOURCE): "delegated",
-                            (SELF_ACTING_CLIENT, RESOURCE): "self-acting"}
+                            (SELF_ACTING_CLIENT, RESOURCE): "self-acting",
+                            (OTHER_SELF_ACTING_CLIENT, RESOURCE): "self-acting"}
         # A dedicated audience identifies the registration-free self-acting
         # population, whose tokens name no client (core: Optional
         # Registration-Free Redemption; Profile Applicability).
@@ -3753,7 +3757,8 @@ def start(client_keys, grant_signer=None, platform_key=None):
     # The API's introspection credential at the RAS, generated at start.
     secret = secrets.token_urlsafe(32)
     ras = RAS({cid: client_keys[cid].public_key()
-               for cid in ("analysis-api", "other-api", "platform-api", SELF_ACTING_CLIENT)
+               for cid in ("analysis-api", "other-api", "platform-api", SELF_ACTING_CLIENT,
+                           OTHER_SELF_ACTING_CLIENT)
                if cid in client_keys},
               grant_signer or idp.key.public_key(), {INTROSPECTION_CLIENT: secret})
     api = API(ras.key.public_key())

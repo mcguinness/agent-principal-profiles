@@ -129,6 +129,8 @@ check a valid request before the refusal.
 | N100U | RAS | An unbound WAG with `jwt-dpop` and a valid proof gets `invalid_grant`. The client then redeems the same WAG with `jwt-bearer` and a fresh proof | core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5 | As N100 plus the profile settings of P15U and [`ras_supports_jwt_dpop`](adapters.md#grant-type-support-at-the-ras) |
 | N101 | RAS | A registered client requests a different resource, gets `invalid_target`, then redeems the same bound WAG for its own resource | core: Redemption Checks, steps 3 and 4 | `self_acting` and a distinct `other_resource` |
 | N101U | RAS | As N101, with an unbound WAG | As N101 | As N101 plus the profile settings of P15U |
+| N102 | RAS | The second client redeems its own bound WAG, gets `invalid_grant` for the first client's WAG, and leaves that WAG redeemable by the first client | core: Common Grant Claims and Lifetime; Redemption Checks, steps 1 to 3; RFC 6749 Section 5.2 | `self_acting`, [second self-acting registration](adapters.md#wag-redemption-at-the-ras) and `mint_wag` |
+| N102U | RAS | As N102, with two unbound WAGs | As N102 | As N102 plus `set:ras.client_profile` for both registrations |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |
@@ -327,12 +329,17 @@ fails; the run reports the totals. Most N cases, N11 among them, fail
 because the server then accepts the request, and N53 because the API
 then reports `insufficient_scope` first.
 
-Two groups of cases check both the refusal and the corrected retry.
-Without `ras.grant_type_binding`, the RAS accepts the wrong grant type
-in N29, N30, N100 and N100U. Without `ras.resource_match`, it accepts
-the wrong resource in N101 and N101U. Without `ras.commit_point`, all
-six get the correct refusal but the RAS treats the grant as used
-when the client retries.
+The suite checks both the refusal and the subsequent redemption.
+Each row shows what the RAS accepts with one check disabled.
+
+| Cases | Check disabled | RAS accepts |
+|---|---|---|
+| N29, N30, N100, N100U | `ras.grant_type_binding` | Wrong grant type |
+| N101, N101U | `ras.resource_match` | Wrong resource |
+| N102, N102U | `ras.client_id` | Wrong client |
+
+With `ras.commit_point` disabled instead, each case gets the correct
+refusal but the RAS treats the grant as used on the next request.
 
 N57, N58 and N77 also fail when the RAS treats a rejected grant as
 already redeemed. N60 to N66 and N69 fail because it then reports another

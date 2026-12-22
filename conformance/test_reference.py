@@ -748,6 +748,75 @@ class FirstExchange(unittest.TestCase):
                         suite.n29(ctx)
                     redeem.assert_not_called()
 
+    def test_wag_client_mismatch(self):
+        send = suite.http
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            cfg = replace(cfg, idp_supports_dpop=False)  # Both grants come from test control.
+            other, intended = cfg.other_self_acting_client_id, cfg.self_acting_client_id
+
+            def record(method, url, form=None, headers=None, **kwargs):
+                response = send(method, url, form, headers, **kwargs)
+                if url == cfg.ras.transport + "/token":
+                    attempts.append((form, headers["DPoP"], response))
+                return response
+
+            for case in (c for c in suite.CASES if c.id in ("N102", "N102U")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    attempts = []
+                    with mock.patch.object(suite, "http", record):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertTrue(passed, detail)
+                    forms, proofs, responses = zip(*attempts)
+                    self.assertEqual([r.status for r in responses], [200, 400, 200])
+                    self.assertEqual(responses[1].json()["error"], "invalid_grant")
+                    self.assertEqual([f["client_id"] for f in forms], [other, other, intended])
+                    self.assertEqual(len({f["client_assertion"] for f in forms}), 3)
+                    self.assertEqual(len(set(proofs)), 3)
+                    keys = {jws.thumbprint(jws.decode(proof)[0]["jwk"]) for proof in proofs}
+                    self.assertEqual(len(keys), 1)
+                    self.assertEqual(forms[1]["assertion"], forms[2]["assertion"])
+                    grants = [jws.decode(f["assertion"])[1] for f in forms[:2]]
+                    self.assertEqual([g["client_id"] for g in grants], [other, intended])
+                    self.assertNotEqual(grants[0]["jti"], grants[1]["jti"])
+                    for field in ("iss", "sub", "tenant", "resource", "scope"):
+                        self.assertEqual(grants[0][field], grants[1][field])
+                    for grant in grants:
+                        if case.id == "N102":
+                            self.assertIn(suite.jkt(grant), keys)
+                        else:
+                            self.assertNotIn("cnf", grant)
+                    expected = suite.JWT_DPOP if case.id == "N102" else suite.JWT_BEARER
+                    self.assertEqual({f["grant_type"] for f in forms}, {expected})
+
+    def test_wag_client_mismatch_setup(self):
+        cfg, adapter = self.access_fixture()
+        for case in (c for c in suite.CASES if c.id in ("N102", "N102U")):
+            with self.subTest(case=case.id):
+                for missing in (replace(cfg, other_self_acting_client_id=""),
+                                replace(cfg, other_self_acting_client_key=None)):
+                    self.assertIsNone(suite.run_case(case, missing, adapter)[0])
+                same = replace(cfg, other_self_acting_client_id=cfg.self_acting_client_id)
+                passed, detail, _ = suite.run_case(case, same, adapter)
+                self.assertFalse(passed)
+                self.assertIn("distinct", detail)
+                with mock.patch.object(adapter, "mint_wag", side_effect=suite.NotRun("no mint_wag")):
+                    self.assertIsNone(suite.run_case(case, cfg, adapter)[0])
+
+                # Reject a blanket refusal, even if it returns the expected error.
+                invalid = suite.Response(400, b'{"error":"invalid_grant"}', {})
+                wrong = suite.Response(401, b'{"error":"invalid_client"}', {})
+                ok = suite.Response(200, b'{"access_token":"opaque"}', {})
+                for replies, error in (((invalid,), "could not redeem its own WAG"),
+                                       ((ok, wrong), "expected HTTP 400 invalid_grant"),
+                                       ((ok, invalid, invalid), "expected a token response"),
+                                       ((ok, invalid, ok), None)):
+                    with mock.patch.object(suite.Client, "redeem", side_effect=replies):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, error is None, detail)
+                    if error:
+                        self.assertIn(error, detail)
+
     def test_registered_wag_redemption(self):
         send, issue = suite.http, suite.wag
         for ras_only in (False, True):
