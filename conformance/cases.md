@@ -322,9 +322,15 @@ P15U, P25, P26, S01, S08 and S10. With `--vacuity`, each case that names checks 
 once for each of them, with that check switched off, and every run
 fails; the run reports the totals. Most N cases, N11 among them, fail
 because the server then accepts the request, and N53 because the API
-then reports `insufficient_scope` first. N57, N58 and N77 fail because
-the RAS then refuses as already redeemed a grant it rejected before
-accepting. N60 to N66 and N69 fail because it then reports another
+then reports `insufficient_scope` first.
+
+N29, N30, N100 and N100U check both attempts. Without
+`ras.grant_type_binding`, the RAS accepts the wrong grant type.
+Without `ras.commit_point`, the RAS rejects the first request
+correctly but treats the grant as used when the client retries.
+
+N57, N58 and N77 also fail when the RAS treats a rejected grant as
+already redeemed. N60 to N66 and N69 fail because it then reports another
 failure first: `invalid_target` for N60 and N61, `invalid_grant` for N62
 and N63, `invalid_target` for N64, `invalid_scope` for N65,
 `access_denied` for N66 and `invalid_request` for N69. N67 fails because

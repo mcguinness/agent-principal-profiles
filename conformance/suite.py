@@ -2046,7 +2046,7 @@ def retry_grant_type(ctx, grant, wrong_type, *, as_self_acting=False):
 @case("N29", "RAS", "Rejects a bound ID-JAG presented with jwt-bearer and a valid proof, "
       "then accepts the same ID-JAG with jwt-dpop",
       "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2",
-      defeats=("ras.grant_type_binding",))
+      defeats=("ras.grant_type_binding", "ras.commit_point"))
 def n29(ctx):
     grant = ctx.grant()
     check(jkt(jws.decode(grant)[1]) == key_jkt(ctx), "setup: wrong ID-JAG proof key")
@@ -2057,7 +2057,7 @@ def n29(ctx):
       "then accepts the same ID-JAG with jwt-bearer",
       "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5",
       needs=("set:idp.client_profile", "set:ras.client_profile", "ras_supports_jwt_dpop"),
-      defeats=("ras.grant_type_binding",))
+      defeats=("ras.grant_type_binding", "ras.commit_point"))
 def n30(ctx):
     require_ras_jwt_dpop(ctx)
     unbound_profile(ctx)
@@ -2542,7 +2542,7 @@ def retry_wag_proof(ctx, *, dpop_key):
 @case("N100", "RAS", "Rejects a bound WAG presented with jwt-bearer and a valid proof, "
       "then accepts the same WAG with jwt-dpop",
       "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5.2",
-      needs=("self_acting",), defeats=("ras.grant_type_binding",))
+      needs=("self_acting",), defeats=("ras.grant_type_binding", "ras.commit_point"))
 def n100(ctx):
     self_acting(ctx)
     retry_grant_type(ctx, wag(ctx), JWT_BEARER, as_self_acting=True)
@@ -2553,7 +2553,7 @@ def n100(ctx):
       "core: Redemption Request; Redemption Checks, steps 2 and 3; JWT DPoP Grant Section 5",
       needs=("self_acting", "set:idp.client_profile", "set:ras.client_profile",
              "ras_supports_jwt_dpop"),
-      defeats=("ras.grant_type_binding",))
+      defeats=("ras.grant_type_binding", "ras.commit_point"))
 def n100u(ctx):
     require_ras_jwt_dpop(ctx)
     cfg = self_acting(ctx)
