@@ -2059,6 +2059,10 @@ The RAS MUST apply these checks:
      {{canonical-identity}}. Reject a WAG containing `act` with
      `invalid_grant`. An invalid WAG, including one without `typ`
      `oauth-wag+jwt`, fails with `invalid_grant`.
+     Unless the RAS established a registration-free route in step 1
+     ({{registration-free-ras}}), reject the WAG with `invalid_grant`
+     if its `client_id` claim is missing or does not identify the
+     authenticated client.
    * **Resource claim:** Require `resource` to be one URI, encoded as a
      JSON string or a single-element JSON array
      ({{Section 3.1 of ID-JAG}}), and normalize it to that URI. Reject
