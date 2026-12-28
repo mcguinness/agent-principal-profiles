@@ -49,6 +49,8 @@ N90, N95 to N105, N95U, N96U and N100U to N105U. The
 expect the same errors as their bound counterparts.
 
 * `invalid_grant`:
+  * a grant that fails validation, for example because it has expired,
+    has an invalid signature or names the wrong audience.
   * a grant presented before its `nbf` beyond clock skew (N23, N104 and
     their unbound variants);
   * a missing, empty or non-string `scope` claim (N26, N105 and their
