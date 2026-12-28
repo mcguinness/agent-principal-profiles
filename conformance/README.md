@@ -404,6 +404,7 @@ the same client can redeem another WAG while the agent is active.
 | Send a valid proof with the wrong grant type, then correct the grant type | N100 | N100U |
 | Request a different resource, then retry with the resource named in the WAG | N101 | N101U |
 | Redeem another client's WAG, then let the named client redeem it | N102 | N102U |
+| Present a WAG that omits the `client_id` claim | N103 | N103U |
 
 These cases use a [registered client](adapters.md#wag-redemption-at-the-ras).
 A bound WAG requires proof of its own key even where the resource
@@ -421,6 +422,11 @@ Can a second client redeem the WAG if it can prove possession of
 the same key? N102 and N102U first show that the second client can
 redeem its own WAG. It gets HTTP 400 `invalid_grant` for the first
 client's WAG. The first client then redeems that WAG successfully.
+
+What if the WAG names no client? In N103 and N103U the same client
+authenticates twice. It redeems a WAG naming it, then gets HTTP 400
+`invalid_grant` for a fresh WAG without `client_id`. Omitting the
+claim cannot select registration-free redemption.
 
 For an unbound WAG, the resource can still require a proof to protect
 the access token (N61). P15U sends that proof. As in P15, the token

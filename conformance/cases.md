@@ -131,6 +131,8 @@ check a valid request before the refusal.
 | N101U | RAS | As N101, with an unbound WAG | As N101 | As N101 plus the profile settings of P15U |
 | N102 | RAS | The second client redeems its own bound WAG, gets `invalid_grant` for the first client's WAG, and leaves that WAG redeemable by the first client | core: Common Grant Claims and Lifetime; Redemption Checks, steps 1 to 3; RFC 6749 Section 5.2 | `self_acting`, [second self-acting registration](adapters.md#wag-redemption-at-the-ras) and `mint_wag` |
 | N102U | RAS | As N102, with two unbound WAGs | As N102 | As N102 plus `set:ras.client_profile` for both registrations |
+| N103 | RAS | A registered client redeems its own bound WAG, then gets `invalid_grant` for a fresh bound WAG with no `client_id` claim | core: Redemption Checks, step 2 (WAG validation) | `self_acting` and `mint_wag` |
+| N103U | RAS | As N103, with two unbound WAGs | As N103 | As N103 plus `set:ras.client_profile` |
 | N46 | RAS | A WAG from the multi-tenant issuer naming `beta`, which the RAS does not trust for `acme-data`, or naming no tenant, fails with `invalid_grant` | core: Canonical Identity and Tenant Boundaries; Redemption Checks, step 2 (Validation, WAG) | Mint a WAG; a multi-tenant issuer |
 | N47 | RAS | With just-in-time correlation on and created records eligible, a WAG naming `agent-99`, which the RAS has not seen, fails with `invalid_target`: the created record authorizes nothing. With a self-acting rule granting the issuer's agents `files.read` in `acme-data`, the next such WAG redeems for a token whose `sub` is the created record's local principal, as test control reads it back | core: Optional Just-in-Time Correlation; Redemption Checks, step 6 (Other RAS policy) | Turn on just-in-time correlation; make created records eligible; set a self-acting rule; mint a WAG; read the agent record |
 | N48 | RAS | With just-in-time correlation on and created records ineligible, a WAG naming `agent-99` fails with `invalid_grant` and leaves a record for the pair. With a self-acting rule set, the next such WAG still fails with `invalid_grant`: permission does not make the record eligible | core: Optional Just-in-Time Correlation; Agent Principal Correlation | Turn on just-in-time correlation; make created records ineligible; set a self-acting rule; mint a WAG; read the agent record |
@@ -329,7 +331,10 @@ fails; the run reports the totals. Most N cases, N11 among them, fail
 because the server then accepts the request, and N53 because the API
 then reports `insufficient_scope` first.
 
-The suite checks both the refusal and the subsequent redemption.
+Without `ras.client_id`, N103 and N103U fail because the RAS lets
+an authenticated client redeem a WAG that names no client.
+
+The following cases check both the refusal and the subsequent redemption.
 Each row shows what the RAS accepts with one check disabled.
 
 | Cases | Check disabled | RAS accepts |

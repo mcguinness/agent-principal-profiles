@@ -38,7 +38,7 @@ another IdP, RAS or API:
 
    The self-acting registration's private key (`self_acting_client_key`)
    is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
-   N61, N63, N82, N90, N95 to N102, N95U, N96U, N100U to N102U
+   N61, N63, N82, N90, N95 to N103, N95U, N96U, N100U to N103U
    and L03. N74 uses it only when available. See
    [WAG redemption](#wag-redemption-at-the-ras).
 
@@ -361,6 +361,15 @@ the suite signs both WAGs. N102U sets `client_profile` to
 `[client_id, "governed"]` at the RAS for each registration.
 Neither case needs an IdP profile change. Without a second
 registration, its key or grant minting, report `not run`.
+
+N103 and N103U need only one self-acting registration and no
+registration-free route. Use `mint_wag` to issue two grants with
+distinct `jti` values. Omit `client_id` from the second grant entirely.
+A null value or an identifier supplied by the adapter fails setup.
+Both requests still carry client authentication. N103U sets
+`client_profile` to `[self_acting_client_id, "governed"]` at the RAS.
+The suite signs both grants in RAS-only mode. In full mode, the
+cases report `not run` if the adapter lacks `mint_wag`.
 
 ## RAS-only mode
 
