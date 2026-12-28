@@ -2621,28 +2621,68 @@ def wag_client_mismatch(ctx, *, unbound):
         for client_id in (intended, other):
             ctx.adapter.set("ras", "client_profile", [client_id, "governed"])
 
-    def issue(client_id):
-        grant = ctx.adapter.mint_wag(dict(claims, client_id=client_id))
-        payload = jws.decode(grant)[1]
-        check(payload.get("client_id") == client_id, "setup: WAG names the wrong client")
-        check_wag_binding(ctx, payload, None if unbound else "k")
-        check(single(payload.get("resource")) == cfg.resource, "setup: unexpected WAG resource")
-        for name in ("sub", "scope", "tenant"):
-            check(payload.get(name) == claims.get(name), f"setup: unexpected WAG {name}")
-        check(isinstance(payload.get("jti"), str) and payload["jti"], "setup: missing WAG jti")
-        return grant, payload["jti"]
-
     # A registration that cannot redeem any WAG could mask a missing client check.
-    own, own_id = issue(other)
+    own, own_id = mint_client_wag(ctx, dict(claims, client_id=other))
     response = ctx.client.redeem(own, as_self_acting=True, as_other_client=True)
     check(response.status == 200, "setup: the second client could not redeem its own WAG")
     expect_token_response(response)
 
-    grant, grant_id = issue(intended)
+    grant, grant_id = mint_client_wag(ctx, claims)
     check(grant_id != own_id, "setup: expected a fresh WAG")
     expect_error(ctx.client.redeem(grant, as_self_acting=True, as_other_client=True),
                  400, "invalid_grant")
     expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+
+
+@case("N103", "RAS", "Rejects a bound WAG with no client_id when the client authenticates",
+      "core: Redemption Checks, step 2 (WAG validation)",
+      needs=("self_acting", "mint_wag"), defeats=("ras.client_id",))
+def n103(ctx):
+    wag_missing_client(ctx, unbound=False)
+
+
+@case("N103U", "RAS", "Rejects an unbound WAG with no client_id when the client authenticates",
+      "core: Redemption Checks, step 2 (WAG validation)",
+      needs=("self_acting", "mint_wag", "set:ras.client_profile"), defeats=("ras.client_id",))
+def n103u(ctx):
+    wag_missing_client(ctx, unbound=True)
+
+
+def wag_missing_client(ctx, *, unbound):
+    cfg = self_acting(ctx)
+    if not cfg.self_acting_client_id:
+        raise NotRun("no self-acting registration (Config.self_acting_client_id)")
+    claims = wag_claims(ctx)
+    if unbound:
+        del claims["cnf"]
+        ctx.adapter.set("ras", "client_profile", [cfg.self_acting_client_id, "governed"])
+
+    # Keep client authentication on both requests. Only the signed claim is omitted.
+    named, named_id = mint_client_wag(ctx, claims)
+    expect_token_response(ctx.client.redeem(named, as_self_acting=True))
+    del claims["client_id"]
+    unnamed, unnamed_id = mint_client_wag(ctx, claims)
+    check(unnamed_id != named_id, "setup: expected a fresh WAG")
+    expect_error(ctx.client.redeem(unnamed, as_self_acting=True), 400, "invalid_grant")
+
+
+def mint_client_wag(ctx, claims):
+    """Check the WAG supplied by test control for the registered-client cases."""
+    grant = ctx.adapter.mint_wag(dict(claims))
+    header, payload, _, _ = jws.decode(grant)
+    check(typ_is(header, "oauth-wag+jwt") and "act" not in payload, "setup: expected a WAG")
+    check(payload.get("iss") == ctx.cfg.idp.issuer, "setup: unexpected WAG issuer")
+    check(single(payload.get("aud")) == ctx.cfg.ras.issuer, "setup: unexpected WAG audience")
+    if "client_id" in claims:
+        check(payload.get("client_id") == claims["client_id"], "setup: WAG names the wrong client")
+    else:
+        check("client_id" not in payload, "setup: expected a WAG without client_id")
+    check_wag_binding(ctx, payload, "k" if "cnf" in claims else None)
+    check(single(payload.get("resource")) == ctx.cfg.resource, "setup: unexpected WAG resource")
+    for name in ("sub", "scope", "tenant"):
+        check(payload.get(name) == claims.get(name), f"setup: unexpected WAG {name}")
+    check(isinstance(payload.get("jti"), str) and payload["jti"], "setup: missing WAG jti")
+    return grant, payload["jti"]
 
 
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",

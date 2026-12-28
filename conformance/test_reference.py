@@ -748,46 +748,53 @@ class FirstExchange(unittest.TestCase):
                         suite.n29(ctx)
                     redeem.assert_not_called()
 
-    def test_wag_client_mismatch(self):
+    def check_wag_client_requests(self, case, cfg, adapter):
+        """The first two requests use distinct WAGs for the same agent and resource."""
+        attempts = []
         send = suite.http
+
+        def record(method, url, form=None, headers=None, **kwargs):
+            response = send(method, url, form, headers, **kwargs)
+            if url == cfg.ras.transport + "/token":
+                attempts.append((form, headers["DPoP"], response))
+            return response
+
+        with mock.patch.object(suite, "http", record):
+            passed, detail, _ = suite.run_case(case, cfg, adapter)
+        self.assertTrue(passed, detail)
+        forms, proofs, responses = zip(*attempts)
+        self.assertEqual(responses[1].json()["error"], "invalid_grant")
+        self.assertEqual(len({f["client_assertion"] for f in forms}), len(forms))
+        self.assertEqual(len(set(proofs)), len(forms))
+        keys = {jws.thumbprint(jws.decode(proof)[0]["jwk"]) for proof in proofs}
+        self.assertEqual(len(keys), 1)
+        grants = [jws.decode(f["assertion"])[1] for f in forms[:2]]
+        self.assertNotEqual(grants[0]["jti"], grants[1]["jti"])
+        for field in ("iss", "sub", "aud", "tenant", "resource", "scope"):
+            self.assertEqual(grants[0][field], grants[1][field])
+        self.assertEqual({f["resource"] for f in forms}, {cfg.resource})
+        unbound = case.id.endswith("U")
+        for grant in grants:
+            if unbound:
+                self.assertNotIn("cnf", grant)
+            else:
+                self.assertIn(suite.jkt(grant), keys)
+        expected = suite.JWT_BEARER if unbound else suite.JWT_DPOP
+        self.assertEqual({f["grant_type"] for f in forms}, {expected})
+        return forms, grants, [r.status for r in responses]
+
+    def test_wag_client_mismatch(self):
         for ras_only in (False, True):
             cfg, adapter = self.access_fixture(ras_only=ras_only)
             cfg = replace(cfg, idp_supports_dpop=False)  # Both grants come from test control.
             other, intended = cfg.other_self_acting_client_id, cfg.self_acting_client_id
-
-            def record(method, url, form=None, headers=None, **kwargs):
-                response = send(method, url, form, headers, **kwargs)
-                if url == cfg.ras.transport + "/token":
-                    attempts.append((form, headers["DPoP"], response))
-                return response
-
             for case in (c for c in suite.CASES if c.id in ("N102", "N102U")):
                 with self.subTest(case=case.id, ras_only=ras_only):
-                    attempts = []
-                    with mock.patch.object(suite, "http", record):
-                        passed, detail, _ = suite.run_case(case, cfg, adapter)
-                    self.assertTrue(passed, detail)
-                    forms, proofs, responses = zip(*attempts)
-                    self.assertEqual([r.status for r in responses], [200, 400, 200])
-                    self.assertEqual(responses[1].json()["error"], "invalid_grant")
+                    forms, grants, statuses = self.check_wag_client_requests(case, cfg, adapter)
+                    self.assertEqual(statuses, [200, 400, 200])
                     self.assertEqual([f["client_id"] for f in forms], [other, other, intended])
-                    self.assertEqual(len({f["client_assertion"] for f in forms}), 3)
-                    self.assertEqual(len(set(proofs)), 3)
-                    keys = {jws.thumbprint(jws.decode(proof)[0]["jwk"]) for proof in proofs}
-                    self.assertEqual(len(keys), 1)
-                    self.assertEqual(forms[1]["assertion"], forms[2]["assertion"])
-                    grants = [jws.decode(f["assertion"])[1] for f in forms[:2]]
                     self.assertEqual([g["client_id"] for g in grants], [other, intended])
-                    self.assertNotEqual(grants[0]["jti"], grants[1]["jti"])
-                    for field in ("iss", "sub", "tenant", "resource", "scope"):
-                        self.assertEqual(grants[0][field], grants[1][field])
-                    for grant in grants:
-                        if case.id == "N102":
-                            self.assertIn(suite.jkt(grant), keys)
-                        else:
-                            self.assertNotIn("cnf", grant)
-                    expected = suite.JWT_DPOP if case.id == "N102" else suite.JWT_BEARER
-                    self.assertEqual({f["grant_type"] for f in forms}, {expected})
+                    self.assertEqual(forms[1]["assertion"], forms[2]["assertion"])
 
     def test_wag_client_mismatch_setup(self):
         cfg, adapter = self.access_fixture()
@@ -816,6 +823,47 @@ class FirstExchange(unittest.TestCase):
                     self.assertIs(passed, error is None, detail)
                     if error:
                         self.assertIn(error, detail)
+
+    def test_wag_missing_client(self):
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            cfg = replace(cfg, other_self_acting_client_id="", other_self_acting_client_key=None,
+                          registration_free_resource="", idp_supports_dpop=False)
+            for case in (c for c in suite.CASES if c.id in ("N103", "N103U")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    forms, grants, statuses = self.check_wag_client_requests(case, cfg, adapter)
+                    self.assertEqual(statuses, [200, 400])
+                    self.assertEqual({f["client_id"] for f in forms}, {cfg.self_acting_client_id})
+                    self.assertEqual(grants[0]["client_id"], cfg.self_acting_client_id)
+                    self.assertNotIn("client_id", grants[1])
+
+    def test_wag_missing_client_setup(self):
+        cfg, adapter = self.access_fixture()
+        mint = adapter.mint_wag
+        for case in (c for c in suite.CASES if c.id in ("N103", "N103U")):
+            with self.subTest(case=case.id):
+                with mock.patch.object(adapter, "mint_wag", side_effect=suite.NotRun("no mint_wag")):
+                    self.assertIsNone(suite.run_case(case, cfg, adapter)[0])
+                # A null or restored claim is present. A reused jti could trigger replay rejection.
+                for fault, message in (({"client_id": None}, "without client_id"),
+                                       ({"client_id": cfg.self_acting_client_id}, "without client_id"),
+                                       ({"jti": "duplicate"}, "fresh WAG")):
+                    def altered(claims):
+                        return mint({**fault, **claims})
+
+                    with mock.patch.object(adapter, "mint_wag", side_effect=altered):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, False)
+                    self.assertIn(message, detail)
+
+                ok = suite.Response(200, b'{"access_token":"opaque"}', {})
+                invalid = suite.Response(400, b'{"error":"invalid_grant"}', {})
+                wrong = suite.Response(400, b'{"error":"invalid_client"}', {})
+                for replies, expected in (((invalid, invalid), False), ((ok, wrong), False),
+                                          ((ok, invalid), True)):
+                    with mock.patch.object(suite.Client, "redeem", side_effect=replies):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, expected, detail)
 
     def test_registered_wag_redemption(self):
         send, issue = suite.http, suite.wag
