@@ -52,7 +52,8 @@ SELF_ACTING = (
 def reference_config(ras_only=False):
     keys = {cid: jws.new_rsa_key() for cid in ("analysis-client", "analysis-api", "other-api",
                                                "platform-client", "platform-api",
-                                               "analysis-agent-client")}
+                                               reference.SELF_ACTING_CLIENT,
+                                               reference.OTHER_SELF_ACTING_CLIENT)}
     signer = jws.new_rsa_key() if ras_only else None
     platform = jws.new_ec_key()   # the suite signs platform JWTs as the platform
     transports, servers = reference.start(
@@ -70,7 +71,9 @@ def reference_config(ras_only=False):
         idp_client_id="analysis-client", idp_client_key=keys["analysis-client"],
         ras_client_id="analysis-api", ras_client_key=keys["analysis-api"],
         other_ras_client_id="other-api", other_ras_client_key=keys["other-api"],
-        self_acting_client_key=keys["analysis-agent-client"],
+        self_acting_client_key=keys[reference.SELF_ACTING_CLIENT],
+        other_self_acting_client_id=reference.OTHER_SELF_ACTING_CLIENT,
+        other_self_acting_client_key=keys[reference.OTHER_SELF_ACTING_CLIENT],
         registration_free_resource=reference.REGISTRATION_FREE_RESOURCE,
         authorization_detail=json.dumps({
             "type": reference.AUTHORIZATION_DETAILS_TYPE, "actions": ["write"],

@@ -223,6 +223,9 @@ class Config:
     # N30 and N100U require the RAS to recognize the jwt-dpop grant type.
     # An endpoint can accept proofs for access tokens without supporting this grant type.
     ras_supports_jwt_dpop: bool = True
+    # N102 and N102U use another RAS registration eligible for the same WAG access.
+    other_self_acting_client_id: str = ""
+    other_self_acting_client_key: object = None
 
 
 class Response:
@@ -373,12 +376,16 @@ class Client:
         as_shared authenticates as the shared client's RAS registration.
         """
         cfg = self.cfg
-        client_id = cfg.other_ras_client_id if as_other_client else cfg.ras_client_id
-        key = cfg.other_ras_client_key if as_other_client else cfg.ras_client_key
-        if as_self_acting:
-            client_id, key = cfg.self_acting_client_id, cfg.self_acting_client_key
         if as_shared:
             client_id, key = cfg.shared_client.ras_client_id, cfg.shared_client.ras_client_key
+        elif as_self_acting and as_other_client:
+            client_id, key = cfg.other_self_acting_client_id, cfg.other_self_acting_client_key
+        elif as_self_acting:
+            client_id, key = cfg.self_acting_client_id, cfg.self_acting_client_key
+        elif as_other_client:
+            client_id, key = cfg.other_ras_client_id, cfg.other_ras_client_key
+        else:
+            client_id, key = cfg.ras_client_id, cfg.ras_client_key
 
         def build():
             body = dict(form, client_id=client_id, client_assertion_type=ASSERTION_TYPE,
@@ -2415,12 +2422,15 @@ def wag(ctx, dpop_key="k"):
         resp = ctx.client.wag_exchange(dpop_key=dpop_key)
         check(resp.status == 200, f"self-acting exchange failed: {resp}")
         grant = resp.json()["access_token"]
-    claims = jws.decode(grant)[1]
+    check_wag_binding(ctx, jws.decode(grant)[1], dpop_key)
+    return grant
+
+
+def check_wag_binding(ctx, claims, dpop_key):
     if dpop_key is None:
         check("cnf" not in claims, "setup: the WAG carries cnf")
     else:
         check(jkt(claims) == key_jkt(ctx, dpop_key), "setup: wrong WAG proof key")
-    return grant
 
 
 @case("P14", "IdP", "Issues a DPoP-bound WAG naming the agent as subject, for the client's "
@@ -2579,6 +2589,60 @@ def n101u(ctx):
     cfg = self_acting(ctx)
     unbound_profile(ctx, cfg.self_acting_client_id)
     retry_resource(ctx, wag(ctx, dpop_key=None), as_self_acting=True)
+
+
+@case("N102", "RAS", "Rejects a second client's presentation of a bound WAG, then accepts "
+      "the same WAG from the named client",
+      "core: Common Grant Claims and Lifetime; Redemption Checks, steps 1 to 3; RFC 6749 Section 5.2",
+      needs=("self_acting", "other_self_acting_client", "mint_wag"),
+      defeats=("ras.client_id", "ras.commit_point"))
+def n102(ctx):
+    wag_client_mismatch(ctx, unbound=False)
+
+
+@case("N102U", "RAS", "Rejects a second client's presentation of an unbound WAG, then accepts "
+      "the same WAG from the named client",
+      "core: Common Grant Claims and Lifetime; Redemption Checks, steps 1 to 3; RFC 6749 Section 5.2",
+      needs=("self_acting", "other_self_acting_client", "mint_wag", "set:ras.client_profile"),
+      defeats=("ras.client_id", "ras.commit_point"))
+def n102u(ctx):
+    wag_client_mismatch(ctx, unbound=True)
+
+
+def wag_client_mismatch(ctx, *, unbound):
+    cfg = self_acting(ctx)
+    intended, other = cfg.self_acting_client_id, cfg.other_self_acting_client_id
+    if not intended or not other or cfg.other_self_acting_client_key is None:
+        raise NotRun("two self-acting RAS registrations and their keys are required")
+    check(intended != other, "setup: expected two distinct self-acting registrations")
+    claims = wag_claims(ctx)
+    if unbound:
+        del claims["cnf"]
+        for client_id in (intended, other):
+            ctx.adapter.set("ras", "client_profile", [client_id, "governed"])
+
+    def issue(client_id):
+        grant = ctx.adapter.mint_wag(dict(claims, client_id=client_id))
+        payload = jws.decode(grant)[1]
+        check(payload.get("client_id") == client_id, "setup: WAG names the wrong client")
+        check_wag_binding(ctx, payload, None if unbound else "k")
+        check(single(payload.get("resource")) == cfg.resource, "setup: unexpected WAG resource")
+        for name in ("sub", "scope", "tenant"):
+            check(payload.get(name) == claims.get(name), f"setup: unexpected WAG {name}")
+        check(isinstance(payload.get("jti"), str) and payload["jti"], "setup: missing WAG jti")
+        return grant, payload["jti"]
+
+    # A registration that cannot redeem any WAG could mask a missing client check.
+    own, own_id = issue(other)
+    response = ctx.client.redeem(own, as_self_acting=True, as_other_client=True)
+    check(response.status == 200, "setup: the second client could not redeem its own WAG")
+    expect_token_response(response)
+
+    grant, grant_id = issue(intended)
+    check(grant_id != own_id, "setup: expected a fresh WAG")
+    expect_error(ctx.client.redeem(grant, as_self_acting=True, as_other_client=True),
+                 400, "invalid_grant")
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
 
 
 @case("N95", "RAS", "Rejects an unused bound WAG after the RAS disables the agent",
