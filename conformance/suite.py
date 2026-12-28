@@ -174,7 +174,8 @@ class Config:
     # Token, by the uri a Referenced Token names, as a relying party
     # configured for it would; and the RAS's permitted clock skew on a
     # grant's exp, which the IdP and the RAS configure (lifecycle: Common
-    # Rules). L04 is not run without some skew.
+    # Rules). L04 is not run without some skew. N104 and N104U use
+    # the same tolerance for nbf.
     status_list_locations: dict = field(default_factory=dict)
     clock_skew: int = 60
     # The configured timing of token status (lifecycle: Common Rules): the
@@ -2649,21 +2650,84 @@ def n103u(ctx):
 
 
 def wag_missing_client(ctx, *, unbound):
-    cfg = self_acting(ctx)
-    if not cfg.self_acting_client_id:
-        raise NotRun("no self-acting registration (Config.self_acting_client_id)")
-    claims = wag_claims(ctx)
-    if unbound:
-        del claims["cnf"]
-        ctx.adapter.set("ras", "client_profile", [cfg.self_acting_client_id, "governed"])
-
     # Keep client authentication on both requests. Only the signed claim is omitted.
-    named, named_id = mint_client_wag(ctx, claims)
-    expect_token_response(ctx.client.redeem(named, as_self_acting=True))
+    claims, named_id = redeem_valid_wag(ctx, unbound)
     del claims["client_id"]
     unnamed, unnamed_id = mint_client_wag(ctx, claims)
     check(unnamed_id != named_id, "setup: expected a fresh WAG")
     expect_error(ctx.client.redeem(unnamed, as_self_acting=True), 400, "invalid_grant")
+
+
+@case("N104", "RAS", "Rejects a bound WAG before its nbf, allowing for clock skew",
+      "RFC 7523 Section 3; core: Redemption Checks, step 2; Time, Replay, and Key Validation",
+      needs=("self_acting", "mint_wag"), defeats=("ras.grant_time",))
+def n104(ctx):
+    wag_future_nbf(ctx, unbound=False)
+
+
+@case("N104U", "RAS", "Rejects an unbound WAG before its nbf, allowing for clock skew",
+      "RFC 7523 Section 3; core: Redemption Checks, step 2; Time, Replay, and Key Validation",
+      needs=("self_acting", "mint_wag", "set:ras.client_profile"), defeats=("ras.grant_time",))
+def n104u(ctx):
+    wag_future_nbf(ctx, unbound=True)
+
+
+def wag_future_nbf(ctx, *, unbound):
+    # Keep the same five-minute lifetime. A RAS that rejects every nbf fails setup.
+    now = ctx.now()
+    future = now + 240
+    if future <= now + ctx.cfg.clock_skew:
+        raise NotRun("WAG nbf must be beyond the RAS clock skew (Config.clock_skew)")
+    claims, valid_id = redeem_valid_wag(ctx, unbound, iat=now, nbf=now, exp=now + 300)
+    grant, grant_id = mint_client_wag(ctx, dict(claims, nbf=future))
+    check(grant_id != valid_id, "setup: expected a fresh WAG")
+    response = ctx.client.redeem(grant, as_self_acting=True)
+    if future <= ctx.now() + ctx.cfg.clock_skew:
+        raise NotRun("WAG nbf entered the RAS clock tolerance during the case")
+    expect_error(response, 400, "invalid_grant")
+
+
+@case("N105", "RAS", "Rejects a bound WAG with a missing, empty or array-valued scope claim",
+      "core: Redemption Checks, step 2 (Scope claim)",
+      needs=("self_acting", "mint_wag"), defeats=("ras.scope_claim",))
+def n105(ctx):
+    wag_invalid_scope(ctx, unbound=False)
+
+
+@case("N105U", "RAS", "Rejects an unbound WAG with a missing, empty or array-valued scope claim",
+      "core: Redemption Checks, step 2 (Scope claim)",
+      needs=("self_acting", "mint_wag", "set:ras.client_profile"), defeats=("ras.scope_claim",))
+def n105u(ctx):
+    wag_invalid_scope(ctx, unbound=True)
+
+
+def wag_invalid_scope(ctx, *, unbound):
+    claims, valid_id = redeem_valid_wag(ctx, unbound)
+    seen = {valid_id}
+    del claims["scope"]
+    for label, variant in (("missing", claims), ("empty", dict(claims, scope="")),
+                           ("array", dict(claims, scope=[ctx.cfg.scope]))):
+        grant, grant_id = mint_client_wag(ctx, variant)
+        check(grant_id not in seen, "setup: expected a fresh WAG")
+        seen.add(grant_id)
+        try:
+            expect_error(ctx.client.redeem(grant, as_self_acting=True), 400, "invalid_grant")
+        except AssertionError as err:
+            raise AssertionError(f"scope claim {label}: {err}") from err
+
+
+def redeem_valid_wag(ctx, unbound, **overrides):
+    """Rule out blanket refusal before varying a signed claim for this registration."""
+    cfg = self_acting(ctx)
+    if not cfg.self_acting_client_id:
+        raise NotRun("no self-acting registration (Config.self_acting_client_id)")
+    claims = wag_claims(ctx, **overrides)
+    if unbound:
+        del claims["cnf"]
+        ctx.adapter.set("ras", "client_profile", [cfg.self_acting_client_id, "governed"])
+    grant, grant_id = mint_client_wag(ctx, claims)
+    expect_token_response(ctx.client.redeem(grant, as_self_acting=True))
+    return claims, grant_id
 
 
 def mint_client_wag(ctx, claims):
@@ -2679,8 +2743,13 @@ def mint_client_wag(ctx, claims):
         check("client_id" not in payload, "setup: expected a WAG without client_id")
     check_wag_binding(ctx, payload, "k" if "cnf" in claims else None)
     check(single(payload.get("resource")) == ctx.cfg.resource, "setup: unexpected WAG resource")
+    if "scope" not in claims:
+        check("scope" not in payload, "setup: expected a WAG without scope")
     for name in ("sub", "scope", "tenant"):
         check(payload.get(name) == claims.get(name), f"setup: unexpected WAG {name}")
+    for name in ("iat", "nbf", "exp"):
+        if name in claims:
+            check(payload.get(name) == claims[name], f"setup: unexpected WAG {name}")
     check(isinstance(payload.get("jti"), str) and payload["jti"], "setup: missing WAG jti")
     return grant, payload["jti"]
 

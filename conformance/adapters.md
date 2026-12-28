@@ -38,7 +38,7 @@ another IdP, RAS or API:
 
    The self-acting registration's private key (`self_acting_client_key`)
    is required for P15, P15U, P24, N46 to N49, N51, N52, N54, N56,
-   N61, N63, N82, N90, N95 to N103, N95U, N96U, N100U to N103U
+   N61, N63, N82, N90, N95 to N105, N95U, N96U, N100U to N105U
    and L03. N74 uses it only when available. See
    [WAG redemption](#wag-redemption-at-the-ras).
 
@@ -362,14 +362,23 @@ the suite signs both WAGs. N102U sets `client_profile` to
 Neither case needs an IdP profile change. Without a second
 registration, its key or grant minting, report `not run`.
 
-N103 and N103U need only one self-acting registration and no
-registration-free route. Use `mint_wag` to issue two grants with
-distinct `jti` values. Omit `client_id` from the second grant entirely.
-A null value or an identifier supplied by the adapter fails setup.
-Both requests still carry client authentication. N103U sets
-`client_profile` to `[self_acting_client_id, "governed"]` at the RAS.
-The suite signs both grants in RAS-only mode. In full mode, the
-cases report `not run` if the adapter lacks `mint_wag`.
+N103 to N105 and their unbound variants need one self-acting
+registration. Each case first redeems a valid WAG. The same client
+authenticates on every request. Use `mint_wag` to sign each WAG with
+a distinct `jti`. Without that control, report `not run`. In RAS-only
+mode the suite signs the grants. The unbound variants set `client_profile`
+to `[self_acting_client_id, "governed"]` at the RAS.
+
+* **N103** omits `client_id` from the second WAG. A null or restored
+  claim fails setup. No registration-free route is needed.
+* **N104** uses the same `iat` and `exp` for both WAGs. The first
+  becomes valid at issuance and the second four minutes into the
+  five-minute lifetime. Set `clock_skew` to the RAS's tolerance in
+  seconds for `nbf`. If the second `nbf` falls within that tolerance
+  before the response arrives, the case reports `not run`.
+* **N105** omits `scope`, then sets it to an empty string and then
+  to an array. Preserve each signed value. For the first variant, leave
+  the claim out entirely. A JSON null fails setup.
 
 ## RAS-only mode
 
