@@ -44,14 +44,18 @@ ending in `U` expect the same errors as their bound counterparts.
 
 [Redemption Checks][redemption-common]; cases N10 to N16, N23, N26,
 N27, N29, N30, N34, N40, N42, N43, N46 to N52, N54 to N69, N85, N87 to
-N90, N95 to N103, N95U, N96U and N100U to N103U. The
+N90, N95 to N105, N95U, N96U and N100U to N105U. The
 [unbound ID-JAG cases](../../conformance/README.md#id-jag-redemption-by-profile)
 expect the same errors as their bound counterparts.
 
 * `invalid_grant`:
-  * an invalid grant, including one with a missing, empty, or
-    non-string `scope` claim, or one presented by a client other than
-    its `client_id`;
+  * a grant that fails validation, for example because it has expired,
+    has an invalid signature or names the wrong audience.
+  * a grant presented before its `nbf` beyond clock skew (N23, N104 and
+    their unbound variants);
+  * a missing, empty or non-string `scope` claim (N26, N105 and their
+    unbound variants);
+  * a grant presented by a client other than its `client_id`;
   * a WAG missing `client_id` when the client authenticates (N103 and N103U);
   * for a bound grant, a missing proof (or `invalid_dpop_proof`), one of
     another key, or presentation with `jwt-bearer`; an unbound grant

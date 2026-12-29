@@ -51,7 +51,7 @@ class Selection(unittest.TestCase):
         self.assertEqual({c.id for c in own},
                          {"P15", "N46", "N47", "N48", "N49", "N52", "N54", "N56", "N63",
                           "N90", "N95", "N96", "N97", "N98", "N99", "N100", "N101",
-                          "N102", "N103"})
+                          "N102", "N103", "N104", "N105"})
         for name, (grant, profile, ids) in claims.EXTRAS.items():
             for role in {c.role.lower() for c in suite.CASES if c.id in ids.split()}:
                 added = claims.select(role, grant, profile, [name])
@@ -75,18 +75,22 @@ class Selection(unittest.TestCase):
         governed = {c.id: c for c in claims.select("ras", "self-acting", "governed")}
         self.assertEqual(set(bound),
                          {"P15", "N90", "N95", "N96", "N97", "N98", "N99", "N100", "N101",
-                          "N102", "N103"})
+                          "N102", "N103", "N104", "N105"})
         self.assertEqual(set(governed),
-                         {"P15U", "N51", "N61", "N95U", "N96U", "N100U", "N101U", "N102U", "N103U"})
+                         {"P15U", "N51", "N61", "N95U", "N96U", "N100U", "N101U",
+                          "N102U", "N103U", "N104U", "N105U"})
         self.assertEqual(bound["N101"].defeats, ("ras.resource_match", "ras.commit_point"))
         self.assertEqual(bound["N102"].needs, ("self_acting", "other_self_acting_client", "mint_wag"))
-        self.assertEqual(bound["N103"].needs, ("self_acting", "mint_wag"))
-        for name in ("N102", "N103"):
+        for name in ("N103", "N104", "N105"):
+            self.assertEqual(bound[name].needs, ("self_acting", "mint_wag"))
+        for name in ("N102", "N103", "N104", "N105"):
             unbound = governed[name + "U"]
             self.assertEqual(unbound.needs, (*bound[name].needs, "set:ras.client_profile"))
             self.assertEqual(unbound.defeats, bound[name].defeats)
         self.assertEqual(bound["N102"].defeats, ("ras.client_id", "ras.commit_point"))
         self.assertEqual(bound["N103"].defeats, ("ras.client_id",))
+        self.assertEqual(bound["N104"].defeats, ("ras.grant_time",))
+        self.assertEqual(bound["N105"].defeats, ("ras.scope_claim",))
         for name in ("P15", "N95", "N96", "N100", "N101"):
             controls = (*bound[name].needs, "set:idp.client_profile", "set:ras.client_profile")
             if name == "N100":

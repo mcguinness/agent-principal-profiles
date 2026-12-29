@@ -749,7 +749,7 @@ class FirstExchange(unittest.TestCase):
                     redeem.assert_not_called()
 
     def check_wag_client_requests(self, case, cfg, adapter):
-        """The first two requests use distinct WAGs for the same agent and resource."""
+        """Check every redemption, including the corrected retry in N102."""
         attempts = []
         send = suite.http
 
@@ -763,15 +763,22 @@ class FirstExchange(unittest.TestCase):
             passed, detail, _ = suite.run_case(case, cfg, adapter)
         self.assertTrue(passed, detail)
         forms, proofs, responses = zip(*attempts)
-        self.assertEqual(responses[1].json()["error"], "invalid_grant")
+        for response in responses[1:]:
+            if response.status == 400:
+                self.assertEqual(response.json()["error"], "invalid_grant")
         self.assertEqual(len({f["client_assertion"] for f in forms}), len(forms))
         self.assertEqual(len(set(proofs)), len(forms))
         keys = {jws.thumbprint(jws.decode(proof)[0]["jwk"]) for proof in proofs}
         self.assertEqual(len(keys), 1)
-        grants = [jws.decode(f["assertion"])[1] for f in forms[:2]]
-        self.assertNotEqual(grants[0]["jti"], grants[1]["jti"])
-        for field in ("iss", "sub", "aud", "tenant", "resource", "scope"):
-            self.assertEqual(grants[0][field], grants[1][field])
+        # N102's last request reuses the second grant. All other grants must be fresh.
+        issued = forms[:2] if case.id.rstrip("U") == "N102" else forms
+        grants = [jws.decode(f["assertion"])[1] for f in issued]
+        self.assertEqual(len({g["jti"] for g in grants}), len(grants))
+        for grant in grants:
+            for field in ("iss", "sub", "aud", "tenant", "resource"):
+                self.assertEqual(grant[field], grants[0][field])
+            if case.id.rstrip("U") != "N105":
+                self.assertEqual(grant["scope"], cfg.scope)
         self.assertEqual({f["resource"] for f in forms}, {cfg.resource})
         unbound = case.id.endswith("U")
         for grant in grants:
@@ -864,6 +871,71 @@ class FirstExchange(unittest.TestCase):
                     with mock.patch.object(suite.Client, "redeem", side_effect=replies):
                         passed, detail, _ = suite.run_case(case, cfg, adapter)
                     self.assertIs(passed, expected, detail)
+
+    def test_wag_time_and_scope_claims(self):
+        for ras_only in (False, True):
+            cfg, adapter = self.access_fixture(ras_only=ras_only)
+            cfg = replace(cfg, other_self_acting_client_id="", other_self_acting_client_key=None,
+                          registration_free_resource="", idp_supports_dpop=False)
+            for case in (c for c in suite.CASES if c.id.rstrip("U") in ("N104", "N105")):
+                with self.subTest(case=case.id, ras_only=ras_only):
+                    forms, grants, statuses = self.check_wag_client_requests(case, cfg, adapter)
+                    self.assertEqual({f["client_id"] for f in forms}, {cfg.self_acting_client_id})
+                    self.assertEqual({g["client_id"] for g in grants}, {cfg.self_acting_client_id})
+                    self.assertFalse(any("scope" in f for f in forms))
+                    if case.id.startswith("N104"):
+                        self.assertEqual(statuses, [200, 400])
+                        valid, future = grants
+                        self.assertEqual(valid["nbf"], valid["iat"])
+                        self.assertEqual(future["iat"], valid["iat"])
+                        self.assertEqual(future["exp"], valid["exp"])
+                        self.assertEqual(future["exp"] - future["iat"], 300)
+                        self.assertGreater(future["nbf"], future["iat"] + cfg.clock_skew)
+                        self.assertLess(future["nbf"], future["exp"])
+                    else:
+                        self.assertEqual(statuses, [200, 400, 400, 400])
+                        self.assertEqual(grants[0]["scope"], cfg.scope)
+                        self.assertNotIn("scope", grants[1])
+                        self.assertEqual(grants[2]["scope"], "")
+                        self.assertEqual(grants[3]["scope"], [cfg.scope])
+
+    def test_wag_time_and_scope_setup(self):
+        cfg, adapter = self.access_fixture()
+        mint = adapter.mint_wag
+        ok = suite.Response(200, b'{"access_token":"opaque"}', {})
+        invalid = suite.Response(400, b'{"error":"invalid_grant"}', {})
+        wrong = suite.Response(400, b'{"error":"invalid_scope"}', {})
+        for case in (c for c in suite.CASES if c.id.rstrip("U") in ("N104", "N105")):
+            with self.subTest(case=case.id):
+                timing = case.id.startswith("N104")
+                if timing:
+                    # The tolerance reaches nbf at setup or while awaiting the response.
+                    for skew, times in ((240, (100,)), (60, (100, 280))):
+                        with mock.patch.object(suite.Context, "now", side_effect=times), \
+                                mock.patch.object(suite.Client, "redeem", side_effect=(ok, invalid)):
+                            passed, reason, _ = suite.run_case(case, replace(cfg, clock_skew=skew),
+                                                               adapter)
+                        self.assertIsNone(passed, reason)
+                        self.assertIn("nbf", reason)
+
+                def altered(claims):
+                    if timing:
+                        claims["nbf"] = claims["iat"]
+                    else:
+                        claims.setdefault("scope", None)
+                    return mint(claims)
+
+                with mock.patch.object(adapter, "mint_wag", side_effect=altered):
+                    passed, detail, _ = suite.run_case(case, cfg, adapter)
+                self.assertIs(passed, False)
+                self.assertIn("unexpected WAG nbf" if timing else "without scope", detail)
+
+                # A blanket refusal or a wrong error on even the last variant must fail.
+                count = 2 if timing else 4
+                for replies in ([invalid] * count, [ok] + [invalid] * (count - 2) + [wrong]):
+                    with mock.patch.object(suite.Client, "redeem", side_effect=replies):
+                        passed, detail, _ = suite.run_case(case, cfg, adapter)
+                    self.assertIs(passed, False, detail)
 
     def test_registered_wag_redemption(self):
         send, issue = suite.http, suite.wag

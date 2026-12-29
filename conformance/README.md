@@ -405,6 +405,8 @@ the same client can redeem another WAG while the agent is active.
 | Request a different resource, then retry with the resource named in the WAG | N101 | N101U |
 | Redeem another client's WAG, then let the named client redeem it | N102 | N102U |
 | Present a WAG that omits the `client_id` claim | N103 | N103U |
+| Present a WAG before its `nbf`, beyond clock skew | N104 | N104U |
+| Present a WAG whose `scope` claim is missing, empty or an array | N105 | N105U |
 
 These cases use a [registered client](adapters.md#wag-redemption-at-the-ras).
 A bound WAG requires proof of its own key even where the resource
@@ -427,6 +429,10 @@ What if the WAG names no client? In N103 and N103U the same client
 authenticates twice. It redeems a WAG naming it, then gets HTTP 400
 `invalid_grant` for a fresh WAG without `client_id`. Omitting the
 claim cannot select registration-free redemption.
+
+A WAG presented too early or with an invalid `scope` claim also gets
+HTTP 400 `invalid_grant`. In N105 and N105U the defect is in the
+signed grant. The client sends no `scope` request parameter.
 
 For an unbound WAG, the resource can still require a proof to protect
 the access token (N61). P15U sends that proof. As in P15, the token
