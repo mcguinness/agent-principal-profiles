@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-29T05:09:01.403481+00:00",
+  "timestamp": "2026-12-31T04:08:07.421241+00:00",
   "repo": "mcguinness/agent-principal-profiles",
   "labels": [
     {
@@ -5849,24 +5849,26 @@
       "id": "PR_kwDOUa5iRM8AAAABa_H4gg",
       "title": "Check WAG time and scope claims at redemption in both profiles",
       "url": "https://github.com/mcguinness/agent-principal-profiles/pull/199",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "mcguinness",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "## When must a RAS refuse a signed WAG?\n\n[Redemption Checks, step 2](https://mcguinness.github.io/agent-principal-profiles/draft-mcguinness-oauth-governed-agent-federation.html#redemption-common) applies to both grants. N23 and N26 already test an ID-JAG. This PR checks the same failures for a registered client's WAG in both self-acting RAS selections.\n\n| Cases | What changes after one successful redemption | Expected result |\n| --- | --- | --- |\n| N104, N104U | The second WAG becomes valid four minutes after issuance. Both WAGs carry `nbf` and have the same five-minute lifetime. | HTTP 400 `invalid_grant` while outside clock tolerance |\n| N105, N105U | Three fresh WAGs omit `scope`, carry an empty string or carry an array. The request itself has no `scope` parameter. | HTTP 400 `invalid_grant` for each |\n\nEvery request uses the same registered client and proof key, with a fresh client assertion, proof and grant identifier. The suite checks that test control preserved the requested claims. N104 and N104U report `not run` if the second WAG is within the configured clock tolerance at setup or by the time the response arrives. The adapter uses `Config.clock_skew` for both `nbf` and `exp`.\n\nThe new cases use the same setup as N103 and N103U. Full mode uses `mint_wag` and RAS-only mode signs the grants locally. The unbound cases set the RAS registration to governed. No draft, reference server or walkthrough changed.\n\n## Regression checks\n\nI simulated a RAS that ignored the future `nbf` or accepted just one of the three invalid `scope` forms for WAGs, one binding at a time. Across the 24 self-acting RAS cases, each mistake failed only its corresponding case in both modes. This checks all three forms individually because the disabled `ras.scope_claim` run stops at the first unexpected success.\n\n## Verification\n\n| Run | Cases passed | Expected failures with checks disabled |\n| --- | ---: | ---: |\n| Full | 278/278 | 313/313 |\n| RAS-only | 205/205 (73 not run) | 239/239 |\n| Self-acting RAS, bound | 13/13 | 16/16 |\n| Self-acting RAS, governed | 11/11 | 13/13 |\n| Delegated RAS, bound | 22/22 | 25/25 |\n| Delegated RAS, governed | 20/20 | 22/22 |\n| Self-acting walkthrough | 8/8 | 6/6 |\n\nAll four RAS selections gave the same counts in full and RAS-only modes. The reference, gateway, claim-selection, documentation, example, citation, family-reference and whitespace checks passed.\n",
       "createdAt": "2026-12-28T20:10:46Z",
-      "updatedAt": "2026-12-28T20:10:46Z",
+      "updatedAt": "2026-12-29T22:21:44Z",
       "baseRepository": "mcguinness/agent-principal-profiles",
       "baseRefName": "main",
       "baseRefOid": "dee96477a9cc7677d7fd21ef3ac329302e96d300",
       "headRepository": "mcguinness/agent-principal-profiles",
       "headRefName": "conformance/wag-claim-validation",
-      "headRefOid": "4c6d6025415316357f60a641e279431d2b8fd4da",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "878196f4f65b42e3317851f42466b21a76766686",
+      "closedAt": "2026-12-29T22:21:44Z",
+      "mergedAt": "2026-12-29T22:21:44Z",
+      "mergedBy": "mcguinness",
+      "mergeCommit": {
+        "oid": "cb12bd301520af7ada7f5c2774db071205d43339"
+      },
       "comments": [],
       "reviews": []
     }
